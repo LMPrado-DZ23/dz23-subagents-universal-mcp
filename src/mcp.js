@@ -136,13 +136,18 @@ function authorizeProject(ctx, projectId) {
   if (ctx.projectIds && (!projectId || !ctx.projectIds.has(projectId))) throw new ForbiddenError(['project:access']);
 }
 async function authorizeWorkspace(cfg, ctx, requested) {
-  if (!ctx.projectIds) return;
+  // A token that is bounded by either project IDs or filesystem roots must
+  // satisfy the workspace boundary. Root-only tokens are valid on loopback.
+  if (!ctx.projectIds && !ctx.workspaceRoots) return requested;
   if (!ctx.workspaceRoots?.length) throw new ForbiddenError(['workspace:root']);
   let base;
   try { base = await resolveWorkspace(cfg, requested); } catch { throw new ForbiddenError(['workspace:root']); }
   const allowed = await Promise.all(ctx.workspaceRoots.map(root => fs.realpath(path.resolve(root)).catch(() => null)));
   const equal = root => process.platform === 'win32' ? root?.toLowerCase() === base.root.toLowerCase() : root === base.root;
   if (!allowed.some(equal)) throw new ForbiddenError(['workspace:root']);
+  // Pass the canonical target on to the read. Re-resolving the caller's
+  // original symlink/junction would permit it to be swapped after this check.
+  return base.real;
 }
 function authorizeMissionJob(ctx, jobId) {
   if (!ctx.projectIds) return;
@@ -171,7 +176,7 @@ function toolRunner(router, memory) {
     await assertLease(router.cfg, {project_id: rest.project_id, mission_id: rest.mission_id, lease_token});
     if (context && (context.files?.length || context.search || context.git_diff)) {
       authorize(ctx, {scopes: ['workspace:read']});
-      await authorizeWorkspace(router.cfg, ctx, workspace);
+      workspace = await authorizeWorkspace(router.cfg, ctx, workspace);
     }
     const scoped = privacy === 'local_only' ? localOnlyRouter(router) : router;
     const attachment = await attachProjectContext(router.cfg, {context, workspace, privacy});
@@ -235,9 +240,9 @@ function toolRunner(router, memory) {
       }
       return value;
     }),
-    workspace_read: async (args, ctx) => { await authorizeWorkspace(router.cfg, ctx, args.workspace); return readWorkspace(router.cfg, args); },
-    workspace_search: async (args, ctx) => { await authorizeWorkspace(router.cfg, ctx, args.workspace); return searchWorkspace(router.cfg, args); },
-    git_readonly: async (args, ctx) => { await authorizeWorkspace(router.cfg, ctx, args.workspace); return gitReadonly(router.cfg, args); },
+    workspace_read: async (args, ctx) => { const workspace = await authorizeWorkspace(router.cfg, ctx, args.workspace); return readWorkspace(router.cfg, {...args, workspace}); },
+    workspace_search: async (args, ctx) => { const workspace = await authorizeWorkspace(router.cfg, ctx, args.workspace); return searchWorkspace(router.cfg, {...args, workspace}); },
+    git_readonly: async (args, ctx) => { const workspace = await authorizeWorkspace(router.cfg, ctx, args.workspace); return gitReadonly(router.cfg, {...args, workspace}); },
     mission_start: async ({lease_token, ...args}) => {
       await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token});
       const projectId = args.project_id || 'default';

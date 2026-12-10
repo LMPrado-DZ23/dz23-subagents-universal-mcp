@@ -48,7 +48,36 @@ async function resolveChild(cfg, workspace, relative) {
   if (isProtectedPath(relative)) throw new ToolError('workspace_denied', 'path is outside the workspace or protected');
   const real = await fs.realpath(path.resolve(base.real, relative)).catch(() => { throw new ToolError('workspace_not_found', 'workspace path was not found'); });
   if (!within(real, base.real) || isProtectedPath(path.relative(base.root, real))) throw new ToolError('workspace_denied', 'path is outside the workspace or protected');
-  return {...base, real};
+  return {...base, workspaceReal: base.real, real};
+}
+
+async function directoryEntries(dir, allowedRoot) {
+  const before = await fs.realpath(dir);
+  if (!within(before, allowedRoot)) throw new ToolError('workspace_denied', 'path is outside the workspace');
+  const beforeStat = await fs.stat(before);
+  if (!beforeStat.isDirectory()) throw new ToolError('workspace_denied', 'only regular files and directories can be read');
+  const entries = await fs.readdir(dir, {withFileTypes: true});
+  const current = await fs.realpath(dir);
+  if (!within(current, allowedRoot)) throw new ToolError('workspace_denied', 'path is outside the workspace');
+  const currentStat = await fs.stat(current);
+  if (beforeStat.dev !== currentStat.dev || beforeStat.ino !== currentStat.ino) throw new ToolError('workspace_denied', 'workspace directory changed during authorization');
+  return entries;
+}
+
+async function readAuthorizedFile(file, allowedRoot, maxBytes) {
+  const handle = await fs.open(file, 'r');
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new ToolError('workspace_denied', 'only regular files and directories can be read');
+    const current = await fs.realpath(file);
+    if (!within(current, allowedRoot)) throw new ToolError('workspace_denied', 'path is outside the workspace');
+    const currentStat = await fs.stat(current);
+    if (opened.dev !== currentStat.dev || opened.ino !== currentStat.ino) throw new ToolError('workspace_denied', 'workspace file changed during authorization');
+    if (opened.size > maxBytes) throw new ToolError('workspace_limit', 'file size limit exceeded', {max_bytes: maxBytes});
+    return {stat: opened, text: await handle.readFile('utf8')};
+  } finally {
+    await handle.close();
+  }
 }
 
 export async function readWorkspace(cfg, {workspace, path: relative = '.'} = {}) {
@@ -56,24 +85,27 @@ export async function readWorkspace(cfg, {workspace, path: relative = '.'} = {})
   const stat = await fs.stat(target.real);
   const shown = path.relative(target.root, target.real) || '.';
   if (stat.isDirectory()) {
-    const entries = (await fs.readdir(target.real, {withFileTypes: true})).filter(e => !PROTECTED.test(e.name));
+    const entries = (await directoryEntries(target.real, target.workspaceReal)).filter(e => !PROTECTED.test(e.name));
     const limited = entries.slice(0, cfg.workspaceMaxEntries);
     return {workspace: target.root, path: shown, entries: limited.map(e => ({name: e.name, type: e.isDirectory() ? 'directory' : 'file'})),
       ...(entries.length > limited.length ? {truncated: true, total_entries: entries.length} : {})};
   }
   if (!stat.isFile()) throw new ToolError('workspace_denied', 'only regular files and directories can be read');
-  if (stat.size > cfg.workspaceMaxFileBytes) throw new ToolError('workspace_limit', 'file size limit exceeded', {max_bytes: cfg.workspaceMaxFileBytes});
-  return {workspace: target.root, path: shown, content: maskSecrets(await fs.readFile(target.real, 'utf8'))};
+  const {text} = await readAuthorizedFile(target.real, target.workspaceReal, cfg.workspaceMaxFileBytes);
+  return {workspace: target.root, path: shown, content: maskSecrets(text)};
 }
 
 /** Yields regular files below dir without following links or entering protected or dependency folders. */
-async function* files(dir, budget) {
-  const entries = await fs.readdir(dir, {withFileTypes: true}).catch(() => []);
+async function* files(dir, budget, allowedRoot) {
+  const entries = await directoryEntries(dir, allowedRoot).catch(error => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return [];
+    throw error;
+  });
   for (const entry of entries) {
     if (budget.remaining <= 0) return;
     if (PROTECTED.test(entry.name) || entry.isSymbolicLink()) continue;
     const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) { if (!SKIP_DIRS.has(entry.name)) yield* files(file, budget); continue; }
+    if (entry.isDirectory()) { if (!SKIP_DIRS.has(entry.name)) yield* files(file, budget, allowedRoot); continue; }
     if (!entry.isFile()) continue;
     budget.remaining--;
     yield file;
@@ -119,11 +151,14 @@ export async function searchWorkspace(cfg, {workspace, query, regex = false, max
   const budget = {remaining: cfg.workspaceMaxFiles};
   let scanned = 0;
   try {
-    for await (const file of files(target.real, budget)) {
+    for await (const file of files(target.real, budget, target.real)) {
       if (results.length >= max_results) break;
-      const stat = await fs.stat(file).catch(() => null);
-      if (!stat || stat.size > cfg.workspaceMaxFileBytes) continue;
-      const text = await fs.readFile(file, 'utf8').catch(() => '');
+      let text;
+      try { ({text} = await readAuthorizedFile(file, target.real, cfg.workspaceMaxFileBytes)); }
+      catch (error) {
+        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') continue;
+        throw error;
+      }
       scanned++;
       const lines = text.split(/\r?\n/);
       const limit = max_results - results.length;

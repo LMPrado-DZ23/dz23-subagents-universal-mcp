@@ -231,6 +231,100 @@ test('scoped project tokens cannot read or write another project and resource li
   assert.deepEqual((await workspaceRead.json()).error.data.required_scopes, ['workspace:root']);
 });
 
+test('workspace_roots scopes apply without project_ids and pin authorized symlink targets', async t => {
+  const scopedToken = 'http-security-root-only-token-for-tests-4444';
+  const workspaceBase = await tempDir(t, 'dz23-httpsec-roots-');
+  const rootA = path.join(workspaceBase, 'root-a');
+  const rootB = path.join(workspaceBase, 'root-b');
+  await Promise.all([fsp.mkdir(rootA), fsp.mkdir(rootB)]);
+  await Promise.all([
+    fsp.writeFile(path.join(rootA, 'value.txt'), 'authorized A'),
+    fsp.writeFile(path.join(rootB, 'value.txt'), 'forbidden B')
+  ]);
+  const scopedTokens = [{id: 'root-reader', sha256: sha256Hex(scopedToken), scopes: ['workspace:read'], workspaceRoots: [rootA]}];
+  const {rpc} = await serve(t, {cfg: {scopedTokens, workspaceRoots: [rootA, rootB]}});
+
+  const denied = await rpc(toolCall(1, 'workspace_read', {workspace: rootB, path: 'value.txt'}), scopedToken);
+  assert.equal(denied.status, 403);
+  assert.deepEqual((await denied.json()).error.data.required_scopes, ['workspace:root']);
+
+  const allowed = await rpc(toolCall(2, 'workspace_read', {workspace: rootA, path: 'value.txt'}), scopedToken);
+  assert.equal(allowed.status, 200);
+  assert.match(JSON.stringify(await allowed.json()), /authorized A/);
+
+  const alias = path.join(workspaceBase, 'workspace-alias');
+  await fsp.symlink(rootA, alias, 'junction');
+  const realpath = fsp.realpath.bind(fsp);
+  let swapped = false;
+  t.mock.method(fsp, 'realpath', async (...args) => {
+    const resolved = await realpath(...args);
+    if (!swapped && path.resolve(String(args[0])) === path.resolve(alias)) {
+      swapped = true;
+      await fsp.unlink(alias);
+      await fsp.symlink(rootB, alias, 'junction');
+    }
+    return resolved;
+  });
+  const pinned = await rpc(toolCall(3, 'workspace_read', {workspace: alias, path: 'value.txt'}), scopedToken);
+  assert.equal(pinned.status, 200, await pinned.clone().text());
+  assert.match(JSON.stringify(await pinned.json()), /authorized A/);
+
+  const secret = path.join(workspaceBase, 'outside-secret.txt');
+  await fsp.writeFile(secret, 'must never be disclosed');
+  const originalOpen = fsp.open.bind(fsp);
+  let fileSwapped = false;
+  t.mock.method(fsp, 'open', async (...args) => {
+    if (!fileSwapped && path.resolve(String(args[0])) === path.join(rootA, 'value.txt')) {
+      fileSwapped = true;
+      await fsp.unlink(path.join(rootA, 'value.txt'));
+      await fsp.symlink(secret, path.join(rootA, 'value.txt'), 'file');
+    }
+    return originalOpen(...args);
+  });
+  const swappedFile = await rpc(toolCall(4, 'workspace_read', {workspace: rootA, path: 'value.txt'}), scopedToken);
+  assert.equal(swappedFile.status, 200);
+  const swappedBody = await swappedFile.json();
+  assert.equal(swappedBody.result.isError, true);
+  assert.doesNotMatch(JSON.stringify(swappedBody), /must never be disclosed/);
+  assert.equal(fileSwapped, true);
+
+  const outsideListing = path.join(workspaceBase, 'outside-listing');
+  const listingPath = path.join(rootA, 'listing');
+  await Promise.all([fsp.mkdir(outsideListing), fsp.mkdir(listingPath)]);
+  await fsp.writeFile(path.join(outsideListing, 'private-entry-name.txt'), 'private directory data');
+  const originalReaddir = fsp.readdir.bind(fsp);
+  let listingSwapped = false;
+  let searchSwapped = false;
+  const searchPath = path.join(rootA, 'searchdir');
+  const outsideSearch = path.join(workspaceBase, 'outside-search');
+  await Promise.all([fsp.mkdir(searchPath), fsp.mkdir(outsideSearch)]);
+  await fsp.writeFile(path.join(outsideSearch, 'private-search-name.txt'), 'external unique search marker');
+  t.mock.method(fsp, 'readdir', async (...args) => {
+    const requested = path.resolve(String(args[0]));
+    if (!listingSwapped && requested === listingPath) {
+      listingSwapped = true;
+      await fsp.rmdir(listingPath);
+      await fsp.symlink(outsideListing, listingPath, 'junction');
+    }
+    if (!searchSwapped && requested === searchPath) {
+      searchSwapped = true;
+      await fsp.rmdir(searchPath);
+      await fsp.symlink(outsideSearch, searchPath, 'junction');
+    }
+    return originalReaddir(...args);
+  });
+  const listing = await rpc(toolCall(5, 'workspace_read', {workspace: rootA, path: 'listing'}), scopedToken);
+  const listingBody = await listing.json();
+  assert.equal(listingBody.result.isError, true);
+  assert.doesNotMatch(JSON.stringify(listingBody), /private-entry-name/);
+  const search = await rpc(toolCall(6, 'workspace_search', {workspace: rootA, query: 'external unique'}), scopedToken);
+  const searchBody = await search.json();
+  assert.equal(searchBody.result.isError, true);
+  assert.doesNotMatch(JSON.stringify(searchBody), /external unique search marker|private-search-name/);
+  assert.equal(listingSwapped, true);
+  assert.equal(searchSwapped, true);
+});
+
 test('repeated authentication failures from one address are throttled', async t => {
   const {rpc} = await serve(t, {cfg: {rateLimit: {enabled: true, windowMs: 60_000, points: 10, toolPoints: 10, maxConcurrent: 2}}});
   assert.equal((await rpc({jsonrpc: '2.0', id: 1, method: 'ping'}, 'bad-1')).status, 401);

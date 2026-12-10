@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "8d31e50ec622bb7e343c43c761d202510bcba8129455b286b9c77b6325871ec0"
+      "sha256": "5312e14570a07c559d0b8fc872cce3faee376cbb4e07dfa8582610ff2d6aea99"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -139,6 +139,10 @@
       "sha256": "ba342dcb4de12d60a4cab09d33b51f78329ed08d909dfc05e7fb584b4c1d8095"
     },
     {
+      "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
+      "sha256": "8c42b657b1291a3eee164f5b018e4415e15cfd7c2017d787885889b914efe1a4"
+    },
+    {
       "path": "docs/HERMES_SELF_INSTALL.md",
       "sha256": "d601310f923ddfda6dee062d26ba2197f7ea4cc5ed56469d993bcddc1707f025"
     },
@@ -188,7 +192,7 @@
     },
     {
       "path": "docs/SECURITY_AND_SECRETS.md",
-      "sha256": "20414d3f4adc1b2a2f0351dadc997d9ea7ca39d0b684955af52eaf1259e627bf"
+      "sha256": "e649718dacd2f19604b104e0e40c2365e4e0c6b20d622e954bf397e61254ac18"
     },
     {
       "path": "docs/TOOLS.md",
@@ -197,6 +201,10 @@
     {
       "path": "docs/VALIDATION.md",
       "sha256": "0409c463a4ac7c2de646053df79f6fdb2aa09bd3b6a1756f153e26ae3e5bb366"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "c2899084902dad4597b314746f5a5021103a18c9ba28483f559ef7cc134d0bd6"
     },
     {
       "path": "package.json",
@@ -248,7 +256,7 @@
     },
     {
       "path": "scripts/update-manifest.mjs",
-      "sha256": "12cda203cf791489fcc625a9d2ade552b84ddf7328f45033aa3b7a72d843c7c2"
+      "sha256": "031dc1344691b523fae1cb91b8cfbd637cfae192e9e6e29b01c5a5e6c908714c"
     },
     {
       "path": "src/audit-log.js",
@@ -356,7 +364,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "a969e28bbf011904e5b97b6212ac98430d555fc251ec805c47ac3ec5f2fe2493"
+      "sha256": "6aab94ed75610644c7f5547915766e56db42a365e0b4a7b23e73ef82f02fecfe"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -536,7 +544,7 @@
     },
     {
       "path": "src/workspace.js",
-      "sha256": "4f2f12f4273857734a437db7bfd9537133aa4f711bbb26081b1a07b407bc5f84"
+      "sha256": "4c7b12d19c806525ee1db12efc693110df0e4910bad7f1714d8228d9447cce1e"
     },
     {
       "path": "test/account-providers-430.test.js",
@@ -628,7 +636,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "4cf3a0b77881c4e6a8196df4de5530471c30e1c519e008d6627c47e12d9f81b2"
+      "sha256": "3daeaed24c82d6adf94961ba7c92ed37f4d093aee47c3b6227d09873da1092d1"
     },
     {
       "path": "test/installation.test.js",
