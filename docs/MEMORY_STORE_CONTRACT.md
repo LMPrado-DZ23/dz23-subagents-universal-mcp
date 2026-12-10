@@ -99,11 +99,14 @@ part of a test.
 
 The package currently advertises Node `>=22`. Built-in `node:sqlite` is
 available beginning in 22.5, requires `--experimental-sqlite` before 22.13,
-and remains stability 1.1 (active development) on Node 22. A prototype may use
-it, but runtime activation requires an explicit supported-version decision and
-tests for every declared minimum/current LTS on Windows and Linux. Node 24/26
-must be measured too. Do not silently raise the minimum runtime or require an
-experimental flag.
+and remains stability 1.1 (active development) on Node 22. The SQLite adapter
+support floor is Node `22.13`; this does not raise the package-wide runtime
+minimum. Versions 22.5–22.12 are unsupported for this adapter: a Windows
+probe on 22.5 created the backup but returned `EBUSY` while cleaning its
+staging file, and the test harness intentionally skips SQLite below 22.13.
+Node 22.13.1 ran the complete SQLite suite successfully (25/25), and CI covers
+the current Node 22 line plus 24/26. Keep runtime activation explicit and do
+not require an experimental flag.
 
 Promotion requires: complete parity tests; multi-process contention and crash
 tests; interrupted migration; synthetic corruption and disk-full behavior;
