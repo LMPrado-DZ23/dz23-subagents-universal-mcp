@@ -17,8 +17,11 @@ The structural port is versioned in `src/memory-store.js` by
 `MEMORY_STORE_API_VERSION` and `MEMORY_STORE_METHODS`. The server validates the
 filesystem adapter with `assertMemoryStore` before constructing the router.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
-prototype advertises its API/storage versions but is intentionally rejected by
-the complete port check until it implements every required method.
+prototype now implements the listed domain API and advertises storage schema
+v3, but it remains experimental and is not selectable: filesystem-specific
+maintenance, repair, export/import, backup/restore, and recovery gates remain
+unimplemented or unverified. Passing the structural method check does not
+authorize selecting it.
 The validator also uses an explicit supported-schema registry: filesystem
 record versions must exactly match `SCHEMA_VERSIONS`, and the experimental
 SQLite type must match its supported `user_version`. Unknown adapter types and
@@ -105,5 +108,6 @@ runtime, or an inconclusive restore is a release blocker.
   requires an explicit maintenance API.
 - Baseline measurements and exact environments are recorded in the G03 handoff
   in the shared vault; they are synthetic Windows x64 measurements only.
-- No SQLite backend is integrated or selectable while this document has
-  design-contract status.
+- The SQLite v3 prototype is implemented but is not integrated into runtime
+  backend selection. Its maintenance/recovery and promotion gates remain open;
+  this document remains a design contract, not authorization to select SQLite.

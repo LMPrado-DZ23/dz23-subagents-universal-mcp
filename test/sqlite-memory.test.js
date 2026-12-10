@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
+import {assertMemoryStore} from '../src/memory-store.js';
 let SQLiteMemory;
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 const sqliteBuiltinReady = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
@@ -85,7 +86,7 @@ sqliteTest('SQLite prototype matches basic project and mission memory behavior a
   await memory.appendEvent('sample', 'run-1', 'started', {source: 'test'});
   assert.equal(mission.status, 'active');
   assert.equal(memory.db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
-  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 3);
   memory.close();
 
   const reopened = new SQLiteMemory(file);
@@ -95,6 +96,34 @@ sqliteTest('SQLite prototype matches basic project and mission memory behavior a
   assert.deepEqual(Object.keys(journal).sort(), ['events', 'invalid_lines', 'last_seq']);
   assert.equal(reopened.db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
   reopened.close();
+});
+
+sqliteTest('SQLite prototype implements mission checkpoint, agent output, context, and provider status APIs atomically', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file, {maxCheckpoints: 2, maxStoredOutputChars: 8});
+  assertMemoryStore(memory);
+  await memory.startMission('p', 'm', {goal: 'portable'});
+  await memory.mutateMission('p', 'm', current => ({...current, summary: 'mutated'}));
+  const agent = {id: 'a1', role: 'executor', provider: 'local', model: 'test'};
+  const result = await memory.recordAgentResult('p', 'm', agent, '0123456789');
+  assert.equal(result.last_output, '01234567');
+  const cp1 = await memory.recordCheckpoint('p', 'm', {status: 'active', decisions: ['one']});
+  const cp2 = await memory.recordCheckpoint('p', 'm', {decisions: ['two']});
+  const cp3 = await memory.checkpoint('p', 'm', {summary: 'checkpointed'});
+  assert.equal(cp3.sequence, cp2.sequence + 1);
+  assert.equal(memory.db.prepare('SELECT COUNT(*) AS n FROM checkpoints').get().n, 2);
+  assert.equal((await memory.getMission('p', 'm')).summary, 'checkpointed');
+  assert.match(await memory.contextBundle('p', 'm'), /portable/);
+  assert.equal((await memory.contextBundleDetailed('p', 'm')).sections.length > 0, true);
+  assert.equal(await memory.recordHandoff('p', 'm', {from: 'executor'}), true);
+  await memory.updateProviderStatus('provider', current => ({...current, healthy: true}));
+  assert.equal((await memory.getProviderStatus()).providers.provider.healthy, true);
+  await assert.rejects(memory.updateProviderStatus('provider', async current => ({...current, healthy: false})), /synchronous object/);
+  assert.equal((await memory.getProviderStatus()).providers.provider.healthy, true);
+  await assert.rejects(memory.mutateMission('p', 'missing', current => current), {code: 'mission_not_found'});
+  await assert.rejects(memory.mutateMission('p', 'm', async current => current), /synchronous object/);
+  await assert.rejects(memory.checkpoint('p', 'm', async () => ({})), /must be synchronous/);
+  memory.close();
 });
 
 sqliteTest('SQLite transactions roll back and foreign keys reject orphan missions', async t => {
@@ -109,7 +138,7 @@ sqliteTest('SQLite transactions roll back and foreign keys reject orphan mission
   memory.close();
 });
 
-sqliteTest('SQLite v1 databases migrate transactionally to v2 without losing projects, missions, or events', async t => {
+sqliteTest('SQLite v1 databases migrate transactionally to v3 without losing projects, missions, or events', async t => {
   const file = await fixture(t);
   const original = new SQLiteMemory(file);
   await original.startMission('p', 'm', {goal: 'preserve'});
@@ -118,11 +147,11 @@ sqliteTest('SQLite v1 databases migrate transactionally to v2 without losing pro
 
   const {DatabaseSync} = await import('node:sqlite');
   const legacy = new DatabaseSync(file);
-  legacy.exec('BEGIN IMMEDIATE; DROP INDEX usage_records_recent; DROP TABLE usage_records; DROP TABLE usage_daily; PRAGMA user_version = 1; COMMIT;');
+  legacy.exec('BEGIN IMMEDIATE; DROP TABLE checkpoints; DROP TABLE provider_status; DROP INDEX usage_records_recent; DROP TABLE usage_records; DROP TABLE usage_daily; PRAGMA user_version = 1; COMMIT;');
   legacy.close();
 
   const migrated = new SQLiteMemory(file);
-  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 3);
   assert.equal((await migrated.getMission('p', 'm')).goal, 'preserve');
   assert.equal((await migrated.readJournal('p', 'm')).events[0].type, 'before-migration');
   assert.equal((await migrated.getDailyUsage('2026-12-10')), null);

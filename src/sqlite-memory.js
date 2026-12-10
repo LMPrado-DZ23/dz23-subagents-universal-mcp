@@ -7,6 +7,8 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
 import {MEMORY_STORE_API_VERSION} from './memory-store.js';
 import {addUsage} from './usage.js';
+import {buildContext} from './context.js';
+import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -68,14 +70,19 @@ function checkId(value) {
 
 /** Local SQLite prototype. WAL databases must live on a local filesystem. */
 export class SQLiteMemory {
-  constructor(file, {busyTimeoutMs = 5000, caseInsensitive, maxJournalBytes = 1024 * 1024} = {}) {
+  constructor(file, {busyTimeoutMs = 5000, caseInsensitive, maxJournalBytes = 1024 * 1024, maxStoredOutputChars = 12_000, maxAgentOutputs = 16, maxCheckpoints = 8, maxStateBytes = 4 * 1024 * 1024, maxListItems = DEFAULT_MAX_LIST_ITEMS} = {}) {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
-    this.storeSchemaVersion = 2;
+    this.storeSchemaVersion = 3;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));
     if (!Number.isInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 60_000) throw new TypeError('busyTimeoutMs must be an integer from 0 to 60000');
     if (!Number.isInteger(maxJournalBytes) || maxJournalBytes < 1) throw new TypeError('maxJournalBytes must be a positive integer');
     this.maxJournalBytes = maxJournalBytes;
+    this.maxStoredOutputChars = maxStoredOutputChars || 12_000;
+    this.maxAgentOutputs = maxAgentOutputs || 16;
+    this.maxCheckpoints = maxCheckpoints || 8;
+    this.maxStateBytes = maxStateBytes || 4 * 1024 * 1024;
+    this.maxListItems = maxListItems || DEFAULT_MAX_LIST_ITEMS;
     this.db = new DatabaseSync(file);
     try {
       this.db.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
@@ -120,7 +127,7 @@ export class SQLiteMemory {
   migrate() {
     this.transaction(() => {
       const version = this.db.prepare('PRAGMA user_version').get().user_version;
-      if (version > 2) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
+      if (version > 3) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
       if (version === 0) this.db.exec(`
         CREATE TABLE projects (
           project_id TEXT PRIMARY KEY,
@@ -161,6 +168,21 @@ export class SQLiteMemory {
         CREATE INDEX usage_records_recent ON usage_records(project_id, mission_id, sequence DESC);
       `);
       if (version < 2) this.db.exec('PRAGMA user_version = 2');
+      if (version < 3) this.db.exec(`
+        CREATE TABLE checkpoints (
+          project_id TEXT NOT NULL,
+          mission_id TEXT NOT NULL,
+          sequence INTEGER NOT NULL,
+          data TEXT NOT NULL CHECK (json_valid(data)),
+          PRIMARY KEY (project_id, mission_id, sequence),
+          FOREIGN KEY (project_id, mission_id) REFERENCES missions(project_id, mission_id) ON DELETE CASCADE
+        ) STRICT;
+        CREATE TABLE provider_status (
+          provider TEXT PRIMARY KEY,
+          data TEXT NOT NULL CHECK (json_valid(data))
+        ) STRICT;
+      `);
+      if (version < 3) this.db.exec('PRAGMA user_version = 3');
     });
   }
 
@@ -236,6 +258,30 @@ export class SQLiteMemory {
     });
   }
 
+  async mutateMission(projectId, missionId, mutate) {
+    return this.transaction(() => {
+      this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
+      const raw = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
+      if (!raw) throw new ToolError('mission_not_found', 'Mission not found');
+      const next = mutate(migrateMission(raw));
+      if (!next || typeof next !== 'object' || Array.isArray(next) || typeof next.then === 'function') throw new TypeError('Mission mutator must return a synchronous object');
+      this.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify(next), projectId, missionId);
+      return next;
+    });
+  }
+
+  recordAgentResult(projectId, missionId, agent, output) {
+    return this.mutateMission(projectId, missionId, current => {
+      const content = String(output ?? '').slice(0, this.maxStoredOutputChars ?? 100_000);
+      const at = new Date().toISOString();
+      const max = this.maxAgentOutputs ?? 20;
+      return {...current, sequence: (current.sequence || 0) + 1, updated_at: at,
+        agents: [...(current.agents || []), {schema: SCHEMA_VERSIONS.agent, ...agent}].slice(-max * 2),
+        agent_outputs: [...(current.agent_outputs || []), {schema: SCHEMA_VERSIONS.agent, agent_id: agent.id, role: agent.role, provider: agent.provider, model: agent.model, content, at}].slice(-max),
+        last_output: content, last_provider: agent.provider, last_model: agent.model};
+    });
+  }
+
   async appendEvent(projectId, missionId, type, payload = {}) {
     return this.transaction(() => {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
@@ -258,6 +304,70 @@ export class SQLiteMemory {
   }
 
   async recentEvents(projectId, missionId, limit = 50) { return (await this.readJournal(projectId, missionId, limit)).events; }
+
+  async checkpoint(projectId, missionId, extra = {}) {
+    return this.transaction(() => {
+      this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
+      const raw = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
+      if (!raw) throw new ToolError('mission_not_found', 'Mission not found');
+      const state = migrateMission(raw), sequence = (state.sequence || 0) + 1;
+      const patch = typeof extra === 'function' ? extra(state) : extra;
+      if (patch && typeof patch.then === 'function') throw new TypeError('Checkpoint patch must be synchronous');
+      const snapshot = {...state, ...patch, sequence, checkpoint_at: new Date().toISOString(), checkpoint_schema: SCHEMA_VERSIONS.checkpoint};
+      const bytes = Buffer.byteLength(JSON.stringify(snapshot));
+      if (bytes > this.maxStateBytes) throw new ToolError('memory_limit_exceeded', 'Mission state would exceed DZ23_MAX_STATE_BYTES', {bytes, max_bytes: this.maxStateBytes});
+      this.db.prepare('INSERT INTO checkpoints(project_id, mission_id, sequence, data) VALUES (?, ?, ?, ?)').run(projectId, missionId, sequence, JSON.stringify(snapshot));
+      this.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify(snapshot), projectId, missionId);
+      const excess = this.db.prepare('SELECT sequence FROM checkpoints WHERE project_id = ? AND mission_id = ? ORDER BY sequence DESC LIMIT -1 OFFSET ?').all(projectId, missionId, this.maxCheckpoints);
+      for (const item of excess) this.db.prepare('DELETE FROM checkpoints WHERE project_id = ? AND mission_id = ? AND sequence = ?').run(projectId, missionId, item.sequence);
+      return snapshot;
+    });
+  }
+
+  async recordCheckpoint(projectId, missionId, fields = {}, {merge = 'append'} = {}) {
+    if (!await this.getMission(projectId, missionId)) await this.startMission(projectId, missionId, {goal: fields.goal || ''});
+    const truncated = {};
+    const snapshot = await this.checkpoint(projectId, missionId, state => mergeCheckpointFields(state, fields, merge, this.maxListItems ?? DEFAULT_MAX_LIST_ITEMS, truncated));
+    return Object.keys(truncated).length ? {...snapshot, truncated_lists: truncated} : snapshot;
+  }
+
+  async recordHandoff(projectId, missionId, handoff) {
+    try { await this.checkpoint(projectId, missionId, {last_tool_handoff: handoff}); return true; }
+    catch (error) { if (error?.code !== 'memory_limit_exceeded') throw error; return false; }
+  }
+
+  async assertHeadroom(projectId, missionId) {
+    this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
+    const mission = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
+    if (mission) {
+      const bytes = Buffer.byteLength(JSON.stringify(mission));
+      if (bytes >= (this.maxStateBytes ?? 4 * 1024 * 1024)) throw new ToolError('memory_limit_exceeded', 'Mission state reached DZ23_MAX_STATE_BYTES; continue in a new mission', {bytes, max_bytes: this.maxStateBytes ?? 4 * 1024 * 1024});
+    }
+  }
+
+  async contextBundleDetailed(projectId, missionId, maxChars = 120_000, {exclude = []} = {}) {
+    const [project, mission, journal] = await Promise.all([this.getProject(projectId), this.getMission(projectId, missionId), this.readJournal(projectId, missionId, 30)]);
+    return buildContext({project, mission, events: journal.events, maxChars, exclude});
+  }
+
+  async contextBundle(projectId, missionId, maxChars = 120_000) { return (await this.contextBundleDetailed(projectId, missionId, maxChars)).text; }
+
+  async getProviderStatus() {
+    const providers = Object.create(null);
+    for (const row of this.db.prepare('SELECT provider, data FROM provider_status ORDER BY provider').all()) Object.defineProperty(providers, row.provider, {value: JSON.parse(row.data), enumerable: true, writable: true, configurable: true});
+    return {schema: 1, providers};
+  }
+
+  async updateProviderStatus(provider, update) {
+    if (typeof provider !== 'string' || !provider) throw new TypeError('provider must be a non-empty string');
+    return this.transaction(() => {
+      const row = this.db.prepare('SELECT data FROM provider_status WHERE provider = ?').get(provider);
+      const next = update(row ? JSON.parse(row.data) : {});
+      if (!next || typeof next !== 'object' || Array.isArray(next) || typeof next.then === 'function') throw new TypeError('Provider status updater must return a synchronous object');
+      this.db.prepare('INSERT INTO provider_status(provider, data) VALUES (?, ?) ON CONFLICT(provider) DO UPDATE SET data = excluded.data').run(provider, JSON.stringify(next));
+      return next;
+    });
+  }
 
   async checkIds(projectId, missionId) { this.assertProjectId(projectId); if (missionId !== undefined) this.assertMissionId(projectId, missionId); }
 
