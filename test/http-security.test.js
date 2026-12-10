@@ -42,9 +42,13 @@ async function serve(t, {cfg = {}, caller} = {}) {
 }
 
 const toolCall = (id, name, args) => ({jsonrpc: '2.0', id, method: 'tools/call', params: {name, arguments: args}});
-const samePath = (left, right) => process.platform === 'win32'
-  ? path.resolve(String(left)).toLowerCase() === path.resolve(String(right)).toLowerCase()
-  : path.resolve(String(left)) === path.resolve(String(right));
+const normalizedPath = value => {
+  let input = String(value);
+  if (process.platform === 'win32') input = input.replace(/^\\\\\?\\UNC\\/i, '\\\\').replace(/^\\\\\?\\/, '');
+  const resolved = path.resolve(input);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+};
+const samePath = (left, right) => normalizedPath(left) === normalizedPath(right);
 
 test('DZ23_MCP_TOKEN_FILE: trailing whitespace trimmed, ambiguity and unreadable files refused', async t => {
   const dir = await tempDir(t);
