@@ -177,11 +177,16 @@ node src/index.js config validate
 node src/index.js providers
 node src/index.js missions list
 node src/index.js memory repair
+node src/index.js memory backup --directory /path/to/backup-volume
+node src/index.js memory restore --input /path/to/backup.json --destination /path/to/restored-state --yes
 node src/index.js health --yes
 ```
 
 Nenhum comando imprime segredos; `health` exige `--yes` porque pode cobrar e
 `memory repair --apply` exige `--yes`. Códigos de saída: 0, 1, 2 e 78.
+Backup grava uma cópia portátil sem sobrescrita; restore exige `--yes` e cria
+uma pasta nova sem trocar automaticamente o estado ativo. Consulte
+[`docs/OPERATIONS.md`](docs/OPERATIONS.md) para limites e configuração de cadência.
 
 ## Exemplo de uso pela IA
 

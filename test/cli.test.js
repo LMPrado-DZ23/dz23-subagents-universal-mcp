@@ -134,6 +134,90 @@ test('missions list/show and memory repair with explicit confirmation', async t 
   assert.deepEqual([restored.status, restored.json().state.goal], [0, 'restore me']);
 });
 
+test('memory backup creates a unique verified portable snapshot and restore writes a separate state directory', async t => {
+  const f = await fixture(t);
+  const source = new ProjectMemory(f.state);
+  await source.startMission('project-a', 'mission-a', {goal: 'backup cli'});
+  await source.appendEvent('project-a', 'mission-a', 'before_backup', {value: 'preserved'});
+  const backupDir = path.join(f.dir, 'backups');
+  await fsp.mkdir(backupDir);
+
+  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json']);
+  assert.equal(backup.status, 0, backup.stderr);
+  const backupInfo = backup.json();
+  assert.equal(backupInfo.created, true);
+  assert.match(backupInfo.sha256, /^[a-f0-9]{64}$/);
+  assert.equal(path.dirname(backupInfo.path), backupDir);
+  const snapshot = JSON.parse(await fsp.readFile(backupInfo.path, 'utf8'));
+  assert.equal(snapshot.sha256, backupInfo.snapshot_sha256);
+
+  const restoredDir = path.join(f.dir, 'restored-state');
+  const missingConfirmation = await cli(f, ['memory', 'restore', '--input', backupInfo.path, '--destination', restoredDir, '--json']);
+  assert.equal(missingConfirmation.status, 2);
+  await assert.rejects(fsp.stat(restoredDir), {code: 'ENOENT'});
+
+  const restore = await cli(f, ['memory', 'restore', '--input', backupInfo.path, '--destination', restoredDir, '--yes', '--json']);
+  assert.equal(restore.status, 0, restore.stderr);
+  assert.equal(restore.json().integrity_issues, 0);
+  const restored = new ProjectMemory(restoredDir);
+  assert.equal((await restored.getMission('project-a', 'mission-a')).goal, 'backup cli');
+  assert.equal((await restored.readJournal('project-a', 'mission-a')).events[0].type, 'before_backup');
+  assert.equal((await source.readJournal('project-a', 'mission-a')).events[0].type, 'before_backup');
+
+  const secondBackup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json']);
+  assert.equal(secondBackup.status, 0, secondBackup.stderr);
+  assert.notEqual(secondBackup.json().path, backupInfo.path);
+
+  const tampered = JSON.parse(await fsp.readFile(backupInfo.path, 'utf8'));
+  tampered.payload.entries[0].content += 'tampered';
+  const tamperedFile = path.join(backupDir, 'tampered.json');
+  await fsp.writeFile(tamperedFile, JSON.stringify(tampered));
+  const tamperedTarget = path.join(f.dir, 'tampered-restore');
+  const refused = await cli(f, ['memory', 'restore', '--input', tamperedFile, '--destination', tamperedTarget, '--yes', '--json']);
+  assert.equal(refused.status, 1);
+  await assert.rejects(fsp.stat(tamperedTarget), {code: 'ENOENT'});
+});
+
+test('memory backup refuses the active state path and restore refuses an existing target', async t => {
+  const f = await fixture(t);
+  const source = new ProjectMemory(f.state);
+  await source.startMission('project-a', 'mission-a');
+  const nested = path.join(f.state, 'backups');
+  await fsp.mkdir(nested, {recursive: true});
+  const unsafeBackup = await cli(f, ['memory', 'backup', '--directory', nested, '--json']);
+  assert.equal(unsafeBackup.status, 2);
+  assert.match(unsafeBackup.json().error.message, /outside the active state directory/);
+
+  const backupDir = path.join(f.dir, 'backups');
+  await fsp.mkdir(backupDir);
+  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json']);
+  assert.equal(backup.status, 0, backup.stderr);
+  const occupiedTarget = path.join(f.dir, 'occupied-state');
+  await fsp.mkdir(occupiedTarget);
+  const existingTarget = await cli(f, ['memory', 'restore', '--input', backup.json().path, '--destination', occupiedTarget, '--yes', '--json']);
+  assert.equal(existingTarget.status, 2);
+  assert.match(existingTarget.json().error.message, /already exists/);
+});
+
+test('memory restore can recover into a new path when the configured state directory is missing', async t => {
+  const f = await fixture(t);
+  const source = new ProjectMemory(f.state);
+  await source.startMission('project-a', 'mission-a', {goal: 'recover after state loss'});
+  await source.appendEvent('project-a', 'mission-a', 'before_loss');
+  const backupDir = path.join(f.dir, 'backups');
+  await fsp.mkdir(backupDir);
+  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json']);
+  assert.equal(backup.status, 0, backup.stderr);
+
+  await fsp.rm(f.state, {recursive: true});
+  const restoredDir = path.join(f.dir, 'recovered-state');
+  const restore = await cli(f, ['memory', 'restore', '--input', backup.json().path, '--destination', restoredDir, '--yes', '--json']);
+  assert.equal(restore.status, 0, restore.stderr);
+  const recovered = new ProjectMemory(restoredDir);
+  assert.equal((await recovered.getMission('project-a', 'mission-a')).goal, 'recover after state loss');
+  assert.equal((await recovered.readJournal('project-a', 'mission-a')).events[0].type, 'before_loss');
+});
+
 test('token hash reads stdin and prints only the digest', async t => {
   const f = await fixture(t);
   const out = await cli(f, ['token', 'hash', '--json'], {input: `${TOKEN}\n`});

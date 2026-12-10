@@ -84,7 +84,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "4a83fc56d3a808ef948894d66a46242d2365c64390b510bc08467af726c85b7b"
+      "sha256": "5bf4602947b5469b97b9802fa2d0704c6d3e599467e87bcc613978074dcd5508"
     },
     {
       "path": "SBOM.spdx.json",
@@ -156,7 +156,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "e698e61380a5786f11f3333bb6438b676dff57c91b843e7d2b6a2cfd9c553569"
+      "sha256": "578939d6f81a540f3744dc78935ccc1fba7ea94ff77c10b1239124f64cf2de97"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -256,7 +256,7 @@
     },
     {
       "path": "src/cli.js",
-      "sha256": "af02c068c83a88bf2ff8e346530f251742ad0d049003e9738e5a9980b24df3a5"
+      "sha256": "22794af6518b3f159f96032c3c77e73c220a976be9b3de2b2adca5f8ec705d29"
     },
     {
       "path": "src/concurrency.js",
@@ -548,7 +548,7 @@
     },
     {
       "path": "test/cli.test.js",
-      "sha256": "18544edec727c6241db1e5c3d6ee67dbb3b8f5e87dc0104497b23ee1c4ef309c"
+      "sha256": "a10eb87d05945597fa81cf9d3903146d2eea1da3b076203e090acf8a98507ef4"
     },
     {
       "path": "test/coordination.test.js",

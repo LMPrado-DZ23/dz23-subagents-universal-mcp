@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {parseArgs} from 'node:util';
@@ -31,6 +32,8 @@ Usage:
   dz23-subagents missions list [--project <id>] [--json]
   dz23-subagents missions show <project_id> <mission_id> [--json]
   dz23-subagents memory repair [--project <id>] [--apply --yes] [--json]
+  dz23-subagents memory backup --directory <existing-dir> [--json]
+  dz23-subagents memory restore --input <snapshot.json> --destination <new-state-dir> --yes [--json]
   dz23-subagents token hash [--json]          SHA-256 of a token read from stdin (scoped token files)
   dz23-subagents dashboard [--port <n>]       Read-only local dashboard (127.0.0.1, one-time token in the printed URL)
   dz23-subagents version | help
@@ -274,7 +277,19 @@ async function missions(positionals, opts, io) {
 }
 
 async function memoryCommand(positionals, opts, io) {
-  if (positionals[0] !== 'repair') throw new UsageError('memory requires the repair action');
+  const [action, ...extra] = positionals;
+  if (action === 'backup') {
+    if (extra.length || !opts.directory) throw new UsageError('memory backup requires --directory <existing-dir>');
+    if (opts.project || opts.apply || opts.yes) throw new UsageError('memory backup exports the complete state and does not accept --project, --apply, or --yes');
+    return memoryBackup(opts, io);
+  }
+  if (action === 'restore') {
+    if (extra.length || !opts.input || !opts.destination) throw new UsageError('memory restore requires --input <snapshot.json> and --destination <new-state-dir>');
+    if (!opts.yes) throw new UsageError('memory restore writes a new state directory; confirm with --yes');
+    if (opts.project || opts.apply || opts.directory) throw new UsageError('memory restore does not accept --project, --apply, or --directory');
+    return memoryRestore(opts, io);
+  }
+  if (action !== 'repair') throw new UsageError('memory requires the repair, backup, or restore action');
   if (opts.apply && !opts.yes) throw new UsageError('--apply changes the state directory; confirm with --yes');
   const {memory} = services(config(io.env));
   if (opts.project) await exactIds(memory, validId(opts.project, 'project_id'));
@@ -288,6 +303,86 @@ async function memoryCommand(positionals, opts, io) {
   const blocking = report.issues.some(issue => !issue.repairable && (['corrupt_project', 'corrupt_mission_state'].includes(issue.type) || issue.type.startsWith('sqlite_') || issue.type.startsWith('corrupt_')));
   if (!result.applied) return blocking || report.issues.some(issue => issue.repairable) ? EXIT.PROBLEMS : EXIT.OK;
   return blocking || result.actions.some(action => action.status === 'skipped') ? EXIT.PROBLEMS : EXIT.OK;
+}
+
+function withinDirectory(parent, candidate) {
+  const relative = path.relative(parent, candidate);
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+async function canonicalPath(pathname) {
+  const resolved = path.resolve(pathname);
+  try { return await fsp.realpath(resolved); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    const parent = await fsp.realpath(path.dirname(resolved)).catch(parentError => {
+      if (parentError.code === 'ENOENT') return path.dirname(resolved);
+      throw parentError;
+    });
+    return path.join(parent, path.basename(resolved));
+  }
+}
+
+async function memoryBackup(opts, io) {
+  const cfg = config(io.env);
+  const stateRoot = await fsp.realpath(cfg.stateDir);
+  if (!(await fsp.stat(stateRoot)).isDirectory()) throw new UsageError('configured state path is not a directory');
+  const directory = await fsp.realpath(opts.directory);
+  if (!(await fsp.stat(directory)).isDirectory()) throw new UsageError('--directory must name an existing directory');
+  if (withinDirectory(stateRoot, directory)) throw new UsageError('backup directory must be outside the active state directory');
+
+  const memory = new ProjectMemory(stateRoot, cfg);
+  const snapshot = await memory.exportSnapshot();
+  const contents = Buffer.from(`${JSON.stringify(snapshot)}\n`, 'utf8');
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const filename = `dz23-memory-${timestamp}-${crypto.randomUUID()}.json`;
+  const destination = path.join(directory, filename);
+  const temporary = path.join(directory, `.${filename}.tmp`);
+  let handle;
+  try {
+    handle = await fsp.open(temporary, 'wx', 0o600);
+    await handle.writeFile(contents);
+    await handle.sync();
+    await handle.close();
+    handle = null;
+    await fsp.link(temporary, destination);
+    await fsp.unlink(temporary).catch(() => {});
+  } catch {
+    await handle?.close().catch(() => {});
+    await fsp.unlink(temporary).catch(() => {});
+    throw new ToolError('memory_backup_failed', 'Memory backup could not be written; check destination access and available disk space');
+  }
+  const result = {created: true, path: destination, bytes: contents.length, sha256: sha256Hex(contents.toString('utf8')), snapshot_sha256: snapshot.sha256,
+    adapter: snapshot.source.adapter, created_at: new Date().toISOString()};
+  print(io, result, opts.json, value => `Verified snapshot written (${value.bytes} bytes, sha256 ${value.sha256}): ${value.path}`);
+  return EXIT.OK;
+}
+
+async function memoryRestore(opts, io) {
+  const cfg = config(io.env);
+  const stateRoot = await canonicalPath(cfg.stateDir);
+  const sourceInfo = await fsp.lstat(opts.input);
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isFile()) throw new UsageError('--input must be a regular snapshot file, not a symbolic link');
+  const source = await fsp.realpath(opts.input);
+  const maxBytes = 256 * 1024 * 1024;
+  if (sourceInfo.size > maxBytes) throw new UsageError('snapshot exceeds the 256 MiB import limit');
+  const destinationInput = path.resolve(opts.destination);
+  const parent = await fsp.realpath(path.dirname(destinationInput));
+  const destination = path.join(parent, path.basename(destinationInput));
+  if (withinDirectory(stateRoot, destination) || destination === stateRoot) throw new UsageError('restore destination must be outside the active state directory');
+  try { await fsp.lstat(destination); throw new UsageError('restore destination already exists; choose a new path'); }
+  catch (error) { if (error instanceof UsageError) throw error; if (error.code !== 'ENOENT') throw error; }
+
+  let snapshot;
+  try { snapshot = JSON.parse(await fsp.readFile(source, 'utf8')); }
+  catch { throw new UsageError('snapshot file is not valid UTF-8 JSON'); }
+  const restoredMemory = new ProjectMemory(destination, cfg);
+  const restored = await restoredMemory.importSnapshot(snapshot);
+  const integrity = await restoredMemory.inspectIntegrity();
+  if (integrity.issues.length) throw new ToolError('memory_restore_failed', 'Restored snapshot failed integrity inspection');
+  const result = {restored: true, path: destination, entries: restored.entries, sha256: restored.sha256, integrity_issues: integrity.issues.length};
+  print(io, result, opts.json, value => `Snapshot restored and verified (${value.entries} entries) at ${value.path}; active state was not changed.`);
+  return EXIT.OK;
 }
 
 async function tokenCommand(positionals, opts, io) {
@@ -317,8 +412,8 @@ export async function runCli(argv, io = {stdout: process.stdout, stderr: process
   let parsed;
   try {
     parsed = parseArgs({args: argv, allowPositionals: true, strict: true, options: {
-      json: {type: 'boolean'}, yes: {type: 'boolean'}, apply: {type: 'boolean'}, project: {type: 'string'},
-      help: {type: 'boolean', short: 'h'}, version: {type: 'boolean'}, port: {type: 'string'}
+      json: {type: 'boolean'}, yes: {type: 'boolean'}, apply: {type: 'boolean'}, project: {type: 'string'}, directory: {type: 'string'},
+      input: {type: 'string'}, destination: {type: 'string'}, help: {type: 'boolean', short: 'h'}, version: {type: 'boolean'}, port: {type: 'string'}
     }});
   } catch (error) {
     const code = failure(io, argv.includes('--json'), 'usage_error', 'Usage error', error.message, EXIT.USAGE);

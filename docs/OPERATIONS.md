@@ -22,7 +22,34 @@ inválido ou `DZ23_ROUTING_POLICY` desconhecida.
 | `missions show <project> <mission>` | Estado, uso e eventos recentes | nenhuma |
 | `memory repair [--project <id>]` | Inspeção e plano (dry run) | nenhuma |
 | `memory repair --apply --yes` | Aplica apenas reparos seguros | nenhuma |
+| `memory backup --directory <dir>` | Exporta snapshot portátil, validado, único e sem sobrescrita | nenhuma |
+| `memory restore --input <file> --destination <new-dir> --yes` | Restaura e verifica um snapshot em uma pasta nova, sem mudar a configuração ativa | nenhuma |
 | `token hash` | SHA-256 de um token lido do stdin (mínimo 32 caracteres), para `DZ23_MCP_TOKENS_FILE` | nenhuma |
+
+### Backup e restauração da memória
+
+Crie previamente um diretório de backup fora do diretório de estado. Para
+recuperação após falha do disco local, use um volume separado e validado; não
+presuma suporte a filesystem de rede. Cada chamada de `memory backup` grava um
+arquivo JSON com nome UTC único, modo `0600` onde o sistema operacional honra
+esse modo, publicação sem sobrescrita e hash SHA-256. A saída é um snapshot
+portátil limitado a 256 MiB. O comando não remove backups antigos.
+
+```bash
+node src/index.js memory backup --directory /path/to/backup-volume --json
+node src/index.js memory restore --input /path/to/backup-volume/FILE_RETORNADO.json --destination /path/to/restored-state --yes --json
+```
+
+No segundo comando, troque `FILE_RETORNADO.json` pelo caminho exibido pelo
+primeiro comando. No Windows, passe os caminhos com aspas se contiverem espaços. `restore`
+exige `--yes`, recusa links simbólicos como entrada, recusa destinos existentes
+e exige que a pasta pai do destino já exista. Restaura para uma cópia separada; a aplicação continua usando o estado atual
+até que o operador altere sua configuração deliberadamente. A cadência de
+execução deve ser configurada pelo operador no agendador do sistema. A
+recomendação inicial é chamar o backup a cada 12 horas (RPO proposto de 24
+horas); não há agendador interno nem verificação de RPO/RTO na versão atual.
+Backups permanecem até remoção manual, conforme a política do proprietário;
+monitore o espaço, pois não há expurgo automático por idade.
 
 ```bash
 printf %s "$TOKEN" | node src/index.js token hash
