@@ -74,13 +74,13 @@ um cliente na documentação não comprova teste naquela aplicação.
 
 ## Protocolo
 
-O servidor implementa ferramentas (tools) nas revisões MCP **2026-07-28** (com cache hints),
-**2025-11-25** e **2025-06-18**. Clientes que pedem outra revisão datada recebem 2026-07-28 como
-contraproposta e decidem se
-continuam. Em stdio até `DZ23_STDIO_MAX_INFLIGHT` (8) requisições rodam em paralelo, e
+O servidor oferece MCP moderno **2026-07-28** (metadados stateless por request e `server/discover`)
+e os modos legados **2025-11-25** e **2025-06-18** (`initialize`). No modo moderno, versão não
+suportada retorna erro `-32022` com as versões suportadas. No handshake legado, a contraproposta
+fica limitada às versões que definem `initialize`. Em stdio até `DZ23_STDIO_MAX_INFLIGHT` (8) requisições rodam em paralelo, e
 `notifications/cancelled` com `params.requestId` interrompe a chamada correspondente (nenhuma
-resposta é enviada para ela). Não há resources, prompts, sampling, elicitation, tasks, batching ou
-notificações enviadas pelo servidor.
+resposta é enviada para ela). O servidor expõe resources e prompts; sampling, elicitation, tasks,
+batching e notificações espontâneas do servidor não estão implementados.
 
 ## Memória compartilhada
 
@@ -115,13 +115,23 @@ alternativo.
 - **Limites**: rate limit por identidade/ferramenta com 429 e `Retry-After`, corpo máximo,
   timeout de leitura, requisições em andamento (503) e shutdown gracioso (docs/OPERATIONS.md).
 
-`/mcp` aceita POST JSON. Envie `MCP-Protocol-Version` depois do `initialize`; valores não
-suportados recebem 400. Notificações recebem 202 sem corpo. GET/DELETE recebem 405: não há SSE,
-sessões retomáveis ou OAuth. Se o cliente desconectar, a chamada em andamento é abortada.
+`/mcp` oferece dois modos. Para MCP moderno (`2026-07-28`), cada request inclui em
+`params._meta` os campos `io.modelcontextprotocol/protocolVersion`, `clientInfo` e
+`clientCapabilities`; não há `initialize`. O servidor implementa `server/discover` (a chamada do
+cliente é opcional). Em HTTP, envie `Accept: application/json, text/event-stream`,
+`MCP-Protocol-Version` igual à versão no body, `Mcp-Method` igual a `method` e `Mcp-Name` para
+`tools/call`, `resources/read` e `prompts/get`. Valores divergentes recebem `400`/`-32020`;
+versões não suportadas recebem `400`/`-32022` com a lista suportada. O servidor responde JSON;
+SSE, subscriptions e retomada de streams não estão implementados.
+
+Para revisões legadas (`2025-11-25`, `2025-06-18`), use `initialize` e envie
+`MCP-Protocol-Version` após o handshake em HTTP. Notificações recebem 202 sem corpo; GET/DELETE
+recebem 405. Se o cliente desconectar, a chamada em andamento é abortada. OAuth e sessões legadas
+persistentes não estão implementados.
 REST: `GET /api/discover` devolve apenas o cache; `GET /api/discover?refresh=true` recebe 405 — para
 consultar os catálogos use `POST /api/discover` com `{"provider": "...", "refresh": true}`
 (`provider` opcional). Tokens dão acesso à instância; não compartilhe entre empresas não confiáveis.
-HTTP remoto é uma prévia de integração, não uma certificação de conformidade MCP.
+Compatibilidade com clientes/harnesses específicos ainda depende de homologação real por versão.
 
 ## Docker
 

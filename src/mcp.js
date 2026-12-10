@@ -1,5 +1,5 @@
 import {
-  SERVER_NAME, SERVER_VERSION, SERVER_DESCRIPTION, SUPPORTED_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION,
+  SERVER_NAME, SERVER_VERSION, SERVER_DESCRIPTION, SUPPORTED_PROTOCOL_VERSIONS, LEGACY_PROTOCOL_VERSIONS, LATEST_LEGACY_PROTOCOL_VERSION,
   VALIDATION_AS_TOOL_ERROR_VERSIONS, CACHE_HINT_VERSIONS, RPC_ERRORS
 } from './constants.js';
 import {validate, ValidationError, isPlainObject} from './schema.js';
@@ -19,15 +19,15 @@ import {patchValidate} from './sandbox.js';
 const DATE_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 const JSON_ONLY = '\n\nReturn ONLY JSON matching the requested schema, without markdown or commentary.';
 
-/** Echo the requested version when supported, counter-offer the latest for other dated revisions. */
+/** Legacy initialize negotiates only revisions that define the handshake. */
 export function negotiateProtocolVersion(requested) {
   if (typeof requested !== 'string' || !DATE_VERSION.test(requested)) {
     throw new RpcError(RPC_ERRORS.INVALID_PARAMS, 'Unsupported protocol version', {
-      supported: [...SUPPORTED_PROTOCOL_VERSIONS],
+      supported: [...LEGACY_PROTOCOL_VERSIONS],
       requested: typeof requested === 'string' ? safeText(requested, 64) : null
     });
   }
-  return SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : LATEST_PROTOCOL_VERSION;
+  return LEGACY_PROTOCOL_VERSIONS.includes(requested) ? requested : LATEST_LEGACY_PROTOCOL_VERSION;
 }
 
 export function toolDefinitions(cfg = {}) {
@@ -44,7 +44,7 @@ const CACHE_HINTS = Object.freeze({
 
 /** Attach ttlMs/cacheScope only for revisions that define them; older clients keep the plain result. */
 function withCacheHints(method, result, ctx) {
-  const version = ctx?.session?.protocolVersion;
+  const version = ctx?.protocolVersion || ctx?.session?.protocolVersion;
   if (!version || !CACHE_HINT_VERSIONS.has(version)) return result;
   return result && typeof result === 'object' ? {...result, ...CACHE_HINTS[method]} : result;
 }
@@ -303,8 +303,16 @@ export function createMcpHandler(router, memory, options = {}) {
 
   async function handler(msg, ctx = {}) {
     const method = msg?.method;
+    if (method === 'server/discover') {
+      if (ctx.protocolVersion !== '2026-07-28') throw new RpcError(RPC_ERRORS.INVALID_REQUEST, 'server/discover requires modern per-request metadata');
+      return {resultType: 'complete', supportedVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
+        capabilities: {tools: {}, resources: {}, prompts: {}},
+        _meta: {'io.modelcontextprotocol/serverInfo': {name: SERVER_NAME, version: SERVER_VERSION}},
+        instructions: SERVER_DESCRIPTION, ttlMs: 60_000, cacheScope: 'public'};
+    }
     if (method === 'initialize') {
       const params = isPlainObject(msg.params) ? msg.params : {};
+      if (params.protocolVersion === '2026-07-28') throw new RpcError(RPC_ERRORS.UNSUPPORTED_PROTOCOL_VERSION, 'Modern protocol versions do not use initialize; send per-request metadata', {supported: [...SUPPORTED_PROTOCOL_VERSIONS], requested: params.protocolVersion});
       const protocolVersion = negotiateProtocolVersion(params.protocolVersion);
       if (ctx.session) ctx.session.protocolVersion = protocolVersion;
       const serverInfo = {name: SERVER_NAME, version: SERVER_VERSION};

@@ -84,7 +84,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "425c88362a605e85e97091db96d9214fe4e42736ed75a7e0110a40c399263722"
+      "sha256": "4a83fc56d3a808ef948894d66a46242d2365c64390b510bc08467af726c85b7b"
     },
     {
       "path": "SBOM.spdx.json",
@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/INSTALL_ANY_HARNESS.md",
-      "sha256": "d723c9925cd2b8d0d0b49cb8d0ab94e085b2d953bc860a796029217f0fd2bcb3"
+      "sha256": "67a9f5119d66d22c0480e98aa4dfe398fb046664d9af84bc0d9a92aa4dc7cf9a"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -260,7 +260,7 @@
     },
     {
       "path": "src/constants.js",
-      "sha256": "554bf85679248381502afeb8126b36921de0e1b260ad1eea69bea61ee14b6557"
+      "sha256": "61f1f9e899523724dd1459f1157f0ced743354062831ccad1fdcdce58d6011a4"
     },
     {
       "path": "src/context-attachment.js",
@@ -304,7 +304,7 @@
     },
     {
       "path": "src/http.js",
-      "sha256": "60a0bc7e07af9395eaf14d7b1cced8b0209b18e2e40a0e6e36a060d95c183547"
+      "sha256": "ab74e8a6d60cb3b6539db4db329a6b27ca8f16326efc52bc3e4cbbc6f5a0e8fd"
     },
     {
       "path": "src/index.js",
@@ -332,7 +332,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "a8ef3fa8e999fe9e69586f01a988624b881ae9e0fe5239a0683bef21a43e6421"
+      "sha256": "0b6425f94888f3a76ef134498c5330e647d1afef1fc33b0a4c34b13f8f8d4f11"
     },
     {
       "path": "src/memory-repair.js",
@@ -396,7 +396,7 @@
     },
     {
       "path": "src/rpc.js",
-      "sha256": "3250c2492c24df4c813e9d715c3b5572ccfc9257cd2aa6d88379d24fdfd298dc"
+      "sha256": "03703a608535608895a4a47e6cd31e7d5de4a30f9cac768ee82b5a7ee2be73dc"
     },
     {
       "path": "src/sandbox.js",
@@ -532,7 +532,7 @@
     },
     {
       "path": "test/jsonrpc.test.js",
-      "sha256": "072c04b5075cc4756f6014045714e23907fc38bf396fb221f48b97cd2fc202a4"
+      "sha256": "87c149c04b83b60b83bdb96500effd1197c1e378270d4f4bbb91865f4ee694c4"
     },
     {
       "path": "test/mcp.test.js",
@@ -560,7 +560,7 @@
     },
     {
       "path": "test/publication.test.js",
-      "sha256": "623189324efc7043c59d98f95c6236ca269e1c70a371d917dac43300c4cfd0d5"
+      "sha256": "6f7775e4234d4901b9724fcc2db18d6f1f115c3bb3959df08fc8f9a866a05f61"
     },
     {
       "path": "test/release.test.js",
@@ -584,7 +584,7 @@
     },
     {
       "path": "test/spec-2026-07-28.test.js",
-      "sha256": "1fdbab4fffd616310a69b0a1f2ff1f5ba9d5f107e5977204254e893a2fef3421"
+      "sha256": "53a9a43d4a319c37a57e38b5b92cc2ae30045cc1af8e270df69673631c59e5a4"
     },
     {
       "path": "test/tooling.test.js",

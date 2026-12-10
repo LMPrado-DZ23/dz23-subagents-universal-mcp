@@ -9,6 +9,8 @@ export const SERVER_DESCRIPTION = 'Self-hosted MCP text delegation router with s
 // Newest first. Only revisions whose tools-only server requirements are implemented.
 export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(['2026-07-28', '2025-11-25', '2025-06-18']);
 export const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
+export const LEGACY_PROTOCOL_VERSIONS = Object.freeze(SUPPORTED_PROTOCOL_VERSIONS.filter(version => version < '2026-01-01'));
+export const LATEST_LEGACY_PROTOCOL_VERSION = LEGACY_PROTOCOL_VERSIONS[0];
 // SEP (2026-07-28): list/read results may carry cache hints (ttlMs, cacheScope).
 export const CACHE_HINT_VERSIONS = new Set(['2026-07-28']);
 // SEP-1303 (2025-11-25): input validation errors are tool execution errors.
@@ -44,7 +46,9 @@ export const RPC_ERRORS = Object.freeze({
   INTERNAL_ERROR: -32603,
   RATE_LIMITED: -32001,
   FORBIDDEN: -32002,
-  SERVER_BUSY: -32003
+  SERVER_BUSY: -32003,
+  HEADER_MISMATCH: -32020,
+  UNSUPPORTED_PROTOCOL_VERSION: -32022
 });
 
 export const PROVIDER_ERROR_KINDS = Object.freeze([

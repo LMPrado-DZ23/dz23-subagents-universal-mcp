@@ -10,6 +10,7 @@ import {createRpcProcessor} from '../src/rpc.js';
 
 const SECRET = 'synthetic-credential-value-for-tests-only';
 const TOKEN = 'cache-hint-test-token-not-a-real-secret-000';
+const META = {'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': {name: 'fixture', version: '1'}, 'io.modelcontextprotocol/clientCapabilities': {}};
 
 async function fixture(t) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-cache-hints-'));
@@ -27,13 +28,20 @@ async function fixture(t) {
 
 /** Initialize a session and keep the context the handler mutates. */
 async function openSession(process, protocolVersion) {
+  if (protocolVersion === '2026-07-28') return {modern: true};
   const ctx = {session: {}};
   await process({jsonrpc: '2.0', id: 1, method: 'initialize', params: {protocolVersion}}, ctx);
   return ctx;
 }
 
+async function send(process, message, ctx) {
+  if (!ctx?.modern) return process(message, ctx);
+  const params = {...(message.params || {}), _meta: META};
+  return process({...message, params}, {});
+}
+
 async function checkpoint(process, ctx) {
-  const res = await process({jsonrpc: '2.0', id: 9, method: 'tools/call',
+  const res = await send(process, {jsonrpc: '2.0', id: 9, method: 'tools/call',
     params: {name: 'memory_checkpoint', arguments: {project_id: 'cachehints', mission_id: 'probe', status: 'active'}}}, ctx);
   assert.equal(res.response.result.isError, undefined);
 }
@@ -41,17 +49,46 @@ async function checkpoint(process, ctx) {
 test('tools/list carries cache hints on 2026-07-28', async t => {
   const {process} = await fixture(t);
   const ctx = await openSession(process, '2026-07-28');
-  const result = (await process({jsonrpc: '2.0', id: 2, method: 'tools/list'}, ctx)).response.result;
+  const result = (await send(process, {jsonrpc: '2.0', id: 2, method: 'tools/list'}, ctx)).response.result;
   assert.equal(result.ttlMs, 30_000);
   assert.equal(result.cacheScope, 'private');
   assert.ok(Array.isArray(result.tools));
+});
+
+test('server/discover reports protocol versions, capabilities and identity without initialization', async t => {
+  const {process} = await fixture(t);
+  const result = (await process({jsonrpc: '2.0', id: 'discover', method: 'server/discover', params: {_meta: META}})).response.result;
+  assert.deepEqual(result.supportedVersions, ['2026-07-28', '2025-11-25', '2025-06-18']);
+  assert.equal(result.resultType, 'complete');
+  assert.equal(result._meta['io.modelcontextprotocol/serverInfo'].name, 'dz23-subagents-universal');
+  assert.ok(result.capabilities.tools);
+});
+
+test('server/discover refuses a legacy call without per-request metadata', async t => {
+  const {process} = await fixture(t);
+  const response = await process({jsonrpc: '2.0', id: 1, method: 'server/discover'});
+  assert.equal(response.response.error.code, -32600);
+});
+
+test('modern requests are stateless and reject unsupported or incomplete per-request metadata', async t => {
+  const {process} = await fixture(t);
+  const good = await process({jsonrpc: '2.0', id: 1, method: 'tools/list', params: {_meta: META}});
+  assert.equal(good.response.result.ttlMs, 30_000);
+  const unsupported = await process({jsonrpc: '2.0', id: 2, method: 'tools/list', params: {_meta: {...META, 'io.modelcontextprotocol/protocolVersion': '2099-01-01'}}});
+  assert.equal(unsupported.response.error.code, -32022);
+  const incomplete = await process({jsonrpc: '2.0', id: 3, method: 'tools/list', params: {_meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}});
+  assert.equal(incomplete.response.error.code, -32600);
+  const invalidMetadata = await process({jsonrpc: '2.0', id: 5, method: 'tools/list', params: {_meta: '2026-07-28'}});
+  assert.equal(invalidMetadata.response.error.code, -32600);
+  const legacyInit = await process({jsonrpc: '2.0', id: 4, method: 'initialize', params: {protocolVersion: '2026-07-28'}});
+  assert.equal(legacyInit.response.error.code, -32022);
 });
 
 test('resources/list carries cache hints on 2026-07-28', async t => {
   const {process} = await fixture(t);
   const ctx = await openSession(process, '2026-07-28');
   await checkpoint(process, ctx);
-  const result = (await process({jsonrpc: '2.0', id: 3, method: 'resources/list'}, ctx)).response.result;
+  const result = (await send(process, {jsonrpc: '2.0', id: 3, method: 'resources/list'}, ctx)).response.result;
   assert.equal(result.ttlMs, 60_000);
   assert.equal(result.cacheScope, 'private');
 });
@@ -59,7 +96,7 @@ test('resources/list carries cache hints on 2026-07-28', async t => {
 test('prompts/list carries public cache hints on 2026-07-28', async t => {
   const {process} = await fixture(t);
   const ctx = await openSession(process, '2026-07-28');
-  const result = (await process({jsonrpc: '2.0', id: 4, method: 'prompts/list'}, ctx)).response.result;
+  const result = (await send(process, {jsonrpc: '2.0', id: 4, method: 'prompts/list'}, ctx)).response.result;
   assert.equal(result.ttlMs, 60_000);
   assert.equal(result.cacheScope, 'public');
 });
@@ -68,7 +105,7 @@ test('resources/read carries ttlMs 0 on 2026-07-28', async t => {
   const {process} = await fixture(t);
   const ctx = await openSession(process, '2026-07-28');
   await checkpoint(process, ctx);
-  const result = (await process({jsonrpc: '2.0', id: 5, method: 'resources/read',
+  const result = (await send(process, {jsonrpc: '2.0', id: 5, method: 'resources/read',
     params: {uri: 'dz23://mission/cachehints/probe'}}, ctx)).response.result;
   assert.equal(result.ttlMs, 0);
   assert.equal(result.cacheScope, 'private');
@@ -86,7 +123,7 @@ test('older revisions keep the plain result without cache hints', async t => {
 test('structured tools expose an object outputSchema', async t => {
   const {process} = await fixture(t);
   const ctx = await openSession(process, '2026-07-28');
-  const {tools} = (await process({jsonrpc: '2.0', id: 7, method: 'tools/list'}, ctx)).response.result;
+  const {tools} = (await send(process, {jsonrpc: '2.0', id: 7, method: 'tools/list'}, ctx)).response.result;
   const byName = new Map(tools.map(tool => [tool.name, tool]));
   for (const name of ['list_models', 'provider_inventory', 'mission_status', 'routing_explain', 'cost_estimate', 'account_status']) {
     const tool = byName.get(name);

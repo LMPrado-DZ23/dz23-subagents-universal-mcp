@@ -113,7 +113,34 @@ test('HTTP auth, origin, host, notifications, malformed JSON and methods',async 
   assert.equal(response.status,202);assert.equal(await response.text(),'');
   // v2.3.0: dated but unsupported revisions receive the latest supported version as counter-offer.
   const init=await fetch(`${base}/mcp`,{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2099-01-01'}})});
-  assert.equal((await init.json()).result.protocolVersion,'2026-07-28');
+  assert.equal((await init.json()).result.protocolVersion,'2025-11-25');
+});
+test('modern HTTP validates per-request metadata and mirrored headers', async t => {
+  const {cfg,router,memory,handler}=await fixture(t,{token:'test-token-not-a-real-secret'});
+  const server=await startHttp(cfg,router,memory,handler);
+  t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
+  const base=`http://127.0.0.1:${server.address().port}`;
+  const body={jsonrpc:'2.0',id:1,method:'server/discover',params:{_meta:{
+    'io.modelcontextprotocol/protocolVersion':'2026-07-28',
+    'io.modelcontextprotocol/clientInfo':{name:'test',version:'1'},
+    'io.modelcontextprotocol/clientCapabilities':{}
+  }}};
+  const headers={authorization:`Bearer ${cfg.token}`,'content-type':'application/json',accept:'application/json, text/event-stream',
+    'mcp-protocol-version':'2026-07-28','mcp-method':'server/discover'};
+  const response=await fetch(`${base}/mcp`,{method:'POST',headers,body:JSON.stringify(body)});
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).result.supportedVersions,['2026-07-28','2025-11-25','2025-06-18']);
+  const mismatch=await fetch(`${base}/mcp`,{method:'POST',headers:{...headers,'mcp-method':'tools/list'},body:JSON.stringify(body)});
+  assert.equal(mismatch.status,400);
+  assert.equal((await mismatch.json()).error.code,-32020);
+  const unknown={...body,id:2,method:'unknown/method'};
+  const missingMethod=await fetch(`${base}/mcp`,{method:'POST',headers:{...headers,'mcp-method':'unknown/method'},body:JSON.stringify(unknown)});
+  assert.equal(missingMethod.status,404);
+  assert.equal((await missingMethod.json()).error.code,-32601);
+  const unsupportedBody={...body,id:3,params:{_meta:{...body.params._meta,'io.modelcontextprotocol/protocolVersion':'2099-01-01'}}};
+  const unsupported=await fetch(`${base}/mcp`,{method:'POST',headers:{...headers,'mcp-protocol-version':'2099-01-01'},body:JSON.stringify(unsupportedBody)});
+  assert.equal(unsupported.status,400);
+  assert.equal((await unsupported.json()).error.code,-32022);
 });
 test('raw provider error bodies are not returned or persisted as messages',async()=>{
   const original=globalThis.fetch;const echo='sensitive-placeholder-for-test';

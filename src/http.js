@@ -47,6 +47,19 @@ function isJson(req) {
   return (req.headers['content-type'] || '').toLowerCase().startsWith('application/json');
 }
 
+function decodeHeaderValue(value) {
+  if (typeof value !== 'string') return null;
+  if (!value.startsWith('=?base64?') || !value.endsWith('?=')) {
+    return /^[\x20-\x7e\t]*$/.test(value) && value.trim() === value ? value : null;
+  }
+  const encoded = value.slice(9, -2);
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) return null;
+  const decoded = Buffer.from(encoded, 'base64');
+  if (decoded.toString('base64') !== encoded) return null;
+  const text = decoded.toString('utf8');
+  return Buffer.from(text, 'utf8').equals(decoded) ? text : null;
+}
+
 /** Hostname from the Host header itself (never from an absolute-form request line). */
 function hostnameOf(header) {
   if (!header) return null;
@@ -139,12 +152,24 @@ export function startHttp(cfg, router, memory, mcpHandler, deps = {}) {
   async function handleMcp(req, res, ctx) {
     const headers = {'x-request-id': ctx.requestId};
     if (!isJson(req)) return fail(res, 415, 'application_json_required', 'Content-Type must be application/json', ctx);
+    const body = parseJson(await readBody(req, limits));
     const version = req.headers['mcp-protocol-version'];
-    if (version !== undefined && !SUPPORTED_PROTOCOL_VERSIONS.includes(version)) {
-      return send(res, 400, {jsonrpc: '2.0', id: null, error: {code: RPC_ERRORS.INVALID_REQUEST, message: 'Unsupported protocol version',
-        data: {supported: [...SUPPORTED_PROTOCOL_VERSIONS], request_id: ctx.requestId}}}, headers);
+    const bodyVersion = body?.params?._meta?.['io.modelcontextprotocol/protocolVersion'];
+    const modern = typeof bodyVersion === 'string' || version === '2026-07-28';
+    const headerMismatch = (message, id = body?.id ?? null) => send(res, 400,
+      {jsonrpc: '2.0', id, error: {code: RPC_ERRORS.HEADER_MISMATCH, message: 'Header mismatch', data: {reason: message}}}, headers);
+    if (modern) {
+      const accepts = (req.headers.accept || '').split(',').map(value => value.trim().split(';')[0].toLowerCase());
+      if (!accepts.includes('application/json') || !accepts.includes('text/event-stream')) return headerMismatch('Accept must include application/json and text/event-stream');
+      if (!version || version !== bodyVersion) return headerMismatch('MCP-Protocol-Version must match request metadata');
+      if (Object.hasOwn(body || {}, 'id') && req.headers['mcp-method'] !== body?.method) return headerMismatch('Mcp-Method must match method');
+      const nameMethod = new Map([['tools/call', body?.params?.name], ['resources/read', body?.params?.uri], ['prompts/get', body?.params?.name]]);
+      if (Object.hasOwn(body || {}, 'id') && nameMethod.has(body?.method) && decodeHeaderValue(req.headers['mcp-name']) !== nameMethod.get(body.method)) return headerMismatch('Mcp-Name must match request params');
+    } else if (version !== undefined && !SUPPORTED_PROTOCOL_VERSIONS.includes(version)) {
+      return send(res, 400, {jsonrpc: '2.0', id: body?.id ?? null, error: {code: RPC_ERRORS.UNSUPPORTED_PROTOCOL_VERSION, message: 'Unsupported protocol version',
+        data: {supported: [...SUPPORTED_PROTOCOL_VERSIONS], requested: version, request_id: ctx.requestId}}}, headers);
     }
-    const outcome = await processMessage(parseJson(await readBody(req, limits)), {...ctx, protocolVersion: version});
+    const outcome = await processMessage(body, {...ctx, protocolVersion: modern ? undefined : version});
     if (outcome.response === null) {
       if (outcome.rejected) {
         return send(res, 400, {jsonrpc: '2.0', id: null, error: {code: RPC_ERRORS.INVALID_REQUEST, message: 'Invalid Request',
@@ -153,6 +178,7 @@ export function startHttp(cfg, router, memory, mcpHandler, deps = {}) {
       res.writeHead(202, {'cache-control': 'no-store', ...headers, ...(state.closing ? {connection: 'close'} : {})});
       return res.end();
     }
+    if (modern && outcome.response?.error?.code === RPC_ERRORS.METHOD_NOT_FOUND) return send(res, 404, outcome.response, headers);
     if (outcome.status === 429) metrics?.increment('rate_limit_rejections_total', {limit: 'tool'});
     const extra = outcome.retryAfterMs ? {...headers, 'retry-after': String(Math.max(1, Math.ceil(outcome.retryAfterMs / 1000)))} : headers;
     return send(res, outcome.status, outcome.response, extra);

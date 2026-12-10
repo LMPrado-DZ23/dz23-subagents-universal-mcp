@@ -54,23 +54,42 @@ export function createRpcProcessor(handler, {logger} = {}) {
     if (message.jsonrpc !== '2.0' || typeof message.method !== 'string' || !message.method) {
       return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid Request', withRequestId({reason: 'jsonrpc must be "2.0" and method a non-empty string'}, requestId))};
     }
+    const hasMetadata = isPlainObject(message.params) && Object.hasOwn(message.params, '_meta');
+    if (hasMetadata && !isPlainObject(message.params._meta)) {
+      return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid request metadata', withRequestId({reason: 'params._meta must be an object'}, requestId))};
+    }
+    const metadata = hasMetadata ? message.params._meta : null;
+    const protocolVersion = metadata?.['io.modelcontextprotocol/protocolVersion'];
+    if (metadata) {
+      if (typeof protocolVersion !== 'string' || !protocolVersion) {
+        return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid request metadata', withRequestId({reason: 'protocolVersion is required in params._meta'}, requestId))};
+      }
+      if (!['2026-07-28'].includes(protocolVersion)) {
+        return {status: 400, response: errorResponse(id, RPC_ERRORS.UNSUPPORTED_PROTOCOL_VERSION, 'Unsupported protocol version', withRequestId({supported: ['2026-07-28', '2025-11-25', '2025-06-18'], requested: protocolVersion}, requestId))};
+      }
+      const clientInfo = metadata['io.modelcontextprotocol/clientInfo'];
+      if (!isPlainObject(clientInfo) || typeof clientInfo.name !== 'string' || !clientInfo.name || typeof clientInfo.version !== 'string' || !clientInfo.version || !isPlainObject(metadata['io.modelcontextprotocol/clientCapabilities'])) {
+        return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid request metadata', withRequestId({reason: 'clientInfo and clientCapabilities must be objects'}, requestId))};
+      }
+    }
     if (!hasId) {
       // Notifications never produce a JSON-RPC response and never execute tools.
       if (!message.method.startsWith('notifications/')) {
         logger?.warn('rpc_notification_rejected', {request_id: requestId, method: message.method.slice(0, 64)});
         return {status: 400, response: null, rejected: 'invalid_notification'};
       }
-      try { await handler(message, ctx); } catch (error) { logger?.warn('rpc_notification_failed', {request_id: requestId, error_name: error.name}); }
+      try { await handler(message, {...ctx, ...(metadata ? {protocolVersion, clientInfo: metadata['io.modelcontextprotocol/clientInfo'], clientCapabilities: metadata['io.modelcontextprotocol/clientCapabilities'], session: undefined} : {})}); } catch (error) { logger?.warn('rpc_notification_failed', {request_id: requestId, error_name: error.name}); }
       return {status: 202, response: null};
     }
     if (Object.hasOwn(message, 'params') && !isPlainObject(message.params)) {
       return {status: 200, response: errorResponse(id, RPC_ERRORS.INVALID_PARAMS, 'Invalid params', withRequestId({field: 'params', reason: 'must be an object'}, requestId))};
     }
     try {
-      return {status: 200, response: {jsonrpc: '2.0', id, result: await handler(message, ctx)}};
+      return {status: 200, response: {jsonrpc: '2.0', id, result: await handler(message, {...ctx, ...(metadata ? {protocolVersion, clientInfo: metadata['io.modelcontextprotocol/clientInfo'], clientCapabilities: metadata['io.modelcontextprotocol/clientCapabilities'], session: undefined} : {})})}};
     } catch (error) {
       if (error instanceof RpcError) {
-        return {status: 200, response: errorResponse(id, error.code, error.message, withRequestId(error.data, requestId))};
+        const status = error.code === RPC_ERRORS.UNSUPPORTED_PROTOCOL_VERSION ? 400 : 200;
+        return {status, response: errorResponse(id, error.code, error.message, withRequestId(error.data, requestId))};
       }
       if (error instanceof RateLimitError) {
         return {status: 429, retryAfterMs: error.retryAfterMs, response: errorResponse(id, RPC_ERRORS.RATE_LIMITED, 'Rate limit exceeded',
