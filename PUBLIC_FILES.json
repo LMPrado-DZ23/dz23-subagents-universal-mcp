@@ -440,7 +440,7 @@
     },
     {
       "path": "test/advanced.test.js",
-      "sha256": "b17147dee337b8ad18b05b6c3ce1dd9aff6d36a68407b372c2d7c87f34da5f2d"
+      "sha256": "073957f045d8207d37ffd66a8027e763925144341f13a10e6bbdcbcaf59b4819"
     },
     {
       "path": "test/adversarial-boundaries.test.js",
@@ -540,7 +540,7 @@
     },
     {
       "path": "test/memory-io.test.js",
-      "sha256": "af6701f65bf762e38c56af3ca7a385598a00b262ed7be52b31ef3872cd8be6f2"
+      "sha256": "1119eac41ef86ecf554945964d3e463c737ffdd1259bbbf85caa58112281f4dc"
     },
     {
       "path": "test/memory-v2.test.js",

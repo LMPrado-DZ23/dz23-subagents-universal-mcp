@@ -43,19 +43,29 @@ test('atomic writes retry transient sharing errors and clean up after persistent
   const {memory} = await tempMemory(t);
   await memory.initProject('p');
   const original = fsp.rename;
-  let failures = 3;
-  fsp.rename = async (...args) => {
-    if (failures-- > 0) throw Object.assign(new Error('busy'), {code: 'EPERM'});
-    return original(...args);
+  const projectFile = memory.projectFile('p');
+  let remainingFailures = 3;
+  let injectedFailures = 0;
+  const isProjectAtomicRename = (source, destination) => destination === projectFile && source.startsWith(`${projectFile}.`) && source.endsWith('.tmp');
+  fsp.rename = async (source, destination, ...args) => {
+    if (isProjectAtomicRename(source, destination) && remainingFailures > 0) {
+      remainingFailures--;
+      injectedFailures++;
+      throw Object.assign(new Error('busy'), {code: 'EPERM'});
+    }
+    return original(source, destination, ...args);
   };
   try {
     await memory.initProject('p', {branch: 'main'});
   } finally {
     fsp.rename = original;
   }
-  assert.equal(failures, -1, 'three transient failures, then success');
+  assert.deepEqual([injectedFailures, remainingFailures], [3, 0], 'three transient failures, then success');
   assert.equal((await memory.getProject('p')).branch, 'main');
-  fsp.rename = async () => { throw Object.assign(new Error('busy'), {code: 'EBUSY'}); };
+  fsp.rename = async (source, destination, ...args) => {
+    if (isProjectAtomicRename(source, destination)) throw Object.assign(new Error('busy'), {code: 'EBUSY'});
+    return original(source, destination, ...args);
+  };
   try {
     await assert.rejects(memory.initProject('p', {branch: 'next'}), error => error.code === 'memory_write_failed' && !error.message.includes(memory.root));
   } finally {
