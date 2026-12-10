@@ -636,7 +636,7 @@
     },
     {
       "path": "test/router.test.js",
-      "sha256": "569a603245fe47360431f6a0583c36683deaf793fcf8ccde1886b2cf4fa8013b"
+      "sha256": "2e26893de2cf49450371529557c7a683d0675b2a502656f1b164882572887e33"
     },
     {
       "path": "test/routing.test.js",

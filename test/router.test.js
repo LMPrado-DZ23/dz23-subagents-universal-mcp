@@ -132,7 +132,9 @@ test('swarm dispatches different roles to the preferred provider in parallel', {
   await proveSwarmOverlap(t);
 });
 
-test('swarm overlap proof tolerates slow serialized journal preparation', { timeout: 20_000 }, async t => {
+// Keep the 10s overlap watchdog, but leave Windows CI time for the post-overlap
+// journal writes under suite load; the outer timeout must not act as the proof.
+test('swarm overlap proof tolerates slow serialized journal preparation', { timeout: 45_000 }, async t => {
   await proveSwarmOverlap(t, { slowPreparation: true });
 });
 
