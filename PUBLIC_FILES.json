@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "312bacdb74c2075b0991c77c0c89f0d27e96b2983ea51aa4bb494e1d4b19e7f7"
+      "sha256": "0d4fc0d9a1267a19622619390781d510d27d8ba9e5fdbec7f343f39289ba8b50"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -664,7 +664,7 @@
     },
     {
       "path": "test/memory-erase-tools.test.js",
-      "sha256": "c2b394353a2d4d149d585c020bf5d225a81763119ba2b471eb9b7608c1b54810"
+      "sha256": "350a37b6a312134a25c8a576160fedc406355fb0ef3ce52cfc8d9d4fecbd07f7"
     },
     {
       "path": "test/memory-erasure-backups.test.js",

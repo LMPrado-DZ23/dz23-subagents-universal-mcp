@@ -78,6 +78,34 @@ test('mission_start is serialized behind and refused by a project erasure guard'
   } finally { await clearMemoryErasureGuard(marker); }
 });
 
+test('mission_start cannot enter the gap between erasure revalidation and primary-store erase', async t => {
+  const s = await stack(t);
+  await s.memory.initProject('alpha');
+  const preview = await s.tool('memory_erase_preview', {project_id: 'alpha'}, scopes);
+  let entered;
+  const eraseEntered = new Promise(resolve => { entered = resolve; });
+  let continueErase;
+  const eraseGate = new Promise(resolve => { continueErase = resolve; });
+  t.after(() => continueErase());
+  const originalErase = s.memory.eraseProject.bind(s.memory);
+  s.memory.eraseProject = async (...args) => {
+    entered();
+    await eraseGate;
+    return originalErase(...args);
+  };
+
+  const confirmation = s.tool('memory_erase_confirm', {project_id: 'alpha', challenge: preview.challenge}, scopes);
+  await eraseEntered;
+  const startScopes = {scopes: new Set([...scopes.scopes, 'mission:control', 'memory:write', 'delegate:execute'])};
+  const concurrentStart = await s.tool('mission_start', {project_id: 'alpha', mission_id: 'racing', goal: 'must remain blocked'}, startScopes);
+  assert.equal(concurrentStart.error?.code, 'memory_erasure_in_progress', JSON.stringify(concurrentStart));
+  assert.equal(await s.memory.getMission('alpha', 'racing'), null);
+  continueErase();
+  const erased = await confirmation;
+  assert.equal(erased.erased, true);
+  assert.equal(await s.memory.getProject('alpha'), null);
+});
+
 test('restart recovery finishes a confirmed erase after backups were rewritten but before primary memory was erased', async t => {
   const backupDir = path.join((await import('node:os')).tmpdir(), `dz23-erase-restart-${process.pid}-${Date.now()}`);
   t.after(() => fs.rm(backupDir, {recursive: true, force: true}));
@@ -103,6 +131,25 @@ test('restart recovery finishes a confirmed erase after backups were rewritten b
   assert.equal(backup.payload.entries.some(entry => entry.path.startsWith('projects/alpha/')), false);
   const audit = await fs.readFile(path.join(s.stateDir, 'audit', 'events.jsonl'), 'utf8');
   assert.match(audit, /"event":"memory\.erasure\.completed"/);
+  assert.match(audit, /"recovered_after_restart":true/);
+  assert.match(audit, new RegExp(`"operation_id":"${marker.operation_id}"`));
+  await assert.rejects(fs.access(markerPath), error => error.code === 'ENOENT');
+});
+
+test('restart recovery records audit when process stopped after primary erase but before completion audit', async t => {
+  const s = await stack(t);
+  await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'remove', {goal: 'already erased before recovery'});
+  const markerPath = await activateMemoryErasureGuard(s.memory, 'alpha');
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  await s.memory.eraseProject('alpha');
+  assert.equal(await s.memory.getProject('alpha'), null);
+  await fs.writeFile(markerPath, JSON.stringify({...marker, process_started_at: '2000-01-01T00:00:00.000Z'}));
+
+  const recovered = await recoverConfirmedMemoryErasures(s.memory);
+  assert.deepEqual(recovered, {recovered: 1});
+  const audit = await fs.readFile(path.join(s.stateDir, 'audit', 'events.jsonl'), 'utf8');
+  assert.match(audit, /memory\.erasure\.completed/);
   assert.match(audit, /"recovered_after_restart":true/);
   assert.match(audit, new RegExp(`"operation_id":"${marker.operation_id}"`));
   await assert.rejects(fs.access(markerPath), error => error.code === 'ENOENT');
