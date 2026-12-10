@@ -6,6 +6,7 @@ import {parseArgs} from 'node:util';
 import {config} from './config.js';
 import {ConfigError, ToolError} from './errors.js';
 import {ProjectMemory} from './memory.js';
+import {validateMemorySnapshot} from './memory-snapshot.js';
 import {Router} from './core.js';
 import {inspectMemory, repairMemory} from './memory-repair.js';
 import {SERVER_VERSION, SUPPORTED_PROTOCOL_VERSIONS, ID_PATTERN} from './constants.js';
@@ -339,6 +340,7 @@ async function memoryBackup(opts, io) {
   const destination = path.join(directory, filename);
   const temporary = path.join(directory, `.${filename}.tmp`);
   let handle;
+  let published = false;
   try {
     handle = await fsp.open(temporary, 'wx', 0o600);
     await handle.writeFile(contents);
@@ -346,10 +348,15 @@ async function memoryBackup(opts, io) {
     await handle.close();
     handle = null;
     await fsp.link(temporary, destination);
+    published = true;
+    const storedContents = await fsp.readFile(destination);
+    if (!storedContents.equals(contents)) throw new Error('Published memory snapshot bytes do not match the exported snapshot');
+    validateMemorySnapshot(JSON.parse(storedContents.toString('utf8')));
     await fsp.unlink(temporary).catch(() => {});
   } catch {
     await handle?.close().catch(() => {});
     await fsp.unlink(temporary).catch(() => {});
+    if (published) await fsp.unlink(destination).catch(() => {});
     throw new ToolError('memory_backup_failed', 'Memory backup could not be written; check destination access and available disk space');
   }
   const result = {created: true, path: destination, bytes: contents.length, sha256: sha256Hex(contents.toString('utf8')), snapshot_sha256: snapshot.sha256,

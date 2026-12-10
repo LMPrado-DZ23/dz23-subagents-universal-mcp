@@ -256,7 +256,7 @@
     },
     {
       "path": "src/cli.js",
-      "sha256": "22794af6518b3f159f96032c3c77e73c220a976be9b3de2b2adca5f8ec705d29"
+      "sha256": "4677c1863373dc956c296e195449ed8ed0c3e79fd3ec0efb40f2a5af831ac08b"
     },
     {
       "path": "src/concurrency.js",
@@ -548,7 +548,7 @@
     },
     {
       "path": "test/cli.test.js",
-      "sha256": "4b59b57bb3bb132b59c696af99f095133bf4b0ce536b2b2e3e5c5b162719ccea"
+      "sha256": "fbef1763cf0be47bd770f11d0d6982d5275c4dfa220f514a84a2c6d5d834674c"
     },
     {
       "path": "test/coordination.test.js",
