@@ -19,15 +19,23 @@ filesystem adapter with `assertMemoryStore` before constructing the router.
 Maintenance operations use a separate versioned port so the domain API and
 operational lifecycle can be audited independently.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
-prototype now implements the listed domain API and advertises storage schema
-v4, but it remains experimental and is not selectable: export/import,
-backup/restore, and full recovery gates remain unimplemented or unverified.
-Passing the structural method check does not authorize selecting it. Its
-maintenance API provides read-only `inspectIntegrity` and transactional
-`repairIntegrity`: when a corrupt mission has a valid checkpoint, the repair
-archives the original JSON, restores the checkpoint, and appends a recovery
-event in one transaction. A future-schema mission is never auto-restored.
-SQLite repair of projects, events, usage, and provider state is unsupported.
+prototype implements the listed domain API and advertises storage schema v4,
+but it remains experimental and is not selectable. It now provides
+adapter-specific `backupTo(destination)` and
+`SQLiteMemory.restoreBackupTo(source, destination, options)`. Backup uses
+SQLite `VACUUM INTO` to create a consistent snapshot including committed WAL
+state; both operations stage a copy beside the destination, check schema,
+integrity and foreign keys, and publish with no-overwrite semantics. Restore
+validates and migrates only the staged copy, then leaves the source and active
+store untouched. These APIs do not switch the selected backend or satisfy the
+remaining export/import, retention, crash/disk-full, RPO/RTO, rollback,
+cross-OS and full recovery gates. Passing structural checks or backup tests
+does not authorize selecting SQLite. Its maintenance API also provides
+read-only `inspectIntegrity` and transactional `repairIntegrity`: when a
+corrupt mission has a valid checkpoint, the repair archives the original
+JSON, restores the checkpoint, and appends a recovery event in one
+transaction. A future-schema mission is never auto-restored. SQLite repair of
+projects, events, usage, and provider state is unsupported.
 The validator also uses an explicit supported-schema registry: filesystem
 record versions must exactly match `SCHEMA_VERSIONS`, and the experimental
 SQLite type must match its supported `user_version`. Unknown adapter types and

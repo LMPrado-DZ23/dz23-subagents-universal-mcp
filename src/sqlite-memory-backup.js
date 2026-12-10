@@ -1,0 +1,99 @@
+import fs from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
+import {createHash, randomUUID} from 'node:crypto';
+import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+
+const CURRENT_SCHEMA = 4;
+const REQUIRED_TABLES = {
+  1: ['projects', 'missions', 'events'],
+  2: ['projects', 'missions', 'events', 'usage_daily', 'usage_records'],
+  3: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status'],
+  4: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive']
+};
+
+async function hashFile(file) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+async function prepareDestination(destination, sourceFile) {
+  if (typeof destination !== 'string' || !destination.trim()) throw new TypeError('destination must be a non-empty file path');
+  const requested = path.resolve(destination);
+  const parent = await fs.realpath(path.dirname(requested));
+  const target = path.join(parent, path.basename(requested));
+  if (sourceFile && path.resolve(sourceFile) === target) throw new Error('SQLite backup destination must differ from the source database');
+  try {
+    await fs.lstat(target);
+    throw Object.assign(new Error('SQLite backup destination already exists'), {code: 'EEXIST'});
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const stagingDir = await fs.mkdtemp(path.join(parent, '.dz23-sqlite-copy-'));
+  return {target, stagingDir, stagingFile: path.join(stagingDir, `copy-${randomUUID()}.sqlite`)};
+}
+
+function inspectDatabase(db) {
+  const schemaVersion = db.prepare('PRAGMA user_version').get().user_version;
+  if (!Number.isInteger(schemaVersion) || schemaVersion < 1 || schemaVersion > CURRENT_SCHEMA) {
+    throw new Error(`Unsupported SQLite memory schema version: ${schemaVersion}`);
+  }
+  const present = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name));
+  const missing = REQUIRED_TABLES[schemaVersion].filter(name => !present.has(name));
+  if (missing.length) throw new Error(`SQLite memory copy is missing required tables: ${missing.join(', ')}`);
+  const integrity = db.prepare('PRAGMA integrity_check').all().map(row => row.integrity_check);
+  const foreignKeys = db.prepare('PRAGMA foreign_key_check').all().length;
+  return {schema_version: schemaVersion, integrity_check: integrity, foreign_key_violations: foreignKeys};
+}
+
+async function publishCopy(stagingFile, target) {
+  const stat = await fs.stat(stagingFile);
+  const sha256 = await hashFile(stagingFile);
+  await fs.link(stagingFile, target);
+  return {path: target, bytes: stat.size, sha256};
+}
+
+async function createCopy(sourceDb, sourceFile, destination, validate) {
+  const {target, stagingDir, stagingFile} = await prepareDestination(destination, sourceFile);
+  let sourceSchema;
+  try {
+    sourceSchema = inspectDatabase(sourceDb);
+    sourceDb.prepare('VACUUM INTO ?').run(stagingFile);
+    const check = new DatabaseSync(stagingFile, {readOnly: true});
+    let copiedSchema;
+    try { copiedSchema = inspectDatabase(check); }
+    finally { check.close(); }
+    if (copiedSchema.schema_version !== sourceSchema.schema_version) throw new Error('SQLite copy schema version differs from its source');
+    const validation = validate ? await validate(stagingFile) : {};
+    const finalCheck = new DatabaseSync(stagingFile, {readOnly: true});
+    let finalSchema;
+    try { finalSchema = inspectDatabase(finalCheck); }
+    finally { finalCheck.close(); }
+    const verified = finalSchema.integrity_check.length === 1 && finalSchema.integrity_check[0] === 'ok' && finalSchema.foreign_key_violations === 0;
+    if (!verified) throw new Error('SQLite copy failed integrity or foreign-key verification');
+    const published = await publishCopy(stagingFile, target);
+    return { ...published, source_schema_version: sourceSchema.schema_version, schema_version: finalSchema.schema_version,
+      backup_method: 'VACUUM INTO', verified, integrity_check: finalSchema.integrity_check,
+      foreign_key_violations: finalSchema.foreign_key_violations, validation };
+  } finally {
+    await fs.rm(stagingDir, {recursive: true, force: true});
+  }
+}
+
+/** Create an atomic, no-overwrite SQLite snapshot through VACUUM INTO (WAL-aware). */
+export async function backupSQLiteDatabase(memory, destination) {
+  if (memory.db.isTransaction) throw new Error('SQLite backup cannot run inside an open transaction');
+  return createCopy(memory.db, memory.file, destination);
+}
+
+/** Restore a SQLite database into a new file. The source and any active store are never replaced. */
+export async function restoreSQLiteDatabase(source, destination, validate) {
+  if (typeof source !== 'string' || !source.trim()) throw new TypeError('source must be a non-empty file path');
+  const sourceFile = await fs.realpath(path.resolve(source));
+  const sourceStat = await fs.stat(sourceFile);
+  if (!sourceStat.isFile()) throw new TypeError('SQLite restore source must be a regular file');
+  const db = new DatabaseSync(sourceFile, {readOnly: true});
+  try { return await createCopy(db, sourceFile, destination, validate); }
+  finally { db.close(); }
+}

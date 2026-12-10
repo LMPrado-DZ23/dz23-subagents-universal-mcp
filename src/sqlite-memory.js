@@ -10,6 +10,8 @@ import {addUsage} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
 import {createSQLiteRecoveryArchive, inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-integrity.js';
+import {backupSQLiteDatabase, restoreSQLiteDatabase} from './sqlite-memory-backup.js';
+import {runSQLiteReadTransaction, runSQLiteTransaction} from './sqlite-memory-transactions.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -76,6 +78,8 @@ export class SQLiteMemory {
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
     this.storeSchemaVersion = 4;
+    this.file = path.resolve(file);
+    this.transactionActive = false;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));
     if (!Number.isInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 60_000) throw new TypeError('busyTimeoutMs must be an integer from 0 to 60000');
     if (!Number.isInteger(maxJournalBytes) || maxJournalBytes < 1) throw new TypeError('maxJournalBytes must be a positive integer');
@@ -191,29 +195,11 @@ export class SQLiteMemory {
   }
 
   transaction(fn) {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      const result = fn();
-      if (result && typeof result.then === 'function') throw new TypeError('SQLiteMemory transactions must be synchronous');
-      this.db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      try { this.db.exec('ROLLBACK'); } catch (rollbackError) { error.rollbackError = rollbackError; }
-      throw error;
-    }
+    return runSQLiteTransaction(this, fn);
   }
 
   readTransaction(fn) {
-    this.db.exec('BEGIN');
-    try {
-      const result = fn();
-      if (result && typeof result.then === 'function') throw new TypeError('SQLiteMemory read transactions must be synchronous');
-      this.db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      try { this.db.exec('ROLLBACK'); } catch (rollbackError) { error.rollbackError = rollbackError; }
-      throw error;
-    }
+    return runSQLiteReadTransaction(this, fn);
   }
 
   read(table, where, params) {
@@ -388,6 +374,26 @@ export class SQLiteMemory {
 
   inspectIntegrity(options) { return inspectSQLiteIntegrity(this, options); }
   repairIntegrity(report, options) { return repairSQLiteIntegrity(this, report, options); }
+
+  backupTo(destination) {
+    if (this.transactionActive || this.db.isTransaction) throw new Error('SQLite backup cannot run inside an open transaction');
+    return backupSQLiteDatabase(this, destination);
+  }
+
+  static async restoreBackupTo(source, destination, options = {}) {
+    return restoreSQLiteDatabase(source, destination, async stagingFile => {
+      const restored = new SQLiteMemory(stagingFile, options);
+      try {
+        const report = await restored.inspectIntegrity();
+        if (report.issues.length) throw new Error(`SQLite restore semantic validation failed with ${report.issues.length} issue(s)`);
+        const checkpoint = restored.db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+        if (checkpoint.busy) throw new Error('Could not checkpoint the restored SQLite copy');
+        return {inspection_issues: report.issues.length, state_dir_exists: report.state_dir_exists};
+      } finally {
+        restored.close();
+      }
+    });
+  }
 
   async checkIds(projectId, missionId) { this.assertProjectId(projectId); if (missionId !== undefined) this.assertMissionId(projectId, missionId); }
 

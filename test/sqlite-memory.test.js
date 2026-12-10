@@ -205,6 +205,70 @@ sqliteTest('SQLite transactions roll back and foreign keys reject orphan mission
   memory.close();
 });
 
+sqliteTest('SQLite backup snapshots WAL state, refuses overwrite, and restores into a verified new file', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm', {goal: 'snapshot'});
+  await memory.appendEvent('p', 'm', 'before_backup');
+  await memory.recordUsage('p', 'm', usageRecord('before-backup'));
+  assert.equal(memory.db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+
+  const backupFile = path.join(path.dirname(file), 'memory-backup.sqlite');
+  const backup = await memory.backupTo(backupFile);
+  assert.equal(backup.verified, true);
+  assert.equal(backup.schema_version, 4);
+  assert.deepEqual(backup.integrity_check, ['ok']);
+  assert.equal(backup.foreign_key_violations, 0);
+  assert.match(backup.sha256, /^[a-f0-9]{64}$/);
+  await memory.appendEvent('p', 'm', 'after_backup');
+  await assert.rejects(memory.backupTo(backupFile), {code: 'EEXIST'});
+
+  const restoredFile = path.join(path.dirname(file), 'memory-restored.sqlite');
+  const restore = await SQLiteMemory.restoreBackupTo(backupFile, restoredFile);
+  assert.equal(restore.verified, true);
+  assert.equal(restore.schema_version, 4);
+  assert.equal(restore.validation.inspection_issues, 0);
+  const restored = new SQLiteMemory(restoredFile);
+  assert.equal((await restored.getMission('p', 'm')).goal, 'snapshot');
+  assert.deepEqual((await restored.readJournal('p', 'm')).events.map(event => event.type), ['before_backup']);
+  assert.equal((await restored.usageRecords('p', 'm')).length, 1);
+  await assert.rejects(SQLiteMemory.restoreBackupTo(backupFile, restoredFile), {code: 'EEXIST'});
+  assert.equal((await memory.readJournal('p', 'm')).events.at(-1).type, 'after_backup');
+  restored.close();
+  memory.close();
+});
+
+sqliteTest('SQLite restore refuses future schema databases without creating a destination', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm');
+  memory.db.exec('PRAGMA user_version = 99');
+  memory.close();
+  const restoredFile = path.join(path.dirname(file), 'future-restored.sqlite');
+  await assert.rejects(SQLiteMemory.restoreBackupTo(file, restoredFile), /Unsupported SQLite memory schema version: 99/);
+  await assert.rejects(fs.stat(restoredFile), {code: 'ENOENT'});
+});
+
+sqliteTest('SQLite backup and restore refuse incomplete schemas and semantically corrupt records', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm');
+  const badSchemaBackup = path.join(path.dirname(file), 'bad-schema.sqlite');
+  memory.db.exec('DROP TABLE provider_status');
+  await assert.rejects(memory.backupTo(badSchemaBackup), /missing required tables: provider_status/);
+  await assert.rejects(fs.stat(badSchemaBackup), {code: 'ENOENT'});
+  memory.close();
+
+  const corruptFile = path.join(path.dirname(file), 'semantically-corrupt.sqlite');
+  const corrupt = new SQLiteMemory(corruptFile);
+  await corrupt.startMission('p', 'm');
+  corrupt.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run('null', 'p', 'm');
+  corrupt.close();
+  const restoredFile = path.join(path.dirname(file), 'corrupt-restored.sqlite');
+  await assert.rejects(SQLiteMemory.restoreBackupTo(corruptFile, restoredFile), /semantic validation failed with 1 issue/);
+  await assert.rejects(fs.stat(restoredFile), {code: 'ENOENT'});
+});
+
 sqliteTest('SQLite v1 databases migrate transactionally to v4 without losing projects, missions, or events', async t => {
   const file = await fixture(t);
   const original = new SQLiteMemory(file);
