@@ -100,9 +100,10 @@ SQLite database as a tree of JSON paths.
 
 Product policy: the memory store does not automatically purge records by age.
 Do not add a TTL or age-based background deletion without an explicit owner
-decision. Existing size-based limits for journals, usage logs, checkpoints,
-stored outputs, and in-process job history are capacity controls; they are not
-a privacy-retention schedule and may evict older records when a configured
+decision. Existing capacity limits are measured in bytes for journals and usage
+logs, in count for checkpoints and finished in-process jobs, and in both count
+and characters for stored agent outputs. These are capacity controls, not a
+privacy-retention schedule; they may evict older records when a configured
 limit is reached.
 
 Complete authorized project or mission erasure is not implemented. There is no
