@@ -217,7 +217,7 @@ export function startHttp(cfg, router, memory, mcpHandler, deps = {}) {
         const body = await jsonBody(req, res, ctx);
         return body === PARSE_FAILURE ? undefined : restTool(res, REST_TOOLS[url.pathname], body, ctx);
       }
-      case 'GET /mcp/tools': return send(res, 200, {tools: mcpHandler.tools}, {'x-request-id': ctx.requestId});
+      case 'GET /mcp/tools': return send(res, 200, {tools: mcpHandler.listTools ? mcpHandler.listTools(ctx) : mcpHandler.tools}, {'x-request-id': ctx.requestId});
       case 'GET /mcp':
       case 'DELETE /mcp': return fail(res, 405, 'method_not_allowed', 'Only POST is supported on /mcp (no SSE or sessions)', ctx, undefined, {allow: 'POST'});
       case 'POST /mcp': return handleMcp(req, res, ctx);

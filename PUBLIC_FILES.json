@@ -304,7 +304,7 @@
     },
     {
       "path": "src/http.js",
-      "sha256": "ee5b7c9f019f6fd6e26ece38f76c3467b7c759d934af06bad8b7f17cf64e4331"
+      "sha256": "9d069513498bf7eb6f4935cf5e25c923a76f484d5c6400b5ee7c41b1f6f6e2d8"
     },
     {
       "path": "src/index.js",
@@ -332,7 +332,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "07e2fb60e26dceb01ed1b31e1fc57f78ef129fbc497225af160415b693fedc60"
+      "sha256": "475d719b9080b9960d2e51687eebd301f37992a624a793a7cdc731e7266bb473"
     },
     {
       "path": "src/memory-repair.js",
@@ -524,7 +524,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "2e9c27eb7a2243b5d2014fda3d5fc7a0bb84fa89e57eee284ebee91da7ea0200"
+      "sha256": "4cf3a0b77881c4e6a8196df4de5530471c30e1c519e008d6627c47e12d9f81b2"
     },
     {
       "path": "test/installation.test.js",

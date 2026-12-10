@@ -239,13 +239,15 @@ function toolRunner(router, memory) {
     },
     mission_status_job: async (args, ctx) => {
       if (!ctx.projectIds) return missionStatus(memory, args);
-      try {
-        const state = await missionStatus(memory, args);
-        if (!ctx.projectIds.has(state.project_id)) throw new Error('not_found');
-        return state;
-      } catch {
+      const activeProjectId = missionProject(args.job_id);
+      // Authorize before missionStatus can inspect persisted mission state. For an in-process job,
+      // its owner is already available without a storage read. For a recovered job, require the
+      // caller to provide an allowed project and mission pair before loading the persisted record.
+      if (activeProjectId ? !ctx.projectIds.has(activeProjectId)
+        : !args.project_id || !args.mission_id || !ctx.projectIds.has(args.project_id)) {
         throw new ToolError('job_not_found', 'Mission job was not found in this process');
       }
+      return missionStatus(memory, args);
     },
     mission_pause: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionPause(job_id); },
     mission_resume: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionResume({router, memory}, job_id); },
@@ -282,6 +284,11 @@ export function createMcpHandler(router, memory, options = {}) {
       if (!(error instanceof ValidationError)) throw error;
       throw new RpcError(RPC_ERRORS.INVALID_PARAMS, 'Invalid tool arguments', {field: error.field, reason: error.reason});
     }
+  }
+
+  function listTools(ctx = {}) {
+    if (!ctx.scopes) return tools;
+    return tools.filter(tool => (TOOL_POLICIES[tool.name]?.scopes || []).every(scope => ctx.scopes.has(scope)));
   }
 
   /** Validates, authorizes, rate-limits and executes one tool. Used by MCP and REST. */
@@ -357,7 +364,7 @@ export function createMcpHandler(router, memory, options = {}) {
     }
     if (typeof method === 'string' && method.startsWith('notifications/')) return null;
     if (method === 'ping') return {};
-    if (method === 'tools/list') return withCacheHints('tools/list', {tools}, ctx);
+    if (method === 'tools/list') return withCacheHints('tools/list', {tools: listTools(ctx)}, ctx);
     if (method === 'resources/list') return withCacheHints('resources/list', await listResources(memory, msg.params, ctx), ctx);
     if (method === 'resources/templates/list') return listResourceTemplates(ctx);
     if (method === 'resources/read') return withCacheHints('resources/read', await readResource(memory, msg.params, ctx, compactMission), ctx);
@@ -368,6 +375,7 @@ export function createMcpHandler(router, memory, options = {}) {
   }
 
   handler.tools = tools;
+  handler.listTools = listTools;
   handler.executeTool = executeTool;
   return handler;
 }

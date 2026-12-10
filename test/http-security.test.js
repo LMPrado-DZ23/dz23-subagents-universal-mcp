@@ -158,6 +158,12 @@ test('HTTP rate limit returns 429 with Retry-After before any provider call', as
 test('scoped tokens: forbidden tools return 403 before execution; project_id grants nothing', async t => {
   const scopedTokens = [{id: 'reader', sha256: sha256Hex(READER_TOKEN), scopes: ['memory:read']}];
   const {calls, rpc, url} = await serve(t, {cfg: {scopedTokens}});
+  const listed = await rpc({jsonrpc: '2.0', id: 0, method: 'tools/list'}, READER_TOKEN);
+  const visibleTools = (await listed.json()).result.tools.map(tool => tool.name);
+  assert.ok(visibleTools.includes('mission_status'));
+  assert.ok(!visibleTools.includes('delegate'));
+  const restListing = await fetch(`${url}/mcp/tools`, {headers: {authorization: `Bearer ${READER_TOKEN}`}});
+  assert.ok(!(await restListing.json()).tools.some(tool => tool.name === 'delegate'));
   const status = await rpc(toolCall(1, 'mission_status', {project_id: 'p', mission_id: 'm'}), READER_TOKEN);
   assert.equal(status.status, 200);
   const denied = await rpc(toolCall(2, 'delegate', {project_id: 'p', mission_id: 'm', prompt: 'x'}), READER_TOKEN);
@@ -188,7 +194,7 @@ test('scoped delegates cannot read workspace files or send them to providers wit
 
 test('scoped project tokens cannot read or write another project and resource lists are filtered', async t => {
   const scopedToken = 'http-security-project-token-for-tests-3333';
-  const scopedTokens = [{id: 'project-reader', sha256: sha256Hex(scopedToken), scopes: ['memory:read', 'memory:write', 'workspace:read'], projectIds: ['tenant-a'], workspaceRoots: [path.join(os.tmpdir(), 'dz23-unrelated-token-root')]}];
+  const scopedTokens = [{id: 'project-reader', sha256: sha256Hex(scopedToken), scopes: ['memory:read', 'memory:write', 'workspace:read', 'mission:control'], projectIds: ['tenant-a'], workspaceRoots: [path.join(os.tmpdir(), 'dz23-unrelated-token-root')]}];
   const {rpc, memory, router, dir} = await serve(t, {cfg: {scopedTokens, workspaceRoots: true}});
   await memory.recordCheckpoint('tenant-a', 'mission-a', {status: 'active', next_action: 'allowed'});
   await memory.recordCheckpoint('tenant-b', 'mission-b', {status: 'active', next_action: 'private'});
@@ -205,10 +211,22 @@ test('scoped project tokens cannot read or write another project and resource li
   assert.equal((await resourceDenied.json()).error.message, 'Resource not found');
   const missions = await rpc(toolCall(6, 'mission_list', {}), scopedToken);
   assert.deepEqual((await missions.json()).result.structuredContent.missions.map(item => item.project_id), ['tenant-a']);
+  await memory.startMission('tenant-b', 'job-private');
+  await memory.updateMission('tenant-b', 'job-private', {loop_state: {job_id: 'job-persisted-private', status: 'running', iteration: 1}});
+  const missionReads = [];
+  const getMission = memory.getMission.bind(memory);
+  memory.getMission = async (...args) => { missionReads.push(args); return getMission(...args); };
+  const privateJobStatus = await rpc(toolCall(7, 'mission_status_job', {
+    job_id: 'job-persisted-private', project_id: 'tenant-b', mission_id: 'job-private'
+  }), scopedToken);
+  const privateJobBody = await privateJobStatus.json();
+  assert.equal(privateJobBody.result?.isError, true, JSON.stringify(privateJobBody));
+  assert.equal(privateJobBody.result?.structuredContent?.error?.code, 'job_not_found');
+  assert.deepEqual(missionReads, [], 'unauthorized persisted job status is denied before storage access');
   const workspace = path.join(dir, 'workspace');
   await fsp.mkdir(workspace);
   await fsp.writeFile(path.join(workspace, 'file.txt'), 'private');
-  const workspaceRead = await rpc(toolCall(7, 'workspace_read', {workspace, path: 'file.txt'}), scopedToken);
+  const workspaceRead = await rpc(toolCall(8, 'workspace_read', {workspace, path: 'file.txt'}), scopedToken);
   assert.equal(workspaceRead.status, 403, await workspaceRead.clone().text());
   assert.deepEqual((await workspaceRead.json()).error.data.required_scopes, ['workspace:root']);
 });
