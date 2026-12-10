@@ -34,7 +34,8 @@ async function latestValidCheckpoint(dir, projectId, missionId) {
 }
 
 async function temporaryFiles(dir) {
-  try { return (await fs.readdir(dir)).filter(name => name.endsWith('.tmp')).length; } catch { return 0; }
+  try { return (await fs.readdir(dir)).filter(name => name.endsWith('.tmp')).length; }
+  catch (error) { if (error.code === 'ENOENT') return 0; throw error; }
 }
 
 /** Read-only scan. Never modifies the state directory. */
@@ -75,7 +76,12 @@ export async function inspectMemory(memory, {projectId} = {}) {
     const inspection = await inspectLock(path.join(dir, '.lock'), {staleMs: memory.lockStaleMs});
     if (inspection.exists) issues.push({type: inspection.removable ? 'stale_lock' : 'lock_present', lock: rel(path.join(dir, '.lock')), repairable: inspection.removable, ...lockSummary(inspection)});
   }
-  return {state_dir_exists: await fs.stat(memory.root).then(() => true, () => false), projects_scanned: projects.length, missions_scanned: missionsScanned, issues};
+  let stateDirExists = true;
+  try { await fs.stat(memory.root); } catch (error) {
+    if (error.code === 'ENOENT') stateDirExists = false;
+    else throw error;
+  }
+  return {state_dir_exists: stateDirExists, projects_scanned: projects.length, missions_scanned: missionsScanned, issues};
 }
 
 /**

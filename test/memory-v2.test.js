@@ -212,3 +212,30 @@ test('failed checkpoint replacement preserves the active corrupt state for a saf
   assert.equal(retried.actions[0].status, 'restored');
   assert.equal((await memory.getMission('p', 'm')).goal, 'retry restore');
 });
+
+test('memory inspection propagates access failures instead of reporting missing data', async t => {
+  const {memory} = await temp(t);
+  await memory.startMission('p', 'm', {goal: 'inspection'});
+  const projectDir = memory.projectDir('p');
+  const readdir = fsp.readdir;
+  fsp.readdir = async (dir, ...args) => {
+    if (dir === projectDir) throw Object.assign(new Error('injected access failure'), {code: 'EACCES'});
+    return readdir(dir, ...args);
+  };
+  try {
+    await assert.rejects(inspectMemory(memory), error => error.code === 'EACCES');
+  } finally {
+    fsp.readdir = readdir;
+  }
+
+  const stat = fsp.stat;
+  fsp.stat = async (file, ...args) => {
+    if (file === memory.root) throw Object.assign(new Error('injected access failure'), {code: 'EACCES'});
+    return stat(file, ...args);
+  };
+  try {
+    await assert.rejects(inspectMemory(memory), error => error.code === 'EACCES');
+  } finally {
+    fsp.stat = stat;
+  }
+});

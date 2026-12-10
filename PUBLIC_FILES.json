@@ -340,7 +340,7 @@
     },
     {
       "path": "src/memory-repair.js",
-      "sha256": "44f8a562868db74c03dd847a7c127f36dff92a8e174e9b0d4a22f9fa5f61f589"
+      "sha256": "ac118ebea780f91d8bb490b1106fea95087e1c8875d8ef9f8a796ac1b7e187f7"
     },
     {
       "path": "src/memory-schema.js",
@@ -560,7 +560,7 @@
     },
     {
       "path": "test/memory-v2.test.js",
-      "sha256": "88024abf8e150af85157b117804f47c59bc968bb8d63fd6957da564dc011e298"
+      "sha256": "42c76e96199321d217e9ebc8115d94bb629d9b85437d54f8f61e0723127fe06b"
     },
     {
       "path": "test/observability.test.js",
