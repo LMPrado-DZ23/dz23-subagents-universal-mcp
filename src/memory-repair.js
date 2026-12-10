@@ -140,10 +140,6 @@ export async function repairFilesystemMemory(memory, report, {apply = false} = {
 }
 
 export async function repairMemory(memory, report, options = {}) {
-  if (memory?.storeType === 'sqlite-wal-prototype') {
-    const apply = Boolean(options.apply);
-    const repairable = report.issues.filter(issue => issue.repairable);
-    return {applied: apply, actions: repairable.map(issue => ({type: issue.type, target: issue.file || issue.lock, status: apply ? 'unsupported' : 'planned'})), unrepairable: report.issues.filter(issue => !issue.repairable)};
-  }
+  if (typeof memory?.repairIntegrity === 'function') return memory.repairIntegrity(report, options);
   return repairFilesystemMemory(memory, report, options);
 }

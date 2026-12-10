@@ -3,7 +3,7 @@ import {SCHEMA_VERSIONS} from './constants.js';
 export const MEMORY_STORE_API_VERSION = 1;
 export const MEMORY_STORE_MAINTENANCE_API_VERSION = 1;
 
-export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity']);
+export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity', 'repairIntegrity']);
 
 export const MEMORY_STORE_METHODS = Object.freeze([
   'initProject', 'getProject', 'startMission', 'getMission', 'mutateMission', 'updateMission',
@@ -14,7 +14,7 @@ export const MEMORY_STORE_METHODS = Object.freeze([
 ]);
 
 function supportedSchemaVersion(store) {
-  if (store?.storeType === 'sqlite-wal-prototype') return store.storeSchemaVersion === 3;
+  if (store?.storeType === 'sqlite-wal-prototype') return store.storeSchemaVersion === 4;
   if (store?.storeType !== 'filesystem') return false;
   const expected = SCHEMA_VERSIONS;
   const actual = store.storeSchemaVersion;

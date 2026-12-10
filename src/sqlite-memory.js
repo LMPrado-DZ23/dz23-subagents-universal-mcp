@@ -9,7 +9,7 @@ import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION} from './
 import {addUsage} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
-import {inspectSQLiteIntegrity} from './sqlite-memory-integrity.js';
+import {createSQLiteRecoveryArchive, inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-integrity.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -75,7 +75,7 @@ export class SQLiteMemory {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
-    this.storeSchemaVersion = 3;
+    this.storeSchemaVersion = 4;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));
     if (!Number.isInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 60_000) throw new TypeError('busyTimeoutMs must be an integer from 0 to 60000');
     if (!Number.isInteger(maxJournalBytes) || maxJournalBytes < 1) throw new TypeError('maxJournalBytes must be a positive integer');
@@ -129,7 +129,7 @@ export class SQLiteMemory {
   migrate() {
     this.transaction(() => {
       const version = this.db.prepare('PRAGMA user_version').get().user_version;
-      if (version > 3) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
+      if (version > 4) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
       if (version === 0) this.db.exec(`
         CREATE TABLE projects (
           project_id TEXT PRIMARY KEY,
@@ -185,6 +185,8 @@ export class SQLiteMemory {
         ) STRICT;
       `);
       if (version < 3) this.db.exec('PRAGMA user_version = 3');
+      if (version < 4) createSQLiteRecoveryArchive(this.db);
+      if (version < 4) this.db.exec('PRAGMA user_version = 4');
     });
   }
 
@@ -385,6 +387,7 @@ export class SQLiteMemory {
   }
 
   inspectIntegrity(options) { return inspectSQLiteIntegrity(this, options); }
+  repairIntegrity(report, options) { return repairSQLiteIntegrity(this, report, options); }
 
   async checkIds(projectId, missionId) { this.assertProjectId(projectId); if (missionId !== undefined) this.assertMissionId(projectId, missionId); }
 

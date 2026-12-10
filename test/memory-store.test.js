@@ -19,7 +19,7 @@ test('filesystem ProjectMemory satisfies the versioned store contract', async t 
 test('MemoryStore maintenance API is reported and validated independently of the domain contract', () => {
   const incomplete = inspectMemoryStoreMaintenance({maintenanceApiVersion: 2});
   assert.equal(incomplete.ok, false);
-  assert.deepEqual(incomplete.missing_methods, ['inspectIntegrity']);
+  assert.deepEqual(incomplete.missing_methods, ['inspectIntegrity', 'repairIntegrity']);
   assert.throws(() => assertMemoryStoreMaintenance({maintenanceApiVersion: 2}), /maintenance contract/);
 });
 
@@ -34,8 +34,8 @@ test('incomplete or incompatible adapters fail closed with explicit details', ()
 test('store metadata rejects unregistered adapters and unsupported schema versions', () => {
   const methods = Object.fromEntries(MEMORY_STORE_METHODS.map(name => [name, () => {}]));
   const unknownAdapter = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'unregistered', storeSchemaVersion: 999});
-  const futureSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 4});
-  const supportedSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 3});
+  const futureSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 5});
+  const supportedSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 4});
   const futureFilesystem = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'filesystem', storeSchemaVersion: {...new ProjectMemory('').storeSchemaVersion, project: 999}});
   assert.deepEqual([unknownAdapter.metadata_valid, futureSqlite.metadata_valid, futureFilesystem.metadata_valid], [false, false, false]);
   assert.equal(supportedSqlite.metadata_valid, true);

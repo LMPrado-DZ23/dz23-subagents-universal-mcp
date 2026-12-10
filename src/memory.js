@@ -447,4 +447,9 @@ export class ProjectMemory {
     const {inspectFilesystemMemory} = await import('./memory-repair.js');
     return inspectFilesystemMemory(this, options);
   }
+
+  async repairIntegrity(report, options) {
+    const {repairFilesystemMemory} = await import('./memory-repair.js');
+    return repairFilesystemMemory(this, report, options);
+  }
 }

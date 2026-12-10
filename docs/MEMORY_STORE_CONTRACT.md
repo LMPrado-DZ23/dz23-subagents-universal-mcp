@@ -20,14 +20,14 @@ Maintenance operations use a separate versioned port so the domain API and
 operational lifecycle can be audited independently.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
 prototype now implements the listed domain API and advertises storage schema
-v3, but it remains experimental and is not selectable: filesystem-specific
-maintenance, repair, export/import, backup/restore, and recovery gates remain
-unimplemented or unverified. Passing the structural method check does not
-authorize selecting it. Its first maintenance operation is a read-only
-`inspectIntegrity` scan used by `memory repair`; it reports SQLite integrity,
-foreign-key, and stored-record shape problems without claiming that repair was
-applied. SQLite repair, export/import, backup/restore, and recovery remain
-separate promotion requirements.
+v4, but it remains experimental and is not selectable: export/import,
+backup/restore, and full recovery gates remain unimplemented or unverified.
+Passing the structural method check does not authorize selecting it. Its
+maintenance API provides read-only `inspectIntegrity` and transactional
+`repairIntegrity`: when a corrupt mission has a valid checkpoint, the repair
+archives the original JSON, restores the checkpoint, and appends a recovery
+event in one transaction. A future-schema mission is never auto-restored.
+SQLite repair of projects, events, usage, and provider state is unsupported.
 The validator also uses an explicit supported-schema registry: filesystem
 record versions must exactly match `SCHEMA_VERSIONS`, and the experimental
 SQLite type must match its supported `user_version`. Unknown adapter types and
@@ -110,10 +110,11 @@ runtime, or an inconclusive restore is a release blocker.
 
 - `src/memory.js` currently exposes the methods in the table and stores project
   state, journal, checkpoints, usage and provider state across files.
-- `src/memory-repair.js` depends on filesystem paths and helpers; SQLite parity
-  requires an explicit maintenance API.
+- The maintenance port removes `memory-repair.js`'s dispatch dependency on
+  filesystem paths for both adapters, while the filesystem implementation
+  still uses its own path and lock helpers.
 - Baseline measurements and exact environments are recorded in the G03 handoff
   in the shared vault; they are synthetic Windows x64 measurements only.
-- The SQLite v3 prototype is implemented but is not integrated into runtime
-  backend selection. Its maintenance/recovery and promotion gates remain open;
+- The SQLite v4 prototype is implemented but is not integrated into runtime
+  backend selection. Broader maintenance/recovery and promotion gates remain open;
   this document remains a design contract, not authorization to select SQLite.

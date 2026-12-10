@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "659e392114a7cfbb96499da0b9fce4ef5b28cd0521d57b6c71f92adba682ba64"
+      "sha256": "ca27f988019b45376f2cbf055d03c4c1b9a22fcc476e916cf20102140a09d8f4"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "src/memory-repair.js",
-      "sha256": "37251fb0313355cd9d5b2f8a1b947d2f8fc7b9f426e4bb56bf60bac592624f4c"
+      "sha256": "17c6ee0238741047755f2c1ecd8e828773b036b7a77b9fa9a7ae27f011ab275e"
     },
     {
       "path": "src/memory-schema.js",
@@ -348,11 +348,11 @@
     },
     {
       "path": "src/memory-store.js",
-      "sha256": "cef29d5a2ca4ea45ade5ca6a351965c2a234c4313460d7c9bcc6939608c2f78b"
+      "sha256": "9995fc4c43e66b483f9c100605ea5532c1763211337a4f03ba8310db66e00fe5"
     },
     {
       "path": "src/memory.js",
-      "sha256": "36b534687590fadd7bcbd22824c14c22fe56e348e683cd46c31aecf9b1cee682"
+      "sha256": "606e76cd2fec2575430ebb9c9a34162c079fff15dd409d528980c3083f8cf717"
     },
     {
       "path": "src/metrics.js",
@@ -420,11 +420,11 @@
     },
     {
       "path": "src/sqlite-memory-integrity.js",
-      "sha256": "ebcea6f301eb0f663a2ae2877e944e214638f169c979c4f57278bd83f82c2ae6"
+      "sha256": "7c6fe51796dcb828d396cae049791860c93329addd13b4137adbad11022ce398"
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "93a85a3ddd148e92ab8ae2b8db6ad461b604b8be111d11a244661faafaf8fd96"
+      "sha256": "fcc3f0979a2de12fce2c342165558f04b203b448d9495938b45ba99cb045e0a8"
     },
     {
       "path": "src/stdio.js",
@@ -564,7 +564,7 @@
     },
     {
       "path": "test/memory-store.test.js",
-      "sha256": "ea97ed461a481dd3d477300d82286897f92529c6ad84f86e5c6cc1eb60f1bddb"
+      "sha256": "e73fa6aff113e39950d0d5815ecef6db4f3a114cc9219c0417f8ea2f0ae7a895"
     },
     {
       "path": "test/memory-v2.test.js",
@@ -612,7 +612,7 @@
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "ad81925520ab260adc6fb75a88f403c8919f1c7276c403a7a0f0aaace260dd24"
+      "sha256": "ba1ed2a5d65223364836d53c55b1d3c2f14427ed9d9722564eb803dde8f97a8f"
     },
     {
       "path": "test/tooling.test.js",

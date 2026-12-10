@@ -1,6 +1,35 @@
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateProject, migrateMission, normalizeEvent} from './memory-schema.js';
 import {isPlainObject} from './schema.js';
+import {randomUUID} from 'node:crypto';
+
+export function createSQLiteRecoveryArchive(db) {
+  db.exec(`
+    CREATE TABLE recovery_archive (
+      archive_id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      mission_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      checkpoint_sequence INTEGER NOT NULL,
+      original_data TEXT NOT NULL,
+      FOREIGN KEY (project_id, mission_id) REFERENCES missions(project_id, mission_id) ON DELETE CASCADE
+    ) STRICT;
+    CREATE INDEX recovery_archive_mission ON recovery_archive(project_id, mission_id, created_at DESC);
+  `);
+}
+
+export function latestValidSQLiteCheckpoint(memory, projectId, missionId) {
+  for (const row of memory.db.prepare('SELECT sequence, data FROM checkpoints WHERE project_id = ? AND mission_id = ? ORDER BY sequence DESC').iterate(projectId, missionId)) {
+    try {
+      const value = JSON.parse(row.data);
+      if (!isPlainObject(value) || !Number.isInteger(value.checkpoint_schema) || value.checkpoint_schema < 1 || value.checkpoint_schema > SCHEMA_VERSIONS.checkpoint) continue;
+      const checkpoint = migrateMission(value);
+      if (checkpoint.project_id === projectId && checkpoint.mission_id === missionId && checkpoint.sequence === row.sequence) return {sequence: row.sequence, value: checkpoint};
+    } catch { /* Ignore unusable snapshots and try an older one. */ }
+  }
+  return null;
+}
 
 /** Read-only, streaming integrity scan for SQLite-backed project memory. */
 export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
@@ -43,13 +72,22 @@ export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
       if (projectId !== undefined && row.project_id !== projectId) continue;
       missionsScanned++;
       const fields = {project: row.project_id, mission: row.mission_id, file: `sqlite://projects/${row.project_id}/missions/${row.mission_id}/state.json`};
-      const value = parse(row.data, 'corrupt_mission_state', fields);
-      if (value === undefined) continue;
+      let value;
+      try { value = JSON.parse(row.data); }
+      catch {
+        const checkpoint = latestValidSQLiteCheckpoint(memory, row.project_id, row.mission_id);
+        add('corrupt_mission_state', {...fields, detail: 'invalid_json', repairable: Boolean(checkpoint),
+          ...(checkpoint ? {checkpoint_sequence: checkpoint.sequence} : {action: 'manual: no valid checkpoint available'})});
+        continue;
+      }
       try {
         const mission = migrateMission(value);
         if (mission.project_id !== row.project_id || mission.mission_id !== row.mission_id) throw new Error('identity_mismatch');
       } catch (error) {
-        add('corrupt_mission_state', {...fields, detail: error.details?.kind || error.message || 'invalid_shape', action: 'SQLite repair operation is not implemented'});
+        const futureSchema = error.details?.kind === 'unsupported_schema';
+        const checkpoint = futureSchema ? null : latestValidSQLiteCheckpoint(memory, row.project_id, row.mission_id);
+        add('corrupt_mission_state', {...fields, detail: error.details?.kind || error.message || 'invalid_shape', repairable: Boolean(checkpoint),
+          ...(checkpoint ? {checkpoint_sequence: checkpoint.sequence} : {action: futureSchema ? 'manual: written by a newer version; upgrade instead of restoring' : 'manual: no valid checkpoint available'})});
       }
     }
     for (const row of memory.db.prepare('SELECT project_id, mission_id, sequence, data FROM events ORDER BY project_id, mission_id, sequence').iterate()) {
@@ -90,4 +128,46 @@ export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
     }
     return {state_dir_exists: true, projects_scanned: projectsScanned, missions_scanned: missionsScanned, issues};
   });
+}
+
+/** Restore corrupt mission records atomically, retaining the original bytes in SQLite. */
+export function repairSQLiteIntegrity(memory, report, {apply = false} = {}) {
+  const actions = [];
+  for (const issue of report.issues.filter(item => item.repairable && item.type === 'corrupt_mission_state')) {
+    if (!apply) {
+      actions.push({type: issue.type, target: issue.file, status: 'planned', checkpoint_sequence: issue.checkpoint_sequence});
+      continue;
+    }
+    const result = memory.transaction(() => {
+      memory.assertProjectId(issue.project);
+      memory.assertMissionId(issue.project, issue.mission);
+      const row = memory.db.prepare('SELECT data FROM missions WHERE project_id = ? AND mission_id = ?').get(issue.project, issue.mission);
+      if (!row) return {status: 'skipped', reason: 'state_missing'};
+      let kind;
+      try {
+        const current = migrateMission(JSON.parse(row.data));
+        if (current.project_id === issue.project && current.mission_id === issue.mission) return {status: 'skipped', reason: 'state_no_longer_corrupt'};
+        kind = 'identity_mismatch';
+      } catch (error) {
+        kind = error.details?.kind || 'corrupt_shape';
+        if (kind === 'unsupported_schema') return {status: 'skipped', reason: 'state_schema_changed'};
+      }
+      const checkpoint = latestValidSQLiteCheckpoint(memory, issue.project, issue.mission);
+      if (!checkpoint) return {status: 'skipped', reason: 'no_valid_checkpoint'};
+      if (issue.checkpoint_sequence && checkpoint.sequence !== issue.checkpoint_sequence) return {status: 'skipped', reason: 'checkpoint_changed'};
+      const now = new Date().toISOString();
+      const restored = {...checkpoint.value, restored_from_checkpoint: String(checkpoint.sequence), restored_at: now};
+      const restoredData = JSON.stringify(restored);
+      if (Buffer.byteLength(restoredData) > memory.maxStateBytes) return {status: 'skipped', reason: 'restored_state_too_large'};
+      memory.db.prepare(`INSERT INTO recovery_archive(archive_id, project_id, mission_id, created_at, reason, checkpoint_sequence, original_data)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).run(randomUUID(), issue.project, issue.mission, now, kind, checkpoint.sequence, row.data);
+      memory.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(restoredData, issue.project, issue.mission);
+      const latestEvent = memory.db.prepare('SELECT MAX(sequence) AS sequence FROM events WHERE project_id = ? AND mission_id = ?').get(issue.project, issue.mission).sequence || 0;
+      const event = {schema: SCHEMA_VERSIONS.event, seq: latestEvent + 1, id: randomUUID(), ts: now, type: 'memory_restored', payload: {reason: kind, checkpoint: checkpoint.sequence}};
+      memory.db.prepare('INSERT INTO events(project_id, mission_id, sequence, data) VALUES (?, ?, ?, ?)').run(issue.project, issue.mission, event.seq, JSON.stringify(event));
+      return {status: 'restored', checkpoint_sequence: checkpoint.sequence, archive_preserved: true};
+    });
+    actions.push({type: issue.type, target: issue.file, ...result});
+  }
+  return {applied: Boolean(apply), actions, unrepairable: report.issues.filter(issue => !issue.repairable)};
 }

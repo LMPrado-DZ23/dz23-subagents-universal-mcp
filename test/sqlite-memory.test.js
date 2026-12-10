@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
+import {SCHEMA_VERSIONS} from '../src/constants.js';
 import {assertMemoryStore, assertMemoryStoreMaintenance} from '../src/memory-store.js';
 import {inspectMemory, repairMemory} from '../src/memory-repair.js';
 let SQLiteMemory;
@@ -87,7 +88,7 @@ sqliteTest('SQLite prototype matches basic project and mission memory behavior a
   await memory.appendEvent('sample', 'run-1', 'started', {source: 'test'});
   assert.equal(mission.status, 'active');
   assert.equal(memory.db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
-  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 4);
   memory.close();
 
   const reopened = new SQLiteMemory(file);
@@ -128,7 +129,7 @@ sqliteTest('SQLite prototype implements mission checkpoint, agent output, contex
   memory.close();
 });
 
-sqliteTest('SQLite memory inspection reports corruption read-only without filesystem path assumptions', async t => {
+sqliteTest('SQLite integrity inspection and repair preserve corrupt bytes and restore a valid checkpoint', async t => {
   const file = await fixture(t);
   const memory = new SQLiteMemory(file);
   await memory.startMission('p', 'm', {goal: 'inspect'});
@@ -143,11 +144,52 @@ sqliteTest('SQLite memory inspection reports corruption read-only without filesy
   const afterInspection = memory.db.prepare('SELECT total_changes() AS n').get().n;
   assert.equal(afterInspection, beforeInspection);
   assert.ok(report.issues.some(issue => issue.type === 'sqlite_integrity'));
-  assert.ok(report.issues.some(issue => issue.type === 'corrupt_mission_state' && issue.detail === 'invalid_json' && !issue.repairable));
+  const issue = report.issues.find(item => item.type === 'corrupt_mission_state' && item.detail === 'invalid_json');
+  assert.equal(issue.repairable, true);
+  const dryRun = await repairMemory(memory, report);
+  assert.equal(dryRun.actions[0].status, 'planned');
+  assert.equal(memory.db.prepare('SELECT data FROM missions WHERE project_id = ? AND mission_id = ?').get('p', 'm').data, '{invalid-json');
   const repair = await repairMemory(memory, report, {apply: true});
   assert.equal(repair.applied, true);
-  assert.deepEqual(repair.actions, []);
-  assert.equal(memory.db.prepare('SELECT data FROM missions WHERE project_id = ? AND mission_id = ?').get('p', 'm').data, '{invalid-json');
+  assert.equal(repair.actions[0].status, 'restored');
+  assert.equal(repair.actions[0].archive_preserved, true);
+  assert.equal((await memory.getMission('p', 'm')).summary, 'valid snapshot');
+  assert.equal(memory.db.prepare('SELECT original_data FROM recovery_archive WHERE project_id = ? AND mission_id = ?').get('p', 'm').original_data, '{invalid-json');
+  const restoredEvent = (await memory.readJournal('p', 'm')).events.at(-1);
+  assert.equal(restoredEvent.type, 'memory_restored');
+  assert.equal(restoredEvent.schema, SCHEMA_VERSIONS.event);
+  assert.ok(restoredEvent.id);
+  assert.ok(restoredEvent.ts);
+  memory.close();
+});
+
+sqliteTest('SQLite repair rolls back archive, state, and event together on archive failure', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm');
+  await memory.checkpoint('p', 'm', {summary: 'snapshot'});
+  memory.db.exec("PRAGMA ignore_check_constraints = ON; UPDATE missions SET data = '{bad' WHERE project_id = 'p' AND mission_id = 'm'; PRAGMA ignore_check_constraints = OFF;");
+  const report = await inspectMemory(memory);
+  memory.db.exec("CREATE TRIGGER fail_recovery_archive BEFORE INSERT ON recovery_archive BEGIN SELECT RAISE(ABORT, 'archive failure'); END");
+  await assert.rejects(repairMemory(memory, report, {apply: true}), /archive failure/);
+  assert.equal(memory.db.prepare('SELECT data FROM missions WHERE project_id = ? AND mission_id = ?').get('p', 'm').data, '{bad');
+  assert.equal(memory.db.prepare('SELECT COUNT(*) AS n FROM recovery_archive').get().n, 0);
+  assert.equal(memory.db.prepare("SELECT COUNT(*) AS n FROM events WHERE data LIKE '%memory_restored%'").get().n, 0);
+  memory.close();
+});
+
+sqliteTest('SQLite integrity repair never downgrades a mission from a future schema', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm');
+  await memory.checkpoint('p', 'm', {summary: 'older snapshot'});
+  memory.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify({schema: 999, project_id: 'p', mission_id: 'm'}), 'p', 'm');
+  const report = await inspectMemory(memory);
+  const issue = report.issues.find(item => item.type === 'corrupt_mission_state');
+  assert.equal(issue.repairable, false);
+  const result = await repairMemory(memory, report, {apply: true});
+  assert.equal(result.actions.length, 0);
+  assert.equal(JSON.parse(memory.db.prepare('SELECT data FROM missions WHERE project_id = ? AND mission_id = ?').get('p', 'm').data).schema, 999);
   memory.close();
 });
 
@@ -163,7 +205,7 @@ sqliteTest('SQLite transactions roll back and foreign keys reject orphan mission
   memory.close();
 });
 
-sqliteTest('SQLite v1 databases migrate transactionally to v3 without losing projects, missions, or events', async t => {
+sqliteTest('SQLite v1 databases migrate transactionally to v4 without losing projects, missions, or events', async t => {
   const file = await fixture(t);
   const original = new SQLiteMemory(file);
   await original.startMission('p', 'm', {goal: 'preserve'});
@@ -172,18 +214,18 @@ sqliteTest('SQLite v1 databases migrate transactionally to v3 without losing pro
 
   const {DatabaseSync} = await import('node:sqlite');
   const legacy = new DatabaseSync(file);
-  legacy.exec('BEGIN IMMEDIATE; DROP TABLE checkpoints; DROP TABLE provider_status; DROP INDEX usage_records_recent; DROP TABLE usage_records; DROP TABLE usage_daily; PRAGMA user_version = 1; COMMIT;');
+  legacy.exec('BEGIN IMMEDIATE; DROP TABLE recovery_archive; DROP TABLE checkpoints; DROP TABLE provider_status; DROP INDEX usage_records_recent; DROP TABLE usage_records; DROP TABLE usage_daily; PRAGMA user_version = 1; COMMIT;');
   legacy.close();
 
   const migrated = new SQLiteMemory(file);
-  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 4);
   assert.equal((await migrated.getMission('p', 'm')).goal, 'preserve');
   assert.equal((await migrated.readJournal('p', 'm')).events[0].type, 'before-migration');
   assert.equal((await migrated.getDailyUsage('2026-12-10')), null);
   migrated.close();
 });
 
-sqliteTest('SQLite v2 to v3 migration rolls back partial DDL and can be retried', async t => {
+sqliteTest('SQLite v2 to v4 migration rolls back partial DDL and can be retried', async t => {
   const file = await fixture(t);
   const original = new SQLiteMemory(file);
   await original.startMission('p', 'm', {goal: 'preserve'});
@@ -191,7 +233,7 @@ sqliteTest('SQLite v2 to v3 migration rolls back partial DDL and can be retried'
 
   const {DatabaseSync} = await import('node:sqlite');
   const interrupted = new DatabaseSync(file);
-  interrupted.exec('BEGIN IMMEDIATE; DROP TABLE checkpoints; PRAGMA user_version = 2; COMMIT;');
+  interrupted.exec('BEGIN IMMEDIATE; DROP TABLE recovery_archive; DROP TABLE checkpoints; PRAGMA user_version = 2; COMMIT;');
   interrupted.close();
 
   assert.throws(() => new SQLiteMemory(file), /provider_status already exists/);
@@ -203,7 +245,7 @@ sqliteTest('SQLite v2 to v3 migration rolls back partial DDL and can be retried'
   afterFailure.close();
 
   const retried = new SQLiteMemory(file);
-  assert.equal(retried.db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(retried.db.prepare('PRAGMA user_version').get().user_version, 4);
   assert.equal((await retried.getMission('p', 'm')).goal, 'preserve');
   retried.close();
 });
