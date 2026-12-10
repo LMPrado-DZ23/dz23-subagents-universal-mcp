@@ -147,6 +147,10 @@
       "sha256": "67a9f5119d66d22c0480e98aa4dfe398fb046664d9af84bc0d9a92aa4dc7cf9a"
     },
     {
+      "path": "docs/MEMORY_STORE_BENCHMARK_BASELINE.json",
+      "sha256": "66cf1b0a54b716845da0ae040c9c546b817cc1ec08384d3e3cd3ea3d4de2dbc2"
+    },
+    {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
       "sha256": "925b85208df81bd3ad61b0079d1f5eca03cdc4a24e7acc74aef1aafae1596662"
     },
@@ -188,7 +192,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "c8bb8cfb770e1c8b5222096c03c542ceba22a9c21eb9be2fa98a61758ff6ed88"
+      "sha256": "686643f6a5d333be5d0a218a298bba20a1f4db3d84a62baf67e5bd2cc50e01a3"
     },
     {
       "path": "scripts/audit-public-files.mjs",
@@ -217,6 +221,10 @@
     {
       "path": "scripts/install-windows.ps1",
       "sha256": "f492c46ad362412bc0151da8d8e7b4d30e1e55b646baaf17278b39cdd59a3494"
+    },
+    {
+      "path": "scripts/memory-store-benchmark.mjs",
+      "sha256": "be8aaca98a7196f9890ed744eec60a356234dbc9d9c646ecea08314f1cebb275"
     },
     {
       "path": "scripts/publish-github.mjs",

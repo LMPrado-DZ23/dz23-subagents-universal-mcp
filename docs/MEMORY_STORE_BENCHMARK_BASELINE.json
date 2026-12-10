@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "recorded_at": "2026-12-10T12:51:09.284Z",
+  "source_sha": "38916ca0664d4411a86febb028109fe3b4438adb",
+  "harness_sha256": "be8aaca98a7196f9890ed744eec60a356234dbc9d9c646ecea08314f1cebb275",
+  "command": "npm run benchmark:memory-store -- --iterations=100",
+  "package_version": "4.4.1",
+  "environment": {
+    "node": "v26.13.1",
+    "platform": "win32",
+    "arch": "x64",
+    "os_release": "10.0.26300",
+    "cpu_count": 6
+  },
+  "methodology": {
+    "adapters": [
+      "filesystem",
+      "sqlite-wal-prototype"
+    ],
+    "workload": "sequential append_event, recent_events, record_usage, checkpoint, and context_bundle operations; same synthetic inputs and iteration count per adapter",
+    "warmup_operations": 25,
+    "iterations": 100,
+    "restore_runs": 20,
+    "durability": "adapter defaults; filesystem durableWrites default and SQLite WAL synchronous=FULL",
+    "caveat": "single run, filesystem then SQLite, on one host; order can confound host load and cache effects; operation latency has 100 samples per operation and restore latency 20 samples; observations are exploratory, environment-specific, not cross-platform claims, release thresholds, or power-loss RPO evidence"
+  },
+  "adapters": {
+    "filesystem": {
+      "workload": {
+        "iterations": 100,
+        "warmup_operations": 25,
+        "measured_operations": 500,
+        "total_workload_ms": 31368.524,
+        "operations_per_second": 15.94,
+        "latency": {
+          "append_event": {
+            "samples": 100,
+            "p50_ms": 15.303,
+            "p95_ms": 63.406,
+            "p99_ms": 164.454,
+            "mean_ms": 25.02
+          },
+          "recent_events": {
+            "samples": 100,
+            "p50_ms": 1.403,
+            "p95_ms": 8.954,
+            "p99_ms": 16.146,
+            "mean_ms": 3.084
+          },
+          "record_usage": {
+            "samples": 100,
+            "p50_ms": 120.65,
+            "p95_ms": 533.155,
+            "p99_ms": 1049.474,
+            "mean_ms": 189.598
+          },
+          "checkpoint": {
+            "samples": 100,
+            "p50_ms": 41.39,
+            "p95_ms": 147.955,
+            "p99_ms": 302.056,
+            "mean_ms": 58.789
+          },
+          "context_bundle": {
+            "samples": 100,
+            "p50_ms": 24.297,
+            "p95_ms": 91.809,
+            "p99_ms": 204.229,
+            "mean_ms": 37.134
+          }
+        }
+      },
+      "snapshot": {
+        "export_ms": 254.748,
+        "bytes": 84243,
+        "entries": 13
+      },
+      "restore": {
+        "runs": 20,
+        "import_and_integrity_ms": {
+          "samples": 20,
+          "p50_ms": 136.897,
+          "p95_ms": 314.458,
+          "p99_ms": 350.823,
+          "mean_ms": 172.35
+        }
+      },
+      "integrity_inspection_ms": 22.158
+    },
+    "sqlite": {
+      "workload": {
+        "iterations": 100,
+        "warmup_operations": 25,
+        "measured_operations": 500,
+        "total_workload_ms": 907.535,
+        "operations_per_second": 550.94,
+        "latency": {
+          "append_event": {
+            "samples": 100,
+            "p50_ms": 2.007,
+            "p95_ms": 3.587,
+            "p99_ms": 4.968,
+            "mean_ms": 2.321
+          },
+          "recent_events": {
+            "samples": 100,
+            "p50_ms": 0.418,
+            "p95_ms": 0.52,
+            "p99_ms": 1.589,
+            "mean_ms": 0.452
+          },
+          "record_usage": {
+            "samples": 100,
+            "p50_ms": 2.545,
+            "p95_ms": 4.674,
+            "p99_ms": 6.162,
+            "mean_ms": 2.92
+          },
+          "checkpoint": {
+            "samples": 100,
+            "p50_ms": 2.351,
+            "p95_ms": 4.158,
+            "p99_ms": 5.713,
+            "mean_ms": 2.654
+          },
+          "context_bundle": {
+            "samples": 100,
+            "p50_ms": 0.623,
+            "p95_ms": 0.779,
+            "p99_ms": 3.972,
+            "mean_ms": 0.708
+          }
+        }
+      },
+      "snapshot": {
+        "export_ms": 4.579,
+        "bytes": 80900,
+        "entries": 13
+      },
+      "restore": {
+        "runs": 20,
+        "import_and_integrity_ms": {
+          "samples": 20,
+          "p50_ms": 62.808,
+          "p95_ms": 73.323,
+          "p99_ms": 76.468,
+          "mean_ms": 63.926
+        }
+      },
+      "integrity_inspection_ms": 2.184
+    }
+  }
+}
