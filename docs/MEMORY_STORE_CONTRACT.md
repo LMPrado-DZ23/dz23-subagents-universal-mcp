@@ -131,6 +131,31 @@ verify `journal_mode=WAL`, `foreign_keys=ON`, and a bounded `busy_timeout` on
 every connection. Use transactions for all invariants above and indexes for
 the measured project, mission, event, and usage queries.
 
+### Recommended initial recovery objectives
+
+For the local single-host profile, use these as proposed engineering targets
+for logical state corruption or a failed application migration: RPO no worse
+than 24 hours, supported by a verified backup no more than 12 hours old, and
+RTO no worse than 1 hour to restore into a separate path and pass integrity
+inspection for a store up to 256 MiB on a supported local disk. These are
+targets selected by Codex under the owner's explicit delegation, not current
+guarantees. They do not cover
+host or device loss, power-loss behavior, network filesystems, or remotely
+distributed profiles. The current code has no scheduled verified-backup job,
+and the recorded benchmark uses an 80 KiB-class synthetic store rather than
+the 256 MiB limit; therefore neither target is verified or release-ready.
+Keep verified backups until the operator removes them; automatic age-based
+purging is disabled by the owner's retention decision. Backup storage growth
+must be measured before enabling a schedule.
+
+The benchmark's before/after snapshot markers verify only the point-in-time
+boundary: committed data before export is restored and a later committed event
+is excluded. This is not a failure simulation and does not measure the elapsed
+RPO window. RPO measurement requires a running backup cadence plus fault
+injection and a representative workload. RTO measurement must include restore,
+integrity inspection, and the application's return to service on the target
+profile; snapshot import latency alone is not a service RTO.
+
 An active WAL database must not be backed up by copying only the main `.db`
 file. Use SQLite's online backup API or a documented quiesce/checkpoint plus
 verified copy procedure. Restore must target a separate directory, run

@@ -148,11 +148,11 @@
     },
     {
       "path": "docs/MEMORY_STORE_BENCHMARK_BASELINE.json",
-      "sha256": "66cf1b0a54b716845da0ae040c9c546b817cc1ec08384d3e3cd3ea3d4de2dbc2"
+      "sha256": "b9a0db1ad56db38c02be3aed219ae65826ecdce74fe64887f4830379b977055e"
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "925b85208df81bd3ad61b0079d1f5eca03cdc4a24e7acc74aef1aafae1596662"
+      "sha256": "3046721ba52c666541854982bc70feeb038aa54e7104f44e66500378610503d8"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -224,7 +224,7 @@
     },
     {
       "path": "scripts/memory-store-benchmark.mjs",
-      "sha256": "be8aaca98a7196f9890ed744eec60a356234dbc9d9c646ecea08314f1cebb275"
+      "sha256": "81cf9afb2cbb13d50aae3296ce8270ae0bb36711e693858baaae87a8af6acc27"
     },
     {
       "path": "scripts/publish-github.mjs",

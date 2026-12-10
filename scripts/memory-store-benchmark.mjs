@@ -83,9 +83,11 @@ async function benchmarkAdapter({name, createStore, tempRoot, iterations}) {
       await measure(samples.context_bundle, () => store.contextBundleDetailed(projectId, missionId, 20_000));
     }
     const workloadMs = performance.now() - started;
+    await store.appendEvent(projectId, missionId, 'benchmark_snapshot_anchor', {boundary: 'committed before snapshot'});
     const snapshotStarted = performance.now();
     const snapshot = await store.exportSnapshot();
     const exportMs = performance.now() - snapshotStarted;
+    await store.appendEvent(projectId, missionId, 'benchmark_after_snapshot', {boundary: 'committed after snapshot'});
     const snapshotBytes = Buffer.byteLength(JSON.stringify(snapshot));
     const entryCount = snapshot.payload?.entries?.length ?? null;
     const restoreMs = [];
@@ -97,6 +99,10 @@ async function benchmarkAdapter({name, createStore, tempRoot, iterations}) {
         const integrity = await destination.inspectIntegrity();
         restoreMs.push(performance.now() - restoreStarted);
         if (integrity.issues.length) throw new Error(`${name} restored snapshot failed integrity inspection`);
+        const restoredTypes = (await destination.readJournal(projectId, missionId)).events.map(event => event.type);
+        if (!restoredTypes.includes('benchmark_snapshot_anchor') || restoredTypes.includes('benchmark_after_snapshot')) {
+          throw new Error(`${name} restored snapshot did not preserve the tested recovery-point boundary`);
+        }
       } finally { destination.close?.(); }
     }
     const integrityStarted = performance.now();
@@ -114,6 +120,15 @@ async function benchmarkAdapter({name, createStore, tempRoot, iterations}) {
       },
       snapshot: {export_ms: Number(exportMs.toFixed(3)), bytes: snapshotBytes, entries: entryCount},
       restore: {runs: restoreRuns, import_and_integrity_ms: summarize(restoreMs)},
+      recovery_point: {
+        anchor_committed_before_snapshot_and_restored: true,
+        later_committed_marker_excluded_from_snapshot: true,
+        post_snapshot_committed_events_excluded: 1,
+        recommended_backup_interval_seconds: 43_200,
+        recommended_rpo_target_seconds: 86_400,
+        recommended_rto_target_seconds: 3_600,
+        objectives_status: `targets selected by Codex under the owner's explicit delegation; proposed for logical corruption/application migration only and not verified: no scheduled backup job, no representative 256 MiB run, and import latency excludes service return-to-ready`
+      },
       integrity_inspection_ms: Number(integrityMs.toFixed(3))
     };
   } finally { store.close?.(); }
@@ -143,7 +158,7 @@ async function main() {
         iterations,
         restore_runs: restoreRuns,
         durability: 'adapter defaults; filesystem durableWrites default and SQLite WAL synchronous=FULL',
-        caveat: `single run, filesystem then SQLite, on one host; order can confound host load and cache effects; operation latency has ${iterations} samples per operation and restore latency ${restoreRuns} samples; observations are exploratory, environment-specific, not cross-platform claims, release thresholds, or power-loss RPO evidence`
+        caveat: `single run, filesystem then SQLite, on one host; order can confound host load and cache effects; operation latency has ${iterations} samples per operation and restore latency ${restoreRuns} samples; synthetic snapshot-boundary check does not measure or validate the proposed RPO target or backup cadence; observations are exploratory, environment-specific, not cross-platform claims or release thresholds`
       },
       adapters: {}
     };
