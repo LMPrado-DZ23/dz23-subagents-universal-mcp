@@ -616,7 +616,7 @@
     },
     {
       "path": "test/usage-transactions.test.js",
-      "sha256": "5803ea0d5d855a50d457bc2a75cff8ba8ae15b629600041b8c39a67f92a0c635"
+      "sha256": "3c3e8fd7a55778f5593619805ec1f8031d253b69798c9f037fd10ed8c61494ad"
     },
     {
       "path": "test/verify.test.js",

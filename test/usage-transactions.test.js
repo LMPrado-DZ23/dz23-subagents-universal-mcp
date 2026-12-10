@@ -26,7 +26,7 @@ test('filesystem usage transaction recovers every projection and retries idempot
   const rename = fsp.rename;
   let fail = true;
   fsp.rename = async (source, destination, ...args) => {
-    if (fail && destination === daily && source.endsWith('.tmp')) {
+    if (fail && path.basename(destination) === path.basename(daily) && source.endsWith('.tmp')) {
       fail = false;
       throw Object.assign(new Error('injected daily write failure'), {code: 'EIO'});
     }
@@ -94,7 +94,7 @@ test('usage transaction recovery refuses to overwrite an external conflicting ed
   const rename = fsp.rename;
   let fail = true;
   fsp.rename = async (source, destination, ...args) => {
-    if (fail && destination === daily && source.endsWith('.tmp')) {
+    if (fail && path.basename(destination) === path.basename(daily) && source.endsWith('.tmp')) {
       fail = false;
       throw Object.assign(new Error('injected daily write failure'), {code: 'EIO'});
     }
