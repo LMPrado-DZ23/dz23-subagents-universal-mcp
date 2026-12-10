@@ -7,7 +7,11 @@ function run(memory, begin, fn, label) {
     memory.db.exec('COMMIT');
     return result;
   } catch (error) {
-    try { memory.db.exec('ROLLBACK'); } catch (rollbackError) { error.rollbackError = rollbackError; }
+    try {
+      if (memory.db.isTransaction !== false) memory.db.exec('ROLLBACK');
+    } catch (rollbackError) {
+      if (!/no transaction is active/i.test(rollbackError.message)) error.rollbackError = rollbackError;
+    }
     throw error;
   } finally {
     memory.transactionActive = false;

@@ -205,6 +205,68 @@ sqliteTest('SQLite transactions roll back and foreign keys reject orphan mission
   memory.close();
 });
 
+sqliteTest('SQLite full-disk simulation rolls back earlier writes in the same transaction', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm', {goal: 'before'});
+  const beforePages = memory.db.prepare('PRAGMA page_count').get().page_count;
+  memory.db.exec(`PRAGMA max_page_count = ${beforePages + 1}`);
+  let fullError;
+  let missionWriteAttempted = false;
+  assert.throws(() => memory.transaction(() => {
+    const project = JSON.parse(memory.db.prepare('SELECT data FROM projects WHERE project_id = ?').get('p').data);
+    project.disk_full_probe = 'written-before-failure';
+    memory.db.prepare('UPDATE projects SET data = ? WHERE project_id = ?').run(JSON.stringify(project), 'p');
+    const mission = JSON.parse(memory.db.prepare('SELECT data FROM missions WHERE project_id = ? AND mission_id = ?').get('p', 'm').data);
+    mission.goal = 'x'.repeat(256 * 1024);
+    missionWriteAttempted = true;
+    memory.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify(mission), 'p', 'm');
+  }), error => { fullError = error; return missionWriteAttempted && (error.errcode === 13 || /full/i.test(error.message)); });
+  assert.equal(missionWriteAttempted, true);
+  assert.equal(fullError.rollbackError, undefined);
+  assert.equal(Object.hasOwn(JSON.parse(memory.db.prepare('SELECT data FROM projects WHERE project_id = ?').get('p').data), 'disk_full_probe'), false);
+  assert.equal((await memory.getMission('p', 'm')).goal, 'before');
+  assert.deepEqual(memory.db.prepare('PRAGMA integrity_check').all().map(row => row.integrity_check), ['ok']);
+  memory.db.exec('PRAGMA max_page_count = 1073741823');
+  memory.close();
+});
+
+sqliteTest('SQLite recovers the last committed state after writer process termination mid-transaction', async t => {
+  const file = await fixture(t);
+  const initialized = new SQLiteMemory(file);
+  await initialized.startMission('p', 'm', {goal: 'committed'});
+  initialized.close();
+  const moduleUrl = new URL('../src/sqlite-memory.js', import.meta.url).href;
+  const source = `import {SQLiteMemory} from ${JSON.stringify(moduleUrl)};
+    const memory = new SQLiteMemory(process.argv[1]);
+    memory.db.exec('BEGIN IMMEDIATE');
+    memory.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify({project_id:'p', mission_id:'m', goal:'uncommitted'}), 'p', 'm');
+    process.stdout.write('transaction-open\\n');
+    setInterval(() => {}, 1000);`;
+  const worker = spawn(process.execPath, ['--input-type=module', '-e', source, file], {stdio: ['ignore', 'pipe', 'pipe']});
+  t.after(() => { if (worker.exitCode === null && worker.signalCode === null) worker.kill(); });
+  await new Promise((resolve, reject) => {
+    let output = '';
+    const timer = setTimeout(() => { worker.kill(); reject(new Error('SQLite crash worker did not open its transaction')); }, 10_000);
+    worker.stdout.setEncoding('utf8');
+    worker.stdout.on('data', chunk => {
+      output += chunk;
+      if (output.includes('transaction-open')) { clearTimeout(timer); resolve(); }
+    });
+    worker.once('error', error => { clearTimeout(timer); reject(error); });
+    worker.once('exit', code => {
+      if (!output.includes('transaction-open')) { clearTimeout(timer); reject(new Error(`SQLite crash worker exited before opening transaction: ${code}`)); }
+    });
+  });
+  const stopped = new Promise(resolve => worker.once('exit', resolve));
+  worker.kill();
+  await stopped;
+  const recovered = new SQLiteMemory(file);
+  assert.equal((await recovered.getMission('p', 'm')).goal, 'committed');
+  assert.deepEqual(recovered.db.prepare('PRAGMA integrity_check').all().map(row => row.integrity_check), ['ok']);
+  recovered.close();
+});
+
 sqliteTest('SQLite backup snapshots WAL state, refuses overwrite, and restores into a verified new file', async t => {
   const file = await fixture(t);
   const memory = new SQLiteMemory(file);

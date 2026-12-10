@@ -99,14 +99,17 @@ part of a test.
 
 The package currently advertises Node `>=22`. Built-in `node:sqlite` is
 available beginning in 22.5, requires `--experimental-sqlite` before 22.13,
-and remains stability 1.1 (active development) on Node 22. The SQLite adapter
-support floor is Node `22.13`; this does not raise the package-wide runtime
-minimum. Versions 22.5–22.12 are unsupported for this adapter: a Windows
-probe on 22.5 created the backup but returned `EBUSY` while cleaning its
-staging file, and the test harness intentionally skips SQLite below 22.13.
-Node 22.13.1 ran the complete SQLite suite successfully (25/25), and CI covers
-the current Node 22 line plus 24/26. Keep runtime activation explicit and do
-not require an experimental flag.
+and remains stability 1.1 (active development) on Node 22. The project's
+validated support floor for the SQLite adapter is Node `22.13`; this does not
+raise the package-wide runtime minimum and does not claim that earlier versions
+cannot work. Versions 22.5–22.12 need an experimental flag and remain
+`NOT_VERIFIED` for this adapter: a Windows probe on 22.5 created the backup
+but returned `EBUSY` while cleaning its staging file, and the test harness
+intentionally skips SQLite below 22.13. Node 22.13.1 ran the complete SQLite
+suite successfully (27/27), and CI covers the current Node 22 line plus 24/26.
+The process-termination test covers an uncommitted writer transaction; it does
+not simulate OS or power loss. Keep runtime activation explicit and do not
+require an experimental flag.
 
 Promotion requires: complete parity tests; multi-process contention and crash
 tests; interrupted migration; synthetic corruption and disk-full behavior;
