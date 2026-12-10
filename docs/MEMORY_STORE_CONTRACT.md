@@ -1,0 +1,97 @@
+# MemoryStore contract (G03)
+
+Status: design contract for implementation and parity tests. The filesystem
+`ProjectMemory` remains the current default and compatibility reference. No
+backend selector or migration is approved by this document alone.
+
+## Compatibility boundary
+
+Store implementations are supplied to `Router`, MCP handlers, mission
+management, budget accounting, resources, CLI maintenance, and handoff tools.
+They must preserve the existing asynchronous method names, argument shapes,
+return shapes, and `ToolError` codes consumed by those callers. New stores
+must expose `storeType` and `storeSchemaVersion` metadata and pass the shared
+contract suite before they can be selected.
+
+| Surface | Required operations |
+| --- | --- |
+| Projects | `initProject`, `getProject`, `listProjects` |
+| Missions | `startMission`, `getMission`, `mutateMission`, `updateMission`, `recordAgentResult`, `listMissions`, `checkIds` |
+| Events and recovery state | `appendEvent`, `readJournal`, `recentEvents`, `checkpoint`, `recordCheckpoint`, `recordHandoff`, `assertHeadroom` |
+| Context | `contextBundleDetailed`, `contextBundle` |
+| Usage and providers | `getDailyUsage`, `recordUsage`, `recordSystemUsage`, `usageRecords`, `getProviderStatus`, `updateProviderStatus` |
+| Maintenance (adapter-specific today) | filesystem path helpers, `withLock`, `lockAt`, `readLocked`, `write`, `readRecord` |
+
+The last row is not a portable domain contract. It is a compatibility debt:
+`memory-repair.js`, CLI repair and some tests reach into filesystem paths and
+helpers. Before SQLite can be selected, replace those dependencies with store
+operations for read-only integrity inspection, repairable findings, repair
+under lock/transaction, export, import, backup, and restore. Do not emulate a
+SQLite database as a tree of JSON paths.
+
+## Atomicity invariants
+
+1. Each state mutation and each journal append is atomic on its own, matching
+   the current filesystem API. When a new domain operation must update both,
+   expose one combined store operation and commit both in one transaction; do
+   not invent journal events for existing state-only mutations.
+2. `recordUsage` commits the mission usage, project totals, daily totals, and
+   usage record together. Failed accounting must remain detectable and must
+   not silently create partially updated totals.
+3. Project and mission IDs retain the current validation and case-collision
+   behavior on case-insensitive filesystems. Database uniqueness must not
+   silently change the externally visible validation error.
+4. A checkpoint is a consistent snapshot at a committed sequence. Retention
+   may remove only older eligible checkpoints, within the same transaction.
+5. A future schema is rejected without rewriting or downgrading it. A migration
+   is versioned, transactional, restart-safe, and tested with interruption at
+   every migration boundary.
+6. Store operations preserve current caps, redaction rules, JSON shapes, and
+   retention semantics unless a separately reviewed compatibility change
+   explicitly updates them.
+
+## SQLite profile and backup rules
+
+SQLite WAL is supported only for local same-host processes on a validated local
+filesystem. It is not a multi-host coordination mechanism and must be refused
+or documented unsupported on unvalidated network filesystems. Configure and
+verify `journal_mode=WAL`, `foreign_keys=ON`, and a bounded `busy_timeout` on
+every connection. Use transactions for all invariants above and indexes for
+the measured project, mission, event, and usage queries.
+
+An active WAL database must not be backed up by copying only the main `.db`
+file. Use SQLite's online backup API or a documented quiesce/checkpoint plus
+verified copy procedure. Restore must target a separate directory, run
+integrity/schema checks, and prove records and sequence numbers before any
+operator switches state directories. Never overwrite the source in-place as
+part of a test.
+
+## Runtime and promotion gate
+
+The package currently advertises Node `>=22`. Built-in `node:sqlite` is
+available beginning in 22.5, requires `--experimental-sqlite` before 22.13,
+and remains stability 1.1 (active development) on Node 22. A prototype may use
+it, but runtime activation requires an explicit supported-version decision and
+tests for every declared minimum/current LTS on Windows and Linux. Node 24/26
+must be measured too. Do not silently raise the minimum runtime or require an
+experimental flag.
+
+Promotion requires: complete parity tests; multi-process contention and crash
+tests; interrupted migration; synthetic corruption and disk-full behavior;
+consistent backup/restore; export/import round-trip; retention and authorized
+deletion; memory-repair parity; comparative benchmark on the same synthetic
+workload; measured RPO/RTO; clean rollback/reconciliation rehearsal; and an
+independent review of the integrated code. Keep filesystem selection and
+rollback available until these pass. Unknown cost, lost writes, unsupported
+runtime, or an inconclusive restore is a release blocker.
+
+## Evidence and unverified items
+
+- `src/memory.js` currently exposes the methods in the table and stores project
+  state, journal, checkpoints, usage and provider state across files.
+- `src/memory-repair.js` depends on filesystem paths and helpers; SQLite parity
+  requires an explicit maintenance API.
+- Baseline measurements and exact environments are recorded in the G03 handoff
+  in the shared vault; they are synthetic Windows x64 measurements only.
+- No SQLite backend is integrated or selectable while this document has
+  design-contract status.
