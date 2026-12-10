@@ -62,3 +62,15 @@ export function validateMemorySnapshot(snapshot) {
   assertPortable(serialized, 'content');
   return snapshot.payload;
 }
+
+/** Rewrite an already-validated portable snapshot while preserving its original creation time/source. */
+export function rewriteMemorySnapshot(snapshot, payload) {
+  validateMemorySnapshot(snapshot);
+  if (!isPlainObject(payload)) throw new TypeError('Snapshot payload must be an object');
+  const body = {format: snapshot.format, version: snapshot.version, created_at: snapshot.created_at,
+    source: snapshot.source, payload};
+  const serialized = canonical(body);
+  if (Buffer.byteLength(serialized) > MAX_MEMORY_SNAPSHOT_BYTES) throw new RangeError('Memory snapshot exceeds the 256 MiB import limit');
+  assertPortable(serialized, 'content');
+  return {...body, sha256: hashSerialized(serialized)};
+}

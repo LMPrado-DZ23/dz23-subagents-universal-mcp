@@ -12,6 +12,8 @@ import {Metrics} from './metrics.js';
 import {SERVER_VERSION, SUPPORTED_PROTOCOL_VERSIONS} from './constants.js';
 import {assertMemoryStore} from './memory-store.js';
 import {startMemoryBackupScheduler} from './memory-backup-scheduler.js';
+import {recoverAutomaticMemoryBackupErasures} from './memory-erasure-backups.js';
+import {clearRecoveredMemoryErasureGuards} from './memory-erasure-guard.js';
 
 const EX_CONFIG = 78;
 
@@ -36,6 +38,12 @@ export async function serve(argv = []) {
   const metrics = new Metrics();
   const memory = new ProjectMemory(cfg.stateDir, {...cfg, logger});
   assertMemoryStore(memory);
+  const backupErasures = await recoverAutomaticMemoryBackupErasures(cfg.memoryBackupDir);
+  if (backupErasures.recovered) logger.warn('memory_backup_erasure_recovered', {count: backupErasures.recovered});
+  const recoveredErasures = await memory.recoverErasures();
+  if (recoveredErasures.length) logger.warn('memory_erasure_recovered', {count: recoveredErasures.length});
+  const recoveredGuards = await clearRecoveredMemoryErasureGuards(memory);
+  if (recoveredGuards) logger.warn('memory_erasure_guards_recovered', {count: recoveredGuards});
   let router;
   try {
     // Provider registry problems (bad base URL, unreadable secret file, unknown rotation provider) are configuration errors.

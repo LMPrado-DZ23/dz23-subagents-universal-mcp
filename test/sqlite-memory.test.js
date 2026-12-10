@@ -483,6 +483,36 @@ sqliteTest('SQLite usage accounting is atomic, shared per day and idempotent', a
   reopened.close();
 });
 
+sqliteTest('SQLite authorized-erasure primitives remove scoped missions/projects and preserve other and system usage', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  for (const [project, mission] of [['p1', 'm1'], ['p1', 'm2'], ['p2', 'm1']]) {
+    await memory.initProject(project);
+    await memory.startMission(project, mission);
+    await memory.appendEvent(project, mission, 'fixture', {project, mission});
+    await memory.recordUsage(project, mission, usageRecord(`${project}-${mission}`));
+  }
+  await memory.recordSystemUsage(usageRecord('system-erasure'));
+
+  const missionResult = memory.eraseMission('p1', 'm1');
+  assert.equal(missionResult.erased, true);
+  assert.equal(await memory.getMission('p1', 'm1'), null);
+  assert.equal((await memory.readJournal('p1', 'm2')).events.length, 1);
+  assert.equal((await memory.getProject('p1')).usage_totals.calls, 1);
+  assert.equal((await memory.getDailyUsage('2026-12-10')).calls, 3);
+  assert.equal(Object.hasOwn(memory.dailyUsageStored('2026-12-10')._usage_receipts, 'p1-m1'), false);
+
+  const projectResult = memory.eraseProject('p1');
+  assert.equal(projectResult.erased, true);
+  assert.equal(await memory.getProject('p1'), null);
+  assert.deepEqual(await memory.listProjects(), ['p2']);
+  assert.equal((await memory.getDailyUsage('2026-12-10')).calls, 2);
+  assert.equal((await memory.getProject('p2')).usage_totals.calls, 1);
+  assert.equal(Object.hasOwn(memory.dailyUsageStored('2026-12-10')._usage_receipts, 'system-erasure'), true);
+  assert.equal(memory.db.prepare('SELECT COUNT(*) AS count FROM events WHERE project_id = ?').get('p1').count, 0);
+  memory.close();
+});
+
 sqliteTest('SQLite usageRecords returns the newest bounded slice in chronological order', async t => {
   const file = await fixture(t);
   const memory = new SQLiteMemory(file);

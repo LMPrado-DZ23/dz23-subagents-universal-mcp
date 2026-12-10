@@ -17,10 +17,10 @@ test('filesystem ProjectMemory satisfies the versioned store contract', async t 
 });
 
 test('MemoryStore maintenance API is reported and validated independently of the domain contract', () => {
-  const incomplete = inspectMemoryStoreMaintenance({maintenanceApiVersion: 1});
+  const incomplete = inspectMemoryStoreMaintenance({maintenanceApiVersion: 2});
   assert.equal(incomplete.ok, false);
-  assert.deepEqual(incomplete.missing_methods, ['inspectIntegrity', 'repairIntegrity', 'exportSnapshot', 'importSnapshot']);
-  assert.throws(() => assertMemoryStoreMaintenance({maintenanceApiVersion: 1}), /maintenance contract/);
+  assert.deepEqual(incomplete.missing_methods, ['inspectIntegrity', 'repairIntegrity', 'exportSnapshot', 'importSnapshot', 'eraseMission', 'eraseProject']);
+  assert.throws(() => assertMemoryStoreMaintenance({maintenanceApiVersion: 2}), /maintenance contract/);
 });
 
 test('incomplete or incompatible adapters fail closed with explicit details', () => {

@@ -1,0 +1,96 @@
+# Contrato de exclusão autorizada da memória
+
+Status: **implementado localmente em branch de trabalho; exige auditoria independente e CI antes de declarar o gate**.
+
+Este contrato cobre exclusão deliberada de uma missão ou de um projeto. Não cria
+expurgo por idade. A decisão do proprietário é conservar snapshots automáticos
+por idade e reescrevê-los apenas quando um projeto/mission tiver exclusão
+explicitamente confirmada.
+
+## Fluxo de autorização
+
+1. `preview` é somente leitura. Informa escopo, registros que seriam removidos,
+   totais diários atribuíveis, resíduos sem atribuição, leases/jobs ativos e
+   backups no diretório automático configurado.
+2. A confirmação exige scope dedicado `memory:erase`, acesso autorizado ao
+   projeto e um desafio aleatório de uso único, expirável, vinculado ao alvo,
+   escopo e estado observado. A confirmação repete o alvo e o escopo; não aceita
+   nomes inferidos, curingas ou `--yes` global como autorização suficiente.
+3. Se houver job ativo ou lease vivo em qualquer missão do escopo, a operação
+   falha fechada e pede cancelamento/liberação manual. Não cancela jobs nem
+   rouba leases automaticamente. Estado `queued`/`running` persistido sem job
+   local também bloqueia até recuperação explícita do estado órfão.
+4. Auditoria registra resultado, contagens e identificador pseudonimizado; não
+   grava conteúdo apagado, prompt, chaves, token de lease nem o ID em texto puro.
+
+## Dados e stores
+
+- Missão: árvore da missão (estado, journal, usage, checkpoints e arquivos de
+  recuperação), totais da missão na linha diária, recibos idempotentes de posse
+  conhecida e contribuição para `project.usage_totals`.
+- Projeto: todos os arquivos sob `projects/<id>/`, todas as missões, totais de
+  posse conhecida nas linhas diárias e os recibos com attribution compatível.
+- Totais legados/sem attribution são preservados como não atribuídos; não se
+  subtrai estimativa. A resposta informa o resíduo e não afirma exclusão integral
+  quando a origem não pode ser atribuída.
+- SQLite executa remoção das linhas de projeto/missão e ajuste de projeções
+  diárias em uma transação; constraints `ON DELETE CASCADE` cobrem eventos,
+  usage records e checkpoints. O fluxo público ainda precisa da paridade completa
+  de operação/configuração do adapter SQLite antes de ser anunciado para ele.
+- Filesystem usa intent de recuperação idempotente e projeções diárias exatas.
+  Cada estágio precisa ser reexecutável após queda; mismatch ou conteúdo futuro
+  bloqueia sem sobrescrever estado desconhecido.
+- Todo arquivo `memory-*.json` no diretório automático configurado é validado,
+  reescrito sem o alvo e revalidado antes da substituição. A troca por arquivo é
+  atômica; um intent durável lista somente nomes de backup, nomes de temporários
+  e hashes. Se o processo cair durante a troca, o próximo startup/scheduler avança
+  o conjunto inteiro antes de criar novos snapshots. O histórico de backups é
+  preservado, sem expurgo etário.
+- Backups manuais em diretórios externos não são descobertos pelo servidor.
+  Preview/resultado os reporta como `NOT_VERIFIED`; a exclusão não pode alegar
+  remoção deles. O operador deverá removê-los manualmente conforme autorização.
+
+## Invariantes e gates de aceite
+
+- Nunca apagar por idade, wildcard, caminho fornecido livremente ou erro de
+  parsing. Validar IDs pelo mesmo contrato Windows/Unix dos stores.
+- Não efetuar mutação até challenge + alvo + escopo + autorização passarem.
+- Serializar com gravações do store, transações de usage, locks de lease e
+  scheduler de backups; `mission_start`, `mission_resume` e confirmação compartilham guard por
+  projeto e lock do projeto. Intents de backup e filesystem são recuperados antes
+  de remover o marcador de operação. A ordem dos locks segue sujeita a testes
+  concorrentes para evitar deadlock.
+- Uma tentativa repetida do mesmo challenge não repete a exclusão; nova
+  tentativa exige novo preview. Falha durante filesystem inicia/recontinua
+  intent e nunca reporta `complete` antes de verificar store e backups.
+- Atualizar a projeção diária sem remover chamadas legadas ou de outros
+  projetos; preservar recibos não atribuídos e de terceiros.
+- Reabrir ambos os adapters e comprovar que alvo não aparece em listagem, estado,
+  journal, usage, checkpoints, archives, resources, daily usage attribution e
+  snapshots configurados; terceiros continuam intactos.
+- Testar concorrência com `mission_start`, lease claim/release, `recordUsage`,
+  scheduler, processos concorrentes, queda entre cada estágio, backup inválido,
+  disk full, Windows/Linux e SQLite/Filesystem.
+- Preview e execução não revelam corpo apagado nem IDs de outros projetos.
+- Só declarar G03 gate `PASS` com adapter parity, crash recovery e audit/replay
+  demonstrados. A transformação de snapshot é apenas um componente do fluxo.
+
+## Estado verificado nesta revisão
+
+- Implementado localmente: primitivas de exclusão para adapters filesystem e
+  SQLite; transformação portátil; reescrita de backups automáticos configurados;
+  intent filesystem durável e recuperação no startup; ferramenta pública
+  `memory_erase_preview` + `memory_erase_confirm`, scope dedicado `memory:erase`,
+  desafio de uso único e bloqueio por leases/jobs/estado órfão.
+- Testado em fixtures temporárias: remoção de missão/projeto, ajuste exato de
+  uso atribuível, preservação de vizinhos, reescrita de snapshots, challenge
+  single-use, bloqueio de lease e replay de intent.
+- Ainda não comprovado: auditoria independente do código integrado, cenários de
+  falha/queda em cada fronteira, corrida entre início de job e confirmação,
+  escrita concorrente entre processos, parity do fluxo público para SQLite,
+  Windows/Linux e inventário de backups manuais externos. Estes últimos ficam
+  `NOT_VERIFIED`.
+- Snapshot portátil ignora diretórios operacionais `audit/`, `leases/` e
+  `erasures/`; se houver intent pendente, export falha fechado até recuperação.
+- Não execute exclusão sobre a memória real do operador durante testes. Gate G03
+  permanece aberto até auditoria e verificações listadas acima.

@@ -36,6 +36,10 @@ async function collectFiles(dir, prefix = '', budget = {bytes: 0}) {
     const relative = prefix ? `${prefix}/${child.name}` : child.name;
     const stat = await fs.lstat(filename);
     if (stat.isSymbolicLink()) throw new Error(`Snapshot refused a symbolic link: ${relative}`);
+    if (!prefix && ['audit', 'leases', 'erasures'].includes(child.name)) {
+      if (!stat.isDirectory()) throw new Error(`Snapshot refused an unexpected operational path: ${relative}`);
+      continue;
+    }
     if (child.name === '.lock') {
       if (!stat.isDirectory() || !['providers', 'usage/transactions'].includes(prefix) && !/^projects\/[^/]+$/.test(prefix)) {
         throw new Error(`Snapshot refused an unexpected lock directory: ${relative}`);
@@ -67,6 +71,10 @@ export async function exportFilesystemMemory(memory) {
       const pending = await fs.readdir(transactionDir).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error));
       if (pending.some(name => name === 'PENDING' || /^pending-[A-Za-z0-9_-]{1,100}\.json$/.test(name))) {
         throw new Error('Snapshot refused while a usage transaction requires recovery');
+      }
+      const erasures = await fs.readdir(path.join(memory.root, 'erasures')).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error));
+      if (erasures.some(name => /^pending-[A-Za-z0-9_-]{36}\.json$/.test(name))) {
+        throw Object.assign(new Error('Snapshot refused while a confirmed memory erasure requires recovery'), {code: 'memory_erasure_partial'});
       }
       const rootStat = await fs.lstat(memory.root).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
       if (rootStat?.isSymbolicLink() || (rootStat && !rootStat.isDirectory())) throw new Error('Snapshot root must be a regular directory');

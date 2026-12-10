@@ -43,6 +43,8 @@ const BASE_TOOL_POLICIES = {
   mission_cancel: {scopes: ['mission:control', 'memory:write'], costClass: 'light', billable: false},
   mission_claim: {scopes: ['mission:lease', 'memory:write'], costClass: 'light', billable: false},
   mission_release: {scopes: ['mission:lease', 'memory:write'], costClass: 'light', billable: false},
+  memory_erase_preview: {scopes: ['memory:read', 'memory:erase'], costClass: 'light', billable: false},
+  memory_erase_confirm: {scopes: ['memory:erase'], costClass: 'light', billable: false},
   handoff_export: {scopes: ['memory:read'], costClass: 'light', billable: false},
   mission_list: {scopes: ['memory:read'], costClass: 'light', billable: false},
   playbook_get: {scopes: ['memory:read'], costClass: 'light', billable: false},
@@ -107,8 +109,8 @@ function routingFields(defaultStrategy) {
   };
 }
 
-const annotations = (title, {readOnly = false, idempotent = false, openWorld = false} = {}) => ({
-  title, readOnlyHint: readOnly, destructiveHint: false, idempotentHint: idempotent, openWorldHint: openWorld
+const annotations = (title, {readOnly = false, idempotent = false, openWorld = false, destructive = false} = {}) => ({
+  title, readOnlyHint: readOnly, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: openWorld
 });
 
 // JSON Schema for structuredContent. Derived from the code that builds each result; extra fields are allowed.
@@ -305,6 +307,14 @@ export function buildTools(limits = toolLimits()) {
     {name: 'mission_release', title: 'Release mission lease', description: 'Release a lease with the token returned by mission_claim.',
       inputSchema: object({project_id: projectId, mission_id: missionId, identity: plain(128, 'Harness identity (informational).'), token: text(128, 'Lease token.')}, ['project_id', 'mission_id', 'token']),
       annotations: annotations('Release mission lease')},
+    {name: 'memory_erase_preview', title: 'Preview memory erasure',
+      description: 'Read-only preview for explicitly deleting one mission or a whole project. Requires memory:read and memory:erase. Returns a one-use confirmation challenge; live jobs/leases and orphaned active state block confirmation until manually cancelled or released.',
+      inputSchema: object({project_id: projectId, mission_id: missionId}, ['project_id']),
+      annotations: annotations('Preview memory erasure', {readOnly: true})},
+    {name: 'memory_erase_confirm', title: 'Confirm memory erasure',
+      description: 'Permanently deletes the exact project or mission bound to a fresh preview challenge, removes its attributed usage, and rewrites configured automatic backups. Requires memory:erase. Manual backups outside the configured directory cannot be discovered.',
+      inputSchema: object({project_id: projectId, mission_id: missionId, challenge: text(128, 'Single-use challenge from memory_erase_preview.')}, ['project_id', 'challenge']),
+      annotations: annotations('Confirm memory erasure', {destructive: true})},
     {name: 'handoff_export', title: 'Export mission handoff', description: 'Return a compact Markdown briefing for another harness.', inputSchema: object({project_id: projectId, mission_id: missionId}, ['project_id','mission_id']), annotations: annotations('Export mission handoff', {readOnly:true, idempotent:true})},
     {name: 'mission_list', title: 'List missions', description: 'Missions with status, goal, next action, loop/graph progress and resource URI. Same data as MCP resources, for harnesses without resources support.',
       inputSchema: object({project_id: idField('Only this project (optional).'), limit: {type: 'integer', minimum: 1, maximum: 200, default: 50}, cursor: {type: 'string', maxLength: 16, pattern: '^[0-9]+$'}}),

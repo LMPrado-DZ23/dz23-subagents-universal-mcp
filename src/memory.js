@@ -14,6 +14,7 @@ import {nullLogger} from './logger.js';
 import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
 import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-transactions.js';
 import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-filesystem.js';
+import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -463,4 +464,10 @@ export class ProjectMemory {
   exportSnapshot() { return exportFilesystemMemory(this); }
 
   importSnapshot(snapshot) { return importFilesystemMemory(this, snapshot); }
+
+  eraseMission(projectId, missionId) { return eraseFilesystemMemory(this, {projectId, missionId}); }
+
+  eraseProject(projectId) { return eraseFilesystemMemory(this, {projectId}); }
+
+  recoverErasures(options) { return recoverFilesystemMemoryErasures(this, options); }
 }

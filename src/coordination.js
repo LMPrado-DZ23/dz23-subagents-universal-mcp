@@ -28,6 +28,61 @@ export async function activeLease(cfg, project_id, mission_id) {
   return live(lease) ? lease : null;
 }
 
+/** Enumerate live leases in the authorized project scope; malformed lease files fail closed. */
+export async function activeLeasesForScope(cfg, project_id, mission_id) {
+  if (!cfg?.stateDir) return [];
+  const dir = leaseDir(cfg.stateDir, project_id);
+  let names;
+  try { names = await fs.readdir(dir); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  const directoryStat = await fs.lstat(dir);
+  if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) throw new ToolError('memory_erasure_active_state_unknown', 'Cannot verify mission leases; repair lease state manually before erasure', {kind: 'invalid_lease_directory'});
+  const matches = mission_id === undefined ? names.filter(name => name.endsWith('.json')) : [`${safe(mission_id)}.json`];
+  const active = [];
+  for (const name of matches) {
+    const file = path.join(dir, name);
+    let record;
+    try {
+      const stat = await fs.lstat(file);
+      if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('invalid_lease_file');
+      record = JSON.parse(await fs.readFile(file, 'utf8'));
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw new ToolError('memory_erasure_active_state_unknown', 'Cannot verify mission leases; repair lease state manually before erasure', {kind: error?.code || 'invalid_json'});
+    }
+    if (!record || typeof record.expires_at !== 'string' || !Number.isFinite(Date.parse(record.expires_at))) {
+      throw new ToolError('memory_erasure_active_state_unknown', 'Cannot verify mission leases; repair lease state manually before erasure', {kind: 'invalid_lease'});
+    }
+    if (live(record)) active.push({mission_id: path.basename(name, '.json')});
+  }
+  return active;
+}
+
+/** Called under withMissionLeaseGuard after the caller verified there are no live leases. */
+export async function clearExpiredLeasesForScope(cfg, project_id, mission_id) {
+  const dir = leaseDir(cfg.stateDir, project_id);
+  let names;
+  try { names = await fs.readdir(dir); }
+  catch (error) { if (error.code === 'ENOENT') return 0; throw error; }
+  const matches = mission_id === undefined ? names.filter(name => name.endsWith('.json')) : [`${safe(mission_id)}.json`];
+  let removed = 0;
+  for (const name of matches) {
+    const file = path.join(dir, name);
+    const stat = await fs.lstat(file).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
+    if (!stat) continue;
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new ToolError('memory_erasure_active_state_unknown', 'Cannot safely erase stale mission lease records', {kind: 'invalid_lease_file'});
+    await fs.rm(file, {force: true}); removed++;
+  }
+  return removed;
+}
+
+/** Serialize an erasure confirmation with lease claim/release for this project. */
+export async function withMissionLeaseGuard(cfg, project_id, fn) {
+  const dir = leaseDir(cfg.stateDir, project_id);
+  await fs.mkdir(dir, {recursive: true});
+  return withDirLock(dir, fn, {timeoutMs: 10_000});
+}
+
 /** Throws mission_busy when another holder has a live lease and the caller did not present its token. */
 export async function assertLease(cfg, {project_id = 'default', mission_id, lease_token} = {}) {
   if (!cfg?.stateDir || !mission_id) return;

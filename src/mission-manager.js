@@ -50,10 +50,6 @@ function withDiagnosis(goal, diagnosis) {
 
 async function execute(job, {router, memory}) {
   const signal = job.controller.signal;
-  if (!job.resumed) {
-    await memory.startMission(job.project_id, job.mission_id, {goal: job.goal, ...(job.acceptance_criteria?.length ? {acceptance_criteria: job.acceptance_criteria} : {})});
-    job.tests_baseline = JSON.stringify((await memory.getMission(job.project_id, job.mission_id))?.tests || {});
-  }
   job.state = 'running';
   await saveLoop(memory, job, {status: 'running', started_at: job.started_at});
   if (job.nodes) return executePlan(job, {router, memory});
@@ -111,12 +107,19 @@ async function executePlan(job, {router, memory}) {
   await finishWithEvidence(job, memory);
 }
 
-function launch(deps, job) {
+async function launch(deps, job) {
   const cfg = deps.router?.cfg || {};
   const active = [...jobs.values()].filter(x => ACTIVE.has(x.state)).length;
   if (active >= (cfg.maxMissionJobs || 2)) throw new ToolError('mission_jobs_busy', 'Too many mission jobs are running; wait or cancel one', {max_jobs: cfg.maxMissionJobs || 2});
   jobs.set(job.id, job);
   prune();
+  try {
+    if (!job.resumed) {
+      await deps.memory.startMission(job.project_id, job.mission_id, {goal: job.goal, ...(job.acceptance_criteria?.length ? {acceptance_criteria: job.acceptance_criteria} : {})});
+      job.tests_baseline = JSON.stringify((await deps.memory.getMission(job.project_id, job.mission_id))?.tests || {});
+    }
+    await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
+  } catch (error) { jobs.delete(job.id); throw error; }
   const timer = setTimeout(() => job.controller.abort(new DOMException('Mission deadline exceeded', 'TimeoutError')), cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000);
   timer.unref?.();
   execute(job, deps).catch(async error => {
@@ -153,6 +156,18 @@ export function missionProject(jobId) {
   return jobs.get(jobId)?.project_id || null;
 }
 
+export function missionScope(jobId) {
+  const job = jobs.get(jobId);
+  return job ? {project_id: job.project_id, mission_id: job.mission_id} : null;
+}
+
+/** Active or paused in-process jobs within an authorized erasure scope. */
+export function missionJobsForScope(projectId, missionId) {
+  return [...jobs.values()].filter(job => job.project_id === projectId &&
+    (missionId === undefined || job.mission_id === missionId) && !TERMINAL.has(job.state))
+    .map(job => ({mission_id: job.mission_id, status: job.state}));
+}
+
 export function missionPause(id) {
   const job = get(id);
   if (ACTIVE.has(job.state)) job.pauseRequested = true;
@@ -166,10 +181,10 @@ export function missionCancel(id) {
   return {job_id: id, status: ACTIVE.has(job.state) ? 'cancelling' : job.state};
 }
 
-export function missionResume(deps, id) {
+export async function missionResume(deps, id) {
   const old = get(id);
   if (old.state !== 'paused') throw new ToolError('job_not_paused', 'Mission job is not paused');
-  const started = launch(deps, {...old, id: `job-${crypto.randomUUID()}`, state: 'queued', resumed: true, controller: new AbortController(), pauseRequested: false});
+  const started = await launch(deps, {...old, id: `job-${crypto.randomUUID()}`, state: 'queued', resumed: true, controller: new AbortController(), pauseRequested: false});
   old.state = 'resumed';
   old.resumed_as = started.job_id;
   return started;

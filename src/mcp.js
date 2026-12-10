@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {
   SERVER_NAME, SERVER_VERSION, SERVER_DESCRIPTION, SUPPORTED_PROTOCOL_VERSIONS, LEGACY_PROTOCOL_VERSIONS, LATEST_LEGACY_PROTOCOL_VERSION,
   VALIDATION_AS_TOOL_ERROR_VERSIONS, CACHE_HINT_VERSIONS, RPC_ERRORS
@@ -10,8 +11,11 @@ import {RpcError, ToolError, ForbiddenError, RateLimitError, safeText} from './e
 import {nullLogger} from './logger.js';
 import {readWorkspace, searchWorkspace, gitReadonly, resolveWorkspace} from './workspace.js';
 import {attachProjectContext} from './context-attachment.js';
-import {missionStart, missionStatus, missionPause, missionResume, missionCancel, missionProject} from './mission-manager.js';
-import {claimMission, releaseMission, exportHandoff, assertLease} from './coordination.js';
+import {missionStart, missionStatus, missionPause, missionResume, missionCancel, missionProject, missionScope, missionJobsForScope} from './mission-manager.js';
+import {claimMission, releaseMission, exportHandoff, assertLease, activeLeasesForScope, clearExpiredLeasesForScope, withMissionLeaseGuard} from './coordination.js';
+import {scrubAutomaticMemoryBackupsUnlocked} from './memory-erasure-backups.js';
+import {withMemoryBackupLock} from './memory-backup-lock.js';
+import {activateMemoryErasureGuard, assertNoErasureGuard, clearMemoryErasureGuard, withMissionStartGuard, withProjectMemoryLock} from './memory-erasure-guard.js';
 import {appendAudit} from './audit-log.js';
 import {parseStructured, structuredField, limitResult, limitText, withIdempotency, cacheKey, cacheGet, cacheSet, localOnlyRouter} from './tool-extensions.js';
 import {listResources, listResourceTemplates, readResource, listPrompts, getPrompt} from './mcp-resources.js';
@@ -127,7 +131,7 @@ function authorize(ctx, policy) {
 }
 
 const PROJECT_TOOLS = new Set(['project_init', 'mission_status', 'memory_checkpoint', 'delegate', 'consensus', 'swarm_run',
-  'mission_start', 'mission_claim', 'mission_release', 'handoff_export']);
+  'mission_start', 'mission_claim', 'mission_release', 'handoff_export', 'memory_erase_preview', 'memory_erase_confirm']);
 function authorizeProject(ctx, projectId) {
   if (ctx.projectIds && (!projectId || !ctx.projectIds.has(projectId))) throw new ForbiddenError(['project:access']);
 }
@@ -158,6 +162,7 @@ function checkpointSummary(snapshot) {
 }
 
 function toolRunner(router, memory) {
+  const erasureChallenges = new Map();
   const withRequest = (args, ctx) => ({...args, request_id: ctx.requestId});
   const billable = (call, args, ctx) => withCallSignal(ctx.signal, router?.cfg?.delegateDeadlineMs,
     signal => call({...args, request_id: ctx.requestId, signal}));
@@ -235,7 +240,12 @@ function toolRunner(router, memory) {
     git_readonly: async (args, ctx) => { await authorizeWorkspace(router.cfg, ctx, args.workspace); return gitReadonly(router.cfg, args); },
     mission_start: async ({lease_token, ...args}) => {
       await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token});
-      return missionStart({router, memory}, args);
+      const projectId = args.project_id || 'default';
+      const missionId = args.mission_id;
+      return withMissionStartGuard(memory, projectId, async () => {
+        await assertNoErasureGuard(memory, projectId, missionId);
+        return missionStart({router, memory}, args);
+      });
     },
     mission_status_job: async (args, ctx) => {
       if (!ctx.projectIds) return missionStatus(memory, args);
@@ -250,10 +260,101 @@ function toolRunner(router, memory) {
       return missionStatus(memory, args);
     },
     mission_pause: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionPause(job_id); },
-    mission_resume: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionResume({router, memory}, job_id); },
+    mission_resume: ({job_id}, ctx) => {
+      authorizeMissionJob(ctx, job_id);
+      const scope = missionScope(job_id);
+      if (!scope) throw new ToolError('job_not_found', 'Mission job was not found');
+      return withMissionStartGuard(memory, scope.project_id, async () => {
+        await assertNoErasureGuard(memory, scope.project_id, scope.mission_id);
+        return missionResume({router, memory}, job_id);
+      });
+    },
     mission_cancel: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionCancel(job_id); },
     mission_claim: args => claimMission(router.cfg, args),
     mission_release: args => releaseMission(router.cfg, args),
+    memory_erase_preview: async ({project_id, mission_id}) => {
+      await memory.checkIds(project_id, mission_id);
+      const [missions, leases] = await Promise.all([
+        mission_id === undefined ? memory.listMissions(project_id) : [mission_id],
+        activeLeasesForScope(router.cfg, project_id, mission_id)
+      ]);
+      const activeJobs = missionJobsForScope(project_id, mission_id);
+      const persistedActive = [];
+      for (const id of missions) {
+        const state = await memory.getMission(project_id, id);
+        if (['queued', 'running', 'iteration_completed', 'paused'].includes(state?.loop_state?.status)) persistedActive.push(id);
+      }
+      const challenge = crypto.randomBytes(24).toString('base64url');
+      for (const [key, value] of erasureChallenges) if (value.expires_at <= Date.now()) erasureChallenges.delete(key);
+      erasureChallenges.set(challenge, {project_id, mission_id, expires_at: Date.now() + 5 * 60_000});
+      return {scope: mission_id === undefined ? 'project' : 'mission', challenge, expires_in_seconds: 300,
+        missions_checked: missions.length, live_leases: leases.length, active_jobs: activeJobs.length,
+        orphaned_active_state: persistedActive.length > 0, blocked: leases.length > 0 || activeJobs.length > 0 || persistedActive.length > 0,
+        automatic_backups: router.cfg?.memoryBackupDir ? 'configured; will be validated and rewritten on confirmation' : 'not_configured',
+        external_manual_backups: 'NOT_VERIFIED'};
+    },
+    memory_erase_confirm: async ({project_id, mission_id, challenge}) => {
+      const grant = erasureChallenges.get(challenge);
+      erasureChallenges.delete(challenge);
+      if (!grant || grant.expires_at <= Date.now() || grant.project_id !== project_id || grant.mission_id !== mission_id) {
+        throw new ToolError('memory_erasure_challenge_invalid', 'Preview again; the confirmation challenge is invalid, expired, or already used');
+      }
+      await memory.checkIds(project_id, mission_id);
+      const perform = async () => {
+        const missions = mission_id === undefined ? await memory.listMissions(project_id) : [mission_id];
+        const leases = await activeLeasesForScope(router.cfg, project_id, mission_id);
+        const jobs = missionJobsForScope(project_id, mission_id);
+        let persistedActive = false;
+        for (const id of missions) {
+          const state = await memory.getMission(project_id, id);
+          if (['queued', 'running', 'iteration_completed', 'paused'].includes(state?.loop_state?.status)) persistedActive = true;
+        }
+        if (leases.length || jobs.length || persistedActive) throw new ToolError('memory_erasure_active_work', 'Cancel active jobs and release live leases manually, then create a new preview');
+        const expiredLeasesRemoved = await clearExpiredLeasesForScope(router.cfg, project_id, mission_id);
+        let backups = {status: 'not_configured', files_seen: 0, files_rewritten: 0};
+        if (router.cfg?.memoryBackupDir) backups = await scrubAutomaticMemoryBackupsUnlocked(router.cfg.memoryBackupDir, {projectId: project_id, ...(mission_id === undefined ? {} : {missionId: mission_id})});
+        const erased = mission_id === undefined ? await memory.eraseProject(project_id) : await memory.eraseMission(project_id, mission_id);
+        return {...erased, expired_lease_records_removed: expiredLeasesRemoved,
+          automatic_backups: {status: backups.status, files_seen: backups.files_seen, files_rewritten: backups.files_rewritten},
+          external_manual_backups: 'NOT_VERIFIED'};
+      };
+      return withMissionLeaseGuard(router.cfg, project_id, async () => {
+        let marker;
+        await withMissionStartGuard(memory, project_id, () => withProjectMemoryLock(memory, project_id, async () => {
+            const missions = mission_id === undefined ? await memory.listMissions(project_id) : [mission_id];
+            const leases = await activeLeasesForScope(router.cfg, project_id, mission_id);
+            const jobs = missionJobsForScope(project_id, mission_id);
+            let persistedActive = false;
+            for (const id of missions) {
+              const filename = memory.missionFile(project_id, id);
+              const state = await fs.readFile(filename, 'utf8').then(JSON.parse).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
+              if (['queued', 'running', 'iteration_completed', 'paused'].includes(state?.loop_state?.status)) persistedActive = true;
+            }
+            if (leases.length || jobs.length || persistedActive) throw new ToolError('memory_erasure_active_work', 'Cancel active jobs and release live leases manually, then create a new preview');
+            marker = await activateMemoryErasureGuard(memory, project_id, mission_id);
+          }));
+        try {
+          const guarded = () => router.cfg?.memoryBackupDir
+            ? withMemoryBackupLock(router.cfg.memoryBackupDir, perform)
+            : perform();
+          const result = await guarded();
+          const targetDigest = crypto.createHash('sha256').update(`${project_id}\0${mission_id ?? '*'}`).digest('hex').slice(0, 24);
+          let auditRecorded = false;
+          try {
+            await appendAudit(router.cfg?.stateDir, {event: 'memory.erasure.completed', scope: result.scope, target_digest: targetDigest,
+              removed_entries: result.removed_entries, removed_missions: result.removed_missions, receipts_removed: result.receipts_removed,
+              expired_lease_records_removed: result.expired_lease_records_removed,
+              automatic_backups_rewritten: result.automatic_backups?.files_rewritten || 0});
+            auditRecorded = true;
+          } catch { /* The generic tool audit still records the call; report the missing erasure detail. */ }
+          await clearMemoryErasureGuard(marker);
+          return {...result, audit_recorded: auditRecorded};
+        } catch (error) {
+          if (error?.code !== 'memory_erasure_partial' && error?.code !== 'memory_erasure_active_state_unknown') await clearMemoryErasureGuard(marker).catch(() => {});
+          throw error;
+        }
+      });
+    },
     handoff_export: args => exportHandoff(memory, args),
     mission_list: (args, ctx) => listMissionsTool(memory, args, ctx.projectIds),
     playbook_get: args => playbook(args),

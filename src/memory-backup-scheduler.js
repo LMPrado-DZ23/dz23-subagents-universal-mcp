@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {ProjectMemory} from './memory.js';
+import {withMemoryBackupLock} from './memory-backup-lock.js';
+import {recoverAutomaticMemoryBackupErasuresUnlocked} from './memory-erasure-backups.js';
 
 const DEFAULT_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const MIN_FREE_SPACE_BYTES = 10 * 1024 * 1024;
@@ -22,8 +24,9 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
 
   const backupOnce = async () => {
     if (running) return running;
-    running = (async () => {
+    running = withMemoryBackupLock(destination, async () => {
       await fs.mkdir(destination, {recursive: true, mode: 0o700});
+      await recoverAutomaticMemoryBackupErasuresUnlocked(destination);
       const id = `${new Date().toISOString().replaceAll(':', '-')}-${crypto.randomUUID()}`;
       const finalPath = path.join(destination, `memory-${id}.json`);
       const partialPath = path.join(destination, `.memory-${id}.partial`);
@@ -50,7 +53,7 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
         await fs.rm(partialPath, {force: true}).catch(() => {});
         await fs.rm(verifyParent, {recursive: true, force: true}).catch(() => {});
       }
-    })().finally(() => { running = undefined; });
+    }).finally(() => { running = undefined; });
     return running;
   };
 

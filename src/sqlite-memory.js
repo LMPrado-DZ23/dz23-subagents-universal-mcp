@@ -6,7 +6,7 @@ import {newProject, newMission, migrateProject, migrateMission} from './memory-s
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
 import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION} from './memory-store.js';
-import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
+import {addUsage, addUsageAttribution, eraseUsageAttribution, emptyUsage, missionUsageForErasure, subtractUsageTotals, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
 import {inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-integrity.js';
@@ -352,6 +352,59 @@ export class SQLiteMemory {
     return this.db.prepare('SELECT mission_id FROM missions WHERE project_id = ? ORDER BY mission_id').all(projectId).map(row => row.mission_id);
   }
 
+  eraseMission(projectId, missionId) {
+    this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
+    return this.transaction(() => {
+      const project = this.read('projects', 'project_id = ?', [projectId]);
+      const rawMission = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
+      const missionUsage = missionUsageForErasure(rawMission, project);
+      let changed = false, receiptsRemoved = 0;
+      const usageRemoved = emptyUsage();
+      for (const row of this.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').all()) {
+        const daily = JSON.parse(row.data);
+        const result = eraseUsageAttribution(daily, {projectId, missionId});
+        for (const field of Object.keys(usageRemoved)) usageRemoved[field] += result.removed[field];
+        if (Object.values(result.removed).some(value => value > 0) || result.receipts_removed > 0) {
+          this.db.prepare('UPDATE usage_daily SET data = ? WHERE day = ?').run(JSON.stringify(result.daily), row.day); changed = true;
+          receiptsRemoved += result.receipts_removed;
+        }
+      }
+      if (Object.keys(project || {}).length && rawMission) {
+        const migratedProject = migrateProject(project);
+        const nextProject = {...migratedProject, usage_totals: subtractUsageTotals(migratedProject.usage_totals, missionUsage)};
+        this.db.prepare('UPDATE projects SET data = ? WHERE project_id = ?').run(JSON.stringify(nextProject), projectId);
+        changed = true;
+      }
+      if (rawMission) {
+        this.db.prepare('DELETE FROM missions WHERE project_id = ? AND mission_id = ?').run(projectId, missionId);
+        changed = true;
+      }
+      return {erased: changed, scope: 'mission', removed_missions: rawMission ? 1 : 0, receipts_removed: receiptsRemoved, usage_removed: usageRemoved};
+    });
+  }
+
+  eraseProject(projectId) {
+    this.assertProjectId(projectId);
+    return this.transaction(() => {
+      const exists = Boolean(this.read('projects', 'project_id = ?', [projectId]));
+      let changed = false, receiptsRemoved = 0;
+      const usageRemoved = emptyUsage();
+      for (const row of this.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').all()) {
+        const daily = JSON.parse(row.data);
+        const result = eraseUsageAttribution(daily, {projectId});
+        for (const field of Object.keys(usageRemoved)) usageRemoved[field] += result.removed[field];
+        if (Object.values(result.removed).some(value => value > 0) || result.receipts_removed > 0) {
+          this.db.prepare('UPDATE usage_daily SET data = ? WHERE day = ?').run(JSON.stringify(result.daily), row.day); changed = true;
+          receiptsRemoved += result.receipts_removed;
+        }
+      }
+      if (exists) {
+        this.db.prepare('DELETE FROM projects WHERE project_id = ?').run(projectId);
+        changed = true;
+      }
+      return {erased: changed, scope: 'project', removed_missions: 0, receipts_removed: receiptsRemoved, usage_removed: usageRemoved};
+    });
+  }
   assertUsageSchema(value) {
     if (value && Number.isInteger(value.schema) && value.schema > SCHEMA_VERSIONS.usage) {
       throw new ToolError('memory_integrity', 'Daily usage schema is newer than this implementation supports', {kind: 'future_schema'});

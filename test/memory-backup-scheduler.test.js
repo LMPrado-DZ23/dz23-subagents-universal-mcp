@@ -37,12 +37,13 @@ test('shutdown stops future runs and bounds waiting for a stalled backup', async
   t.after(() => fs.rm(root, {recursive: true, force: true}));
   const memory = new ProjectMemory(path.join(root, 'state'));
   let release;
-  memory.exportSnapshot = () => new Promise(resolve => { release = resolve; });
+  const started = Promise.withResolvers();
+  memory.exportSnapshot = () => { started.resolve(); return new Promise(resolve => { release = resolve; }); };
   const errors = [];
   const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000,
     logger: {error(event) { errors.push(event); }}});
   const activeBackup = scheduler.backupOnce();
-  await new Promise(resolve => setImmediate(resolve));
+  await started.promise;
   await scheduler.stop(10);
   assert.deepEqual(errors, ['memory_backup_shutdown_timeout']);
   release(await new ProjectMemory(path.join(root, 'empty')).exportSnapshot());

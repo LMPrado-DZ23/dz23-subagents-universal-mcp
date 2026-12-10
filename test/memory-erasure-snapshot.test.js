@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {ProjectMemory} from '../src/memory.js';
+import {SQLiteMemory} from '../src/sqlite-memory.js';
+import {eraseFromPortableMemorySnapshot} from '../src/memory-erasure-snapshot.js';
+import {rewriteMemorySnapshot} from '../src/memory-snapshot.js';
+
+async function seededMemory(root) {
+  const memory = new ProjectMemory(root);
+  for (const [project, mission] of [['alpha', 'one'], ['alpha', 'two'], ['beta', 'one']]) {
+    await memory.initProject(project);
+    await memory.startMission(project, mission, {goal: `${project}/${mission}`});
+    await memory.appendEvent(project, mission, 'recorded', {project, mission});
+    await memory.recordUsage(project, mission, {usage_id: `${project}-${mission}`, at: '2026-12-10T12:00:00.000Z',
+      status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
+  }
+  return memory;
+}
+
+test('mission erasure rewrites a portable snapshot and preserves other missions and project usage totals', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-snapshot-'));
+  t.after(() => fs.rm(base, {recursive: true, force: true}));
+  const source = await seededMemory(path.join(base, 'source'));
+  const snapshot = await source.exportSnapshot();
+  const result = eraseFromPortableMemorySnapshot(snapshot, {projectId: 'alpha', missionId: 'one'});
+  assert.equal(result.changed, true);
+  assert.equal(result.snapshot.created_at, snapshot.created_at);
+  assert.equal(result.receipts_removed, 1);
+  const restored = new ProjectMemory(path.join(base, 'mission-restore'));
+  await restored.importSnapshot(result.snapshot);
+  assert.equal(await restored.getMission('alpha', 'one'), null);
+  assert.equal((await restored.getMission('alpha', 'two')).goal, 'alpha/two');
+  assert.equal((await restored.getProject('alpha')).usage_totals.calls, 1);
+  assert.equal((await restored.getProject('beta')).usage_totals.calls, 1);
+  assert.equal((await restored.getDailyUsage('2026-12-10')).calls, 2);
+  assert.equal((await restored.usageRecords('alpha', 'two')).length, 1);
+});
+
+test('project erasure removes only its project tree and attributable daily receipts', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-project-'));
+  t.after(() => fs.rm(base, {recursive: true, force: true}));
+  const source = await seededMemory(path.join(base, 'source'));
+  const snapshot = await source.exportSnapshot();
+  const result = eraseFromPortableMemorySnapshot(snapshot, {projectId: 'alpha'});
+  assert.equal(result.changed, true);
+  assert.equal(result.removed_entries, 7);
+  assert.equal(result.receipts_removed, 2);
+  const restored = new ProjectMemory(path.join(base, 'project-restore'));
+  await restored.importSnapshot(result.snapshot);
+  assert.equal(await restored.getProject('alpha'), null);
+  assert.equal((await restored.listProjects()).join(','), 'beta');
+  assert.equal((await restored.getDailyUsage('2026-12-10')).calls, 1);
+  assert.equal((await restored.usageRecords('beta', 'one')).length, 1);
+});
+
+test('portable SQLite snapshots scrub mission data and remain importable by SQLite', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-sqlite-'));
+  let source, restored;
+  t.after(async () => {
+    try { source?.close(); } catch {}
+    try { restored?.close(); } catch {}
+    await fs.rm(base, {recursive: true, force: true});
+  });
+  source = new SQLiteMemory(path.join(base, 'source.sqlite'));
+  await source.initProject('alpha');
+  await source.startMission('alpha', 'one', {goal: 'remove'});
+  await source.startMission('alpha', 'two', {goal: 'keep'});
+  await source.appendEvent('alpha', 'one', 'remove', {sensitive: 'fixture'});
+  await source.recordUsage('alpha', 'one', {usage_id: 'erase-sqlite', at: '2026-12-10T12:00:00.000Z', status: 'success',
+    provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
+  await source.appendEvent('alpha', 'two', 'keep', {safe: true});
+  const snapshot = source.exportSnapshot();
+  const result = eraseFromPortableMemorySnapshot(snapshot, {projectId: 'alpha', missionId: 'one'});
+  source.close();
+  source = null;
+  restored = new SQLiteMemory(path.join(base, 'restored.sqlite'));
+  await restored.importSnapshot(result.snapshot);
+  assert.equal(await restored.getMission('alpha', 'one'), null);
+  assert.equal((await restored.getMission('alpha', 'two')).goal, 'keep');
+  assert.equal((await restored.readJournal('alpha', 'two')).events[0].type, 'keep');
+  assert.equal((await restored.getDailyUsage('2026-12-10')).calls, 0);
+});
+
+test('mission erasure refuses a legacy snapshot when its usage aggregate cannot be reconciled', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-legacy-'));
+  t.after(() => fs.rm(base, {recursive: true, force: true}));
+  const source = await seededMemory(path.join(base, 'source'));
+  const snapshot = await source.exportSnapshot();
+  const entries = snapshot.payload.entries.map(entry => ({...entry}));
+  const state = entries.find(entry => entry.path === 'projects/alpha/missions/one/state.json');
+  const legacyState = JSON.parse(state.content);
+  delete legacyState.usage;
+  state.content = JSON.stringify(legacyState);
+  const legacySnapshot = rewriteMemorySnapshot(snapshot, {...snapshot.payload, entries});
+  assert.throws(() => eraseFromPortableMemorySnapshot(legacySnapshot, {projectId: 'alpha', missionId: 'one'}),
+    error => error.code === 'memory_integrity' && error.details.kind === 'usage_erasure_project_aggregate_ambiguous');
+});
