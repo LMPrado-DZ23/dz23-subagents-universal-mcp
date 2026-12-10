@@ -50,6 +50,10 @@ recomendação inicial é chamar o backup a cada 12 horas (RPO proposto de 24
 horas); não há agendador interno nem verificação de RPO/RTO na versão atual.
 Backups permanecem até remoção manual, conforme a política do proprietário;
 monitore o espaço, pois não há expurgo automático por idade.
+Use uma pasta pai de destino controlada pelo operador e sem escritores externos
+concorrentes. O lock coordena instâncias DZ23 cooperantes; não impede outro
+processo com permissão de escrita nessa pasta de criar o destino durante a
+publicação do restore.
 
 ```bash
 printf %s "$TOKEN" | node src/index.js token hash
