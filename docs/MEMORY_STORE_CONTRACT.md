@@ -13,6 +13,13 @@ return shapes, and `ToolError` codes consumed by those callers. New stores
 must expose `storeType` and `storeSchemaVersion` metadata and pass the shared
 contract suite before they can be selected.
 
+The structural port is versioned in `src/memory-store.js` by
+`MEMORY_STORE_API_VERSION` and `MEMORY_STORE_METHODS`. The server validates the
+filesystem adapter with `assertMemoryStore` before constructing the router.
+`ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
+prototype advertises its API/storage versions but is intentionally rejected by
+the complete port check until it implements every required method.
+
 | Surface | Required operations |
 | --- | --- |
 | Projects | `initProject`, `getProject`, `listProjects` |

@@ -10,6 +10,7 @@ import {newProject, newMission, migrateProject, migrateMission} from './memory-s
 import {buildContext} from './context.js';
 import {isPlainObject} from './schema.js';
 import {nullLogger} from './logger.js';
+import {MEMORY_STORE_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -75,6 +76,9 @@ async function listIds(dir) {
  */
 export class ProjectMemory {
   constructor(root, options = {}) {
+    this.storeApiVersion = MEMORY_STORE_API_VERSION;
+    this.storeType = 'filesystem';
+    this.storeSchemaVersion = filesystemStoreSchemaVersion();
     this.root = root;
     this.maxStoredOutputChars = options.maxStoredOutputChars || 12_000;
     this.maxAgentOutputs = options.maxAgentOutputs || 16;

@@ -10,6 +10,7 @@ import {ConfigError} from './errors.js';
 import {createLogger} from './logger.js';
 import {Metrics} from './metrics.js';
 import {SERVER_VERSION, SUPPORTED_PROTOCOL_VERSIONS} from './constants.js';
+import {assertMemoryStore} from './memory-store.js';
 
 const EX_CONFIG = 78;
 
@@ -33,6 +34,7 @@ export async function serve(argv = []) {
   }
   const metrics = new Metrics();
   const memory = new ProjectMemory(cfg.stateDir, {...cfg, logger});
+  assertMemoryStore(memory);
   let router;
   try {
     // Provider registry problems (bad base URL, unreadable secret file, unknown rotation provider) are configuration errors.

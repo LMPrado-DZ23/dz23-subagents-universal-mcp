@@ -5,6 +5,7 @@ import path from 'node:path';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
+import {MEMORY_STORE_API_VERSION} from './memory-store.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -34,6 +35,7 @@ function checkId(value) {
 /** Local SQLite prototype. WAL databases must live on a local filesystem. */
 export class SQLiteMemory {
   constructor(file, {busyTimeoutMs = 5000, caseInsensitive} = {}) {
+    this.storeApiVersion = MEMORY_STORE_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
     this.storeSchemaVersion = 1;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));

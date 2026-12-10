@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import {ProjectMemory} from '../src/memory.js';
+import {assertMemoryStore, inspectMemoryStore, MEMORY_STORE_API_VERSION, MEMORY_STORE_METHODS} from '../src/memory-store.js';
+
+test('filesystem ProjectMemory satisfies the versioned store contract', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-port-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const store = new ProjectMemory(root);
+  const report = assertMemoryStore(store);
+  assert.deepEqual([report.ok, report.api_version, report.store_type], [true, MEMORY_STORE_API_VERSION, 'filesystem']);
+  assert.ok(MEMORY_STORE_METHODS.includes('recordUsage'));
+});
+
+test('incomplete or incompatible adapters fail closed with explicit details', () => {
+  const adapter = {storeApiVersion: 2, storeType: 'sqlite-prototype', storeSchemaVersion: 1, getMission() {}};
+  const report = inspectMemoryStore(adapter);
+  assert.equal(report.ok, false);
+  assert.ok(report.missing_methods.includes('recordUsage'));
+  assert.throws(() => assertMemoryStore(adapter), /API version 2 is unsupported/);
+});
+
+test('store metadata rejects unknown schema versions and malformed method sets', () => {
+  const report = inspectMemoryStore({storeApiVersion: MEMORY_STORE_API_VERSION, storeType: '', storeSchemaVersion: 0});
+  assert.deepEqual([report.ok, report.metadata_valid], [false, false]);
+});
