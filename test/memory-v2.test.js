@@ -165,3 +165,19 @@ test('memory repair inspects, dry-runs, then restores without deleting data', as
   assert.deepEqual(after.issues.filter(i => i.repairable), []);
   assert.deepEqual(after.issues.map(i => i.type), ['journal_invalid_lines']);
 });
+
+test('memory repair skips checkpoints with a future schema or mismatched mission identity', async t => {
+  const {memory} = await temp(t);
+  await memory.recordCheckpoint('p', 'm', {goal: 'supported checkpoint', status: 'active'});
+  const dir = memory.checkpointDir('p', 'm');
+  const newer = JSON.parse(fs.readFileSync(path.join(dir, '000001.json'), 'utf8'));
+  writeJson(path.join(dir, '000002.json'), {...newer, sequence: 2, goal: 'future schema', checkpoint_schema: 999});
+  writeJson(path.join(dir, '000003.json'), {...newer, sequence: 3, project_id: 'other'});
+  fs.writeFileSync(memory.missionFile('p', 'm'), '{corrupt');
+
+  const report = await inspectMemory(memory);
+  assert.equal(report.issues.find(issue => issue.type === 'corrupt_mission_state').checkpoint, '000001.json');
+  const result = await repairMemory(memory, report, {apply: true});
+  assert.equal(result.actions[0].status, 'restored');
+  assert.equal((await memory.getMission('p', 'm')).goal, 'supported checkpoint');
+});

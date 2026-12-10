@@ -5,17 +5,28 @@ import {atomicJson, readTextFile, relativePath} from './fsutil.js';
 import {inspectLock, lockSummary, removeStaleLock} from './locks.js';
 import {readJournalTail, readJournal} from './journal.js';
 import {isPlainObject} from './schema.js';
+import {SCHEMA_VERSIONS} from './constants.js';
+import {migrateMission} from './memory-schema.js';
 
 const CHECKPOINT = /^\d{6}\.json$/;
 
-async function latestValidCheckpoint(dir) {
+async function latestValidCheckpoint(dir, projectId, missionId) {
   let names;
-  try { names = (await fs.readdir(dir)).filter(name => CHECKPOINT.test(name)).sort().reverse(); } catch { return null; }
+  try { names = (await fs.readdir(dir)).filter(name => CHECKPOINT.test(name)).sort().reverse(); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
   for (const name of names) {
+    const text = await readTextFile(path.join(dir, name));
+    if (text === null || text === undefined) continue;
+    let value;
+    try { value = JSON.parse(text); } catch { continue; }
+    if (!isPlainObject(value)) continue;
+    const checkpointSchema = value.checkpoint_schema;
+    if (checkpointSchema !== undefined && (!Number.isInteger(checkpointSchema) || checkpointSchema < 1 || checkpointSchema > SCHEMA_VERSIONS.checkpoint)) continue;
     try {
-      const value = JSON.parse(await readTextFile(path.join(dir, name)));
-      if (isPlainObject(value)) return {name, value};
-    } catch { /* try an older checkpoint */ }
+      const mission = migrateMission(value);
+      if (mission.project_id !== projectId || mission.mission_id !== missionId) continue;
+      return {name, value: mission};
+    } catch { /* try an older checkpoint when the snapshot has an unsupported shape/version */ }
   }
   return null;
 }
@@ -45,7 +56,7 @@ export async function inspectMemory(memory, {projectId} = {}) {
         if (!(error instanceof ToolError)) throw error;
         // Only unreadable records are restorable; a newer schema is valid data from a newer version.
         const restorable = ['corrupt_json', 'corrupt_shape'].includes(error.details?.kind);
-        const checkpoint = restorable ? await latestValidCheckpoint(memory.checkpointDir(project, mission)) : null;
+        const checkpoint = restorable ? await latestValidCheckpoint(memory.checkpointDir(project, mission), project, mission) : null;
         issues.push({type: 'corrupt_mission_state', project, mission, file: rel(memory.missionFile(project, mission)), detail: error.details?.kind,
           repairable: Boolean(checkpoint),
           ...(checkpoint ? {checkpoint: checkpoint.name} : {action: restorable ? 'manual: no valid checkpoint available' : 'manual: written by a newer version; upgrade instead of restoring'})});
@@ -83,7 +94,7 @@ export async function repairMemory(memory, report, {apply = false} = {}) {
       actions.push({type: issue.type, target: issue.lock, status: removed ? 'removed' : 'skipped', reason: inspection.reason});
     } else if (issue.type === 'corrupt_mission_state') {
       const restored = await memory.withLock(issue.project, async () => {
-        const checkpoint = await latestValidCheckpoint(memory.checkpointDir(issue.project, issue.mission));
+        const checkpoint = await latestValidCheckpoint(memory.checkpointDir(issue.project, issue.mission), issue.project, issue.mission);
         if (!checkpoint) return null;
         const file = memory.missionFile(issue.project, issue.mission);
         const preserved = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
