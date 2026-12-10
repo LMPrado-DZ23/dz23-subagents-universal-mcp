@@ -96,6 +96,31 @@ SQLite database as a tree of JSON paths.
    retention semantics unless a separately reviewed compatibility change
    explicitly updates them.
 
+## Retention and authorized erasure
+
+Product policy: the memory store does not automatically purge records by age.
+Do not add a TTL or age-based background deletion without an explicit owner
+decision. Existing size-based limits for journals, usage logs, checkpoints,
+stored outputs, and in-process job history are capacity controls; they are not
+a privacy-retention schedule and may evict older records when a configured
+limit is reached.
+
+Complete authorized project or mission erasure is not implemented. There is no
+delete method in the MemoryStore or maintenance port and no MCP tool with a
+dedicated deletion scope. Do not report a project as erased by removing only
+its primary directory or SQLite rows: daily usage aggregates are shared across
+projects and lack per-project provenance, while leases and running jobs are
+stored outside the MemoryStore. Existing exported snapshots are independent
+copies and cannot be invalidated by deleting the source store.
+
+Before implementing erasure, add attributable usage records and define how
+legacy unattributed aggregates and exported snapshots are reported; require a
+dedicated server-enforced authorization scope and exact target confirmation;
+coordinate active jobs and leases; and verify that the filesystem and SQLite
+adapters delete the same categories atomically or fail closed. Keep historical
+aggregates that cannot be attributed explicitly marked as such. Do not
+recalculate or subtract estimated contributions.
+
 ## SQLite profile and backup rules
 
 SQLite WAL is supported only for local same-host processes on a validated local

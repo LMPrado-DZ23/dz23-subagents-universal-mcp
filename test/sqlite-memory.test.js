@@ -55,6 +55,30 @@ function runFreshWorker(file) {
   });
 }
 
+function runMigrationCrash(file, targetVersion) {
+  const migrationUrl = new URL('../src/sqlite-memory-migration.js', import.meta.url).href;
+  const transactionUrl = new URL('../src/sqlite-memory-transactions.js', import.meta.url).href;
+  const source = `
+    import {DatabaseSync} from 'node:sqlite';
+    import {migrateSQLiteDatabase} from ${JSON.stringify(migrationUrl)};
+    import {runSQLiteTransaction} from ${JSON.stringify(transactionUrl)};
+    const memory = {db: new DatabaseSync(process.argv[1]), transactionActive: false,
+      transaction(fn) { return runSQLiteTransaction(this, fn); }};
+    migrateSQLiteDatabase(memory, {afterVersionApplied(version) {
+      if (version === Number(process.argv[2])) process.exit(86);
+    }});
+    memory.db.close();
+  `;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, file, String(targetVersion)], {stdio: ['ignore', 'ignore', 'pipe']});
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
+    child.once('error', reject);
+    child.once('exit', code => resolve({code, stderr}));
+  });
+}
+
 function usageRecord(id, overrides = {}) {
   return {usage_id: id, schema: 1, at: '2026-12-10T12:00:00.000Z', provider: 'local', model: 'test', role: 'worker', status: 'success',
     input_tokens: 10, output_tokens: 5, total_tokens: 15, estimated_cost_usd: 0.001, cost_source: 'configured_price', ...overrides};
@@ -349,6 +373,57 @@ sqliteTest('SQLite v1 databases migrate transactionally to v4 without losing pro
   assert.equal((await migrated.readJournal('p', 'm')).events[0].type, 'before-migration');
   assert.equal((await migrated.getDailyUsage('2026-12-10')), null);
   migrated.close();
+});
+
+sqliteTest('SQLite migration process death from every source schema and version boundary rolls back cleanly and can be retried', async t => {
+  const {DatabaseSync} = await import('node:sqlite');
+  const tablesByVersion = {
+    1: ['events', 'missions', 'projects'],
+    2: ['events', 'missions', 'projects', 'usage_daily', 'usage_records'],
+    3: ['checkpoints', 'events', 'missions', 'projects', 'provider_status', 'usage_daily', 'usage_records'],
+    4: ['checkpoints', 'events', 'missions', 'projects', 'provider_status', 'recovery_archive', 'usage_daily', 'usage_records']
+  };
+  const indexesByVersion = {
+    1: ['events_mission_sequence'],
+    2: ['events_mission_sequence', 'usage_records_recent'],
+    3: ['events_mission_sequence', 'usage_records_recent'],
+    4: ['events_mission_sequence', 'usage_records_recent']
+  };
+  for (const sourceVersion of [1, 2, 3]) {
+    for (let targetVersion = sourceVersion + 1; targetVersion <= 4; targetVersion++) {
+      const file = await fixture(t);
+      const original = new SQLiteMemory(file);
+      await original.startMission('p', 'm', {goal: 'survive migration process death'});
+      await original.appendEvent('p', 'm', 'before-migration');
+      original.close();
+
+      const legacy = new DatabaseSync(file);
+      if (sourceVersion === 1) {
+        legacy.exec('BEGIN IMMEDIATE; DROP TABLE recovery_archive; DROP TABLE checkpoints; DROP TABLE provider_status; DROP INDEX usage_records_recent; DROP TABLE usage_records; DROP TABLE usage_daily; PRAGMA user_version = 1; COMMIT;');
+      } else if (sourceVersion === 2) {
+        legacy.exec('BEGIN IMMEDIATE; DROP TABLE recovery_archive; DROP TABLE checkpoints; DROP TABLE provider_status; PRAGMA user_version = 2; COMMIT;');
+      } else {
+        legacy.exec('BEGIN IMMEDIATE; DROP TABLE recovery_archive; PRAGMA user_version = 3; COMMIT;');
+      }
+      legacy.close();
+
+      const crashed = await runMigrationCrash(file, targetVersion);
+      assert.equal(crashed.code, 86, `migration ${sourceVersion}->4 did not stop after version ${targetVersion}: ${crashed.stderr}`);
+      const rolledBack = new DatabaseSync(file);
+      assert.equal(rolledBack.prepare('PRAGMA user_version').get().user_version, sourceVersion);
+      const actualTables = rolledBack.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name);
+      assert.deepEqual(actualTables, tablesByVersion[sourceVersion]);
+      const actualIndexes = rolledBack.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name);
+      assert.deepEqual(actualIndexes, indexesByVersion[sourceVersion]);
+      rolledBack.close();
+
+      const recovered = new SQLiteMemory(file);
+      assert.equal(recovered.db.prepare('PRAGMA user_version').get().user_version, 4);
+      assert.equal((await recovered.getMission('p', 'm')).goal, 'survive migration process death');
+      assert.equal((await recovered.readJournal('p', 'm')).events[0].type, 'before-migration');
+      recovered.close();
+    }
+  }
 });
 
 sqliteTest('SQLite v2 to v4 migration rolls back partial DDL and can be retried', async t => {
