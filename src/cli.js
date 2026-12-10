@@ -283,9 +283,9 @@ async function memoryCommand(positionals, opts, io) {
   const output = {state_dir_exists: report.state_dir_exists, projects_scanned: report.projects_scanned, missions_scanned: report.missions_scanned,
     apply_requested: result.applied, applied: result.actions.some(action => ['removed', 'restored', 'closed'].includes(action.status)), issues: report.issues, actions: result.actions};
   print(io, output, opts.json, r => [`Scanned ${r.projects_scanned} project(s), ${r.missions_scanned} mission(s); ${r.issues.length} issue(s).`,
-    ...r.issues.map(i => `  ${i.repairable ? 'REPAIRABLE' : 'MANUAL    '}  ${i.type}  ${i.file || i.lock || `${i.project || ''}${i.mission ? `/${i.mission}` : ''}`}${i.action ? `  (${i.action})` : ''}`),
+    ...r.issues.map(i => `  ${i.repairable ? 'REPAIRABLE' : 'MANUAL    '}  ${i.type}  ${i.file || i.lock || i.table || i.provider || (i.day ? `usage/${i.day}` : i.project ? `${i.project}${i.mission ? `/${i.mission}` : ''}` : i.type.startsWith('sqlite_') ? 'database' : 'unknown')}${i.action ? `  (${i.action})` : ''}`),
     ...r.actions.map(a => `  ACTION  ${a.type}: ${a.status}`), r.apply_requested ? (r.applied ? 'Repairs applied.' : 'No repairs applied.') : 'Dry run only. Re-run with --apply --yes to repair.'].join('\n'));
-  const blocking = report.issues.some(issue => !issue.repairable && ['corrupt_project', 'corrupt_mission_state'].includes(issue.type));
+  const blocking = report.issues.some(issue => !issue.repairable && (['corrupt_project', 'corrupt_mission_state'].includes(issue.type) || issue.type.startsWith('sqlite_') || issue.type.startsWith('corrupt_')));
   if (!result.applied) return blocking || report.issues.some(issue => issue.repairable) ? EXIT.PROBLEMS : EXIT.OK;
   return blocking || result.actions.some(action => action.status === 'skipped') ? EXIT.PROBLEMS : EXIT.OK;
 }

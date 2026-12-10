@@ -1,6 +1,9 @@
 import {SCHEMA_VERSIONS} from './constants.js';
 
 export const MEMORY_STORE_API_VERSION = 1;
+export const MEMORY_STORE_MAINTENANCE_API_VERSION = 1;
+
+export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity']);
 
 export const MEMORY_STORE_METHODS = Object.freeze([
   'initProject', 'getProject', 'startMission', 'getMission', 'mutateMission', 'updateMission',
@@ -44,6 +47,23 @@ export function assertMemoryStore(store) {
     ].filter(Boolean).join('; ');
     throw new TypeError('MemoryStore contract v' + MEMORY_STORE_API_VERSION + ' rejected adapter: ' + details);
   }
+  return report;
+}
+
+export function inspectMemoryStoreMaintenance(store) {
+  const missingMethods = MEMORY_STORE_MAINTENANCE_METHODS.filter(name => typeof store?.[name] !== 'function');
+  const versionValid = store?.maintenanceApiVersion === MEMORY_STORE_MAINTENANCE_API_VERSION;
+  return {
+    ok: versionValid && missingMethods.length === 0,
+    api_version: store?.maintenanceApiVersion ?? null,
+    missing_methods: missingMethods,
+    supported_api_version: MEMORY_STORE_MAINTENANCE_API_VERSION
+  };
+}
+
+export function assertMemoryStoreMaintenance(store) {
+  const report = inspectMemoryStoreMaintenance(store);
+  if (!report.ok) throw new TypeError(`MemoryStore maintenance contract v${MEMORY_STORE_MAINTENANCE_API_VERSION} rejected adapter: ${!report.api_version ? 'API version is missing' : ''}${report.missing_methods.length ? `; missing methods: ${report.missing_methods.join(', ')}` : ''}`);
   return report;
 }
 

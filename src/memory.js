@@ -11,7 +11,7 @@ import {newProject, newMission, migrateProject, migrateMission} from './memory-s
 import {buildContext} from './context.js';
 import {isPlainObject} from './schema.js';
 import {nullLogger} from './logger.js';
-import {MEMORY_STORE_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
+import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
 import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-transactions.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
@@ -118,6 +118,7 @@ async function listIds(dir) {
 export class ProjectMemory {
   constructor(root, options = {}) {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
+    this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.storeType = 'filesystem';
     this.storeSchemaVersion = filesystemStoreSchemaVersion();
     this.root = root;
@@ -441,4 +442,9 @@ export class ProjectMemory {
 
   listProjects() { return listIds(path.join(this.root, 'projects')); }
   listMissions(projectId) { return listIds(path.join(this.projectDir(projectId), 'missions')); }
+
+  async inspectIntegrity(options) {
+    const {inspectFilesystemMemory} = await import('./memory-repair.js');
+    return inspectFilesystemMemory(this, options);
+  }
 }

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import {ProjectMemory} from '../src/memory.js';
-import {assertMemoryStore, inspectMemoryStore, MEMORY_STORE_API_VERSION, MEMORY_STORE_METHODS} from '../src/memory-store.js';
+import {assertMemoryStore, inspectMemoryStore, MEMORY_STORE_API_VERSION, MEMORY_STORE_METHODS, inspectMemoryStoreMaintenance, assertMemoryStoreMaintenance} from '../src/memory-store.js';
 
 test('filesystem ProjectMemory satisfies the versioned store contract', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-port-'));
@@ -13,6 +13,14 @@ test('filesystem ProjectMemory satisfies the versioned store contract', async t 
   const report = assertMemoryStore(store);
   assert.deepEqual([report.ok, report.api_version, report.store_type], [true, MEMORY_STORE_API_VERSION, 'filesystem']);
   assert.ok(MEMORY_STORE_METHODS.includes('recordUsage'));
+  assert.equal(assertMemoryStoreMaintenance(store).ok, true);
+});
+
+test('MemoryStore maintenance API is reported and validated independently of the domain contract', () => {
+  const incomplete = inspectMemoryStoreMaintenance({maintenanceApiVersion: 2});
+  assert.equal(incomplete.ok, false);
+  assert.deepEqual(incomplete.missing_methods, ['inspectIntegrity']);
+  assert.throws(() => assertMemoryStoreMaintenance({maintenanceApiVersion: 2}), /maintenance contract/);
 });
 
 test('incomplete or incompatible adapters fail closed with explicit details', () => {

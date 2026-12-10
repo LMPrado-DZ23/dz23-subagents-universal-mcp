@@ -5,10 +5,11 @@ import path from 'node:path';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
-import {MEMORY_STORE_API_VERSION} from './memory-store.js';
+import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION} from './memory-store.js';
 import {addUsage} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
+import {inspectSQLiteIntegrity} from './sqlite-memory-integrity.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -72,6 +73,7 @@ function checkId(value) {
 export class SQLiteMemory {
   constructor(file, {busyTimeoutMs = 5000, caseInsensitive, maxJournalBytes = 1024 * 1024, maxStoredOutputChars = 12_000, maxAgentOutputs = 16, maxCheckpoints = 8, maxStateBytes = 4 * 1024 * 1024, maxListItems = DEFAULT_MAX_LIST_ITEMS} = {}) {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
+    this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
     this.storeSchemaVersion = 3;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));
@@ -191,6 +193,19 @@ export class SQLiteMemory {
     try {
       const result = fn();
       if (result && typeof result.then === 'function') throw new TypeError('SQLiteMemory transactions must be synchronous');
+      this.db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      try { this.db.exec('ROLLBACK'); } catch (rollbackError) { error.rollbackError = rollbackError; }
+      throw error;
+    }
+  }
+
+  readTransaction(fn) {
+    this.db.exec('BEGIN');
+    try {
+      const result = fn();
+      if (result && typeof result.then === 'function') throw new TypeError('SQLiteMemory read transactions must be synchronous');
       this.db.exec('COMMIT');
       return result;
     } catch (error) {
@@ -368,6 +383,8 @@ export class SQLiteMemory {
       return next;
     });
   }
+
+  inspectIntegrity(options) { return inspectSQLiteIntegrity(this, options); }
 
   async checkIds(projectId, missionId) { this.assertProjectId(projectId); if (missionId !== undefined) this.assertMissionId(projectId, missionId); }
 

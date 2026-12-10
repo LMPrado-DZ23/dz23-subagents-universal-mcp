@@ -16,12 +16,18 @@ contract suite before they can be selected.
 The structural port is versioned in `src/memory-store.js` by
 `MEMORY_STORE_API_VERSION` and `MEMORY_STORE_METHODS`. The server validates the
 filesystem adapter with `assertMemoryStore` before constructing the router.
+Maintenance operations use a separate versioned port so the domain API and
+operational lifecycle can be audited independently.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
 prototype now implements the listed domain API and advertises storage schema
 v3, but it remains experimental and is not selectable: filesystem-specific
 maintenance, repair, export/import, backup/restore, and recovery gates remain
 unimplemented or unverified. Passing the structural method check does not
-authorize selecting it.
+authorize selecting it. Its first maintenance operation is a read-only
+`inspectIntegrity` scan used by `memory repair`; it reports SQLite integrity,
+foreign-key, and stored-record shape problems without claiming that repair was
+applied. SQLite repair, export/import, backup/restore, and recovery remain
+separate promotion requirements.
 The validator also uses an explicit supported-schema registry: filesystem
 record versions must exactly match `SCHEMA_VERSIONS`, and the experimental
 SQLite type must match its supported `user_version`. Unknown adapter types and

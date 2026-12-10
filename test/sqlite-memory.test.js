@@ -6,7 +6,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
-import {assertMemoryStore} from '../src/memory-store.js';
+import {assertMemoryStore, assertMemoryStoreMaintenance} from '../src/memory-store.js';
+import {inspectMemory, repairMemory} from '../src/memory-repair.js';
 let SQLiteMemory;
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 const sqliteBuiltinReady = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
@@ -102,6 +103,7 @@ sqliteTest('SQLite prototype implements mission checkpoint, agent output, contex
   const file = await fixture(t);
   const memory = new SQLiteMemory(file, {maxCheckpoints: 2, maxStoredOutputChars: 8});
   assertMemoryStore(memory);
+  assertMemoryStoreMaintenance(memory);
   await memory.startMission('p', 'm', {goal: 'portable'});
   await memory.mutateMission('p', 'm', current => ({...current, summary: 'mutated'}));
   const agent = {id: 'a1', role: 'executor', provider: 'local', model: 'test'};
@@ -123,6 +125,29 @@ sqliteTest('SQLite prototype implements mission checkpoint, agent output, contex
   await assert.rejects(memory.mutateMission('p', 'missing', current => current), {code: 'mission_not_found'});
   await assert.rejects(memory.mutateMission('p', 'm', async current => current), /synchronous object/);
   await assert.rejects(memory.checkpoint('p', 'm', async () => ({})), /must be synchronous/);
+  memory.close();
+});
+
+sqliteTest('SQLite memory inspection reports corruption read-only without filesystem path assumptions', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm', {goal: 'inspect'});
+  await memory.checkpoint('p', 'm', {summary: 'valid snapshot'});
+  assert.deepEqual(await inspectMemory(memory), {state_dir_exists: true, projects_scanned: 1, missions_scanned: 1, issues: []});
+
+  memory.db.exec('PRAGMA ignore_check_constraints = ON');
+  memory.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run('{invalid-json', 'p', 'm');
+  memory.db.exec('PRAGMA ignore_check_constraints = OFF');
+  const beforeInspection = memory.db.prepare('SELECT total_changes() AS n').get().n;
+  const report = await inspectMemory(memory);
+  const afterInspection = memory.db.prepare('SELECT total_changes() AS n').get().n;
+  assert.equal(afterInspection, beforeInspection);
+  assert.ok(report.issues.some(issue => issue.type === 'sqlite_integrity'));
+  assert.ok(report.issues.some(issue => issue.type === 'corrupt_mission_state' && issue.detail === 'invalid_json' && !issue.repairable));
+  const repair = await repairMemory(memory, report, {apply: true});
+  assert.equal(repair.applied, true);
+  assert.deepEqual(repair.actions, []);
+  assert.equal(memory.db.prepare('SELECT data FROM missions WHERE project_id = ? AND mission_id = ?').get('p', 'm').data, '{invalid-json');
   memory.close();
 });
 

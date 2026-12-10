@@ -39,7 +39,7 @@ async function temporaryFiles(dir) {
 }
 
 /** Read-only scan. Never modifies the state directory. */
-export async function inspectMemory(memory, {projectId} = {}) {
+export async function inspectFilesystemMemory(memory, {projectId} = {}) {
   const issues = [];
   const rel = file => relativePath(memory.root, file);
   const lockDirs = [memory.usageDir(), memory.providersDir()];
@@ -89,7 +89,12 @@ export async function inspectMemory(memory, {projectId} = {}) {
  * its newest valid checkpoint (the corrupt file is renamed, never deleted), and close an
  * incomplete journal line. Without `apply` it only reports the planned actions.
  */
-export async function repairMemory(memory, report, {apply = false} = {}) {
+export async function inspectMemory(memory, options = {}) {
+  if (typeof memory?.inspectIntegrity === 'function') return memory.inspectIntegrity(options);
+  return inspectFilesystemMemory(memory, options);
+}
+
+export async function repairFilesystemMemory(memory, report, {apply = false} = {}) {
   const order = {stale_lock: 0, corrupt_mission_state: 1, journal_incomplete_line: 2};
   const repairable = report.issues.filter(issue => issue.repairable).sort((a, b) => order[a.type] - order[b.type]);
   const actions = [];
@@ -132,4 +137,13 @@ export async function repairMemory(memory, report, {apply = false} = {}) {
     }
   }
   return {applied: apply, actions, unrepairable: report.issues.filter(issue => !issue.repairable)};
+}
+
+export async function repairMemory(memory, report, options = {}) {
+  if (memory?.storeType === 'sqlite-wal-prototype') {
+    const apply = Boolean(options.apply);
+    const repairable = report.issues.filter(issue => issue.repairable);
+    return {applied: apply, actions: repairable.map(issue => ({type: issue.type, target: issue.file || issue.lock, status: apply ? 'unsupported' : 'planned'})), unrepairable: report.issues.filter(issue => !issue.repairable)};
+  }
+  return repairFilesystemMemory(memory, report, options);
 }
