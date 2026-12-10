@@ -101,8 +101,8 @@ explicitamente confirmada.
   Testes focados de memória/exclusão: 30/30; `npm test`: 380/380, sem skips;
   `npm run check`: 132 arquivos JavaScript, lint 0; `npm run test:contract`:
   40/40; `npm run check:release`: PASS (184 allowlisted, sem padrões de segredo);
-  `npm run check:public`: PASS (185 tracked / 184 allowlisted). CI do novo SHA
-  ainda deve passar antes de promover esta fatia.
+  `npm run check:public`: PASS (185 tracked / 184 allowlisted). CI run
+  `48614121746` concluiu success com 11/11 jobs no SHA `70942a55f9bbe7eefef1388c50b391c7d3328ff6`.
 - Ainda não comprovado: crash injection em cada fronteira pelo startup real do
   servidor, corrida entre versões diferentes de processo, parity do fluxo público
   para SQLite e auditoria independente aprovada sobre o SHA final. Backups manuais

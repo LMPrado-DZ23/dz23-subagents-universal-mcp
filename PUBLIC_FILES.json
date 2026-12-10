@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/MEMORY_ERASURE_CONTRACT.md",
-      "sha256": "e78d624f1f09da58652546df43c430770d57c1e7a27202645c0ad2397a76c278"
+      "sha256": "dda81fab729e75a3d375513244531407df4470ad5604c7dbfa80397bac9594cf"
     },
     {
       "path": "docs/MEMORY_STORE_BENCHMARK_BASELINE.json",
