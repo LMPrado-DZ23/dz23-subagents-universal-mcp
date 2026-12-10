@@ -102,9 +102,17 @@ export async function repairMemory(memory, report, {apply = false} = {}) {
       actions.push({type: issue.type, target: issue.lock, status: removed ? 'removed' : 'skipped', reason: inspection.reason});
     } else if (issue.type === 'corrupt_mission_state') {
       const restored = await memory.withLock(issue.project, async () => {
-        const checkpoint = await latestValidCheckpoint(memory.checkpointDir(issue.project, issue.mission), issue.project, issue.mission);
-        if (!checkpoint) return null;
         const file = memory.missionFile(issue.project, issue.mission);
+        try {
+          const current = await memory.readRecord(file, migrateMission);
+          return {skipped: current ? 'state_no_longer_corrupt' : 'state_missing'};
+        } catch (error) {
+          if (!(error instanceof ToolError)) throw error;
+          if (error.details?.kind === 'unsupported_schema') return {skipped: 'state_schema_changed'};
+          if (!['corrupt_json', 'corrupt_shape'].includes(error.details?.kind)) throw error;
+        }
+        const checkpoint = await latestValidCheckpoint(memory.checkpointDir(issue.project, issue.mission), issue.project, issue.mission);
+        if (!checkpoint) return {skipped: 'no_valid_checkpoint'};
         const preserved = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}`;
         // Preserve a copy first. If the atomic replacement fails, the original corrupt record
         // remains at its active path and a later repair attempt can safely retry.
@@ -112,8 +120,12 @@ export async function repairMemory(memory, report, {apply = false} = {}) {
         await atomicJson(file, {...checkpoint.value, restored_from_checkpoint: checkpoint.name, restored_at: new Date().toISOString()});
         return {checkpoint: checkpoint.name, preserved: relativePath(memory.root, preserved)};
       });
+      if (restored.skipped) {
+        actions.push({type: issue.type, target: issue.file, status: 'skipped', reason: restored.skipped});
+        continue;
+      }
       if (restored) await memory.appendEvent(issue.project, issue.mission, 'memory_restored', {reason: 'corrupt_state', checkpoint: restored.checkpoint});
-      actions.push({type: issue.type, target: issue.file, status: restored ? 'restored' : 'skipped', ...(restored || {})});
+      actions.push({type: issue.type, target: issue.file, status: 'restored', ...restored});
     } else if (issue.type === 'journal_incomplete_line') {
       await memory.appendEvent(issue.project, issue.mission, 'memory_repair_checked', {reason: 'journal_incomplete_line'});
       actions.push({type: issue.type, target: issue.file, status: 'closed'});
