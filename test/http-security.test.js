@@ -290,7 +290,9 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
     const originalOpen = fsp.open.bind(fsp);
     let fileSwapped = false;
     let swappedFileTarget = null;
+    let observedOpenPath = null;
     t.mock.method(fsp, 'open', async (...args) => {
+      if (observedOpenPath === null) observedOpenPath = String(args[0]);
       if (!fileSwapped && samePath(args[0], path.join(rootA, 'value.txt'))) {
         fileSwapped = true;
         await fsp.unlink(path.join(rootA, 'value.txt'));
@@ -302,7 +304,8 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
     const swappedFile = await rpc(toolCall(4, 'workspace_read', {workspace: rootA, path: 'value.txt'}), scopedToken);
     assert.equal(swappedFile.status, 200);
     const swappedBody = await swappedFile.json();
-    assert.equal(swappedBody.result.isError, true, `${JSON.stringify(swappedBody)}; swapped target=${swappedFileTarget}`);
+    assert.equal(swappedBody.result.isError, true,
+      `${JSON.stringify(swappedBody)}; open path=${observedOpenPath}; expected=${path.join(rootA, 'value.txt')}; swapped target=${swappedFileTarget}`);
     assert.doesNotMatch(JSON.stringify(swappedBody), /must never be disclosed/);
     assert.equal(fileSwapped, true);
   }
