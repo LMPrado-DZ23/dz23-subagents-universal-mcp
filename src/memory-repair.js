@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {ToolError} from './errors.js';
 import {atomicJson, readTextFile, relativePath} from './fsutil.js';
@@ -21,7 +23,7 @@ async function latestValidCheckpoint(dir, projectId, missionId) {
     try { value = JSON.parse(text); } catch { continue; }
     if (!isPlainObject(value)) continue;
     const checkpointSchema = value.checkpoint_schema;
-    if (checkpointSchema !== undefined && (!Number.isInteger(checkpointSchema) || checkpointSchema < 1 || checkpointSchema > SCHEMA_VERSIONS.checkpoint)) continue;
+    if (!Number.isInteger(checkpointSchema) || checkpointSchema < 1 || checkpointSchema > SCHEMA_VERSIONS.checkpoint) continue;
     try {
       const mission = migrateMission(value);
       if (mission.project_id !== projectId || mission.mission_id !== missionId) continue;
@@ -97,8 +99,10 @@ export async function repairMemory(memory, report, {apply = false} = {}) {
         const checkpoint = await latestValidCheckpoint(memory.checkpointDir(issue.project, issue.mission), issue.project, issue.mission);
         if (!checkpoint) return null;
         const file = memory.missionFile(issue.project, issue.mission);
-        const preserved = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-        await fs.rename(file, preserved);
+        const preserved = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}`;
+        // Preserve a copy first. If the atomic replacement fails, the original corrupt record
+        // remains at its active path and a later repair attempt can safely retry.
+        await fs.copyFile(file, preserved, constants.COPYFILE_EXCL);
         await atomicJson(file, {...checkpoint.value, restored_from_checkpoint: checkpoint.name, restored_at: new Date().toISOString()});
         return {checkpoint: checkpoint.name, preserved: relativePath(memory.root, preserved)};
       });

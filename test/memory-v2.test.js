@@ -173,6 +173,9 @@ test('memory repair skips checkpoints with a future schema or mismatched mission
   const newer = JSON.parse(fs.readFileSync(path.join(dir, '000001.json'), 'utf8'));
   writeJson(path.join(dir, '000002.json'), {...newer, sequence: 2, goal: 'future schema', checkpoint_schema: 999});
   writeJson(path.join(dir, '000003.json'), {...newer, sequence: 3, project_id: 'other'});
+  const {checkpoint_schema, ...unversioned} = newer;
+  writeJson(path.join(dir, '000004.json'), {...unversioned, sequence: 4, goal: 'missing checkpoint schema'});
+  writeJson(path.join(dir, '000005.json'), {...newer, sequence: 5, mission_id: 'other'});
   fs.writeFileSync(memory.missionFile('p', 'm'), '{corrupt');
 
   const report = await inspectMemory(memory);
@@ -180,4 +183,32 @@ test('memory repair skips checkpoints with a future schema or mismatched mission
   const result = await repairMemory(memory, report, {apply: true});
   assert.equal(result.actions[0].status, 'restored');
   assert.equal((await memory.getMission('p', 'm')).goal, 'supported checkpoint');
+});
+
+test('failed checkpoint replacement preserves the active corrupt state for a safe retry', async t => {
+  const {memory} = await temp(t);
+  await memory.recordCheckpoint('p', 'm', {goal: 'retry restore', status: 'active'});
+  const file = memory.missionFile('p', 'm');
+  const corrupt = '{corrupt';
+  fs.writeFileSync(file, corrupt);
+  const report = await inspectMemory(memory);
+  const rename = fsp.rename;
+  fsp.rename = async (source, destination, ...args) => {
+    if (destination === file && source.endsWith('.tmp')) throw Object.assign(new Error('injected write failure'), {code: 'EIO'});
+    return rename(source, destination, ...args);
+  };
+  try {
+    await assert.rejects(repairMemory(memory, report, {apply: true}), error => error.code === 'memory_write_failed');
+  } finally {
+    fsp.rename = rename;
+  }
+
+  assert.equal(fs.readFileSync(file, 'utf8'), corrupt, 'failed atomic replacement keeps the active corrupt file');
+  const preserved = (await fsp.readdir(memory.missionDir('p', 'm'))).filter(name => name.startsWith('state.json.corrupt-'));
+  assert.equal(preserved.length, 1);
+  assert.equal(fs.readFileSync(path.join(memory.missionDir('p', 'm'), preserved[0]), 'utf8'), corrupt);
+
+  const retried = await repairMemory(memory, report, {apply: true});
+  assert.equal(retried.actions[0].status, 'restored');
+  assert.equal((await memory.getMission('p', 'm')).goal, 'retry restore');
 });
