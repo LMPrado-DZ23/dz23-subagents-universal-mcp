@@ -147,7 +147,7 @@ test('memory backup creates a unique verified portable snapshot and restore writ
   const backupInfo = backup.json();
   assert.equal(backupInfo.created, true);
   assert.match(backupInfo.sha256, /^[a-f0-9]{64}$/);
-  assert.equal(path.dirname(backupInfo.path), backupDir);
+  assert.equal(await fsp.realpath(path.dirname(backupInfo.path)), await fsp.realpath(backupDir));
   const snapshot = JSON.parse(await fsp.readFile(backupInfo.path, 'utf8'));
   assert.equal(snapshot.sha256, backupInfo.snapshot_sha256);
 
