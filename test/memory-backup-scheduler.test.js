@@ -4,9 +4,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
-import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {startMemoryBackupScheduler} from '../src/memory-backup-scheduler.js';
 import {activateMemoryErasureGuard, clearMemoryErasureGuard} from '../src/memory-erasure-guard.js';
+
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const sqliteBuiltinReady = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
 
 test('opt-in scheduler writes a verified restorable snapshot and does not purge history', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-scheduler-'));
@@ -29,6 +31,11 @@ test('opt-in scheduler writes a verified restorable snapshot and does not purge 
 });
 
 test('opt-in scheduler writes a verified portable snapshot from the SQLite MemoryStore', async t => {
+  if (!sqliteBuiltinReady) {
+    t.skip('node:sqlite requires --experimental-sqlite on Node 22.5-22.12 and 23.0-23.3');
+    return;
+  }
+  const {SQLiteMemory} = await import('../src/sqlite-memory.js');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-scheduler-sqlite-'));
   t.after(() => fs.rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50}));
   const stateDir = path.join(root, 'state');
