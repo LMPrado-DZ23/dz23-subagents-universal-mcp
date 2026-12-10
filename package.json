@@ -39,6 +39,7 @@
     "check:release": "node scripts/release-check.mjs",
     "check:public": "node scripts/audit-public-files.mjs",
     "benchmark:memory-store": "node scripts/memory-store-benchmark.mjs",
+    "benchmark:recovery-rto": "node scripts/sqlite-recovery-rto-benchmark.mjs",
     "publish:github": "node scripts/publish-github.mjs",
     "check:inspector": "node scripts/inspector-check.mjs"
   },

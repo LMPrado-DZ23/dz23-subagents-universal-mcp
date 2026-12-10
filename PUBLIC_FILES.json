@@ -192,7 +192,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "686643f6a5d333be5d0a218a298bba20a1f4db3d84a62baf67e5bd2cc50e01a3"
+      "sha256": "4fc96e6ca2a761f2e3533600829107ac48864f9af2f28ca8f340c9743f032b1e"
     },
     {
       "path": "scripts/audit-public-files.mjs",
@@ -233,6 +233,10 @@
     {
       "path": "scripts/release-check.mjs",
       "sha256": "c0dca7b29257a5c68081da409b3c15b2eb9637501ea9b7fc74e00a29c089d6dc"
+    },
+    {
+      "path": "scripts/sqlite-recovery-rto-benchmark.mjs",
+      "sha256": "372e11cb811c2cc721276642210ee653ce5670d597952ab0fbd414847db8e0e0"
     },
     {
       "path": "scripts/update-manifest.mjs",
