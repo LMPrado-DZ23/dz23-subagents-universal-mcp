@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {ProjectMemory} from './memory.js';
+import {assertMemoryStoreMaintenance} from './memory-store.js';
 import {withMemoryBackupLock} from './memory-backup-lock.js';
 import {recoverAutomaticMemoryBackupErasuresUnlocked} from './memory-erasure-backups.js';
 import {assertNoActiveMemoryErasure} from './memory-erasure-guard.js';
@@ -10,13 +11,16 @@ import {assertNoActiveMemoryErasure} from './memory-erasure-guard.js';
 const DEFAULT_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const MIN_FREE_SPACE_BYTES = 10 * 1024 * 1024;
 
-/** Opt-in verified filesystem snapshots. Backups are append-only; this module never purges them. */
+/** Opt-in verified portable snapshots. Backups are append-only; this module never purges them. */
 export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFAULT_INTERVAL_MS, logger = console}) {
   if (!directory) return {enabled: false, stop: async () => {}};
   if (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000 || intervalMs > DEFAULT_INTERVAL_MS) {
     throw new RangeError('Backup interval must be between one minute and twelve hours');
   }
-  if (!(memory instanceof ProjectMemory)) throw new TypeError('The automatic backup scheduler requires the filesystem ProjectMemory adapter');
+  assertMemoryStoreMaintenance(memory);
+  if (typeof memory.root !== 'string' || !path.isAbsolute(memory.root)) {
+    throw new TypeError('The automatic backup scheduler requires a MemoryStore with an absolute state root');
+  }
 
   let stopped = false;
   let timer;

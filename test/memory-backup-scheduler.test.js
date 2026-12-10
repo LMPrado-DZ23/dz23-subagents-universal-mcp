@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
+import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {startMemoryBackupScheduler} from '../src/memory-backup-scheduler.js';
 import {activateMemoryErasureGuard, clearMemoryErasureGuard} from '../src/memory-erasure-guard.js';
 
@@ -27,10 +28,31 @@ test('opt-in scheduler writes a verified restorable snapshot and does not purge 
   } finally { await scheduler.stop(); }
 });
 
+test('opt-in scheduler writes a verified portable snapshot from the SQLite MemoryStore', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-scheduler-sqlite-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50}));
+  const stateDir = path.join(root, 'state');
+  await fs.mkdir(stateDir, {recursive: true});
+  const memory = new SQLiteMemory(path.join(stateDir, 'memory.sqlite'));
+  await memory.initProject('sqlite-backup-project', {summary: 'retained'});
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000,
+    logger: {info() {}, error(error, fields) { throw new Error(`unexpected scheduler failure: ${JSON.stringify(fields)}`); }}});
+  try {
+    const result = await scheduler.backupOnce();
+    assert.equal(result.verified, true);
+    const restored = new ProjectMemory(path.join(root, 'manual-restore'));
+    await restored.importSnapshot(JSON.parse(await fs.readFile(result.path, 'utf8')));
+    assert.equal((await restored.getProject('sqlite-backup-project')).summary, 'retained');
+  } finally {
+    await scheduler.stop();
+    memory.close();
+  }
+});
+
 test('scheduler is disabled without a directory and bounds its interval', () => {
   assert.equal(startMemoryBackupScheduler({memory: {}, directory: null}).enabled, false);
   assert.throws(() => startMemoryBackupScheduler({memory: {}, directory: 'unused', intervalMs: 12 * 60 * 60 * 1000 + 1}), /between one minute and twelve hours/);
-  assert.throws(() => startMemoryBackupScheduler({memory: {exportSnapshot() {}}, directory: 'unused'}), /filesystem ProjectMemory adapter/);
+  assert.throws(() => startMemoryBackupScheduler({memory: {exportSnapshot() {}}, directory: 'unused'}), /maintenance contract v2 rejected adapter/);
 });
 
 test('automatic snapshots fail closed while a confirmed memory erasure is active', async t => {

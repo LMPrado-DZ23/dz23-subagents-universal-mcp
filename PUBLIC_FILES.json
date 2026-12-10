@@ -156,7 +156,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "0441cc23e04375978b36a7bbefa68d2c011ea5c0e1a14489fb05abf870fb119c"
+      "sha256": "0bcd4417a8b922791a2ce8b9672367ccea53b7a03bebc716f16a2db2b02abced"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -364,7 +364,7 @@
     },
     {
       "path": "src/memory-backup-scheduler.js",
-      "sha256": "babe734d511838e4eeeab6929afcb1e8c13254a6b11ceb7e02ffee277f0cb97c"
+      "sha256": "d0e6f5d691dc269857e72753e228f25a1fb4938f2461ec9e034cdf199aa00285"
     },
     {
       "path": "src/memory-erase-filesystem.js",
@@ -644,7 +644,7 @@
     },
     {
       "path": "test/memory-backup-scheduler.test.js",
-      "sha256": "d22fa10484d4e7d6cafe7779de3a4971d3e4700dcb562ce57874206d60116cfb"
+      "sha256": "0817efe40fa6aaab7ace4facbb96f5b8704e26605ac0b7b96c320e11be9f74c5"
     },
     {
       "path": "test/memory-erase-filesystem.test.js",
