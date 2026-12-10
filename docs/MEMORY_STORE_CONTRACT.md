@@ -151,8 +151,11 @@ inspection for a store up to 256 MiB on a supported local disk. These are
 targets selected by Codex under the owner's explicit delegation, not current
 guarantees. They do not cover
 host or device loss, power-loss behavior, network filesystems, or remotely
-distributed profiles. The code has no scheduled verified-backup job, so RPO
-and the 12-hour backup cadence remain unverified. One synthetic event-heavy
+distributed profiles. The filesystem adapter now has an opt-in scheduled
+verified-backup job, disabled unless `DZ23_MEMORY_BACKUP_DIR` is set. Its
+12-hour cadence is implemented, but RPO remains unverified until fault
+injection under a representative running workload. Automatic backup currently
+does not cover the SQLite prototype. One synthetic event-heavy
 SQLite fixture measured 266,121,216 source bytes (253.8 MiB) on Windows x64,
 Node 26.13.1: the recorded run verified its backup in 7,903 ms and restored,
 inspected integrity, reopened and completed a ready read in 9,421 ms, within

@@ -44,13 +44,22 @@ node src/index.js memory restore --input /path/to/backup-volume/FILE_RETORNADO.j
 No segundo comando, troque `FILE_RETORNADO.json` pelo caminho exibido pelo
 primeiro comando. No Windows, passe os caminhos com aspas se contiverem espaços. `restore`
 exige `--yes`, recusa links simbólicos como entrada, recusa destinos existentes
-e exige que a pasta pai do destino já exista. Restaura para uma cópia separada; a aplicação continua usando o estado atual
-até que o operador altere sua configuração deliberadamente. A cadência de
-execução deve ser configurada pelo operador no agendador do sistema. A
-recomendação inicial é chamar o backup a cada 12 horas (RPO proposto de 24
-horas); não há agendador interno nem verificação de RPO/RTO na versão atual.
-Backups permanecem até remoção manual, conforme a política do proprietário;
-monitore o espaço, pois não há expurgo automático por idade.
+e exige que a pasta pai do destino já exista. Restaura para cópia separada; a
+aplicação continua usando o estado atual até que o operador altere sua
+configuração deliberadamente. Para snapshots periódicos automáticos do
+armazenamento filesystem, configure `DZ23_MEMORY_BACKUP_DIR`. O agendador faz
+um backup ao iniciar e repete no intervalo configurado, com padrão de 12 horas
+(`DZ23_MEMORY_BACKUP_INTERVAL_MS`, mínimo de 1 minuto e máximo de 12 horas).
+Cada snapshot é reimportado em diretório temporário e inspecionado antes da
+publicação; falhas são registradas sem interromper o servidor. Sem
+`DZ23_MEMORY_BACKUP_DIR`, o recurso permanece desligado. O recurso automático
+ainda não cobre o protótipo SQLite nem prova RPO: uma janela de 24 horas segue
+como meta proposta que exige ensaio com falha e carga representativa. Backups
+permanecem até remoção manual; não há expurgo por idade. Monitore o espaço
+antes de ativar a cadência. A cada execução, o job exige espaço livre suficiente
+para o snapshot mais 10 MiB; armazenamento cheio gera erro no log e nova
+tentativa no próximo ciclo. Configure monitoramento/alertas do volume e planeje
+capacidade, pois o histórico é ilimitado por decisão do proprietário.
 Use uma pasta pai de destino controlada pelo operador e sem escritores externos
 concorrentes. O lock coordena instâncias DZ23 cooperantes; não impede outro
 processo com permissão de escrita nessa pasta de criar o destino durante a

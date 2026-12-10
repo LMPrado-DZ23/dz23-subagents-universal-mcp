@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {ProjectMemory} from '../src/memory.js';
+import {startMemoryBackupScheduler} from '../src/memory-backup-scheduler.js';
+
+test('opt-in scheduler writes a verified restorable snapshot and does not purge history', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-scheduler-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('backup-project', {summary: 'retained'});
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000,
+    logger: {info() {}, error(error, fields) { throw new Error(`unexpected scheduler failure: ${JSON.stringify(fields)}`); }}});
+  try {
+    const result = await scheduler.backupOnce();
+    assert.equal(result.verified, true);
+    const files = await fs.readdir(path.join(root, 'backups'));
+    assert.deepEqual(files, [path.basename(result.path)]);
+    const restored = new ProjectMemory(path.join(root, 'manual-restore'));
+    await restored.importSnapshot(JSON.parse(await fs.readFile(result.path, 'utf8')));
+    assert.equal((await restored.getProject('backup-project')).summary, 'retained');
+    await scheduler.backupOnce();
+    assert.equal((await fs.readdir(path.join(root, 'backups'))).length, 2);
+  } finally { await scheduler.stop(); }
+});
+
+test('scheduler is disabled without a directory and bounds its interval', () => {
+  assert.equal(startMemoryBackupScheduler({memory: {}, directory: null}).enabled, false);
+  assert.throws(() => startMemoryBackupScheduler({memory: {}, directory: 'unused', intervalMs: 12 * 60 * 60 * 1000 + 1}), /between one minute and twelve hours/);
+  assert.throws(() => startMemoryBackupScheduler({memory: {exportSnapshot() {}}, directory: 'unused'}), /filesystem ProjectMemory adapter/);
+});
+
+test('shutdown stops future runs and bounds waiting for a stalled backup', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-stop-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  let release;
+  memory.exportSnapshot = () => new Promise(resolve => { release = resolve; });
+  const errors = [];
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000,
+    logger: {error(event) { errors.push(event); }}});
+  const activeBackup = scheduler.backupOnce();
+  await new Promise(resolve => setImmediate(resolve));
+  await scheduler.stop(10);
+  assert.deepEqual(errors, ['memory_backup_shutdown_timeout']);
+  release(await new ProjectMemory(path.join(root, 'empty')).exportSnapshot());
+  await activeBackup;
+});

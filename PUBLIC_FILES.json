@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "ef4306f2950076714f86580572a32cb95d16dd18131decf8c38fe5a575beb08e"
+      "sha256": "fac6843c3a3ad687004d08cd2609edc3270286b0673ee27e97ef02f740fa4020"
     },
     {
       "path": ".gitattributes",
@@ -152,7 +152,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "8ac5b6d6f5628f81ddec99c837c9c55e459ef7bd466d19c43472b70fff5d6e0d"
+      "sha256": "e514ee03651d794aea8d9290068ecb60eb0cc6b56ff01b218370941b97f14eb4"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -160,7 +160,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "c5913789bc123b7bcbef90060867e7568396ebda8655a3fe655f0fdf1484705e"
+      "sha256": "a74f9b3f3cd43874071c7273f183d790f887bb5e594c40d7bf31594a87116ac3"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -272,7 +272,7 @@
     },
     {
       "path": "src/config.js",
-      "sha256": "c2d2a500890f9aa5a4a3ee79e66b29c9ac989f3130960474ff0d674da7152f65"
+      "sha256": "9df95efae70e4624c4f473859d7b82b437db9a58593e3818fca7bd17d37a3385"
     },
     {
       "path": "src/consensus.js",
@@ -353,6 +353,10 @@
     {
       "path": "src/mcp.js",
       "sha256": "475d719b9080b9960d2e51687eebd301f37992a624a793a7cdc731e7266bb473"
+    },
+    {
+      "path": "src/memory-backup-scheduler.js",
+      "sha256": "0c73fa5557725fc21e8f9a6d2869838c6e129cfe8a3f9131ecc7dc55ad0bd082"
     },
     {
       "path": "src/memory-repair.js",
@@ -440,7 +444,7 @@
     },
     {
       "path": "src/server.js",
-      "sha256": "c7283ef6a1d9f9220080f16130b2fa83ac59f44f8cdb63b6773693504bfa1e05"
+      "sha256": "b62028c5827d7ee6abdd1cdab39d9dcd2e465f443fbb8aa3eaf4f3676ebc2a5c"
     },
     {
       "path": "src/sqlite-memory-backup.js",
@@ -601,6 +605,10 @@
     {
       "path": "test/mcp.test.js",
       "sha256": "0df1fe52512563e6d51471c54bbceb7baea2e29a5d1028b95816f776cfc16902"
+    },
+    {
+      "path": "test/memory-backup-scheduler.test.js",
+      "sha256": "cf5402f2f4bb8072ed7851f7f3aeef6273854e784668b9db76e8ec80aec39e50"
     },
     {
       "path": "test/memory-io.test.js",

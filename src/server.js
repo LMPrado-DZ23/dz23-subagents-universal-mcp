@@ -11,6 +11,7 @@ import {createLogger} from './logger.js';
 import {Metrics} from './metrics.js';
 import {SERVER_VERSION, SUPPORTED_PROTOCOL_VERSIONS} from './constants.js';
 import {assertMemoryStore} from './memory-store.js';
+import {startMemoryBackupScheduler} from './memory-backup-scheduler.js';
 
 const EX_CONFIG = 78;
 
@@ -70,13 +71,16 @@ export async function serve(argv = []) {
     stdio = startStdio({processMessage: createRpcProcessor(handler, {logger}), maxFrameBytes: cfg.maxStdioFrameBytes, maxInflight: cfg.stdioMaxInflight, logger});
     logger.info('server_started', {transport: 'stdio', version: SERVER_VERSION, protocol_versions: SUPPORTED_PROTOCOL_VERSIONS});
   }
+  const backupScheduler = startMemoryBackupScheduler({memory, directory: cfg.memoryBackupDir,
+    intervalMs: cfg.memoryBackupIntervalMs, logger});
 
   let stopping = false;
   const shutdown = async signal => {
     if (stopping) return;
     stopping = true;
     logger.info('shutdown_started', {signal, grace_ms: cfg.shutdownGraceMs});
-    const hardStop = setTimeout(() => process.exit(1), cfg.shutdownGraceMs + 2000);
+    // Allow the five-second bounded backup shutdown to finish after transport drain.
+    const hardStop = setTimeout(() => process.exit(1), cfg.shutdownGraceMs + 7000);
     hardStop.unref();
     try {
       if (server) await server.shutdown(cfg.shutdownGraceMs);
@@ -85,6 +89,7 @@ export async function serve(argv = []) {
         stdio.abortAll();
         await Promise.race([stdio.idle(), new Promise(resolve => setTimeout(resolve, cfg.shutdownGraceMs).unref())]);
       }
+      await backupScheduler.stop();
     } finally {
       logger.info('shutdown_completed', {signal});
       process.exit(0);

@@ -152,6 +152,8 @@ export function config(env = process.env) {
 
   return {
     stateDir: expandHome(env.DZ23_STATE_DIR || '~/.dz23-subagents'),
+    memoryBackupDir: env.DZ23_MEMORY_BACKUP_DIR ? expandHome(env.DZ23_MEMORY_BACKUP_DIR) : null,
+    memoryBackupIntervalMs: int('DZ23_MEMORY_BACKUP_INTERVAL_MS', 12 * 60 * 60 * 1000, 60_000, 12 * 60 * 60 * 1000),
     host: env.DZ23_HTTP_HOST || '127.0.0.1',
     port: int('DZ23_HTTP_PORT', 8787, 0, 65535),
     token: auth.token,
