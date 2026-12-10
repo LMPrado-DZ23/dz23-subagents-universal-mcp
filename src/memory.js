@@ -49,7 +49,7 @@ function receiptState(value, usageId, recordHash) {
   if (value?._usage_receipt_order !== undefined && !Array.isArray(value._usage_receipt_order)) {
     throw new ToolError('memory_integrity', 'Usage receipt order has an invalid shape', {kind: 'usage_receipts_invalid'});
   }
-  const receipts = {...(value?._usage_receipts || {})};
+  const receipts = Object.assign(Object.create(null), value?._usage_receipts || {});
   const order = [...(value?._usage_receipt_order || [])].filter(id => Object.hasOwn(receipts, id));
   if (Object.hasOwn(receipts, usageId)) {
     if (receipts[usageId] !== recordHash) throw new ToolError('idempotency_conflict', 'usage_id was already used with a different record');

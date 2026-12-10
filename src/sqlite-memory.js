@@ -6,9 +6,43 @@ import {newProject, newMission, migrateProject, migrateMission} from './memory-s
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
 import {MEMORY_STORE_API_VERSION} from './memory-store.js';
+import {addUsage} from './usage.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
+
+function publicDailyUsage(value) {
+  if (!value) return value;
+  const result = {...value};
+  delete result._usage_receipts;
+  delete result._usage_receipt_order;
+  return result;
+}
+
+function dailyTotalsOnly(value) {
+  const result = {...(value || {})};
+  delete result._usage_receipts;
+  delete result._usage_receipt_order;
+  return result;
+}
+
+function receiptState(value, usageId, recordHash) {
+  if (value?._usage_receipts !== undefined && (!value._usage_receipts || typeof value._usage_receipts !== 'object' || Array.isArray(value._usage_receipts))) {
+    throw new ToolError('memory_integrity', 'Usage receipts have an invalid shape', {kind: 'usage_receipts_invalid'});
+  }
+  if (value?._usage_receipt_order !== undefined && !Array.isArray(value._usage_receipt_order)) {
+    throw new ToolError('memory_integrity', 'Usage receipt order has an invalid shape', {kind: 'usage_receipts_invalid'});
+  }
+  const receipts = Object.assign(Object.create(null), value?._usage_receipts || {});
+  const order = [...(value?._usage_receipt_order || [])].filter(id => Object.hasOwn(receipts, id));
+  if (Object.hasOwn(receipts, usageId)) {
+    if (receipts[usageId] !== recordHash) throw new ToolError('idempotency_conflict', 'usage_id was already used with a different record');
+    return {duplicate: true, receipts, order};
+  }
+  receipts[usageId] = recordHash;
+  order.push(usageId);
+  return {duplicate: false, receipts, order};
+}
 
 function enableWal(db, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
@@ -34,19 +68,26 @@ function checkId(value) {
 
 /** Local SQLite prototype. WAL databases must live on a local filesystem. */
 export class SQLiteMemory {
-  constructor(file, {busyTimeoutMs = 5000, caseInsensitive} = {}) {
+  constructor(file, {busyTimeoutMs = 5000, caseInsensitive, maxJournalBytes = 1024 * 1024} = {}) {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
-    this.storeSchemaVersion = 1;
+    this.storeSchemaVersion = 2;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));
     if (!Number.isInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 60_000) throw new TypeError('busyTimeoutMs must be an integer from 0 to 60000');
+    if (!Number.isInteger(maxJournalBytes) || maxJournalBytes < 1) throw new TypeError('maxJournalBytes must be a positive integer');
+    this.maxJournalBytes = maxJournalBytes;
     this.db = new DatabaseSync(file);
-    this.db.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
-    this.db.exec('PRAGMA foreign_keys = ON');
-    enableWal(this.db, busyTimeoutMs);
-    this.db.exec('PRAGMA synchronous = FULL');
-    if (this.db.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) throw new Error('SQLite foreign key enforcement is required');
-    this.migrate();
+    try {
+      this.db.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
+      this.db.exec('PRAGMA foreign_keys = ON');
+      enableWal(this.db, busyTimeoutMs);
+      this.db.exec('PRAGMA synchronous = FULL');
+      if (this.db.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) throw new Error('SQLite foreign key enforcement is required');
+      this.migrate();
+    } catch (error) {
+      try { this.db.close(); } catch { /* preserve the initialization failure */ }
+      throw error;
+    }
   }
 
   probeCaseInsensitive(dir) {
@@ -79,9 +120,8 @@ export class SQLiteMemory {
   migrate() {
     this.transaction(() => {
       const version = this.db.prepare('PRAGMA user_version').get().user_version;
-      if (version > 1) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
-      if (version === 1) return;
-      this.db.exec(`
+      if (version > 2) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
+      if (version === 0) this.db.exec(`
         CREATE TABLE projects (
           project_id TEXT PRIMARY KEY,
           data TEXT NOT NULL CHECK (json_valid(data))
@@ -101,8 +141,26 @@ export class SQLiteMemory {
           FOREIGN KEY (project_id, mission_id) REFERENCES missions(project_id, mission_id) ON DELETE CASCADE
         ) STRICT;
         CREATE INDEX events_mission_sequence ON events(project_id, mission_id, sequence DESC);
-        PRAGMA user_version = 1;
       `);
+      if (version < 2) this.db.exec(`
+        CREATE TABLE usage_daily (
+          day TEXT PRIMARY KEY,
+          data TEXT NOT NULL CHECK (json_valid(data))
+        ) STRICT;
+        CREATE TABLE usage_records (
+          project_id TEXT NOT NULL,
+          mission_id TEXT NOT NULL,
+          sequence INTEGER NOT NULL,
+          usage_id TEXT NOT NULL,
+          data TEXT NOT NULL CHECK (json_valid(data)),
+          byte_length INTEGER NOT NULL CHECK (byte_length > 0),
+          PRIMARY KEY (project_id, mission_id, sequence),
+          UNIQUE (project_id, mission_id, usage_id),
+          FOREIGN KEY (project_id, mission_id) REFERENCES missions(project_id, mission_id) ON DELETE CASCADE
+        ) STRICT;
+        CREATE INDEX usage_records_recent ON usage_records(project_id, mission_id, sequence DESC);
+      `);
+      if (version < 2) this.db.exec('PRAGMA user_version = 2');
     });
   }
 
@@ -210,6 +268,94 @@ export class SQLiteMemory {
   async listMissions(projectId) {
     this.assertProjectId(projectId);
     return this.db.prepare('SELECT mission_id FROM missions WHERE project_id = ? ORDER BY mission_id').all(projectId).map(row => row.mission_id);
+  }
+
+  assertUsageSchema(value) {
+    if (value && Number.isInteger(value.schema) && value.schema > SCHEMA_VERSIONS.usage) {
+      throw new ToolError('memory_integrity', 'Daily usage schema is newer than this implementation supports', {kind: 'future_schema'});
+    }
+  }
+
+  dailyUsageStored(day) {
+    const row = this.db.prepare('SELECT data FROM usage_daily WHERE day = ?').get(day);
+    const value = row ? JSON.parse(row.data) : null;
+    this.assertUsageSchema(value);
+    return value;
+  }
+
+  dailyUsage(day) { return publicDailyUsage(this.dailyUsageStored(day)); }
+
+  recordUsageEntry(projectId, missionId, record) {
+    const usageId = record.usage_id || crypto.randomUUID();
+    const usageRecord = {...record};
+    delete usageRecord.usage_id;
+    const recordHash = crypto.createHash('sha256').update(JSON.stringify(usageRecord)).digest('hex');
+    const day = usageRecord.at.slice(0, 10);
+    const daily = this.dailyUsageStored(day);
+    const missionRaw = projectId !== null ? this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]) : null;
+    if (projectId !== null && !missionRaw) throw new ToolError('mission_not_found', 'Mission not found');
+    const receipt = receiptState(daily, usageId, recordHash);
+    if (receipt.duplicate) return publicDailyUsage(daily);
+
+    const nextDaily = {...addUsage(dailyTotalsOnly(daily), usageRecord), schema: SCHEMA_VERSIONS.usage, day};
+    const storedDaily = {...nextDaily, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+    this.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(day, JSON.stringify(storedDaily));
+
+    if (projectId !== null) {
+      const mission = migrateMission(missionRaw);
+      const projectRaw = this.read('projects', 'project_id = ?', [projectId]);
+      const project = projectRaw && migrateProject(projectRaw);
+      const now = new Date().toISOString();
+      const nextMission = {...mission, usage: addUsage(mission.usage, usageRecord), updated_at: now};
+      this.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify(nextMission), projectId, missionId);
+      if (project) {
+        const nextProject = {...project, usage_totals: addUsage(project.usage_totals, usageRecord)};
+        this.db.prepare('UPDATE projects SET data = ? WHERE project_id = ?').run(JSON.stringify(nextProject), projectId);
+      }
+      const row = this.db.prepare('SELECT COALESCE(MAX(sequence), 0) + 1 AS sequence FROM usage_records WHERE project_id = ? AND mission_id = ?').get(projectId, missionId);
+      const json = JSON.stringify(usageRecord);
+      const bytes = Buffer.byteLength(`${json}\n`);
+      this.db.prepare('INSERT INTO usage_records(project_id, mission_id, sequence, usage_id, data, byte_length) VALUES (?, ?, ?, ?, ?, ?)').run(projectId, missionId, row.sequence, usageId, json, bytes);
+      const current = this.db.prepare('SELECT COALESCE(SUM(byte_length), 0) AS bytes FROM usage_records WHERE project_id = ? AND mission_id = ?').get(projectId, missionId).bytes;
+      if (current > this.maxJournalBytes) {
+        const rows = this.db.prepare('SELECT sequence, byte_length FROM usage_records WHERE project_id = ? AND mission_id = ? ORDER BY sequence DESC').all(projectId, missionId);
+        let keptBytes = 0;
+        let firstKept = null;
+        for (const usageRow of rows) {
+          if (keptBytes + usageRow.byte_length > Math.floor(this.maxJournalBytes * 0.75)) break;
+          keptBytes += usageRow.byte_length;
+          firstKept = usageRow.sequence;
+        }
+        if (firstKept === null) this.db.prepare('DELETE FROM usage_records WHERE project_id = ? AND mission_id = ?').run(projectId, missionId);
+        else this.db.prepare('DELETE FROM usage_records WHERE project_id = ? AND mission_id = ? AND sequence < ?').run(projectId, missionId, firstKept);
+      }
+    }
+    return nextDaily;
+  }
+
+  async getDailyUsage(day) { return this.dailyUsage(day); }
+
+  async recordSystemUsage(record) {
+    return this.transaction(() => this.recordUsageEntry(null, null, record));
+  }
+
+  async recordUsage(projectId, missionId, record) {
+    return this.transaction(() => {
+      this.assertProjectId(projectId);
+      this.assertMissionId(projectId, missionId);
+      return this.recordUsageEntry(projectId, missionId, record);
+    });
+  }
+
+  async usageRecords(projectId, missionId, limit = 100) {
+    this.assertProjectId(projectId);
+    this.assertMissionId(projectId, missionId);
+    if (Number.isInteger(limit) && limit > 0) {
+      return this.db.prepare('SELECT data FROM usage_records WHERE project_id = ? AND mission_id = ? ORDER BY sequence DESC LIMIT ?')
+        .all(projectId, missionId, limit).reverse().map(row => JSON.parse(row.data));
+    }
+    const rows = this.db.prepare('SELECT data FROM usage_records WHERE project_id = ? AND mission_id = ? ORDER BY sequence').all(projectId, missionId);
+    return rows.map(row => JSON.parse(row.data)).slice(-limit);
   }
 
   close() { this.db.close(); }

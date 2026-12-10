@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {ProjectMemory} from '../src/memory.js';
 let SQLiteMemory;
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 const sqliteBuiltinReady = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
@@ -50,6 +52,27 @@ function runFreshWorker(file) {
   });
 }
 
+function usageRecord(id, overrides = {}) {
+  return {usage_id: id, schema: 1, at: '2026-12-10T12:00:00.000Z', provider: 'local', model: 'test', role: 'worker', status: 'success',
+    input_tokens: 10, output_tokens: 5, total_tokens: 15, estimated_cost_usd: 0.001, cost_source: 'configured_price', ...overrides};
+}
+
+function runUsageWorker(file, projectId, prefix, count) {
+  const source = `
+    import {SQLiteMemory} from ${JSON.stringify(new URL('../src/sqlite-memory.js', import.meta.url).href)};
+    const memory = new SQLiteMemory(process.argv[1], {busyTimeoutMs: 15000});
+    for (let i = 0; i < Number(process.argv[4]); i++) {
+      await memory.recordUsage(process.argv[2], 'm', {usage_id: process.argv[3] + i, schema: 1, at: '2026-12-10T12:00:00.000Z', provider: 'local', model: 'test', role: 'worker', status: 'success', input_tokens: 1, output_tokens: 2, total_tokens: 3, estimated_cost_usd: 0.01});
+    }
+    memory.close();
+  `;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, file, projectId, prefix, String(count)], {stdio: 'ignore'});
+    child.once('error', reject);
+    child.once('exit', code => code === 0 ? resolve() : reject(new Error(`SQLite usage worker exited ${code}`)));
+  });
+}
+
 sqliteTest('SQLite prototype matches basic project and mission memory behavior across reopen', async t => {
   const file = await fixture(t);
   const memory = new SQLiteMemory(file);
@@ -62,7 +85,7 @@ sqliteTest('SQLite prototype matches basic project and mission memory behavior a
   await memory.appendEvent('sample', 'run-1', 'started', {source: 'test'});
   assert.equal(mission.status, 'active');
   assert.equal(memory.db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
-  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 1);
+  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 2);
   memory.close();
 
   const reopened = new SQLiteMemory(file);
@@ -84,6 +107,197 @@ sqliteTest('SQLite transactions roll back and foreign keys reject orphan mission
   assert.equal(await memory.getProject('transient'), null);
   assert.throws(() => memory.db.prepare('INSERT INTO missions(project_id, mission_id, data) VALUES (?, ?, ?)').run('missing', 'm', '{}'), /FOREIGN KEY/);
   memory.close();
+});
+
+sqliteTest('SQLite v1 databases migrate transactionally to v2 without losing projects, missions, or events', async t => {
+  const file = await fixture(t);
+  const original = new SQLiteMemory(file);
+  await original.startMission('p', 'm', {goal: 'preserve'});
+  await original.appendEvent('p', 'm', 'before-migration');
+  original.close();
+
+  const {DatabaseSync} = await import('node:sqlite');
+  const legacy = new DatabaseSync(file);
+  legacy.exec('BEGIN IMMEDIATE; DROP INDEX usage_records_recent; DROP TABLE usage_records; DROP TABLE usage_daily; PRAGMA user_version = 1; COMMIT;');
+  legacy.close();
+
+  const migrated = new SQLiteMemory(file);
+  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal((await migrated.getMission('p', 'm')).goal, 'preserve');
+  assert.equal((await migrated.readJournal('p', 'm')).events[0].type, 'before-migration');
+  assert.equal((await migrated.getDailyUsage('2026-12-10')), null);
+  migrated.close();
+});
+
+sqliteTest('SQLite usage accounting is atomic, shared per day and idempotent', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p1', 'm');
+  await memory.startMission('p2', 'm');
+  const first = usageRecord('usage-1');
+  const initial = await memory.recordUsage('p1', 'm', first);
+  assert.deepEqual(await memory.recordUsage('p1', 'm', first), initial);
+  assert.equal((await memory.getMission('p1', 'm')).usage.calls, 1);
+  assert.equal((await memory.getProject('p1')).usage_totals.calls, 1);
+  assert.equal((await memory.usageRecords('p1', 'm')).length, 1);
+  assert.equal(Object.hasOwn((await memory.usageRecords('p1', 'm'))[0], 'usage_id'), false);
+  await assert.rejects(memory.recordUsage('p1', 'm', usageRecord('usage-1', {output_tokens: 99})), error => error.code === 'idempotency_conflict');
+  await memory.recordUsage('p2', 'm', usageRecord('usage-2', {status: 'failed', estimated_cost_usd: null}));
+  await memory.recordSystemUsage(usageRecord('system-1'));
+  assert.equal((await memory.getProject('p2')).usage_totals.failed_calls, 1);
+  assert.equal((await memory.getDailyUsage('2026-12-10')).calls, 3);
+  assert.equal((await memory.getDailyUsage('2026-12-10')).failed_calls, 1);
+  await assert.rejects(memory.recordUsage('missing', 'm', usageRecord('missing-mission')), error => error.code === 'mission_not_found');
+  assert.equal((await memory.getDailyUsage('2026-12-10')).calls, 3);
+  memory.close();
+  const reopened = new SQLiteMemory(file);
+  assert.equal((await reopened.recordUsage('p1', 'm', first)).calls, 3);
+  assert.equal((await reopened.getMission('p1', 'm')).usage.calls, 1);
+  reopened.close();
+});
+
+sqliteTest('SQLite usageRecords returns the newest bounded slice in chronological order', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm');
+  for (let i = 1; i <= 4; i++) await memory.recordUsage('p', 'm', usageRecord(`limit-${i}`, {input_tokens: i, at: `2026-12-10T12:00:0${i}.000Z`}));
+  assert.deepEqual((await memory.usageRecords('p', 'm', 2)).map(item => item.input_tokens), [3, 4]);
+  assert.deepEqual((await memory.usageRecords('p', 'm', 1)).map(item => item.input_tokens), [4]);
+  memory.close();
+});
+
+sqliteTest('SQLite usage transaction rolls back every projection when the daily aggregate write fails', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('p', 'm');
+  memory.db.exec("CREATE TRIGGER fail_daily BEFORE INSERT ON usage_daily BEGIN SELECT RAISE(ABORT, 'injected daily failure'); END;");
+  await assert.rejects(memory.recordUsage('p', 'm', usageRecord('rollback')), /injected daily failure/);
+  assert.equal((await memory.getMission('p', 'm')).usage.calls, 0);
+  assert.equal((await memory.getProject('p')).usage_totals.calls, 0);
+  assert.equal((await memory.usageRecords('p', 'm')).length, 0);
+  assert.equal(await memory.getDailyUsage('2026-12-10'), null);
+  assert.equal(memory.db.prepare('SELECT COUNT(*) AS n FROM usage_daily').get().n, 0);
+  memory.close();
+});
+
+sqliteTest('SQLite usage history retains the same newest bytes as filesystem JSONL', async t => {
+  const file = await fixture(t);
+  const sqlite = new SQLiteMemory(file, {maxJournalBytes: 500});
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-sqlite-parity-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const filesystem = new ProjectMemory(root, {maxJournalBytes: 500});
+  await sqlite.startMission('p', 'm');
+  await filesystem.startMission('p', 'm');
+  for (let i = 0; i < 5; i++) {
+    const record = usageRecord(`retention-${i}`, {payload: 'x'.repeat(160)});
+    await sqlite.recordUsage('p', 'm', record);
+    await filesystem.recordUsage('p', 'm', record);
+  }
+  assert.deepEqual(await sqlite.usageRecords('p', 'm'), await filesystem.usageRecords('p', 'm'));
+  sqlite.close();
+});
+
+sqliteTest('SQLite byte retention matches exact-boundary and oversized-newest filesystem cases', async t => {
+  const file = await fixture(t);
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-sqlite-retention-edge-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const oversized = usageRecord('oversized', {payload: 'z'.repeat(700)});
+  const persisted = {...oversized};
+  delete persisted.usage_id;
+  const limit = Buffer.byteLength(`${JSON.stringify(persisted)}\n`);
+  const sqlite = new SQLiteMemory(file, {maxJournalBytes: limit});
+  const filesystem = new ProjectMemory(root, {maxJournalBytes: limit});
+  await sqlite.startMission('p', 'm');
+  await filesystem.startMission('p', 'm');
+  await sqlite.recordUsage('p', 'm', oversized);
+  await filesystem.recordUsage('p', 'm', oversized);
+  assert.deepEqual(await sqlite.usageRecords('p', 'm'), await filesystem.usageRecords('p', 'm'));
+  assert.equal((await sqlite.usageRecords('p', 'm')).length, 1);
+  sqlite.maxJournalBytes = 600;
+  filesystem.maxJournalBytes = 600;
+  await sqlite.startMission('p', 'big');
+  await filesystem.startMission('p', 'big');
+  const tooLargeNewest = usageRecord('too-large-newest', {payload: 'z'.repeat(700)});
+  await sqlite.recordUsage('p', 'big', tooLargeNewest);
+  await filesystem.recordUsage('p', 'big', tooLargeNewest);
+  assert.deepEqual(await sqlite.usageRecords('p', 'big'), await filesystem.usageRecords('p', 'big'));
+  assert.deepEqual(await sqlite.usageRecords('p', 'big'), []);
+  sqlite.close();
+});
+
+sqliteTest('SQLite deduplicates receipts carried inside an imported filesystem daily aggregate', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  const record = usageRecord('imported-usage');
+  const fingerprintRecord = {...record};
+  delete fingerprintRecord.usage_id;
+  const recordHash = crypto.createHash('sha256').update(JSON.stringify(fingerprintRecord)).digest('hex');
+  const imported = {schema: 2, day: '2026-12-10', calls: 1, failed_calls: 0, input_tokens: 10, output_tokens: 5,
+    total_tokens: 15, cost_usd: 0.001, unknown_cost_calls: 0, _usage_receipts: {'imported-usage': recordHash}, _usage_receipt_order: ['imported-usage']};
+  memory.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?)').run('2026-12-10', JSON.stringify(imported));
+  assert.equal((await memory.recordSystemUsage(record)).calls, 1);
+  assert.equal(Object.hasOwn(await memory.getDailyUsage('2026-12-10'), '_usage_receipts'), false);
+  memory.close();
+});
+
+sqliteTest('SQLite usage idempotency safely handles a prototype-shaped identifier', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  const record = usageRecord('__proto__');
+  assert.equal((await memory.recordSystemUsage(record)).calls, 1);
+  assert.equal((await memory.recordSystemUsage(record)).calls, 1);
+  memory.close();
+});
+
+sqliteTest('SQLite v1 to v2 migration failure rolls back created tables and keeps the v1 version', async t => {
+  const file = await fixture(t);
+  const original = new SQLiteMemory(file);
+  original.close();
+  const {DatabaseSync} = await import('node:sqlite');
+  const legacy = new DatabaseSync(file);
+  legacy.exec('DROP TABLE usage_daily; PRAGMA user_version = 1;');
+  legacy.close();
+  assert.throws(() => new SQLiteMemory(file), /already exists/);
+  const reopened = new DatabaseSync(file);
+  assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 1);
+  assert.equal(reopened.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'usage_daily'").get().n, 0);
+  assert.equal(reopened.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'usage_records'").get().n, 1);
+  reopened.close();
+});
+
+sqliteTest('multiple SQLite processes record usage without losing mission or daily totals', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file, {busyTimeoutMs: 15000});
+  await memory.startMission('p', 'm');
+  memory.close();
+  await Promise.all([runUsageWorker(file, 'p', 'a-', 10), runUsageWorker(file, 'p', 'b-', 10)]);
+  const reopened = new SQLiteMemory(file);
+  assert.equal((await reopened.getMission('p', 'm')).usage.calls, 20);
+  assert.equal((await reopened.getProject('p')).usage_totals.calls, 20);
+  assert.equal((await reopened.getDailyUsage('2026-12-10')).calls, 20);
+  assert.equal((await reopened.usageRecords('p', 'm', 100)).length, 20);
+  reopened.close();
+});
+
+sqliteTest('SQLite usage writes refuse to downgrade a future daily schema', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  memory.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?)').run('2026-12-10', JSON.stringify({schema: 999, calls: 50, future_data: true}));
+  await assert.rejects(memory.recordSystemUsage(usageRecord('future')), error => error.details?.kind === 'future_schema');
+  assert.equal(JSON.parse(memory.db.prepare('SELECT data FROM usage_daily WHERE day = ?').get('2026-12-10').data).future_data, true);
+  memory.close();
+});
+
+sqliteTest('SQLite refuses future database schema versions without modifying them', async t => {
+  const file = await fixture(t);
+  const {DatabaseSync} = await import('node:sqlite');
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA user_version = 99');
+  db.close();
+  assert.throws(() => new SQLiteMemory(file), /Unsupported SQLite memory schema version: 99/);
+  const reopened = new DatabaseSync(file);
+  assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 99);
+  reopened.close();
 });
 
 sqliteTest('case-insensitive identifier aliases match filesystem validation', async t => {

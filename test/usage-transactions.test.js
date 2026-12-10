@@ -63,6 +63,13 @@ test('system usage is idempotent and keeps receipt metadata out of its public re
   assert.equal(Object.hasOwn(second, '_usage_receipts'), false);
 });
 
+test('usage idempotency safely handles a prototype-shaped identifier', async t => {
+  const {memory} = await temp(t);
+  const usage = record('__proto__');
+  await memory.recordSystemUsage(usage);
+  assert.equal((await memory.recordSystemUsage(usage)).calls, 1);
+});
+
 test('daily usage schema v1 remains readable and is upgraded on the next usage write', async t => {
   const {root, memory} = await temp(t);
   await fsp.mkdir(memory.usageDir(), {recursive: true});
