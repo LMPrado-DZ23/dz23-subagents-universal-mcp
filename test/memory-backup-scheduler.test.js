@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
 import {startMemoryBackupScheduler} from '../src/memory-backup-scheduler.js';
+import {activateMemoryErasureGuard, clearMemoryErasureGuard} from '../src/memory-erasure-guard.js';
 
 test('opt-in scheduler writes a verified restorable snapshot and does not purge history', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-scheduler-'));
@@ -30,6 +31,23 @@ test('scheduler is disabled without a directory and bounds its interval', () => 
   assert.equal(startMemoryBackupScheduler({memory: {}, directory: null}).enabled, false);
   assert.throws(() => startMemoryBackupScheduler({memory: {}, directory: 'unused', intervalMs: 12 * 60 * 60 * 1000 + 1}), /between one minute and twelve hours/);
   assert.throws(() => startMemoryBackupScheduler({memory: {exportSnapshot() {}}, directory: 'unused'}), /filesystem ProjectMemory adapter/);
+});
+
+test('automatic snapshots fail closed while a confirmed memory erasure is active', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-erasure-guard-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('guarded-project');
+  const marker = await activateMemoryErasureGuard(memory, 'guarded-project');
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000,
+    logger: {info() {}, error() {}}});
+  try {
+    await assert.rejects(scheduler.backupOnce(), error => error.code === 'memory_erasure_in_progress');
+    assert.deepEqual(await fs.readdir(path.join(root, 'backups')), []);
+  } finally {
+    await scheduler.stop();
+    await clearMemoryErasureGuard(marker);
+  }
 });
 
 test('shutdown stops future runs and bounds waiting for a stalled backup', async t => {

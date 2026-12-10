@@ -14,6 +14,7 @@ import {assertMemoryStore} from './memory-store.js';
 import {startMemoryBackupScheduler} from './memory-backup-scheduler.js';
 import {recoverAutomaticMemoryBackupErasures} from './memory-erasure-backups.js';
 import {clearRecoveredMemoryErasureGuards} from './memory-erasure-guard.js';
+import {recoverConfirmedMemoryErasures} from './memory-erasure-recovery.js';
 
 const EX_CONFIG = 78;
 
@@ -42,6 +43,8 @@ export async function serve(argv = []) {
   if (backupErasures.recovered) logger.warn('memory_backup_erasure_recovered', {count: backupErasures.recovered});
   const recoveredErasures = await memory.recoverErasures();
   if (recoveredErasures.length) logger.warn('memory_erasure_recovered', {count: recoveredErasures.length});
+  const confirmedErasures = await recoverConfirmedMemoryErasures(memory, cfg.memoryBackupDir);
+  if (confirmedErasures.recovered) logger.warn('memory_confirmed_erasure_recovered', {count: confirmedErasures.recovered});
   const recoveredGuards = await clearRecoveredMemoryErasureGuards(memory);
   if (recoveredGuards) logger.warn('memory_erasure_guards_recovered', {count: recoveredGuards});
   let router;

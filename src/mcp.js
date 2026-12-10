@@ -300,6 +300,7 @@ function toolRunner(router, memory) {
         throw new ToolError('memory_erasure_challenge_invalid', 'Preview again; the confirmation challenge is invalid, expired, or already used');
       }
       await memory.checkIds(project_id, mission_id);
+      const operationId = crypto.randomUUID();
       const perform = async () => {
         const missions = mission_id === undefined ? await memory.listMissions(project_id) : [mission_id];
         const leases = await activeLeasesForScope(router.cfg, project_id, mission_id);
@@ -313,7 +314,14 @@ function toolRunner(router, memory) {
         const expiredLeasesRemoved = await clearExpiredLeasesForScope(router.cfg, project_id, mission_id);
         let backups = {status: 'not_configured', files_seen: 0, files_rewritten: 0};
         if (router.cfg?.memoryBackupDir) backups = await scrubAutomaticMemoryBackupsUnlocked(router.cfg.memoryBackupDir, {projectId: project_id, ...(mission_id === undefined ? {} : {missionId: mission_id})});
-        const erased = mission_id === undefined ? await memory.eraseProject(project_id) : await memory.eraseMission(project_id, mission_id);
+        let erased;
+        try { erased = mission_id === undefined ? await memory.eraseProject(project_id) : await memory.eraseMission(project_id, mission_id); }
+        catch (error) {
+          if (error?.code === 'memory_erasure_partial' || error?.code === 'memory_erasure_active_state_unknown') throw error;
+          throw new ToolError('memory_erasure_partial', 'Confirmed erasure is pending recovery; keep the project blocked until the primary store is verified', {
+            kind: 'primary_erasure_failed', cause_code: error?.code
+          });
+        }
         return {...erased, expired_lease_records_removed: expiredLeasesRemoved,
           automatic_backups: {status: backups.status, files_seen: backups.files_seen, files_rewritten: backups.files_rewritten},
           external_manual_backups: 'NOT_VERIFIED'};
@@ -331,7 +339,7 @@ function toolRunner(router, memory) {
               if (['queued', 'running', 'iteration_completed', 'paused'].includes(state?.loop_state?.status)) persistedActive = true;
             }
             if (leases.length || jobs.length || persistedActive) throw new ToolError('memory_erasure_active_work', 'Cancel active jobs and release live leases manually, then create a new preview');
-            marker = await activateMemoryErasureGuard(memory, project_id, mission_id);
+            marker = await activateMemoryErasureGuard(memory, project_id, mission_id, router.cfg?.memoryBackupDir || null, operationId);
           }));
         try {
           const guarded = () => router.cfg?.memoryBackupDir
@@ -341,16 +349,18 @@ function toolRunner(router, memory) {
           const targetDigest = crypto.createHash('sha256').update(`${project_id}\0${mission_id ?? '*'}`).digest('hex').slice(0, 24);
           let auditRecorded = false;
           try {
-            await appendAudit(router.cfg?.stateDir, {event: 'memory.erasure.completed', scope: result.scope, target_digest: targetDigest,
+            await appendAudit(router.cfg?.stateDir, {event: 'memory.erasure.completed', operation_id: operationId, scope: result.scope, target_digest: targetDigest,
               removed_entries: result.removed_entries, removed_missions: result.removed_missions, receipts_removed: result.receipts_removed,
               expired_lease_records_removed: result.expired_lease_records_removed,
               automatic_backups_rewritten: result.automatic_backups?.files_rewritten || 0});
             auditRecorded = true;
-          } catch { /* The generic tool audit still records the call; report the missing erasure detail. */ }
+          } catch {
+            throw new ToolError('memory_erasure_audit_pending', 'Erasure completed; its completion audit is pending recovery. Keep the project blocked and restart the server to recover it');
+          }
           await clearMemoryErasureGuard(marker);
           return {...result, audit_recorded: auditRecorded};
         } catch (error) {
-          if (error?.code !== 'memory_erasure_partial' && error?.code !== 'memory_erasure_active_state_unknown') await clearMemoryErasureGuard(marker).catch(() => {});
+          if (!['memory_erasure_partial', 'memory_erasure_active_state_unknown', 'memory_erasure_audit_pending'].includes(error?.code)) await clearMemoryErasureGuard(marker).catch(() => {});
           throw error;
         }
       });

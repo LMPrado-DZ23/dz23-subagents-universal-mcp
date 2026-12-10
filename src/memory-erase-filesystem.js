@@ -73,7 +73,7 @@ async function finishIntent(memory, file, intent, transactions) {
   return intent.result;
 }
 
-export async function eraseFilesystemMemory(memory, {projectId, missionId} = {}) {
+async function eraseFilesystemMemoryAttempt(memory, {projectId, missionId} = {}) {
   await memory.checkIds(projectId, missionId);
   const snapshot = await memory.exportSnapshot();
   const sourceEntries = decodePortableFilesystemSnapshot(snapshot);
@@ -106,6 +106,19 @@ export async function eraseFilesystemMemory(memory, {projectId, missionId} = {})
   }));
   if (missionId === undefined) await fs.rmdir(memory.projectDir(projectId)).catch(() => {});
   return completed;
+}
+
+/** Rebuild a fresh snapshot after bounded conflicts; confirmed operations stay guarded if writes keep racing. */
+export async function eraseFilesystemMemory(memory, target = {}) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return await eraseFilesystemMemoryAttempt(memory, target); }
+    catch (error) {
+      if (error?.code !== 'memory_erasure_stale_preview') throw error;
+      if (attempt === 2) throw Object.assign(new Error('Confirmed erasure is still pending because memory kept changing; keep the project blocked and retry recovery'), {
+        code: 'memory_erasure_partial', details: {kind: 'memory_changed_repeatedly'}
+      });
+    }
+  }
 }
 
 export async function recoverFilesystemMemoryErasures(memory, {projectId, missionId} = {}) {

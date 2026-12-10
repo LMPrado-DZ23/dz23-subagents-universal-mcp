@@ -15,6 +15,7 @@ import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, filesyst
 import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-transactions.js';
 import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-filesystem.js';
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
+import {assertNoErasureGuard} from './memory-erasure-guard.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -159,9 +160,12 @@ export class ProjectMemory {
       onRecovered: inspection => this.logger.warn('memory_lock_recovered', {lock: path.basename(dir), reason: inspection.reason, owner_pid: inspection.owner?.pid, age_ms: inspection.age_ms})}));
   }
 
-  async withLock(projectId, fn) {
+  async withLock(projectId, fn, missionId) {
     await recoverUsageTransactionsIfNeeded(this);
-    return this.lockAt(this.projectDir(projectId), fn);
+    return this.lockAt(this.projectDir(projectId), async () => {
+      await assertNoErasureGuard(this, projectId, missionId);
+      return fn();
+    });
   }
   readLocked(dir, fn) { return this.local.run(dir, fn); }
   write(file, value) { return atomicJson(file, value, {durable: this.durable}); }
@@ -242,7 +246,7 @@ export class ProjectMemory {
       const next = {...newMission(projectId, missionId, now), ...data, updated_at: now};
       await this.write(this.missionFile(projectId, missionId), next);
       return next;
-    });
+    }, missionId);
   }
 
   async getMission(projectId, missionId) {
@@ -258,7 +262,7 @@ export class ProjectMemory {
       const next = mutate(current);
       await this.write(this.missionFile(projectId, missionId), next);
       return next;
-    });
+    }, missionId);
   }
 
   updateMission(projectId, missionId, patch = {}) {
@@ -285,7 +289,7 @@ export class ProjectMemory {
         {maxJournalBytes: this.maxJournalBytes, maxEventBytes: this.maxEventBytes, durable: this.durable});
       if (recovered) this.logger.warn('journal_recovered', {project_id: projectId, mission_id: missionId, reason: 'incomplete_trailing_line'});
       return event;
-    });
+    }, missionId);
   }
 
   async checkpoint(projectId, missionId, extra = {}) {
@@ -305,7 +309,7 @@ export class ProjectMemory {
       const files = (await fs.readdir(dir)).filter(name => /^\d{6,}\.json$/.test(name)).sort((a, b) => Number(a.slice(0, -5)) - Number(b.slice(0, -5)));
       await Promise.all(files.slice(0, -this.maxCheckpoints).map(name => fs.rm(path.join(dir, name), {force: true})));
       return snapshot;
-    });
+    }, missionId);
   }
 
   /** Structured checkpoint from a harness. Creates the mission when absent. */
@@ -368,6 +372,7 @@ export class ProjectMemory {
     const recordHash = crypto.createHash('sha256').update(JSON.stringify(usageRecord)).digest('hex');
     return withUsageTransactions(this, async transactions => {
       return this.lockAt(this.projectDir(projectId), async () => {
+        await assertNoErasureGuard(this, projectId, missionId);
         const file = this.missionFile(projectId, missionId);
         const mission = await this.readRecord(file, migrateMission);
         if (!mission) throw new ToolError('mission_not_found', 'Mission not found');

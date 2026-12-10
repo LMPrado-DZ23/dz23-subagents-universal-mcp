@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {withDirLock} from './locks.js';
 import {ID_PATTERN} from './constants.js';
+import {assertNoErasureGuardAt} from './memory-erasure-guard.js';
 
 // Leases coordinate cooperating harnesses; they are not authentication. The token proves who
 // claimed the lease, so only the holder renews or releases it and passes it to mutating tools.
@@ -95,6 +96,7 @@ export async function claimMission(cfg, {project_id, mission_id, identity, lease
   const file = leaseFile(cfg.stateDir, project_id, mission_id);
   await fs.mkdir(dir, {recursive: true});
   return withDirLock(dir, async () => {
+    await assertNoErasureGuardAt(cfg.stateDir, project_id, mission_id);
     const existing = await readLease(file);
     const renewing = live(existing) && lease_token && existing.token === lease_token;
     if (live(existing) && !renewing) throw new ToolError('mission_busy', 'mission is claimed by another harness', {identity: existing.identity, expires_at: existing.expires_at});

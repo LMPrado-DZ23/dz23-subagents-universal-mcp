@@ -4,6 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {stack} from './helpers-410.js';
 import {activateMemoryErasureGuard, clearMemoryErasureGuard} from '../src/memory-erasure-guard.js';
+import {recoverConfirmedMemoryErasureOperation, recoverConfirmedMemoryErasures} from '../src/memory-erasure-recovery.js';
+import {listRecoverableMemoryErasureGuards} from '../src/memory-erasure-guard.js';
 
 const scopes = {scopes: new Set(['memory:read', 'memory:erase'])};
 
@@ -52,10 +54,112 @@ test('MCP erasure blocks active lease and spends the preview challenge', async t
 test('mission_start is serialized behind and refused by a project erasure guard', async t => {
   const s = await stack(t);
   await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'existing');
   const marker = await activateMemoryErasureGuard(s.memory, 'alpha');
   try {
     const result = await s.tool('mission_start', {project_id: 'alpha', mission_id: 'new-work', goal: 'should not start'});
     assert.equal(result.error.code, 'memory_erasure_in_progress');
     assert.equal(await s.memory.getMission('alpha', 'new-work'), null);
+    const claim = await s.tool('mission_claim', {project_id: 'alpha', mission_id: 'existing', identity: 'other-worker'});
+    assert.equal(claim.error.code, 'memory_erasure_in_progress');
+    await assert.rejects(s.memory.updateMission('alpha', 'existing', {goal: 'must stay blocked'}),
+      error => error.code === 'memory_erasure_in_progress');
+    await assert.rejects(s.memory.appendEvent('alpha', 'existing', 'late-write', {value: 'blocked'}),
+      error => error.code === 'memory_erasure_in_progress');
+    await assert.rejects(s.memory.initProject('alpha', {summary: 'must stay blocked'}),
+      error => error.code === 'memory_erasure_in_progress');
   } finally { await clearMemoryErasureGuard(marker); }
+});
+
+test('restart recovery finishes a confirmed erase after backups were rewritten but before primary memory was erased', async t => {
+  const backupDir = path.join((await import('node:os')).tmpdir(), `dz23-erase-restart-${process.pid}-${Date.now()}`);
+  t.after(() => fs.rm(backupDir, {recursive: true, force: true}));
+  const s = await stack(t, {cfg: {memoryBackupDir: backupDir}});
+  await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'remove', {goal: 'recovery fixture'});
+  await s.memory.appendEvent('alpha', 'remove', 'fixture', {secret_fixture: 'remove after restart'});
+  await fs.mkdir(backupDir, {recursive: true});
+  const backupFile = path.join(backupDir, 'memory-before-crash.json');
+  await fs.writeFile(backupFile, JSON.stringify(await s.memory.exportSnapshot()));
+
+  const markerPath = await activateMemoryErasureGuard(s.memory, 'alpha', undefined, backupDir);
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  await fs.writeFile(markerPath, JSON.stringify({...marker, process_started_at: '2000-01-01T00:00:00.000Z'}));
+  // Model a process stop at the vulnerable boundary: the operation is guarded, but primary data remains.
+  await fs.writeFile(backupFile, JSON.stringify((await import('../src/memory-erasure-snapshot.js'))
+    .eraseFromPortableMemorySnapshot(JSON.parse(await fs.readFile(backupFile, 'utf8')), {projectId: 'alpha'}).snapshot));
+
+  const recovered = await recoverConfirmedMemoryErasures(s.memory, backupDir);
+  assert.deepEqual(recovered, {recovered: 1});
+  assert.equal(await s.memory.getProject('alpha'), null);
+  const backup = JSON.parse(await fs.readFile(backupFile, 'utf8'));
+  assert.equal(backup.payload.entries.some(entry => entry.path.startsWith('projects/alpha/')), false);
+  const audit = await fs.readFile(path.join(s.stateDir, 'audit', 'events.jsonl'), 'utf8');
+  assert.match(audit, /"event":"memory\.erasure\.completed"/);
+  assert.match(audit, /"recovered_after_restart":true/);
+  assert.match(audit, new RegExp(`"operation_id":"${marker.operation_id}"`));
+  await assert.rejects(fs.access(markerPath), error => error.code === 'ENOENT');
+});
+
+test('a primary-store failure after backup rewrite remains guarded and recovers on restart', async t => {
+  const backupDir = path.join((await import('node:os')).tmpdir(), `dz23-erase-primary-failure-${process.pid}-${Date.now()}`);
+  t.after(() => fs.rm(backupDir, {recursive: true, force: true}));
+  const s = await stack(t, {cfg: {memoryBackupDir: backupDir}});
+  await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'remove', {goal: 'primary failure fixture'});
+  await fs.mkdir(backupDir, {recursive: true});
+  const backupFile = path.join(backupDir, 'memory-before-failure.json');
+  await fs.writeFile(backupFile, JSON.stringify(await s.memory.exportSnapshot()));
+  const eraseProject = s.memory.eraseProject.bind(s.memory);
+  s.memory.eraseProject = async () => { throw Object.assign(new Error('synthetic storage failure'), {code: 'memory_integrity'}); };
+
+  const preview = await s.tool('memory_erase_preview', {project_id: 'alpha'}, scopes);
+  const failed = await s.tool('memory_erase_confirm', {project_id: 'alpha', challenge: preview.challenge}, scopes);
+  assert.equal(failed?.error?.code, 'memory_erasure_partial', JSON.stringify(failed));
+  assert.ok(await s.memory.getProject('alpha'));
+  const rewritten = JSON.parse(await fs.readFile(backupFile, 'utf8'));
+  assert.equal(rewritten.payload.entries.some(entry => entry.path.startsWith('projects/alpha/')), false);
+  const guardDirectory = path.join(s.stateDir, 'erasures');
+  const markerPath = path.join(guardDirectory, (await fs.readdir(guardDirectory)).find(name => name.startsWith('active-')));
+  assert.ok(JSON.parse(await fs.readFile(markerPath, 'utf8')).operation_id);
+
+  s.memory.eraseProject = eraseProject;
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  await fs.writeFile(markerPath, JSON.stringify({...marker, process_started_at: '2000-01-01T00:00:00.000Z'}));
+  assert.deepEqual(await recoverConfirmedMemoryErasures(s.memory, backupDir), {recovered: 1});
+  assert.equal(await s.memory.getProject('alpha'), null);
+});
+
+test('restart recovery keeps a confirmed erase blocked if its configured backup path changed', async t => {
+  const s = await stack(t);
+  await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'keep', {goal: 'must remain until recovery can verify backups'});
+  const originalBackupDir = path.join(s.root, 'original-backups');
+  const markerPath = await activateMemoryErasureGuard(s.memory, 'alpha', undefined, originalBackupDir);
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  await fs.writeFile(markerPath, JSON.stringify({...marker, process_started_at: '2000-01-01T00:00:00.000Z'}));
+
+  await assert.rejects(recoverConfirmedMemoryErasures(s.memory, path.join(s.root, 'different-backups')),
+    error => error.code === 'memory_erasure_recovery_configuration_mismatch');
+  assert.ok(await s.memory.getProject('alpha'));
+  assert.ok(await fs.readFile(markerPath, 'utf8'));
+});
+
+test('recovery revalidates its marker under the lease lock before deleting a reused project id', async t => {
+  const s = await stack(t);
+  await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'old');
+  const markerPath = await activateMemoryErasureGuard(s.memory, 'alpha');
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  await fs.writeFile(markerPath, JSON.stringify({...marker, process_started_at: '2000-01-01T00:00:00.000Z'}));
+  const [staleOperation] = await listRecoverableMemoryErasureGuards(s.memory);
+  assert.ok(staleOperation);
+
+  // Another recovery can finish and release the guard before a queued recovery takes its lease lock.
+  await fs.rm(markerPath);
+  await s.memory.startMission('alpha', 'new-after-completion');
+  const recovered = await recoverConfirmedMemoryErasureOperation(s.memory, null, staleOperation);
+  assert.equal(recovered, false);
+  assert.ok(await s.memory.getMission('alpha', 'new-after-completion'));
+  assert.ok(await s.memory.getProject('alpha'));
 });

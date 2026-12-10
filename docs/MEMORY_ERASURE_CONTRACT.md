@@ -22,6 +22,7 @@ explicitamente confirmada.
    local também bloqueia até recuperação explícita do estado órfão.
 4. Auditoria registra resultado, contagens e identificador pseudonimizado; não
    grava conteúdo apagado, prompt, chaves, token de lease nem o ID em texto puro.
+   `operation_id` correlaciona a conclusão normal ou recuperada após reinício.
 
 ## Dados e stores
 
@@ -40,6 +41,13 @@ explicitamente confirmada.
 - Filesystem usa intent de recuperação idempotente e projeções diárias exatas.
   Cada estágio precisa ser reexecutável após queda; mismatch ou conteúdo futuro
   bloqueia sem sobrescrever estado desconhecido.
+- A confirmação grava um guard durável com `operation_id`, alvo e caminho
+  configurado de backup antes de reescrever backups. Se o processo cair entre a
+  reescrita e a exclusão primária, o startup do mesmo estado e configuração
+  reexecuta a reescrita idempotente, conclui a exclusão e grava o evento de
+  auditoria antes de remover o guard. Se o caminho configurado mudou, se há
+  atividade ou se a recuperação/auditoria falha, o guard permanece e o projeto
+  continua bloqueado.
 - Todo arquivo `memory-*.json` no diretório automático configurado é validado,
   reescrito sem o alvo e revalidado antes da substituição. A troca por arquivo é
   atômica; um intent durável lista somente nomes de backup, nomes de temporários
@@ -56,10 +64,11 @@ explicitamente confirmada.
   parsing. Validar IDs pelo mesmo contrato Windows/Unix dos stores.
 - Não efetuar mutação até challenge + alvo + escopo + autorização passarem.
 - Serializar com gravações do store, transações de usage, locks de lease e
-  scheduler de backups; `mission_start`, `mission_resume` e confirmação compartilham guard por
-  projeto e lock do projeto. Intents de backup e filesystem são recuperados antes
-  de remover o marcador de operação. A ordem dos locks segue sujeita a testes
-  concorrentes para evitar deadlock.
+  scheduler de backups; escritas de missão e `recordUsage` verificam o guard sob
+  o lock do projeto; `mission_start`, `mission_resume` e `mission_claim` verificam
+  guards junto dos locks de início/lease. O scheduler não cria snapshot enquanto
+  houver exclusão confirmada. Intents de backup e filesystem e operações
+  confirmadas são recuperados antes de remover o guard.
 - Uma tentativa repetida do mesmo challenge não repete a exclusão; nova
   tentativa exige novo preview. Falha durante filesystem inicia/recontinua
   intent e nunca reporta `complete` antes de verificar store e backups.
@@ -85,11 +94,19 @@ explicitamente confirmada.
 - Testado em fixtures temporárias: remoção de missão/projeto, ajuste exato de
   uso atribuível, preservação de vizinhos, reescrita de snapshots, challenge
   single-use, bloqueio de lease e replay de intent.
-- Ainda não comprovado: auditoria independente do código integrado, cenários de
-  falha/queda em cada fronteira, corrida entre início de job e confirmação,
-  escrita concorrente entre processos, parity do fluxo público para SQLite,
-  Windows/Linux e inventário de backups manuais externos. Estes últimos ficam
-  `NOT_VERIFIED`.
+- Verificado nesta fatia local: retomada de confirmação após backup já reescrito
+  e memória primária ainda presente; mismatch do caminho de backup permanece
+  bloqueado; recuperação obsoleta revalida `operation_id` sob o lock de lease;
+  escritas de missão e snapshots automáticos falham enquanto o guard está ativo.
+  Testes focados de memória/exclusão: 30/30; `npm test`: 380/380, sem skips;
+  `npm run check`: 132 arquivos JavaScript, lint 0; `npm run test:contract`:
+  40/40; `npm run check:release`: PASS (184 allowlisted, sem padrões de segredo);
+  `npm run check:public`: PASS (185 tracked / 184 allowlisted). CI do novo SHA
+  ainda deve passar antes de promover esta fatia.
+- Ainda não comprovado: crash injection em cada fronteira pelo startup real do
+  servidor, corrida entre versões diferentes de processo, parity do fluxo público
+  para SQLite e auditoria independente aprovada sobre o SHA final. Backups manuais
+  externos permanecem `NOT_VERIFIED`.
 - Snapshot portátil ignora diretórios operacionais `audit/`, `leases/` e
   `erasures/`; se houver intent pendente, export falha fechado até recuperação.
 - Não execute exclusão sobre a memória real do operador durante testes. Gate G03
