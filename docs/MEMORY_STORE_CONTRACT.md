@@ -1,8 +1,8 @@
 # MemoryStore contract (G03)
 
-Status: design contract for implementation and parity tests. The filesystem
-`ProjectMemory` remains the current default and compatibility reference. No
-backend selector or migration is approved by this document alone.
+Status: filesystem/SQLite snapshot round-trip implementation in progress. The
+filesystem `ProjectMemory` remains the current default and compatibility
+reference. No backend selector or migration is approved by this document alone.
 
 ## Compatibility boundary
 
@@ -28,10 +28,27 @@ state; both operations stage a copy beside the destination, check schema,
 integrity and foreign keys, and publish with no-overwrite semantics. Restore
 validates and migrates only the staged copy, then leaves the source and active
 store untouched. These APIs do not switch the selected backend or satisfy the
-remaining export/import, retention, crash/disk-full, RPO/RTO, rollback,
-cross-OS and full recovery gates. Passing structural checks or backup tests
-does not authorize selecting SQLite. Its maintenance API also provides
-read-only `inspectIntegrity` and transactional `repairIntegrity`: when a
+remaining retention, crash/disk-full, RPO/RTO, rollback, cross-OS and full
+recovery gates. Passing structural checks or backup tests does not authorize
+selecting SQLite. Maintenance API v2 provides read-only `inspectIntegrity`,
+transactional `repairIntegrity`, and portable `exportSnapshot`/`importSnapshot`.
+Filesystem export captures project trees, usage and provider records under the
+writer locks. SQLite export reads all tables in one read transaction and maps
+them to the same portable record layout. Import validates the versioned,
+SHA-256 checked envelope, paths, record schemas, usage receipts, foreign keys
+and integrity before publication. Filesystem import stages and inspects a new
+directory before rename; SQLite import validates a staged database and inserts
+it into an empty target in one transaction. DZ23 importers serialize publication
+through a lock in the destination's parent and reject destinations found before
+staging or immediately before publication. This protects cooperating DZ23
+processes; an unrelated process that ignores the lock can still race filesystem
+publication, and POSIX may replace a directory that it creates empty in that
+window. Do not treat this lock as an OS-level no-replace guarantee. Unknown or malformed records, detected secret-like values, and
+unsupported journal sequences fail closed. SQLite recovery archives imported
+into filesystem memory retain their raw data and metadata in recovery-archives
+records. These snapshot operations do not switch the selected backend or close
+retention, recovery, RPO/RTO or rollback gates. Its maintenance API also
+provides `inspectIntegrity` and transactional `repairIntegrity`: when a
 corrupt mission has a valid checkpoint, the repair archives the original
 JSON, restores the checkpoint, and appends a recovery event in one
 transaction. A future-schema mission is never auto-restored. SQLite repair of
@@ -49,13 +66,13 @@ explicit registry update and its migration/compatibility tests.
 | Events and recovery state | `appendEvent`, `readJournal`, `recentEvents`, `checkpoint`, `recordCheckpoint`, `recordHandoff`, `assertHeadroom` |
 | Context | `contextBundleDetailed`, `contextBundle` |
 | Usage and providers | `getDailyUsage`, `recordUsage`, `recordSystemUsage`, `usageRecords`, `getProviderStatus`, `updateProviderStatus` |
-| Maintenance (adapter-specific today) | filesystem path helpers, `withLock`, `lockAt`, `readLocked`, `write`, `readRecord` |
+| Maintenance API v2 | `inspectIntegrity`, `repairIntegrity`, `exportSnapshot`, `importSnapshot` |
+| Maintenance implementation details | filesystem path helpers, locks and record I/O; SQLite transactions and backup/restore |
 
-The last row is not a portable domain contract. It is a compatibility debt:
-`memory-repair.js`, CLI repair and some tests reach into filesystem paths and
-helpers. Before SQLite can be selected, replace those dependencies with store
-operations for read-only integrity inspection, repairable findings, repair
-under lock/transaction, export, import, backup, and restore. Do not emulate a
+The implementation-specific row is not a portable domain contract. A
+compatibility debt remains: `memory-repair.js`, CLI repair and some tests still
+reach into filesystem paths and helpers. Before SQLite can be selected, replace
+those remaining dependencies with adapter-neutral operations. Do not emulate a
 SQLite database as a tree of JSON paths.
 
 ## Atomicity invariants

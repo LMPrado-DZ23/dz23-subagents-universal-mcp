@@ -12,6 +12,8 @@ import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
 import {createSQLiteRecoveryArchive, inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-integrity.js';
 import {backupSQLiteDatabase, restoreSQLiteDatabase} from './sqlite-memory-backup.js';
 import {runSQLiteReadTransaction, runSQLiteTransaction} from './sqlite-memory-transactions.js';
+import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
+import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -371,15 +373,14 @@ export class SQLiteMemory {
       return next;
     });
   }
-
   inspectIntegrity(options) { return inspectSQLiteIntegrity(this, options); }
+  exportSnapshot() { return exportSQLiteMemory(this); }
+  importSnapshot(snapshot) { return importSQLiteMemory(this, snapshot); }
   repairIntegrity(report, options) { return repairSQLiteIntegrity(this, report, options); }
-
   backupTo(destination) {
     if (this.transactionActive || this.db.isTransaction) throw new Error('SQLite backup cannot run inside an open transaction');
     return backupSQLiteDatabase(this, destination);
   }
-
   static async restoreBackupTo(source, destination, options = {}) {
     return restoreSQLiteDatabase(source, destination, async stagingFile => {
       const restored = new SQLiteMemory(stagingFile, options);

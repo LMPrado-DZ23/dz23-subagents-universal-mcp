@@ -13,6 +13,7 @@ import {isPlainObject} from './schema.js';
 import {nullLogger} from './logger.js';
 import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
 import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-transactions.js';
+import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-filesystem.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -295,7 +296,7 @@ export class ProjectMemory {
       const dir = this.checkpointDir(projectId, missionId);
       await this.write(path.join(dir, `${String(sequence).padStart(6, '0')}.json`), snapshot);
       await this.write(this.missionFile(projectId, missionId), snapshot);
-      const files = (await fs.readdir(dir)).filter(name => /^\d{6}\.json$/.test(name)).sort();
+      const files = (await fs.readdir(dir)).filter(name => /^\d{6,}\.json$/.test(name)).sort((a, b) => Number(a.slice(0, -5)) - Number(b.slice(0, -5)));
       await Promise.all(files.slice(0, -this.maxCheckpoints).map(name => fs.rm(path.join(dir, name), {force: true})));
       return snapshot;
     });
@@ -452,4 +453,8 @@ export class ProjectMemory {
     const {repairFilesystemMemory} = await import('./memory-repair.js');
     return repairFilesystemMemory(this, report, options);
   }
+
+  exportSnapshot() { return exportFilesystemMemory(this); }
+
+  importSnapshot(snapshot) { return importFilesystemMemory(this, snapshot); }
 }

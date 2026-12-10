@@ -1,9 +1,9 @@
 import {SCHEMA_VERSIONS} from './constants.js';
 
 export const MEMORY_STORE_API_VERSION = 1;
-export const MEMORY_STORE_MAINTENANCE_API_VERSION = 1;
+export const MEMORY_STORE_MAINTENANCE_API_VERSION = 2;
 
-export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity', 'repairIntegrity']);
+export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity', 'repairIntegrity', 'exportSnapshot', 'importSnapshot']);
 
 export const MEMORY_STORE_METHODS = Object.freeze([
   'initProject', 'getProject', 'startMission', 'getMission', 'mutateMission', 'updateMission',

@@ -10,11 +10,11 @@ import {isPlainObject} from './schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateMission} from './memory-schema.js';
 
-const CHECKPOINT = /^\d{6}\.json$/;
+const CHECKPOINT = /^\d{6,}\.json$/;
 
 async function latestValidCheckpoint(dir, projectId, missionId) {
   let names;
-  try { names = (await fs.readdir(dir)).filter(name => CHECKPOINT.test(name)).sort().reverse(); }
+  try { names = (await fs.readdir(dir)).filter(name => CHECKPOINT.test(name)).sort((a, b) => Number(b.slice(0, -5)) - Number(a.slice(0, -5))); }
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
   for (const name of names) {
     const text = await readTextFile(path.join(dir, name));
