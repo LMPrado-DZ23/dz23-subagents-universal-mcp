@@ -110,17 +110,27 @@ Complete authorized project or mission erasure is not implemented. There is no
 delete method in the MemoryStore or maintenance port and no MCP tool with a
 dedicated deletion scope. Do not report a project as erased by removing only
 its primary directory or SQLite rows: daily usage aggregates are shared across
-projects and lack per-project provenance, while leases and running jobs are
-stored outside the MemoryStore. Existing exported snapshots are independent
-copies and cannot be invalidated by deleting the source store.
+projects and legacy records lack per-project provenance, while leases and
+running jobs are stored outside the MemoryStore. Existing exported snapshots
+are independent copies and cannot be invalidated by deleting the source store.
 
-Before implementing erasure, add attributable usage records and define how
-legacy unattributed aggregates and exported snapshots are reported; require a
-dedicated server-enforced authorization scope and exact target confirmation;
-coordinate active jobs and leases; and verify that the filesystem and SQLite
-adapters delete the same categories atomically or fail closed. Keep historical
-aggregates that cannot be attributed explicitly marked as such. Do not
-recalculate or subtract estimated contributions.
+Daily usage schema 3 adds private project/mission totals and maps retained
+usage receipts to their project and mission in both the filesystem and SQLite
+adapters. `getDailyUsage` does not expose this metadata. New project usage is
+attributable; system usage has no project or mission and remains unattributed.
+Upgrading older aggregates does not reconstruct provenance. Preserve any
+unattributed portion and report it as a residual if erasure is later added; do
+not estimate it or subtract it from shared totals. Snapshot import validates
+the private attribution structure before publication.
+
+Before implementing erasure, define how legacy unattributed aggregates and
+exported snapshots are reported; require a dedicated server-enforced
+authorization scope and exact target confirmation; coordinate active jobs and
+leases; and verify that the filesystem and SQLite adapters delete the same
+categories atomically or fail closed. Keep historical aggregates that cannot
+be attributed explicitly marked as such. Do not recalculate or subtract
+estimated contributions. Metadata schema 3 is groundwork only and does not
+authorize or implement deletion.
 
 ## SQLite profile and backup rules
 
