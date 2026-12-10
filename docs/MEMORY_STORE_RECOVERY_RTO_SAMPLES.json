@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "profile": "synthetic event-heavy SQLite restore, approximately 254 MiB, local Windows x64, Node 26",
+  "generated_at": "2026-12-10T22:49:26.3456281Z",
+  "target_rto_ms": 3600000,
+  "objective_status": "RTO target met in all three local runs; this is a host/fixture observation, not an SLA. RPO 86400 seconds remains a delegated target, NOT_MEASURED because automatic backups are disabled in this environment and no fault-injection cadence test ran.",
+  "statistics": {
+    "runs": 3,
+    "min_observed_rto_ms": 18599.075,
+    "median_observed_rto_ms": 27247.96,
+    "max_observed_rto_ms": 38805.882,
+    "all_backups_verified": true,
+    "all_semantic_inspections_clean": true
+  },
+  "samples": [
+    {
+      "sample": 1,
+      "recorded_at": "2026-12-10T22:35:17.429Z",
+      "source_sha": "3a5c4f539cdce4f30cbab41b8e116a63578855d9",
+      "node": "v26.13.1",
+      "platform": "win32",
+      "arch": "x64",
+      "source_database_bytes": 266121216,
+      "backup_verified": true,
+      "restore_integrity_ms": 18573.108,
+      "service_ready_probe_ms": 25.967,
+      "observed_rto_ms": 18599.075,
+      "semantic_inspection_issues": 0,
+      "recovery_point_anchor_restored": true,
+      "post_backup_marker_excluded": true
+    },
+    {
+      "sample": 2,
+      "recorded_at": "2026-12-10T22:46:08.544Z",
+      "source_sha": "64b1995c222f8181afe8aeaeaf13e68f6bc9f38f",
+      "node": "v26.13.1",
+      "platform": "win32",
+      "arch": "x64",
+      "source_database_bytes": 266121216,
+      "backup_verified": true,
+      "restore_integrity_ms": 27217.307,
+      "service_ready_probe_ms": 30.653,
+      "observed_rto_ms": 27247.96,
+      "semantic_inspection_issues": 0,
+      "recovery_point_anchor_restored": true,
+      "post_backup_marker_excluded": true
+    },
+    {
+      "sample": 3,
+      "recorded_at": "2026-12-10T22:48:00.693Z",
+      "source_sha": "64b1995c222f8181afe8aeaeaf13e68f6bc9f38f",
+      "node": "v26.13.1",
+      "platform": "win32",
+      "arch": "x64",
+      "source_database_bytes": 266121216,
+      "backup_verified": true,
+      "restore_integrity_ms": 38744.53,
+      "service_ready_probe_ms": 61.352,
+      "observed_rto_ms": 38805.882,
+      "semantic_inspection_issues": 0,
+      "recovery_point_anchor_restored": true,
+      "post_backup_marker_excluded": true
+    }
+  ]
+}
