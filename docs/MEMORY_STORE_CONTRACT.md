@@ -151,19 +151,25 @@ inspection for a store up to 256 MiB on a supported local disk. These are
 targets selected by Codex under the owner's explicit delegation, not current
 guarantees. They do not cover
 host or device loss, power-loss behavior, network filesystems, or remotely
-distributed profiles. The current code has no scheduled verified-backup job,
-and the recorded benchmark uses an 80 KiB-class synthetic store rather than
-the 256 MiB limit; therefore neither target is verified or release-ready.
+distributed profiles. The code has no scheduled verified-backup job, so RPO
+and the 12-hour backup cadence remain unverified. One synthetic event-heavy
+SQLite fixture measured 266,121,216 source bytes (253.8 MiB) on Windows x64,
+Node 26.13.1: backup verification took 9,999 ms and restore, integrity
+inspection, reopening and a ready read took 13,126 ms, within the proposed
+one-hour RTO for that run. See `MEMORY_STORE_RECOVERY_RTO.json`. This is one
+host-specific observation, not a guarantee or cross-platform result; the
+recovery gate remains open.
 Keep verified backups until the operator removes them; automatic age-based
 purging is disabled by the owner's retention decision. Backup storage growth
 must be measured before enabling a schedule.
 
-The benchmark's before/after snapshot markers verify only the point-in-time
-boundary: committed data before export is restored and a later committed event
-is excluded. This is not a failure simulation and does not measure the elapsed
-RPO window. RPO measurement requires a running backup cadence plus fault
-injection and a representative workload. RTO measurement must include restore,
-integrity inspection, and the application's return to service on the target
+The portable snapshot benchmark's before/after markers verify only the
+point-in-time boundary: committed data before export is restored and a later
+committed event is excluded. The SQLite RTO benchmark separately exercises
+`backupTo` and `restoreBackupTo` with integrity inspection and a ready read.
+Neither benchmark is a failure simulation or measures the elapsed RPO window.
+RPO measurement requires a running backup cadence plus fault injection and a
+representative workload. Continue measuring RTO on each supported target
 profile; snapshot import latency alone is not a service RTO.
 
 An active WAL database must not be backed up by copying only the main `.db`

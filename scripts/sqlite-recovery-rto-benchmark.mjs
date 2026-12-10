@@ -116,7 +116,7 @@ async function main() {
         target_size_bytes: TARGET_BYTES,
         backup_restore_paths: 'SQLite VACUUM INTO backupTo; restoreBackupTo into a distinct file; integrity, foreign-key, and semantic inspection; reopen SQLiteMemory and read project, mission and recovery-point journal markers',
         rto_definition: 'restoreBackupTo duration including integrity validation, plus reopening the store and a bounded service-ready read probe',
-        limitations: 'one local Windows/Linux host run; synthetic event-heavy profile; no power-loss or device-loss simulation; backup cadence and RPO window are not measured; observed duration is not a service guarantee'
+        limitations: 'one local Windows x64 host run on Node 26.13.1; synthetic event-heavy profile; no power-loss or device-loss simulation; backup cadence and RPO window are not measured; observed duration is not a service guarantee'
       },
       result: {
         fixture_build_ms: seedMs,

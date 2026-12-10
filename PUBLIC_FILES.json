@@ -152,7 +152,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "b1e062daea3e9e34db875c7c243f8334eaafff4073258d360d9474c379f3fa36"
+      "sha256": "927eb3ff3c69d2316d88db6815dcc39cc903c92b1246b502922ec718185ee8aa"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -236,7 +236,7 @@
     },
     {
       "path": "scripts/sqlite-recovery-rto-benchmark.mjs",
-      "sha256": "372e11cb811c2cc721276642210ee653ce5670d597952ab0fbd414847db8e0e0"
+      "sha256": "037fb98672e13c9fcc3de0042d93fd7a0de5a8e5499e83489e17b75a74439edf"
     },
     {
       "path": "scripts/update-manifest.mjs",
