@@ -271,22 +271,32 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
 
   const secret = path.join(workspaceBase, 'outside-secret.txt');
   await fsp.writeFile(secret, 'must never be disclosed');
-  const originalOpen = fsp.open.bind(fsp);
-  let fileSwapped = false;
-  t.mock.method(fsp, 'open', async (...args) => {
-    if (!fileSwapped && path.resolve(String(args[0])) === path.join(rootA, 'value.txt')) {
-      fileSwapped = true;
-      await fsp.unlink(path.join(rootA, 'value.txt'));
-      await fsp.symlink(secret, path.join(rootA, 'value.txt'), 'file');
-    }
-    return originalOpen(...args);
-  });
-  const swappedFile = await rpc(toolCall(4, 'workspace_read', {workspace: rootA, path: 'value.txt'}), scopedToken);
-  assert.equal(swappedFile.status, 200);
-  const swappedBody = await swappedFile.json();
-  assert.equal(swappedBody.result.isError, true);
-  assert.doesNotMatch(JSON.stringify(swappedBody), /must never be disclosed/);
-  assert.equal(fileSwapped, true);
+  const probeLink = path.join(workspaceBase, 'file-link-probe');
+  let fileSymlinkSupported = true;
+  try { await fsp.symlink(secret, probeLink, 'file'); await fsp.unlink(probeLink); }
+  catch (error) {
+    if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(error.code)) throw error;
+    fileSymlinkSupported = false;
+    t.diagnostic('Windows runner does not grant file-symlink creation; file-link race subcase skipped. Junction regressions still run.');
+  }
+  if (fileSymlinkSupported) {
+    const originalOpen = fsp.open.bind(fsp);
+    let fileSwapped = false;
+    t.mock.method(fsp, 'open', async (...args) => {
+      if (!fileSwapped && path.resolve(String(args[0])) === path.join(rootA, 'value.txt')) {
+        fileSwapped = true;
+        await fsp.unlink(path.join(rootA, 'value.txt'));
+        await fsp.symlink(secret, path.join(rootA, 'value.txt'), 'file');
+      }
+      return originalOpen(...args);
+    });
+    const swappedFile = await rpc(toolCall(4, 'workspace_read', {workspace: rootA, path: 'value.txt'}), scopedToken);
+    assert.equal(swappedFile.status, 200);
+    const swappedBody = await swappedFile.json();
+    assert.equal(swappedBody.result.isError, true, JSON.stringify(swappedBody));
+    assert.doesNotMatch(JSON.stringify(swappedBody), /must never be disclosed/);
+    assert.equal(fileSwapped, true);
+  }
 
   const outsideListing = path.join(workspaceBase, 'outside-listing');
   const listingPath = path.join(rootA, 'listing');
