@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
-import {addUsage} from './usage.js';
+import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {atomicJson, readJson, readTextFile, keepNewestText, relativePath, MISSING} from './fsutil.js';
 import {KeyedMutex, withDirLock} from './locks.js';
@@ -27,6 +27,8 @@ function publicDailyUsage(value) {
   const result = {...value};
   delete result._usage_receipts;
   delete result._usage_receipt_order;
+  delete result._usage_attribution;
+  delete result._usage_receipt_attribution;
   return result;
 }
 
@@ -34,6 +36,8 @@ function dailyTotalsOnly(value) {
   const result = {...(value || {})};
   delete result._usage_receipts;
   delete result._usage_receipt_order;
+  delete result._usage_attribution;
+  delete result._usage_receipt_attribution;
   return result;
 }
 
@@ -41,6 +45,7 @@ function assertSupportedUsageSchema(value) {
   if (value && Number.isInteger(value.schema) && value.schema > SCHEMA_VERSIONS.usage) {
     throw new ToolError('memory_integrity', 'Daily usage schema is newer than this implementation supports', {kind: 'future_schema'});
   }
+  if (value) validateUsageAttribution(value);
 }
 
 function receiptState(value, usageId, recordHash) {
@@ -375,7 +380,8 @@ export class ProjectMemory {
         if (receipt.duplicate) return publicDailyUsage(daily);
         const dailyTotals = dailyTotalsOnly(daily);
         const nextDaily = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
-        const storedDaily = {...nextDaily, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+        const attribution = addUsageAttribution(daily, usageId, projectId, missionId, usageRecord);
+        const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
         const logFile = path.join(this.missionDir(projectId, missionId), 'usage.jsonl');
         const oldLog = await readTextFile(logFile);
         let nextLog = `${oldLog || ''}${JSON.stringify(usageRecord)}\n`;
@@ -407,7 +413,7 @@ export class ProjectMemory {
       if (receipt.duplicate) return publicDailyUsage(daily);
       const dailyTotals = dailyTotalsOnly(daily);
       const next = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
-      const stored = {...next, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+      const stored = {...next, ...usageAttributionMetadata(daily), _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
       await transactions.commit(usageId, [{path: path.relative(this.root, file), contents: stored}]);
       return next;
     });

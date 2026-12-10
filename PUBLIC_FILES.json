@@ -272,7 +272,7 @@
     },
     {
       "path": "src/constants.js",
-      "sha256": "518903d9d1472fcbab9e95724e7b933f89d083dea12ef20291cc3557c3b1d07e"
+      "sha256": "a9aaa95c7af6c34f41449f4183ba24257b72fd2025aa7f1cf4d7a8ec84a5dbc2"
     },
     {
       "path": "src/context-attachment.js",
@@ -356,7 +356,7 @@
     },
     {
       "path": "src/memory-snapshot-filesystem.js",
-      "sha256": "95db21f898e25afa5983e77efdfaa20bfe8a1e67f05c1d451d3adc633e89dbf5"
+      "sha256": "ff9ed1858ef1ef3a4cafd46e5aa0b98e07034f48157cc23eaf82fd5a6bd800de"
     },
     {
       "path": "src/memory-snapshot.js",
@@ -368,7 +368,7 @@
     },
     {
       "path": "src/memory.js",
-      "sha256": "3a82849d38fee90294367258857a476b8a15daacae9c664222ee52a099bef0d2"
+      "sha256": "f933b6aa5060de04709d29e7e18a1fdea38fda330f5ec2196e80106feb7abb96"
     },
     {
       "path": "src/metrics.js",
@@ -460,7 +460,7 @@
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "83dfe351d61d324340bb42239587037ea470f44456d574375bc71f97b71fe6f7"
+      "sha256": "8aa11508101dc5e9aced7ff679fb5a2cc2cfeff049e7c1d73d3e1df44274a802"
     },
     {
       "path": "src/stdio.js",
@@ -484,7 +484,7 @@
     },
     {
       "path": "src/usage.js",
-      "sha256": "7c149aa770468b54d0cb4c02dd3ec0dc60959b6adb490353c72de59eba6ade75"
+      "sha256": "9c95f032467f5674763494880507d8683ecd6ab74429caa6511a8389f5f845f0"
     },
     {
       "path": "src/workspace.js",
@@ -656,7 +656,7 @@
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "d707d15e401fc5adfcec40947f767f778da3c9a6145adb6b9d4218bcfca7f2b4"
+      "sha256": "547a91ebc24fffb914c1c964de8ab98490c736a4471cea1ced1534b47cd64fa4"
     },
     {
       "path": "test/tooling.test.js",
@@ -664,7 +664,7 @@
     },
     {
       "path": "test/usage-transactions.test.js",
-      "sha256": "d18e9a0829585bbc6bcadd549e969dc303a299c7709c553ea497515e6d0fc9b4"
+      "sha256": "59d027a1b127409e7fd481f47ea50ccba9f679368b979273ad06bb8b1f4fc154"
     },
     {
       "path": "test/verify.test.js",

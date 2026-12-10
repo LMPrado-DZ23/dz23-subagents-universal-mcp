@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {sealMemorySnapshot, validateMemorySnapshot, MAX_MEMORY_SNAPSHOT_BYTES} from './memory-snapshot.js';
 import {migrateMission, migrateProject, normalizeEvent} from './memory-schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
+import {validateUsageAttribution} from './usage.js';
 import {isPlainObject} from './schema.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -132,6 +133,8 @@ function validateEntryContent(entries) {
         if (value._usage_receipt_order !== undefined && (!Array.isArray(value._usage_receipt_order) || value._usage_receipt_order.some(id => typeof id !== 'string'))) {
           throw new TypeError(`Daily usage receipt order is invalid: ${entry.path}`);
         }
+        try { validateUsageAttribution(value); }
+        catch (error) { throw new TypeError(`Daily usage attribution is invalid: ${entry.path}`, {cause: error}); }
       } else if (parts[4] === 'recovery-archives') {
         if (!isPlainObject(value) || value.project_id !== parts[1] || value.mission_id !== parts[3] ||
             typeof value.archive_id !== 'string' || `${value.archive_id}.json` !== parts[5] ||

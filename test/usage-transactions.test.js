@@ -61,6 +61,22 @@ test('system usage is idempotent and keeps receipt metadata out of its public re
   assert.deepEqual(second, first);
   assert.equal(second.calls, 1);
   assert.equal(Object.hasOwn(second, '_usage_receipts'), false);
+  const stored = JSON.parse(await fsp.readFile(path.join(memory.usageDir(), '2026-12-10.json'), 'utf8'));
+  assert.deepEqual(stored._usage_attribution, {});
+  assert.deepEqual(stored._usage_receipt_attribution, {});
+});
+
+test('project usage stores attributable totals and receipt ownership privately', async t => {
+  const {root, memory} = await temp(t);
+  await memory.startMission('owned-project', 'owned-mission', {goal: 'attribution'});
+  await memory.recordUsage('owned-project', 'owned-mission', record('owned-usage'));
+  const stored = JSON.parse(await fsp.readFile(path.join(memory.usageDir(), '2026-12-10.json'), 'utf8'));
+  assert.equal(stored._usage_attribution['owned-project']['owned-mission'].calls, 1);
+  assert.deepEqual(stored._usage_receipt_attribution['owned-usage'], {project_id: 'owned-project', mission_id: 'owned-mission'});
+  const publicDaily = await memory.getDailyUsage('2026-12-10');
+  assert.equal(publicDaily.calls, 1);
+  assert.equal(Object.hasOwn(publicDaily, '_usage_attribution'), false);
+  assert.equal(Object.hasOwn(publicDaily, '_usage_receipt_attribution'), false);
 });
 
 test('usage idempotency safely handles a prototype-shaped identifier', async t => {
@@ -80,7 +96,9 @@ test('daily usage schema v1 remains readable and is upgraded on the next usage w
   assert.equal((await memory.getDailyUsage('2026-12-10')).calls, 2);
   const result = await memory.recordSystemUsage(record('upgrade-v1'));
   assert.equal(result.calls, 3);
-  assert.equal(JSON.parse(await fsp.readFile(path.join(memory.usageDir(), '2026-12-10.json'), 'utf8')).schema, 2);
+  const upgraded = JSON.parse(await fsp.readFile(path.join(memory.usageDir(), '2026-12-10.json'), 'utf8'));
+  assert.equal(upgraded.schema, 3);
+  assert.deepEqual(upgraded._usage_attribution, {});
 });
 
 test('usage writes refuse to downgrade a future daily schema', async t => {

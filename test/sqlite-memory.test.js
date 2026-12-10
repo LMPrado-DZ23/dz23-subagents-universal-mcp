@@ -466,6 +466,11 @@ sqliteTest('SQLite usage accounting is atomic, shared per day and idempotent', a
   await assert.rejects(memory.recordUsage('p1', 'm', usageRecord('usage-1', {output_tokens: 99})), error => error.code === 'idempotency_conflict');
   await memory.recordUsage('p2', 'm', usageRecord('usage-2', {status: 'failed', estimated_cost_usd: null}));
   await memory.recordSystemUsage(usageRecord('system-1'));
+  const storedDaily = memory.dailyUsageStored('2026-12-10');
+  assert.equal(storedDaily._usage_attribution.p1.m.calls, 1);
+  assert.equal(storedDaily._usage_attribution.p2.m.calls, 1);
+  assert.deepEqual(storedDaily._usage_receipt_attribution['usage-1'], {project_id: 'p1', mission_id: 'm'});
+  assert.equal(Object.hasOwn(await memory.getDailyUsage('2026-12-10'), '_usage_attribution'), false);
   assert.equal((await memory.getProject('p2')).usage_totals.failed_calls, 1);
   assert.equal((await memory.getDailyUsage('2026-12-10')).calls, 3);
   assert.equal((await memory.getDailyUsage('2026-12-10')).failed_calls, 1);

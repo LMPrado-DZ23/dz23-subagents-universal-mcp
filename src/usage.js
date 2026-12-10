@@ -1,3 +1,6 @@
+import {ToolError} from './errors.js';
+import {isPlainObject} from './schema.js';
+
 /** Token and cost accounting helpers. Estimates are heuristics and always labeled as such. */
 
 export const roundUsd = value => Math.round(value * 1e8) / 1e8;
@@ -39,4 +42,58 @@ export function addUsage(totals, record) {
     next.cost_usd = roundUsd(next.cost_usd + record.estimated_cost_usd);
   }
   return next;
+}
+
+function metadataMap(value, field) {
+  if (value === undefined) return Object.create(null);
+  if (!isPlainObject(value)) throw new ToolError('memory_integrity', 'Daily usage attribution has an invalid shape', {kind: `${field}_invalid`});
+  return Object.assign(Object.create(null), value);
+}
+
+/** Private project/mission totals and receipt ownership used by authorized erasure. */
+export function usageAttributionMetadata(value) {
+  const attribution = metadataMap(value?._usage_attribution, 'usage_attribution');
+  const receiptAttribution = metadataMap(value?._usage_receipt_attribution, 'usage_receipt_attribution');
+  for (const [projectId, missionsValue] of Object.entries(attribution)) {
+    if (!projectId) throw new ToolError('memory_integrity', 'Daily usage attribution has an invalid project id', {kind: 'usage_attribution_invalid'});
+    const missions = metadataMap(missionsValue, 'usage_attribution_project');
+    for (const [missionId, totals] of Object.entries(missions)) {
+      if (!missionId || !isPlainObject(totals) || ['calls', 'failed_calls', 'input_tokens', 'output_tokens', 'total_tokens', 'cost_usd', 'unknown_cost_calls']
+        .some(field => !Number.isFinite(totals[field]) || totals[field] < 0)) {
+        throw new ToolError('memory_integrity', 'Daily usage attribution totals are invalid', {kind: 'usage_attribution_invalid'});
+      }
+    }
+  }
+  const receipts = value?._usage_receipts;
+  for (const [usageId, owner] of Object.entries(receiptAttribution)) {
+    if (!usageId || !isPlainObject(owner) || typeof owner.project_id !== 'string' || !owner.project_id ||
+        typeof owner.mission_id !== 'string' || !owner.mission_id || !isPlainObject(receipts) || !Object.hasOwn(receipts, usageId)) {
+      throw new ToolError('memory_integrity', 'Daily usage receipt attribution is invalid', {kind: 'usage_receipt_attribution_invalid'});
+    }
+  }
+  return {
+    _usage_attribution: attribution,
+    _usage_receipt_attribution: receiptAttribution
+  };
+}
+
+/** Attribute one already-deduplicated mission usage record without exposing IDs in daily summaries. */
+export function addUsageAttribution(value, usageId, projectId, missionId, record) {
+  if (![usageId, projectId, missionId].every(item => typeof item === 'string' && item.length > 0)) {
+    throw new ToolError('memory_integrity', 'Usage attribution identifiers are invalid', {kind: 'usage_attribution_invalid'});
+  }
+  const {_usage_attribution, _usage_receipt_attribution} = usageAttributionMetadata(value);
+  const projectUsage = metadataMap(_usage_attribution[projectId], 'usage_attribution_project');
+  projectUsage[missionId] = addUsage(projectUsage[missionId], record);
+  _usage_attribution[projectId] = projectUsage;
+  const previousOwner = _usage_receipt_attribution[usageId];
+  if (previousOwner && (!isPlainObject(previousOwner) || previousOwner.project_id !== projectId || previousOwner.mission_id !== missionId)) {
+    throw new ToolError('memory_integrity', 'Usage receipt attribution conflicts with its existing owner', {kind: 'usage_receipt_attribution_conflict'});
+  }
+  _usage_receipt_attribution[usageId] = {project_id: projectId, mission_id: missionId};
+  return {_usage_attribution, _usage_receipt_attribution};
+}
+
+export function validateUsageAttribution(value) {
+  usageAttributionMetadata(value);
 }

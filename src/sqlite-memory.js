@@ -6,7 +6,7 @@ import {newProject, newMission, migrateProject, migrateMission} from './memory-s
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
 import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION} from './memory-store.js';
-import {addUsage} from './usage.js';
+import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
 import {inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-integrity.js';
@@ -24,6 +24,8 @@ function publicDailyUsage(value) {
   const result = {...value};
   delete result._usage_receipts;
   delete result._usage_receipt_order;
+  delete result._usage_attribution;
+  delete result._usage_receipt_attribution;
   return result;
 }
 
@@ -31,6 +33,8 @@ function dailyTotalsOnly(value) {
   const result = {...(value || {})};
   delete result._usage_receipts;
   delete result._usage_receipt_order;
+  delete result._usage_attribution;
+  delete result._usage_receipt_attribution;
   return result;
 }
 
@@ -352,6 +356,7 @@ export class SQLiteMemory {
     if (value && Number.isInteger(value.schema) && value.schema > SCHEMA_VERSIONS.usage) {
       throw new ToolError('memory_integrity', 'Daily usage schema is newer than this implementation supports', {kind: 'future_schema'});
     }
+    if (value) validateUsageAttribution(value);
   }
 
   dailyUsageStored(day) {
@@ -376,7 +381,8 @@ export class SQLiteMemory {
     if (receipt.duplicate) return publicDailyUsage(daily);
 
     const nextDaily = {...addUsage(dailyTotalsOnly(daily), usageRecord), schema: SCHEMA_VERSIONS.usage, day};
-    const storedDaily = {...nextDaily, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+    const attribution = projectId === null ? usageAttributionMetadata(daily) : addUsageAttribution(daily, usageId, projectId, missionId, usageRecord);
+    const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
     this.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(day, JSON.stringify(storedDaily));
 
     if (projectId !== null) {
