@@ -608,7 +608,7 @@
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "c7a91361fb6c8da44597763014bea1121c81748345966990ec1609f27743bbbf"
+      "sha256": "a58479567003bf318d183043f9f715deef181c2f5c31fbe44504cbde07f298d2"
     },
     {
       "path": "test/tooling.test.js",

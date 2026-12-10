@@ -158,6 +158,31 @@ sqliteTest('SQLite v1 databases migrate transactionally to v3 without losing pro
   migrated.close();
 });
 
+sqliteTest('SQLite v2 to v3 migration rolls back partial DDL and can be retried', async t => {
+  const file = await fixture(t);
+  const original = new SQLiteMemory(file);
+  await original.startMission('p', 'm', {goal: 'preserve'});
+  original.close();
+
+  const {DatabaseSync} = await import('node:sqlite');
+  const interrupted = new DatabaseSync(file);
+  interrupted.exec('BEGIN IMMEDIATE; DROP TABLE checkpoints; PRAGMA user_version = 2; COMMIT;');
+  interrupted.close();
+
+  assert.throws(() => new SQLiteMemory(file), /provider_status already exists/);
+  const afterFailure = new DatabaseSync(file);
+  assert.equal(afterFailure.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal(afterFailure.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='checkpoints'").get().n, 0);
+  assert.equal(afterFailure.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='provider_status'").get().n, 1);
+  afterFailure.exec('DROP TABLE provider_status');
+  afterFailure.close();
+
+  const retried = new SQLiteMemory(file);
+  assert.equal(retried.db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal((await retried.getMission('p', 'm')).goal, 'preserve');
+  retried.close();
+});
+
 sqliteTest('SQLite usage accounting is atomic, shared per day and idempotent', async t => {
   const file = await fixture(t);
   const memory = new SQLiteMemory(file);
