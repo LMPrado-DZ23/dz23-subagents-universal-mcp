@@ -636,7 +636,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "bde434878ddce0c40f4472cab991c51ade01ac0e2e0b8f3f0171d6da6d3c4cbd"
+      "sha256": "eaf4603f6c7df2745cda6bf819b65be3ff433715e1df239d09ea5f03c75d0799"
     },
     {
       "path": "test/installation.test.js",

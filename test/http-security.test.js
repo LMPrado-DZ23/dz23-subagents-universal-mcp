@@ -42,6 +42,9 @@ async function serve(t, {cfg = {}, caller} = {}) {
 }
 
 const toolCall = (id, name, args) => ({jsonrpc: '2.0', id, method: 'tools/call', params: {name, arguments: args}});
+const samePath = (left, right) => process.platform === 'win32'
+  ? path.resolve(String(left)).toLowerCase() === path.resolve(String(right)).toLowerCase()
+  : path.resolve(String(left)) === path.resolve(String(right));
 
 test('DZ23_MCP_TOKEN_FILE: trailing whitespace trimmed, ambiguity and unreadable files refused', async t => {
   const dir = await tempDir(t);
@@ -283,7 +286,7 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
     const originalOpen = fsp.open.bind(fsp);
     let fileSwapped = false;
     t.mock.method(fsp, 'open', async (...args) => {
-      if (!fileSwapped && path.resolve(String(args[0])) === path.join(rootA, 'value.txt')) {
+      if (!fileSwapped && samePath(args[0], path.join(rootA, 'value.txt'))) {
         fileSwapped = true;
         await fsp.unlink(path.join(rootA, 'value.txt'));
         await fsp.symlink(secret, path.join(rootA, 'value.txt'), 'file');
@@ -311,12 +314,12 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
   await fsp.writeFile(path.join(outsideSearch, 'private-search-name.txt'), 'external unique search marker');
   t.mock.method(fsp, 'readdir', async (...args) => {
     const requested = path.resolve(String(args[0]));
-    if (!listingSwapped && requested === listingPath) {
+    if (!listingSwapped && samePath(requested, listingPath)) {
       listingSwapped = true;
       await fsp.rmdir(listingPath);
       await fsp.symlink(outsideListing, listingPath, 'junction');
     }
-    if (!searchSwapped && requested === searchPath) {
+    if (!searchSwapped && samePath(requested, searchPath)) {
       searchSwapped = true;
       await fsp.rmdir(searchPath);
       await fsp.symlink(outsideSearch, searchPath, 'junction');
