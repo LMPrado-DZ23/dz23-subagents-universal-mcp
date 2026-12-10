@@ -2,11 +2,13 @@ import {DatabaseSync} from 'node:sqlite';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {withDirLock} from './locks.js';
+import {assertNoErasureGuardAt} from './memory-erasure-guard.js';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
 import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION} from './memory-store.js';
-import {addUsage, addUsageAttribution, eraseUsageAttribution, emptyUsage, missionUsageForErasure, subtractUsageTotals, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
+import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
 import {inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-integrity.js';
@@ -15,6 +17,7 @@ import {runSQLiteReadTransaction, runSQLiteTransaction} from './sqlite-memory-tr
 import {migrateSQLiteDatabase} from './sqlite-memory-migration.js';
 import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
+import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -86,6 +89,9 @@ export class SQLiteMemory {
     this.storeType = 'sqlite-wal-prototype';
     this.storeSchemaVersion = 4;
     this.file = path.resolve(file);
+    this.root = path.dirname(this.file);
+    this.lockTimeoutMs = 20_000;
+    this.lockStaleMs = 30_000;
     this.transactionActive = false;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));
     if (!Number.isInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 60_000) throw new TypeError('busyTimeoutMs must be an integer from 0 to 60000');
@@ -145,6 +151,23 @@ export class SQLiteMemory {
     return runSQLiteTransaction(this, fn);
   }
 
+  projectDir(projectId) {
+    this.assertProjectId(projectId);
+    const key = crypto.createHash('sha256').update(projectId).digest('hex');
+    return path.join(this.root, 'memory-project-locks', key);
+  }
+
+  lockAt(directory, fn) {
+    return withDirLock(directory, fn, {timeoutMs: this.lockTimeoutMs, staleMs: this.lockStaleMs});
+  }
+
+  withProjectLock(projectId, missionId, fn) {
+    return this.lockAt(this.projectDir(projectId), async () => {
+      await assertNoErasureGuardAt(this.root, projectId, missionId);
+      return fn();
+    });
+  }
+
   readTransaction(fn) {
     return runSQLiteReadTransaction(this, fn);
   }
@@ -155,14 +178,14 @@ export class SQLiteMemory {
   }
 
   async initProject(projectId, data = {}) {
-    return this.transaction(() => {
+    return this.withProjectLock(projectId, undefined, () => this.transaction(() => {
       this.assertProjectId(projectId);
       const current = this.read('projects', 'project_id = ?', [projectId]);
       const now = new Date().toISOString();
       const next = {...(current ? migrateProject(current) : newProject(projectId, now)), ...data, updated_at: now};
       this.db.prepare('INSERT INTO projects(project_id, data) VALUES (?, ?) ON CONFLICT(project_id) DO UPDATE SET data = excluded.data').run(projectId, JSON.stringify(next));
       return next;
-    });
+    }));
   }
 
   async getProject(projectId) {
@@ -172,7 +195,7 @@ export class SQLiteMemory {
   }
 
   async startMission(projectId, missionId, data = {}) {
-    return this.transaction(() => {
+    return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId);
       this.assertMissionId(projectId, missionId);
       let project = this.read('projects', 'project_id = ?', [projectId]);
@@ -187,7 +210,7 @@ export class SQLiteMemory {
       const mission = {...newMission(projectId, missionId, now), ...data, updated_at: now};
       this.db.prepare('INSERT INTO missions(project_id, mission_id, data) VALUES (?, ?, ?)').run(projectId, missionId, JSON.stringify(mission));
       return mission;
-    });
+    }));
   }
 
   async getMission(projectId, missionId) {
@@ -196,8 +219,13 @@ export class SQLiteMemory {
     return mission && migrateMission(mission);
   }
 
+  /** Read mission state while the caller already holds the project's memory lock. */
+  getMissionUnlocked(projectId, missionId) {
+    return this.getMission(projectId, missionId);
+  }
+
   async updateMission(projectId, missionId, patch = {}) {
-    return this.transaction(() => {
+    return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
       const current = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
       if (!current) return null;
@@ -205,11 +233,11 @@ export class SQLiteMemory {
       const next = {...mission, ...patch, sequence: (mission.sequence || 0) + 1, updated_at: new Date().toISOString()};
       this.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify(next), projectId, missionId);
       return next;
-    });
+    }));
   }
 
   async mutateMission(projectId, missionId, mutate) {
-    return this.transaction(() => {
+    return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
       const raw = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
       if (!raw) throw new ToolError('mission_not_found', 'Mission not found');
@@ -217,7 +245,7 @@ export class SQLiteMemory {
       if (!next || typeof next !== 'object' || Array.isArray(next) || typeof next.then === 'function') throw new TypeError('Mission mutator must return a synchronous object');
       this.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify(next), projectId, missionId);
       return next;
-    });
+    }));
   }
 
   recordAgentResult(projectId, missionId, agent, output) {
@@ -233,7 +261,7 @@ export class SQLiteMemory {
   }
 
   async appendEvent(projectId, missionId, type, payload = {}) {
-    return this.transaction(() => {
+    return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
       const mission = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
       if (!mission) throw new Error('Mission does not exist');
@@ -241,7 +269,7 @@ export class SQLiteMemory {
       const event = {schema: SCHEMA_VERSIONS.event, seq: row.sequence, id: crypto.randomUUID(), ts: new Date().toISOString(), type, payload};
       this.db.prepare('INSERT INTO events(project_id, mission_id, sequence, data) VALUES (?, ?, ?, ?)').run(projectId, missionId, event.seq, JSON.stringify(event));
       return event;
-    });
+    }));
   }
 
   async readJournal(projectId, missionId, limit = 50) {
@@ -256,7 +284,7 @@ export class SQLiteMemory {
   async recentEvents(projectId, missionId, limit = 50) { return (await this.readJournal(projectId, missionId, limit)).events; }
 
   async checkpoint(projectId, missionId, extra = {}) {
-    return this.transaction(() => {
+    return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
       const raw = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
       if (!raw) throw new ToolError('mission_not_found', 'Mission not found');
@@ -271,7 +299,7 @@ export class SQLiteMemory {
       const excess = this.db.prepare('SELECT sequence FROM checkpoints WHERE project_id = ? AND mission_id = ? ORDER BY sequence DESC LIMIT -1 OFFSET ?').all(projectId, missionId, this.maxCheckpoints);
       for (const item of excess) this.db.prepare('DELETE FROM checkpoints WHERE project_id = ? AND mission_id = ? AND sequence = ?').run(projectId, missionId, item.sequence);
       return snapshot;
-    });
+    }));
   }
 
   async recordCheckpoint(projectId, missionId, fields = {}, {merge = 'append'} = {}) {
@@ -353,57 +381,11 @@ export class SQLiteMemory {
   }
 
   eraseMission(projectId, missionId) {
-    this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
-    return this.transaction(() => {
-      const project = this.read('projects', 'project_id = ?', [projectId]);
-      const rawMission = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
-      const missionUsage = missionUsageForErasure(rawMission, project);
-      let changed = false, receiptsRemoved = 0;
-      const usageRemoved = emptyUsage();
-      for (const row of this.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').all()) {
-        const daily = JSON.parse(row.data);
-        const result = eraseUsageAttribution(daily, {projectId, missionId});
-        for (const field of Object.keys(usageRemoved)) usageRemoved[field] += result.removed[field];
-        if (Object.values(result.removed).some(value => value > 0) || result.receipts_removed > 0) {
-          this.db.prepare('UPDATE usage_daily SET data = ? WHERE day = ?').run(JSON.stringify(result.daily), row.day); changed = true;
-          receiptsRemoved += result.receipts_removed;
-        }
-      }
-      if (Object.keys(project || {}).length && rawMission) {
-        const migratedProject = migrateProject(project);
-        const nextProject = {...migratedProject, usage_totals: subtractUsageTotals(migratedProject.usage_totals, missionUsage)};
-        this.db.prepare('UPDATE projects SET data = ? WHERE project_id = ?').run(JSON.stringify(nextProject), projectId);
-        changed = true;
-      }
-      if (rawMission) {
-        this.db.prepare('DELETE FROM missions WHERE project_id = ? AND mission_id = ?').run(projectId, missionId);
-        changed = true;
-      }
-      return {erased: changed, scope: 'mission', removed_missions: rawMission ? 1 : 0, receipts_removed: receiptsRemoved, usage_removed: usageRemoved};
-    });
+    return eraseSQLiteMission(this, projectId, missionId);
   }
 
   eraseProject(projectId) {
-    this.assertProjectId(projectId);
-    return this.transaction(() => {
-      const exists = Boolean(this.read('projects', 'project_id = ?', [projectId]));
-      let changed = false, receiptsRemoved = 0;
-      const usageRemoved = emptyUsage();
-      for (const row of this.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').all()) {
-        const daily = JSON.parse(row.data);
-        const result = eraseUsageAttribution(daily, {projectId});
-        for (const field of Object.keys(usageRemoved)) usageRemoved[field] += result.removed[field];
-        if (Object.values(result.removed).some(value => value > 0) || result.receipts_removed > 0) {
-          this.db.prepare('UPDATE usage_daily SET data = ? WHERE day = ?').run(JSON.stringify(result.daily), row.day); changed = true;
-          receiptsRemoved += result.receipts_removed;
-        }
-      }
-      if (exists) {
-        this.db.prepare('DELETE FROM projects WHERE project_id = ?').run(projectId);
-        changed = true;
-      }
-      return {erased: changed, scope: 'project', removed_missions: 0, receipts_removed: receiptsRemoved, usage_removed: usageRemoved};
-    });
+    return eraseSQLiteProject(this, projectId);
   }
   assertUsageSchema(value) {
     if (value && Number.isInteger(value.schema) && value.schema > SCHEMA_VERSIONS.usage) {
@@ -477,11 +459,11 @@ export class SQLiteMemory {
   }
 
   async recordUsage(projectId, missionId, record) {
-    return this.transaction(() => {
+    return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId);
       this.assertMissionId(projectId, missionId);
       return this.recordUsageEntry(projectId, missionId, record);
-    });
+    }));
   }
 
   async usageRecords(projectId, missionId, limit = 100) {
@@ -496,4 +478,6 @@ export class SQLiteMemory {
   }
 
   close() { this.db.close(); }
+
+  async recoverErasures() { return []; }
 }

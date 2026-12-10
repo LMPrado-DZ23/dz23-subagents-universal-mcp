@@ -6,6 +6,13 @@ import {stack} from './helpers-410.js';
 import {activateMemoryErasureGuard, clearMemoryErasureGuard} from '../src/memory-erasure-guard.js';
 import {recoverConfirmedMemoryErasureOperation, recoverConfirmedMemoryErasures} from '../src/memory-erasure-recovery.js';
 import {listRecoverableMemoryErasureGuards} from '../src/memory-erasure-guard.js';
+import {recoverConfirmedMemoryErasures as recoverStoreErasure} from '../src/memory-erasure-recovery.js';
+
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const sqliteBuiltinReady = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
+const sqliteTest = (name, fn) => !sqliteBuiltinReady
+  ? test(name, {skip: 'node:sqlite requires Node 22.13+ or 24+'}, fn)
+  : test(name, fn);
 
 const scopes = {scopes: new Set(['memory:read', 'memory:erase'])};
 
@@ -162,4 +169,41 @@ test('recovery revalidates its marker under the lease lock before deleting a reu
   assert.equal(recovered, false);
   assert.ok(await s.memory.getMission('alpha', 'new-after-completion'));
   assert.ok(await s.memory.getProject('alpha'));
+});
+
+sqliteTest('public MCP erasure uses SQLite transactionally and preserves other projects', async t => {
+  const s = await stack(t, {cfg: {memoryStore: 'sqlite-wal'}});
+  assert.equal(s.memory.storeType, 'sqlite-wal-prototype');
+  await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'remove', {goal: 'erase this mission'});
+  await s.memory.appendEvent('alpha', 'remove', 'fixture', {value: 'removed'});
+  await s.memory.checkpoint('alpha', 'remove', {tests: {passed: ['fixture']}});
+  await s.memory.startMission('alpha', 'keep', {goal: 'project scope will erase this too'});
+  await s.memory.initProject('beta');
+  await s.memory.startMission('beta', 'keep', {goal: 'preserve neighbor'});
+
+  const preview = await s.tool('memory_erase_preview', {project_id: 'alpha'}, scopes);
+  const erased = await s.tool('memory_erase_confirm', {project_id: 'alpha', challenge: preview.challenge}, scopes);
+  assert.equal(erased.scope, 'project');
+  assert.equal(erased.removed_missions, 2);
+  assert.ok(erased.removed_entries >= 4);
+  assert.equal(await s.memory.getProject('alpha'), null);
+  assert.deepEqual(await s.memory.listMissions('beta'), ['keep']);
+});
+
+sqliteTest('SQLite startup recovery completes a guarded mission erase and writes audit before clearing the marker', async t => {
+  const s = await stack(t, {cfg: {memoryStore: 'sqlite-wal'}});
+  await s.memory.initProject('alpha');
+  await s.memory.startMission('alpha', 'remove');
+  await s.memory.startMission('alpha', 'keep');
+  const markerPath = await activateMemoryErasureGuard(s.memory, 'alpha', 'remove');
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  await fs.writeFile(markerPath, JSON.stringify({...marker, process_started_at: '2000-01-01T00:00:00.000Z'}));
+
+  assert.deepEqual(await recoverStoreErasure(s.memory, null), {recovered: 1});
+  assert.equal(await s.memory.getMission('alpha', 'remove'), null);
+  assert.ok(await s.memory.getMission('alpha', 'keep'));
+  const audit = await fs.readFile(path.join(s.stateDir, 'audit', 'events.jsonl'), 'utf8');
+  assert.match(audit, /"recovered_after_restart":true/);
+  await assert.rejects(fs.access(markerPath), error => error.code === 'ENOENT');
 });

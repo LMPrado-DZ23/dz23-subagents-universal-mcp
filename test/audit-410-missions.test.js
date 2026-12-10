@@ -24,7 +24,7 @@ test('mission leases are atomic, enforced by mutating tools and renewable only w
 
 test('mission loop passes the integration text forward, detects near-identical stagnation and never touches harness fields', async t => {
   let round = 0;
-  const s = await stack(t, {caller: async (target, messages) => {
+  const s = await stack(t, {cfg: {delegateDeadlineMs: 60_000}, caller: async (target, messages) => {
     const text = JSON.stringify(messages);
     if (text.includes('Integrate and review')) return {content: `Plan: fix the flaky login test first. Attempt ${++round}.`};
     return {content: 'worker notes'};

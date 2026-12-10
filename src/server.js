@@ -1,5 +1,5 @@
 import {config} from './config.js';
-import {ProjectMemory} from './memory.js';
+import {createMemoryStore} from './memory-store-factory.js';
 import {Router} from './core.js';
 import {createMcpHandler} from './mcp.js';
 import {createRpcProcessor} from './rpc.js';
@@ -10,7 +10,7 @@ import {ConfigError} from './errors.js';
 import {createLogger} from './logger.js';
 import {Metrics} from './metrics.js';
 import {SERVER_VERSION, SUPPORTED_PROTOCOL_VERSIONS} from './constants.js';
-import {assertMemoryStore} from './memory-store.js';
+import {assertMemoryStore, assertMemoryStoreMaintenance} from './memory-store.js';
 import {startMemoryBackupScheduler} from './memory-backup-scheduler.js';
 import {recoverAutomaticMemoryBackupErasures} from './memory-erasure-backups.js';
 import {clearRecoveredMemoryErasureGuards} from './memory-erasure-guard.js';
@@ -37,8 +37,9 @@ export async function serve(argv = []) {
     process.exit(EX_CONFIG);
   }
   const metrics = new Metrics();
-  const memory = new ProjectMemory(cfg.stateDir, {...cfg, logger});
+  const memory = await createMemoryStore(cfg, {logger});
   assertMemoryStore(memory);
+  assertMemoryStoreMaintenance(memory);
   const backupErasures = await recoverAutomaticMemoryBackupErasures(cfg.memoryBackupDir);
   if (backupErasures.recovered) logger.warn('memory_backup_erasure_recovered', {count: backupErasures.recovered});
   const recoveredErasures = await memory.recoverErasures();
@@ -102,6 +103,7 @@ export async function serve(argv = []) {
       }
       await backupScheduler.stop();
     } finally {
+      memory.close?.();
       logger.info('shutdown_completed', {signal});
       process.exit(0);
     }

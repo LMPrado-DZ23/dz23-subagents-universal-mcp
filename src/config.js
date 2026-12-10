@@ -118,6 +118,8 @@ export function config(env = process.env) {
   const bool = (name, fallback = false) => flag(env, name, fallback, issues);
   const auth = loadMcpToken(env);
   const scoped = loadScopedTokens(env);
+  const memoryStore = env.DZ23_MEMORY_STORE || 'filesystem';
+  if (!['filesystem', 'sqlite-wal'].includes(memoryStore)) throw new ConfigError('DZ23_MEMORY_STORE must be filesystem or sqlite-wal');
   for (const message of [...auth.warnings, ...scoped.warnings]) issues.push({level: 'warn', variable: 'auth', message});
   if (auth.token && auth.token.length < 32 && flag(env, 'DZ23_ALLOW_HTTP', false, [])) {
     issues.push({level: 'warn', variable: String(auth.source).startsWith('file:') ? 'DZ23_MCP_TOKEN_FILE' : 'DZ23_MCP_TOKEN', message: 'HTTP bearer tokens must have at least 32 characters; --http refuses to start'});
@@ -152,6 +154,7 @@ export function config(env = process.env) {
 
   return {
     stateDir: expandHome(env.DZ23_STATE_DIR || '~/.dz23-subagents'),
+    memoryStore,
     memoryBackupDir: env.DZ23_MEMORY_BACKUP_DIR ? expandHome(env.DZ23_MEMORY_BACKUP_DIR) : null,
     memoryBackupIntervalMs: int('DZ23_MEMORY_BACKUP_INTERVAL_MS', 12 * 60 * 60 * 1000, 60_000, 12 * 60 * 60 * 1000),
     host: env.DZ23_HTTP_HOST || '127.0.0.1',

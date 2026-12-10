@@ -254,6 +254,12 @@ export class ProjectMemory {
     return withUsageTransactions(this, () => this.readLocked(this.projectDir(projectId), () => this.readRecord(this.missionFile(projectId, missionId), migrateMission)));
   }
 
+  /** Read mission state while the caller already holds the project's memory lock. */
+  async getMissionUnlocked(projectId, missionId) {
+    await this.checkIds(projectId, missionId);
+    return this.readRecord(this.missionFile(projectId, missionId), migrateMission);
+  }
+
   async mutateMission(projectId, missionId, mutate) {
     await this.checkIds(projectId, missionId);
     return this.withLock(projectId, async () => {

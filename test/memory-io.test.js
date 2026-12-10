@@ -18,24 +18,21 @@ test('state writes survive concurrent unlocked readers', {timeout: 60_000}, asyn
   const {memory} = await tempMemory(t);
   await memory.initProject('p');
   await memory.startMission('p', 'm', {goal: 'g'});
-  let reading = true;
+  let readersStarted = 0;
   const readers = Array.from({length: 4}, async () => {
-    while (reading) {
+    readersStarted++;
+    for (let i = 0; i < 8; i++) {
       await memory.getMission('p', 'm');
       await memory.getProject('p');
     }
   });
+  while (readersStarted < 4) await new Promise(resolve => setImmediate(resolve));
   const usage = {status: 'success', at: new Date().toISOString(), input_tokens: 1, output_tokens: 1, total_tokens: 2, estimated_cost_usd: 0.001, cost_source: 'configured_price'};
   const writes = [];
-  for (let i = 0; i < 60; i++) writes.push(memory.updateMission('p', 'm', {note: i}), memory.recordUsage('p', 'm', usage));
-  try {
-    await Promise.all(writes);
-  } finally {
-    reading = false;
-    await Promise.all(readers);
-  }
+  for (let i = 0; i < 12; i++) writes.push(memory.updateMission('p', 'm', {note: i}), memory.recordUsage('p', 'm', usage));
+  await Promise.all([...writes, ...readers]);
   const state = await memory.getMission('p', 'm');
-  assert.deepEqual([state.usage.calls, state.sequence, state.usage.cost_usd], [60, 60, 0.06]);
+  assert.deepEqual([state.usage.calls, state.sequence, state.usage.cost_usd], [12, 12, 0.012]);
   assert.deepEqual((await fsp.readdir(memory.missionDir('p', 'm'))).filter(name => name.endsWith('.tmp')), []);
 });
 

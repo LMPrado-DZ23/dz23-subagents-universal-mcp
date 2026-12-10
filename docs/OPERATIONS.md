@@ -46,15 +46,17 @@ primeiro comando. No Windows, passe os caminhos com aspas se contiverem espaços
 exige `--yes`, recusa links simbólicos como entrada, recusa destinos existentes
 e exige que a pasta pai do destino já exista. Restaura para cópia separada; a
 aplicação continua usando o estado atual até que o operador altere sua
-configuração deliberadamente. Para snapshots periódicos automáticos do
-armazenamento filesystem, configure `DZ23_MEMORY_BACKUP_DIR`. O agendador faz
+configuração deliberadamente. Para snapshots periódicos automáticos do store
+selecionado, configure `DZ23_MEMORY_BACKUP_DIR`. O agendador faz
 um backup ao iniciar e repete no intervalo configurado, com padrão de 12 horas
 (`DZ23_MEMORY_BACKUP_INTERVAL_MS`, mínimo de 1 minuto e máximo de 12 horas).
 Cada snapshot é reimportado em diretório temporário e inspecionado antes da
 publicação; falhas são registradas sem interromper o servidor. Sem
-`DZ23_MEMORY_BACKUP_DIR`, o recurso permanece desligado. O recurso automático
-ainda não cobre o protótipo SQLite nem prova RPO: uma janela de 24 horas segue
-como meta proposta que exige ensaio com falha e carga representativa. Backups
+`DZ23_MEMORY_BACKUP_DIR`, o recurso permanece desligado. Backups SQLite exigem
+Node.js 22.13 ou superior. A existência de backup recente não prova RPO: 24 horas
+segue como meta proposta que exige ensaio com falha e carga representativa. Ao
+selecionar SQLite, use um `DZ23_STATE_DIR` novo; memória filesystem existente
+faz o servidor recusar startup e não é migrada automaticamente. Backups
 permanecem até remoção manual; não há expurgo por idade. Monitore o espaço
 antes de ativar a cadência. A cada execução, o job exige espaço livre suficiente
 para o snapshot mais 10 MiB; armazenamento cheio gera erro no log e nova

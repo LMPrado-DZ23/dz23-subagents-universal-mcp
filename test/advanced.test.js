@@ -7,7 +7,7 @@ import {ProjectMemory} from '../src/memory.js';
 import {Router} from '../src/core.js';
 import {providerRegistry} from '../src/providers.js';
 
-test('swarm can run more workers than providers using bounded provider slots', { timeout: 20_000 }, async t => {
+test('swarm can run more workers than providers using bounded provider slots', { timeout: 60_000 }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-adv-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   // This test measures limiter overlap, not durability: fsync on a loaded machine made setup exceed the watchdog.

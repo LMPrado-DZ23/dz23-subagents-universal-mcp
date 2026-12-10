@@ -334,8 +334,7 @@ function toolRunner(router, memory) {
             const jobs = missionJobsForScope(project_id, mission_id);
             let persistedActive = false;
             for (const id of missions) {
-              const filename = memory.missionFile(project_id, id);
-              const state = await fs.readFile(filename, 'utf8').then(JSON.parse).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
+              const state = await (memory.getMissionUnlocked || memory.getMission).call(memory, project_id, id);
               if (['queued', 'running', 'iteration_completed', 'paused'].includes(state?.loop_state?.status)) persistedActive = true;
             }
             if (leases.length || jobs.length || persistedActive) throw new ToolError('memory_erasure_active_work', 'Cancel active jobs and release live leases manually, then create a new preview');

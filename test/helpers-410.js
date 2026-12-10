@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
+import {createMemoryStore} from '../src/memory-store-factory.js';
 import {Router} from '../src/core.js';
 import {createMcpHandler} from '../src/mcp.js';
 import {createRpcProcessor} from '../src/rpc.js';
@@ -20,9 +21,17 @@ export const lastUserText = messages => String(messages.filter(m => m.role === '
 
 /** MCP stack with fake providers: returns rpc(method, params, ctx) and tool(name, args, ctx). */
 export async function stack(t, {caller, cfg = {}, registry} = {}) {
-  const root = await tempDir(t);
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-410-'));
   const stateDir = path.join(root, 'state');
-  const memory = new ProjectMemory(stateDir, {durableWrites: false});
+  let closeStore;
+  t.after(async () => {
+    closeStore?.();
+    await fs.rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50});
+  });
+  const memory = cfg.memoryStore === 'sqlite-wal'
+    ? await createMemoryStore({stateDir, ...cfg})
+    : new ProjectMemory(stateDir, {durableWrites: false});
+  closeStore = () => memory.close?.();
   const calls = [];
   const fake = caller || (async (target, messages) => ({content: `answer from ${target.name}`}));
   const recording = async (target, messages, options) => { calls.push({target: `${target.name}:${target.model}`, text: lastUserText(messages)}); return fake(target, messages, options); };

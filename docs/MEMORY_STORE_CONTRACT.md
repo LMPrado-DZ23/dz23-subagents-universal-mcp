@@ -1,8 +1,9 @@
 # MemoryStore contract (G03)
 
-Status: filesystem/SQLite snapshot round-trip implementation in progress. The
-filesystem `ProjectMemory` remains the current default and compatibility
-reference. No backend selector or migration is approved by this document alone.
+Status: filesystem `ProjectMemory` remains the compatibility default. The MCP
+server supports explicit local SQLite selection with `DZ23_MEMORY_STORE=sqlite-wal`;
+it refuses to select SQLite when project or daily-usage filesystem data already
+exists in `DZ23_STATE_DIR`. No implicit migration or data deletion occurs.
 
 ## Compatibility boundary
 
@@ -15,12 +16,12 @@ contract suite before they can be selected.
 
 The structural port is versioned in `src/memory-store.js` by
 `MEMORY_STORE_API_VERSION` and `MEMORY_STORE_METHODS`. The server validates the
-filesystem adapter with `assertMemoryStore` before constructing the router.
+selected adapter and maintenance API before constructing the router.
 Maintenance operations use a separate versioned port so the domain API and
 operational lifecycle can be audited independently.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
 prototype implements the listed domain API and advertises storage schema v4,
-but it remains experimental and is not selectable. It now provides
+and is selectable as an explicit local profile. It remains experimental. It provides
 adapter-specific `backupTo(destination)` and
 `SQLiteMemory.restoreBackupTo(source, destination, options)`. Backup uses
 SQLite `VACUUM INTO` to create a consistent snapshot including committed WAL
@@ -106,31 +107,28 @@ and characters for stored agent outputs. These are capacity controls, not a
 privacy-retention schedule; they may evict older records when a configured
 limit is reached.
 
-Complete authorized project or mission erasure is not implemented. There is no
-delete method in the MemoryStore or maintenance port and no MCP tool with a
-dedicated deletion scope. Do not report a project as erased by removing only
-its primary directory or SQLite rows: daily usage aggregates are shared across
-projects and legacy records lack per-project provenance, while leases and
-running jobs are stored outside the MemoryStore. Existing exported snapshots
-are independent copies and cannot be invalidated by deleting the source store.
+Authorized project or mission erasure is exposed through the MCP maintenance
+flow for the selected runtime store. Both adapters subtract only known usage
+attribution; legacy residuals remain explicit. Configured portable automatic
+snapshots are rewritten, while manual external backups remain `NOT_VERIFIED`.
+Active jobs and leases require manual cancellation/release. SQLite deletion is
+transactional, but selection remains opt-in and startup refuses a non-empty
+legacy filesystem memory root instead of guessing a migration.
 
 Daily usage schema 3 adds private project/mission totals and maps retained
 usage receipts to their project and mission in both the filesystem and SQLite
 adapters. `getDailyUsage` does not expose this metadata. New project usage is
 attributable; system usage has no project or mission and remains unattributed.
 Upgrading older aggregates does not reconstruct provenance. Preserve any
-unattributed portion and report it as a residual if erasure is later added; do
-not estimate it or subtract it from shared totals. Snapshot import validates
+unattributed portion and report it as a residual; do not estimate it or subtract
+it from shared totals. Snapshot import validates
 the private attribution structure before publication.
 
-Before implementing erasure, define how legacy unattributed aggregates and
-exported snapshots are reported; require a dedicated server-enforced
-authorization scope and exact target confirmation; coordinate active jobs and
-leases; and verify that the filesystem and SQLite adapters delete the same
-categories atomically or fail closed. Keep historical aggregates that cannot
-be attributed explicitly marked as such. Do not recalculate or subtract
-estimated contributions. Metadata schema 3 is groundwork only and does not
-authorize or implement deletion.
+Continue adversarial parity tests for legacy unattributed aggregates and
+portable snapshots; keep dedicated server-enforced authorization, exact target
+confirmation, and manual job/lease resolution. Both adapters must delete the
+same categories atomically or fail closed. Keep historical aggregates that
+cannot be attributed explicitly marked as such; never subtract estimates.
 
 ## SQLite profile and backup rules
 
@@ -196,7 +194,9 @@ intentionally skips SQLite below 22.13. Node 22.13.1 ran the complete SQLite
 suite successfully (27/27), and CI covers the current Node 22 line plus 24/26.
 The process-termination test covers an uncommitted writer transaction; it does
 not simulate OS or power loss. Keep runtime activation explicit and do not
-require an experimental flag.
+require an experimental flag. A selected SQLite store requires a separate clean
+`DZ23_STATE_DIR` when filesystem memory already exists; no automatic migration
+is performed.
 
 Promotion requires: complete parity tests; multi-process contention and crash
 tests; interrupted migration; synthetic corruption and disk-full behavior;
@@ -216,6 +216,7 @@ runtime, or an inconclusive restore is a release blocker.
   still uses its own path and lock helpers.
 - Baseline measurements and exact environments are recorded in the G03 handoff
   in the shared vault; they are synthetic Windows x64 measurements only.
-- The SQLite v4 prototype is implemented but is not integrated into runtime
-  backend selection. Broader maintenance/recovery and promotion gates remain open;
-  this document remains a design contract, not authorization to select SQLite.
+- `DZ23_MEMORY_STORE=sqlite-wal` selects the SQLite v4 adapter in server and CLI
+  store construction. Existing filesystem project/daily-usage entries cause a
+  configuration error; automatic migration is not implemented. Benchmark,
+  cross-process/crash, measured RPO/RTO and rollback gates remain open.

@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import {parseArgs} from 'node:util';
 import {config} from './config.js';
 import {ConfigError, ToolError} from './errors.js';
-import {ProjectMemory} from './memory.js';
+import {createMemoryStore} from './memory-store-factory.js';
 import {MAX_MEMORY_SNAPSHOT_FILE_BYTES, validateMemorySnapshot} from './memory-snapshot.js';
 import {Router} from './core.js';
 import {inspectMemory, repairMemory} from './memory-repair.js';
@@ -73,10 +73,10 @@ function unauthenticatedHttpProblem(cfg) {
 }
 
 /** Provider registry errors (invalid base URL, unreadable secret file) are configuration errors. */
-function services(cfg) {
+async function services(cfg) {
   let registry;
   try { registry = providerRegistry(); } catch (error) { throw new ConfigError(error.message); }
-  const memory = new ProjectMemory(cfg.stateDir, cfg);
+  const memory = await createMemoryStore(cfg);
   return {memory, router: new Router(cfg, memory, {registry})};
 }
 
@@ -95,7 +95,7 @@ async function doctor(opts, io) {
   let memory;
   try {
     cfg = config(io.env);
-    ({router, memory} = services(cfg));
+    ({router, memory} = await services(cfg));
     add('configuration', 'pass', 'configuration parsed');
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
@@ -170,7 +170,7 @@ async function configCommand(positionals, opts, io) {
   if (positionals[0] !== 'validate') throw new UsageError('config requires the validate action');
   const cfg = config(io.env);
   const issues = [...cfg.configIssues];
-  const {router} = services(cfg);
+  const {router} = await services(cfg);
   if (cfg.rotation.some(entry => { try { parseTarget(entry, router.registry); return false; } catch { return true; } })) {
     issues.push({level: 'error', variable: 'DZ23_ROTATION', message: 'contains an unknown provider'});
   }
@@ -184,7 +184,7 @@ async function configCommand(positionals, opts, io) {
       scoped_tokens: cfg.scopedTokens.length, rotation: cfg.rotation, allow_paid: cfg.allowPaid, free_models: cfg.freeModels,
       allow_generic_credentials: cfg.allowGenericCredentials, cost_policy: cfg.budget.policy, price_entries: Object.keys(cfg.budget.prices).length,
       rate_limit_enabled: cfg.rateLimit.enabled, shared_cooldowns: cfg.sharedCooldowns, delegate_deadline_ms: cfg.delegateDeadlineMs,
-      stdio_max_inflight: cfg.stdioMaxInflight, log_level: cfg.logLevel}
+      stdio_max_inflight: cfg.stdioMaxInflight, memory_store: cfg.memoryStore, log_level: cfg.logLevel}
   };
   const shown = value => (Array.isArray(value) ? value.join(', ') || '-' : value === null || value === undefined || value === '' ? '-' : String(value));
   print(io, result, opts.json, r => [r.valid ? 'Configuration valid.' : 'Configuration has errors.', ...r.issues.map(i => `${i.level.toUpperCase()}  ${i.variable}: ${i.message}`),
@@ -194,7 +194,7 @@ async function configCommand(positionals, opts, io) {
 
 async function providers(opts, io) {
   const cfg = config(io.env);
-  const {router} = services(cfg);
+  const {router} = await services(cfg);
   await router.loadProviderStatus();
   const inventory = router.inventory();
   const yes = (value, label) => (value ? label : '-');
@@ -215,7 +215,7 @@ async function providers(opts, io) {
 
 async function health(opts, io) {
   if (!opts.yes) throw new UsageError('health runs one real generation per eligible target and may be billed; re-run with --yes');
-  const {router} = services(config(io.env));
+  const {router} = await services(config(io.env));
   let results;
   try { results = await router.healthCheck(); } catch (error) {
     if (error instanceof ToolError) throw error;
@@ -241,7 +241,7 @@ async function missions(positionals, opts, io) {
   const [action, projectId, missionId] = positionals;
   if (action !== 'list' && action !== 'show') throw new UsageError('missions requires list or show');
   if (action === 'show' && (!projectId || !missionId)) throw new UsageError('missions show requires <project_id> <mission_id>');
-  const {memory} = services(config(io.env));
+  const {memory} = await services(config(io.env));
   if (action === 'list') {
     if (opts.project) await exactIds(memory, validId(opts.project, 'project_id'));
     const projects = opts.project ? [opts.project] : await memory.listProjects();
@@ -292,7 +292,7 @@ async function memoryCommand(positionals, opts, io) {
   }
   if (action !== 'repair') throw new UsageError('memory requires the repair, backup, or restore action');
   if (opts.apply && !opts.yes) throw new UsageError('--apply changes the state directory; confirm with --yes');
-  const {memory} = services(config(io.env));
+  const {memory} = await services(config(io.env));
   if (opts.project) await exactIds(memory, validId(opts.project, 'project_id'));
   const report = await inspectMemory(memory, {projectId: opts.project || undefined});
   const result = await repairMemory(memory, report, {apply: Boolean(opts.apply)});
@@ -332,7 +332,7 @@ async function memoryBackup(opts, io) {
   if (!(await fsp.stat(directory)).isDirectory()) throw new UsageError('--directory must name an existing directory');
   if (withinDirectory(stateRoot, directory)) throw new UsageError('backup directory must be outside the active state directory');
 
-  const memory = new ProjectMemory(stateRoot, cfg);
+  const memory = await createMemoryStore({...cfg, stateDir: stateRoot});
   const snapshot = await memory.exportSnapshot();
   const contents = Buffer.from(`${JSON.stringify(snapshot)}\n`, 'utf8');
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -383,7 +383,7 @@ async function memoryRestore(opts, io) {
   let snapshot;
   try { snapshot = JSON.parse(await fsp.readFile(source, 'utf8')); }
   catch { throw new UsageError('snapshot file is not valid UTF-8 JSON'); }
-  const restoredMemory = new ProjectMemory(destination, cfg);
+  const restoredMemory = await createMemoryStore({...cfg, stateDir: destination});
   const restored = await restoredMemory.importSnapshot(snapshot);
   const integrity = await restoredMemory.inspectIntegrity();
   if (integrity.issues.length) throw new ToolError('memory_restore_failed', 'Restored snapshot failed integrity inspection');
@@ -408,7 +408,7 @@ async function dashboard(opts, io) {
   const port = opts.port === undefined ? 8788 : Number(opts.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be an integer from 0 to 65535');
   const cfg = config(io.env);
-  const {memory, router} = services(cfg);
+  const {memory, router} = await services(cfg);
   const {server, url} = await startDashboard({cfg, memory, router, port});
   io.stdout.write(`Dashboard (read-only, this computer only): ${url}\nThe token in the URL is valid until this command stops. Press Ctrl+C to stop.\n`);
   await new Promise(resolve => { const stop = () => server.close(() => resolve()); process.once('SIGINT', stop); process.once('SIGTERM', stop); });
