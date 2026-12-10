@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "6a362fefcba6fb6410def3d0d329ee6b533895e191c60a143214ce3280bb08c9"
+      "sha256": "8507c78c29f5679f10bccd8f37a6b130ab7882ea88816322e96c7de1693ae568"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -348,7 +348,7 @@
     },
     {
       "path": "src/memory-store.js",
-      "sha256": "1b2dd3d466f61ffb300ccc8f6b201e3f8f7cfa8e7fb2da96f034f5b937215d99"
+      "sha256": "107f58fe0de89da36c07e06748831c6ffc3a851627058bd63f0b86b17a30bb9a"
     },
     {
       "path": "src/memory.js",
@@ -556,7 +556,7 @@
     },
     {
       "path": "test/memory-store.test.js",
-      "sha256": "15eade3f0b464bd9418bd2368b4723c03fd120d73d9668b1c288a7c5fccd453c"
+      "sha256": "baeb9b874eaba4b22c46991d2a5cc1c477296fc2af6eaadb305e27d3d3e7c33b"
     },
     {
       "path": "test/memory-v2.test.js",

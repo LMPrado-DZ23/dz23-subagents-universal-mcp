@@ -10,16 +10,20 @@ export const MEMORY_STORE_METHODS = Object.freeze([
   'updateProviderStatus', 'listProjects', 'listMissions', 'checkIds'
 ]);
 
-function validSchemaVersion(value) {
-  if (Number.isInteger(value) && value > 0) return true;
-  return value && typeof value === 'object' && !Array.isArray(value) &&
-    Object.keys(value).length > 0 && Object.values(value).every(version => Number.isInteger(version) && version > 0);
+function supportedSchemaVersion(store) {
+  if (store?.storeType === 'sqlite-wal-prototype') return store.storeSchemaVersion === 1;
+  if (store?.storeType !== 'filesystem') return false;
+  const expected = SCHEMA_VERSIONS;
+  const actual = store.storeSchemaVersion;
+  return actual && typeof actual === 'object' && !Array.isArray(actual) &&
+    Object.keys(actual).length === Object.keys(expected).length &&
+    Object.entries(expected).every(([name, version]) => actual[name] === version);
 }
 
 export function inspectMemoryStore(store) {
   const missingMethods = MEMORY_STORE_METHODS.filter(name => typeof store?.[name] !== 'function');
   const versionValid = store?.storeApiVersion === MEMORY_STORE_API_VERSION;
-  const metadataValid = typeof store?.storeType === 'string' && store.storeType.length > 0 && validSchemaVersion(store?.storeSchemaVersion);
+  const metadataValid = supportedSchemaVersion(store);
   return {
     ok: versionValid && metadataValid && missingMethods.length === 0,
     api_version: store?.storeApiVersion ?? null,

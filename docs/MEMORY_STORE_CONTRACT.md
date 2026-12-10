@@ -19,6 +19,11 @@ filesystem adapter with `assertMemoryStore` before constructing the router.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
 prototype advertises its API/storage versions but is intentionally rejected by
 the complete port check until it implements every required method.
+The validator also uses an explicit supported-schema registry: filesystem
+record versions must exactly match `SCHEMA_VERSIONS`, and the experimental
+SQLite type must match its supported `user_version`. Unknown adapter types and
+future schema versions fail closed; adding an adapter/version requires an
+explicit registry update and its migration/compatibility tests.
 
 | Surface | Required operations |
 | --- | --- |
