@@ -287,13 +287,14 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
     t.diagnostic('Windows runner does not grant file-symlink creation; file-link race subcase skipped. Junction regressions still run.');
   }
   if (fileSymlinkSupported) {
+    const canonicalValueFile = await fsp.realpath(path.join(rootA, 'value.txt'));
     const originalOpen = fsp.open.bind(fsp);
     let fileSwapped = false;
     let swappedFileTarget = null;
     let observedOpenPath = null;
     t.mock.method(fsp, 'open', async (...args) => {
       if (observedOpenPath === null) observedOpenPath = String(args[0]);
-      if (!fileSwapped && samePath(args[0], path.join(rootA, 'value.txt'))) {
+      if (!fileSwapped && samePath(args[0], canonicalValueFile)) {
         fileSwapped = true;
         await fsp.unlink(path.join(rootA, 'value.txt'));
         await fsp.symlink(secret, path.join(rootA, 'value.txt'), 'file');
@@ -313,6 +314,7 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
   const outsideListing = path.join(workspaceBase, 'outside-listing');
   const listingPath = path.join(rootA, 'listing');
   await Promise.all([fsp.mkdir(outsideListing), fsp.mkdir(listingPath)]);
+  const canonicalListingPath = await fsp.realpath(listingPath);
   await fsp.writeFile(path.join(outsideListing, 'private-entry-name.txt'), 'private directory data');
   const originalReaddir = fsp.readdir.bind(fsp);
   let listingSwapped = false;
@@ -320,15 +322,16 @@ test('workspace_roots scopes apply without project_ids and pin authorized symlin
   const searchPath = path.join(rootA, 'searchdir');
   const outsideSearch = path.join(workspaceBase, 'outside-search');
   await Promise.all([fsp.mkdir(searchPath), fsp.mkdir(outsideSearch)]);
+  const canonicalSearchPath = await fsp.realpath(searchPath);
   await fsp.writeFile(path.join(outsideSearch, 'private-search-name.txt'), 'external unique search marker');
   t.mock.method(fsp, 'readdir', async (...args) => {
     const requested = path.resolve(String(args[0]));
-    if (!listingSwapped && samePath(requested, listingPath)) {
+    if (!listingSwapped && samePath(requested, canonicalListingPath)) {
       listingSwapped = true;
       await fsp.rmdir(listingPath);
       await fsp.symlink(outsideListing, listingPath, 'junction');
     }
-    if (!searchSwapped && samePath(requested, searchPath)) {
+    if (!searchSwapped && samePath(requested, canonicalSearchPath)) {
       searchSwapped = true;
       await fsp.rmdir(searchPath);
       await fsp.symlink(outsideSearch, searchPath, 'junction');
