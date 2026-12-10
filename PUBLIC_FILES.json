@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "fb6477a8a8a05ea16184eccfadc4393da976a22a45389f401136f7fac9d8da2c"
+      "sha256": "68773f3dcbe52b4bfcde799a80f91bd1484f286cbf9998e3847afbb8c4b723f2"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -192,7 +192,7 @@
     },
     {
       "path": "docs/SECURITY_AND_SECRETS.md",
-      "sha256": "e649718dacd2f19604b104e0e40c2365e4e0c6b20d622e954bf397e61254ac18"
+      "sha256": "ef48c469a7965a2dbd4c1245f95d63eb1563925d7109e2190375c6db3c1bf0f5"
     },
     {
       "path": "docs/TOOLS.md",

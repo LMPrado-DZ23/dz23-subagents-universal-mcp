@@ -29,6 +29,8 @@ contra um processo que substitua diretórios por symlinks/junctions de forma coo
 operação. Não considere esse perfil seguro contra escritores simultâneos não confiáveis até a adoção
 de uma implementação de travessia por handles validada em cada plataforma suportada.
 
+Há também um risco específico do Windows que exige verificação nativa: o estudo [Windows plays Jenga (ACM CCS 2025)](https://seclab.skku.edu/wp-content/uploads/2025/12/3719027.3765217.pdf) descreve JDSymlinks (junction + DosDevice) que redirecionam operações e podem ser seguidos mesmo com flags usuais contra links em chamadas nativas. O efeito exato no caminho Node/libuv usado por este projeto e nas versões Windows suportadas está **NOT_VERIFIED**. Não considere `O_NOFOLLOW`, `FILE_FLAG_OPEN_REPARSE_POINT` ou testes apenas com junctions prova suficiente; a validação deve cobrir reparse points e identidade do destino pelo handle aberto.
+
 Escopos: `memory:read`, `memory:write`, `delegate:execute`, `health:execute`,
 `provider:discover`, `admin:inventory` (este último também libera `/metrics`), `workspace:read`,
 `git:read`, `mission:control`, `mission:lease` e `sandbox:execute`. Uma chamada `delegate`,
