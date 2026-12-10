@@ -41,9 +41,12 @@ function runFreshWorker(file) {
     memory.close();
   `;
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', source, file], {stdio: 'ignore'});
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, file], {stdio: ['ignore', 'ignore', 'pipe']});
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
     child.once('error', reject);
-    child.once('exit', code => code === 0 ? resolve() : reject(new Error(`SQLite initializer exited ${code}`)));
+    child.once('exit', code => code === 0 ? resolve() : reject(new Error(`SQLite initializer exited ${code}: ${stderr}`)));
   });
 }
 

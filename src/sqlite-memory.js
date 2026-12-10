@@ -9,6 +9,21 @@ import {ToolError} from './errors.js';
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
 
+function enableWal(db, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  const delay = new Int32Array(new SharedArrayBuffer(4));
+  while (true) {
+    try {
+      const mode = db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
+      if (mode === 'wal') return;
+      if (Date.now() >= deadline) throw new Error(`SQLite WAL is required; database reports journal_mode=${mode}`);
+    } catch (error) {
+      if (![5, 6].includes(error.errcode) || Date.now() >= deadline) throw error;
+    }
+    Atomics.wait(delay, 0, 0, Math.min(25, Math.max(1, deadline - Date.now())));
+  }
+}
+
 function checkId(value) {
   if (typeof value !== 'string' || !ID.test(value) || RESERVED_ID.test(value)) {
     throw new ToolError('invalid_request', 'Invalid memory identifier: use 1-120 letters, digits, dots, underscores or hyphens; start with a letter or digit, do not end with a dot and do not use a Windows device name');
@@ -26,8 +41,7 @@ export class SQLiteMemory {
     this.db = new DatabaseSync(file);
     this.db.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     this.db.exec('PRAGMA foreign_keys = ON');
-    const journalMode = this.db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
-    if (journalMode !== 'wal') throw new Error(`SQLite WAL is required; database reports journal_mode=${journalMode}`);
+    enableWal(this.db, busyTimeoutMs);
     this.db.exec('PRAGMA synchronous = FULL');
     if (this.db.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) throw new Error('SQLite foreign key enforcement is required');
     this.migrate();

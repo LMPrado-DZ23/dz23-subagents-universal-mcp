@@ -147,6 +147,10 @@
       "sha256": "67a9f5119d66d22c0480e98aa4dfe398fb046664d9af84bc0d9a92aa4dc7cf9a"
     },
     {
+      "path": "docs/MEMORY_STORE_CONTRACT.md",
+      "sha256": "9c61bc225f39fed44341259e54c1ec0eb2551f5ecd83c1ddb7faa4a9751322a9"
+    },
+    {
       "path": "docs/OPERATIONS.md",
       "sha256": "e698e61380a5786f11f3333bb6438b676dff57c91b843e7d2b6a2cfd9c553569"
     },
@@ -411,6 +415,10 @@
       "sha256": "098f39b0cdf9daf01b0fc06a746a1532d5cb3c5d3348ba651651dbda9c4a8d57"
     },
     {
+      "path": "src/sqlite-memory.js",
+      "sha256": "ac39178d03802b1500a2061167172f7e5484886bd1a502f457d1714dfefbb09a"
+    },
+    {
       "path": "src/stdio.js",
       "sha256": "0aab08451ebeb301be35c026734cf2c6b887f2f7815bff2c3b6df6b67f1df46e"
     },
@@ -585,6 +593,10 @@
     {
       "path": "test/spec-2026-07-28.test.js",
       "sha256": "53a9a43d4a319c37a57e38b5b92cc2ae30045cc1af8e270df69673631c59e5a4"
+    },
+    {
+      "path": "test/sqlite-memory.test.js",
+      "sha256": "0c261936d8c9439d554d328d48b736c3ca3f55b216083f714ae785344d179bf2"
     },
     {
       "path": "test/tooling.test.js",
