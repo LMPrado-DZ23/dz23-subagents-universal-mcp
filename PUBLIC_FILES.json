@@ -644,7 +644,7 @@
     },
     {
       "path": "test/memory-backup-scheduler.test.js",
-      "sha256": "0817efe40fa6aaab7ace4facbb96f5b8704e26605ac0b7b96c320e11be9f74c5"
+      "sha256": "0e51074295e7ebd79b5e50d9ca00161b8a3b722125ac3259c9b815faa2e9b7fc"
     },
     {
       "path": "test/memory-erase-filesystem.test.js",
