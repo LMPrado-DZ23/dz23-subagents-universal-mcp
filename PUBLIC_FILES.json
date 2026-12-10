@@ -548,7 +548,7 @@
     },
     {
       "path": "test/cli.test.js",
-      "sha256": "ac590124a1a4d99b33d3dfc8322b1b5d5c880da194c3e47c31352ea5c793cb6a"
+      "sha256": "4b59b57bb3bb132b59c696af99f095133bf4b0ce536b2b2e3e5c5b162719ccea"
     },
     {
       "path": "test/coordination.test.js",

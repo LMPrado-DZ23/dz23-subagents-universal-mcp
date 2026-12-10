@@ -209,13 +209,15 @@ test('memory restore can recover into a new path when the configured state direc
   const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json']);
   assert.equal(backup.status, 0, backup.stderr);
 
+  await source.appendEvent('project-a', 'mission-a', 'after_backup', {value: 'must not be restored'});
   await fsp.rm(f.state, {recursive: true});
   const restoredDir = path.join(f.dir, 'recovered-state');
   const restore = await cli(f, ['memory', 'restore', '--input', backup.json().path, '--destination', restoredDir, '--yes', '--json']);
   assert.equal(restore.status, 0, restore.stderr);
   const recovered = new ProjectMemory(restoredDir);
   assert.equal((await recovered.getMission('project-a', 'mission-a')).goal, 'recover after state loss');
-  assert.equal((await recovered.readJournal('project-a', 'mission-a')).events[0].type, 'before_loss');
+  const recoveredEvents = (await recovered.readJournal('project-a', 'mission-a')).events.map(event => event.type);
+  assert.deepEqual(recoveredEvents, ['before_loss']);
 });
 
 test('token hash reads stdin and prints only the digest', async t => {
