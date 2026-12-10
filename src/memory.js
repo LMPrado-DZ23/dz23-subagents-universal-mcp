@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {addUsage} from './usage.js';
 import {SCHEMA_VERSIONS} from './constants.js';
-import {atomicJson, readJson, readTextFile, appendBoundedLine, relativePath, MISSING} from './fsutil.js';
+import {atomicJson, readJson, readTextFile, keepNewestText, relativePath, MISSING} from './fsutil.js';
 import {KeyedMutex, withDirLock} from './locks.js';
 import {appendJournalEvent, readJournal} from './journal.js';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
@@ -11,6 +12,7 @@ import {buildContext} from './context.js';
 import {isPlainObject} from './schema.js';
 import {nullLogger} from './logger.js';
 import {MEMORY_STORE_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
+import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-transactions.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -18,6 +20,45 @@ const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
 const CHECKPOINT_LISTS = ['acceptance_criteria', 'decisions', 'invariants', 'completed_tasks', 'active_tasks', 'blocked_tasks', 'next_tasks', 'known_failures', 'files_read', 'files_changed', 'artifacts'];
 const CHECKPOINT_SCALARS = ['next_action', 'status', 'summary', 'goal'];
+
+function publicDailyUsage(value) {
+  if (!value) return value;
+  const result = {...value};
+  delete result._usage_receipts;
+  delete result._usage_receipt_order;
+  return result;
+}
+
+function dailyTotalsOnly(value) {
+  const result = {...(value || {})};
+  delete result._usage_receipts;
+  delete result._usage_receipt_order;
+  return result;
+}
+
+function assertSupportedUsageSchema(value) {
+  if (value && Number.isInteger(value.schema) && value.schema > SCHEMA_VERSIONS.usage) {
+    throw new ToolError('memory_integrity', 'Daily usage schema is newer than this implementation supports', {kind: 'future_schema'});
+  }
+}
+
+function receiptState(value, usageId, recordHash) {
+  if (value?._usage_receipts !== undefined && (!value._usage_receipts || typeof value._usage_receipts !== 'object' || Array.isArray(value._usage_receipts))) {
+    throw new ToolError('memory_integrity', 'Usage receipts have an invalid shape', {kind: 'usage_receipts_invalid'});
+  }
+  if (value?._usage_receipt_order !== undefined && !Array.isArray(value._usage_receipt_order)) {
+    throw new ToolError('memory_integrity', 'Usage receipt order has an invalid shape', {kind: 'usage_receipts_invalid'});
+  }
+  const receipts = {...(value?._usage_receipts || {})};
+  const order = [...(value?._usage_receipt_order || [])].filter(id => Object.hasOwn(receipts, id));
+  if (Object.hasOwn(receipts, usageId)) {
+    if (receipts[usageId] !== recordHash) throw new ToolError('idempotency_conflict', 'usage_id was already used with a different record');
+    return {duplicate: true, receipts, order};
+  }
+  receipts[usageId] = recordHash;
+  order.push(usageId);
+  return {duplicate: false, receipts, order};
+}
 
 function safe(value) {
   if (typeof value !== 'string' || !ID.test(value) || RESERVED_ID.test(value)) {
@@ -110,7 +151,10 @@ export class ProjectMemory {
       onRecovered: inspection => this.logger.warn('memory_lock_recovered', {lock: path.basename(dir), reason: inspection.reason, owner_pid: inspection.owner?.pid, age_ms: inspection.age_ms})}));
   }
 
-  withLock(projectId, fn) { return this.lockAt(this.projectDir(projectId), fn); }
+  async withLock(projectId, fn) {
+    await recoverUsageTransactionsIfNeeded(this);
+    return this.lockAt(this.projectDir(projectId), fn);
+  }
   readLocked(dir, fn) { return this.local.run(dir, fn); }
   write(file, value) { return atomicJson(file, value, {durable: this.durable}); }
 
@@ -176,7 +220,7 @@ export class ProjectMemory {
 
   async getProject(projectId) {
     await this.checkIds(projectId);
-    return this.readLocked(this.projectDir(projectId), () => this.readRecord(this.projectFile(projectId), migrateProject));
+    return withUsageTransactions(this, () => this.readLocked(this.projectDir(projectId), () => this.readRecord(this.projectFile(projectId), migrateProject)));
   }
 
   async startMission(projectId, missionId, data = {}) {
@@ -195,7 +239,7 @@ export class ProjectMemory {
 
   async getMission(projectId, missionId) {
     await this.checkIds(projectId, missionId);
-    return this.readLocked(this.projectDir(projectId), () => this.readRecord(this.missionFile(projectId, missionId), migrateMission));
+    return withUsageTransactions(this, () => this.readLocked(this.projectDir(projectId), () => this.readRecord(this.missionFile(projectId, missionId), migrateMission)));
   }
 
   async mutateMission(projectId, missionId, mutate) {
@@ -304,39 +348,76 @@ export class ProjectMemory {
   }
 
   getDailyUsage(day) {
-    return this.readLocked(this.usageDir(), () => readJson(path.join(this.usageDir(), `${day}.json`), null, {root: this.root}));
+    return withUsageTransactions(this, async () => publicDailyUsage(await this.readLocked(this.usageDir(), () => readJson(path.join(this.usageDir(), `${day}.json`), null, {root: this.root}))));
   }
 
   /** Per-call usage: mission totals, bounded usage.jsonl, project totals and the shared daily file. */
   async recordUsage(projectId, missionId, record) {
     await this.checkIds(projectId, missionId);
-    await this.withLock(projectId, async () => {
-      const file = this.missionFile(projectId, missionId);
-      const mission = await this.readRecord(file, migrateMission);
-      if (!mission) throw new ToolError('mission_not_found', 'Mission not found');
-      await this.write(file, {...mission, usage: addUsage(mission.usage, record), updated_at: new Date().toISOString()});
-      await appendBoundedLine(path.join(this.missionDir(projectId, missionId), 'usage.jsonl'), JSON.stringify(record), this.maxJournalBytes, {durable: this.durable});
-      const project = await this.readRecord(this.projectFile(projectId), migrateProject);
-      if (project) await this.write(this.projectFile(projectId), {...project, usage_totals: addUsage(project.usage_totals, record)});
+    const usageId = record.usage_id || crypto.randomUUID();
+    const usageRecord = {...record};
+    delete usageRecord.usage_id;
+    const recordHash = crypto.createHash('sha256').update(JSON.stringify(usageRecord)).digest('hex');
+    return withUsageTransactions(this, async transactions => {
+      return this.lockAt(this.projectDir(projectId), async () => {
+        const file = this.missionFile(projectId, missionId);
+        const mission = await this.readRecord(file, migrateMission);
+        if (!mission) throw new ToolError('mission_not_found', 'Mission not found');
+        const projectFile = this.projectFile(projectId);
+        const project = await this.readRecord(projectFile, migrateProject);
+        const day = usageRecord.at.slice(0, 10);
+        const dailyFile = path.join(this.usageDir(), `${day}.json`);
+        const daily = await readJson(dailyFile, null, {root: this.root});
+        assertSupportedUsageSchema(daily);
+        const receipt = receiptState(daily, usageId, recordHash);
+        if (receipt.duplicate) return publicDailyUsage(daily);
+        const dailyTotals = dailyTotalsOnly(daily);
+        const nextDaily = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
+        const storedDaily = {...nextDaily, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+        const logFile = path.join(this.missionDir(projectId, missionId), 'usage.jsonl');
+        const oldLog = await readTextFile(logFile);
+        let nextLog = `${oldLog || ''}${JSON.stringify(usageRecord)}\n`;
+        if (Buffer.byteLength(nextLog) > this.maxJournalBytes) nextLog = keepNewestText(nextLog, this.maxJournalBytes);
+        const now = new Date().toISOString();
+        const writes = [
+          {path: path.relative(this.root, file), contents: {...mission, usage: addUsage(mission.usage, usageRecord), updated_at: now}},
+          {path: path.relative(this.root, logFile), contents: nextLog},
+          ...(project ? [{path: path.relative(this.root, projectFile), contents: {...project, usage_totals: addUsage(project.usage_totals, usageRecord)}}] : []),
+          {path: path.relative(this.root, dailyFile), contents: storedDaily}
+        ];
+        await transactions.commit(usageId, writes);
+        return nextDaily;
+      });
     });
-    return this.recordSystemUsage(record);
   }
 
-  recordSystemUsage(record) {
-    const dir = this.usageDir();
-    const day = record.at.slice(0, 10);
-    return this.lockAt(dir, async () => {
-      const file = path.join(dir, `${day}.json`);
-      const next = {...addUsage(await readJson(file, null, {root: this.root}), record), schema: SCHEMA_VERSIONS.usage, day};
-      await this.write(file, next);
+  async recordSystemUsage(record) {
+    const usageId = record.usage_id || crypto.randomUUID();
+    const usageRecord = {...record};
+    delete usageRecord.usage_id;
+    const recordHash = crypto.createHash('sha256').update(JSON.stringify(usageRecord)).digest('hex');
+    return withUsageTransactions(this, async transactions => {
+      const day = usageRecord.at.slice(0, 10);
+      const file = path.join(this.usageDir(), `${day}.json`);
+      const daily = await readJson(file, null, {root: this.root});
+      assertSupportedUsageSchema(daily);
+      const receipt = receiptState(daily, usageId, recordHash);
+      if (receipt.duplicate) return publicDailyUsage(daily);
+      const dailyTotals = dailyTotalsOnly(daily);
+      const next = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
+      const stored = {...next, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+      await transactions.commit(usageId, [{path: path.relative(this.root, file), contents: stored}]);
       return next;
     });
   }
 
   async usageRecords(projectId, missionId, limit = 100) {
-    const text = await readTextFile(path.join(this.missionDir(projectId, missionId), 'usage.jsonl'));
-    if (!text) return [];
-    return text.split('\n').filter(Boolean).flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } }).slice(-limit);
+    await this.checkIds(projectId, missionId);
+    return withUsageTransactions(this, async () => {
+      const text = await readTextFile(path.join(this.missionDir(projectId, missionId), 'usage.jsonl'));
+      if (!text) return [];
+      return text.split('\n').filter(Boolean).flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } }).slice(-limit);
+    });
   }
 
   getProviderStatus() {

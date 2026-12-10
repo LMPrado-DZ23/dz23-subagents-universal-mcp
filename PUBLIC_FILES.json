@@ -240,7 +240,7 @@
     },
     {
       "path": "src/budget.js",
-      "sha256": "bdf4a0a56153b1ea3b905d8174d37d3b9f676fe21da485583482863d0cd4a2c1"
+      "sha256": "26704871af7e2446a3f80b7600fb4c42c6bdc75ba492d1b96cdf1d1b5e9829ec"
     },
     {
       "path": "src/cli-providers.js",
@@ -264,7 +264,7 @@
     },
     {
       "path": "src/constants.js",
-      "sha256": "61f1f9e899523724dd1459f1157f0ced743354062831ccad1fdcdce58d6011a4"
+      "sha256": "518903d9d1472fcbab9e95724e7b933f89d083dea12ef20291cc3557c3b1d07e"
     },
     {
       "path": "src/context-attachment.js",
@@ -300,7 +300,7 @@
     },
     {
       "path": "src/fsutil.js",
-      "sha256": "cc5ab979d20e24cbca76c0c91cf80134f5d23a73149481142691c86b50371f8b"
+      "sha256": "0a3d9d0a99edda4a2f76771a1df7feaaf40237530bde48528ca05961622c3a97"
     },
     {
       "path": "src/generic-providers.js",
@@ -352,7 +352,7 @@
     },
     {
       "path": "src/memory.js",
-      "sha256": "8492e348a7566b611de43d437a27f9a83877a95aff0acf253d246ac7b8014d08"
+      "sha256": "d6677e99ab6ddd2d4bff3f8741bc7b3bb2491587598958fa73544288f916cdb8"
     },
     {
       "path": "src/metrics.js",
@@ -437,6 +437,10 @@
     {
       "path": "src/tools.js",
       "sha256": "51823fe994bbafd987537adaf6073e9cce1061b9d813155e5afb5becedf63605"
+    },
+    {
+      "path": "src/usage-transactions.js",
+      "sha256": "1e6c9eb6132484bc610d0ddf7aed87d5ffa998ab6b51bce371cce0b20ace89f4"
     },
     {
       "path": "src/usage.js",
@@ -609,6 +613,10 @@
     {
       "path": "test/tooling.test.js",
       "sha256": "3eb9135147fcdc6688911c70221f62ae131570258b5d6e44bed1b3253641dc45"
+    },
+    {
+      "path": "test/usage-transactions.test.js",
+      "sha256": "5803ea0d5d855a50d457bc2a75cff8ba8ae15b629600041b8c39a67f92a0c635"
     },
     {
       "path": "test/verify.test.js",

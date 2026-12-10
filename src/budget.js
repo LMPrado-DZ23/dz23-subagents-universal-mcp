@@ -1,6 +1,7 @@
 import {COST_POLICIES} from './constants.js';
 import {ToolError, ConfigError} from './errors.js';
 import {estimateTokens, normalizeUsage, emptyUsage, roundUsd} from './usage.js';
+import crypto from 'node:crypto';
 
 const PRICE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}:(?:\*|\S{1,200})$/;
 // Failures after which the provider may still have generated (and billed) the answer.
@@ -124,7 +125,8 @@ export class BudgetLedger {
         const over = checks.find(check => check.limit !== null && check.used.cost_usd + this.reservedFor(check.key).cost + estimatedCost > check.limit);
         if (over) return {denied: `${over.name}_cost_limit`, estimated_cost_usd: estimatedCost};
       }
-      const reservation = {keys: checks.map(check => check.key), calls: 1, tokens: requestedTokens, cost: estimatedCost || 0, inputTokens, scope, released: false, record: null};
+      const reservation = {keys: checks.map(check => check.key), calls: 1, tokens: requestedTokens, cost: estimatedCost || 0, inputTokens, scope, released: false, record: null,
+        usageId: crypto.randomUUID(), pendingRecord: null};
       for (const key of reservation.keys) {
         const current = this.reservedFor(key);
         this.reserved.set(key, {calls: current.calls + 1, tokens: current.tokens + reservation.tokens, cost: roundUsd(current.cost + reservation.cost)});
@@ -144,7 +146,7 @@ export class BudgetLedger {
   }
 
   buildRecord(reservation, {status, output, kind, target, role, request_id}) {
-    const base = {schema: 1, at: new Date(this.clock()).toISOString(), provider: target.name, model: target.model, role, status, ...(request_id ? {request_id} : {}), ...(kind ? {kind} : {})};
+    const base = {schema: 1, usage_id: reservation.usageId, at: new Date(this.clock()).toISOString(), provider: target.name, model: target.model, role, status, ...(request_id ? {request_id} : {}), ...(kind ? {kind} : {})};
     if (status !== 'success' && CHARGED_FAILURES.has(kind)) {
       // The request was sent and may have been generated and billed: charge the reservation so cancelling or
       // timing out a call can never bypass token or cost limits.
@@ -173,7 +175,8 @@ export class BudgetLedger {
     if (reservation.record) return Promise.resolve(reservation.record);
     return this.mutex.run(async () => {
       if (reservation.record) return reservation.record;
-      const record = this.buildRecord(reservation, details);
+      const record = reservation.pendingRecord || this.buildRecord(reservation, details);
+      reservation.pendingRecord = record;
       try {
         if (reservation.scope === 'mission') await this.memory.recordUsage(details.project_id, details.mission_id, record);
         else await this.memory.recordSystemUsage(record);

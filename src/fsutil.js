@@ -79,8 +79,8 @@ export async function appendBoundedLine(file, line, maxBytes, options = {}) {
   if (size > maxBytes) await keepNewestLines(file, maxBytes, options);
 }
 
-export async function keepNewestLines(file, maxBytes, options = {}) {
-  const lines = ((await readTextFile(file)) || '').split('\n').filter(Boolean);
+export function keepNewestText(text, maxBytes) {
+  const lines = text.split('\n').filter(Boolean);
   const kept = [];
   let bytes = 0;
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -89,5 +89,10 @@ export async function keepNewestLines(file, maxBytes, options = {}) {
     kept.unshift(lines[i]);
     bytes += size;
   }
-  await atomicWrite(file, kept.length ? `${kept.join('\n')}\n` : '', options);
+  return kept.length ? `${kept.join('\n')}\n` : '';
+}
+
+export async function keepNewestLines(file, maxBytes, options = {}) {
+  const text = (await readTextFile(file)) || '';
+  await atomicWrite(file, keepNewestText(text, maxBytes), options);
 }

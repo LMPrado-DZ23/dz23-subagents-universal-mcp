@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {ProjectMemory} from '../src/memory.js';
+
+async function temp(t) {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-usage-tx-'));
+  t.after(() => fsp.rm(root, {recursive: true, force: true}));
+  return {root, memory: new ProjectMemory(root)};
+}
+
+function record(usageId, at = '2026-12-10T12:00:00.000Z') {
+  return {usage_id: usageId, schema: 1, at, provider: 'local', model: 'test', role: 'worker', status: 'success',
+    input_tokens: 10, output_tokens: 5, total_tokens: 15, estimated_cost_usd: 0.001, cost_source: 'configured_price'};
+}
+
+test('filesystem usage transaction recovers every projection and retries idempotently', async t => {
+  const {root, memory} = await temp(t);
+  await memory.startMission('p', 'm', {goal: 'transaction'});
+  const usage = record('usage-attempt-1');
+  const daily = path.join(memory.usageDir(), '2026-12-10.json');
+  const rename = fsp.rename;
+  let fail = true;
+  fsp.rename = async (source, destination, ...args) => {
+    if (fail && destination === daily && source.endsWith('.tmp')) {
+      fail = false;
+      throw Object.assign(new Error('injected daily write failure'), {code: 'EIO'});
+    }
+    return rename(source, destination, ...args);
+  };
+  try {
+    await assert.rejects(memory.recordUsage('p', 'm', usage), error => error.code === 'memory_write_failed');
+  } finally {
+    fsp.rename = rename;
+  }
+
+  const restarted = new ProjectMemory(root);
+  assert.equal((await restarted.getMission('p', 'm')).usage.calls, 1);
+  assert.equal((await restarted.getProject('p')).usage_totals.calls, 1);
+  assert.equal((await restarted.getDailyUsage('2026-12-10')).calls, 1);
+  assert.equal((await restarted.usageRecords('p', 'm')).length, 1);
+  assert.equal(Object.hasOwn(await restarted.getDailyUsage('2026-12-10'), '_usage_receipts'), false);
+
+  await restarted.recordUsage('p', 'm', usage);
+  assert.equal((await restarted.getMission('p', 'm')).usage.calls, 1);
+  assert.equal((await restarted.getProject('p')).usage_totals.calls, 1);
+  assert.equal((await restarted.getDailyUsage('2026-12-10')).calls, 1);
+  await assert.rejects(restarted.recordUsage('p', 'm', {...usage, output_tokens: 99}), error => error.code === 'idempotency_conflict');
+  assert.equal(fs.existsSync(path.join(root, 'usage', 'transactions', 'pending-usage-attempt-1.json')), false);
+});
+
+test('system usage is idempotent and keeps receipt metadata out of its public result', async t => {
+  const {memory} = await temp(t);
+  const usage = record('system-attempt');
+  const first = await memory.recordSystemUsage(usage);
+  const second = await memory.recordSystemUsage(usage);
+  assert.deepEqual(second, first);
+  assert.equal(second.calls, 1);
+  assert.equal(Object.hasOwn(second, '_usage_receipts'), false);
+});
+
+test('daily usage schema v1 remains readable and is upgraded on the next usage write', async t => {
+  const {root, memory} = await temp(t);
+  await fsp.mkdir(memory.usageDir(), {recursive: true});
+  await fsp.writeFile(path.join(memory.usageDir(), '2026-12-10.json'), JSON.stringify({
+    schema: 1, day: '2026-12-10', calls: 2, input_tokens: 20, output_tokens: 10, total_tokens: 30,
+    cost_usd: 0.002, estimated_cost_usd: 0.002
+  }));
+  assert.equal((await memory.getDailyUsage('2026-12-10')).calls, 2);
+  const result = await memory.recordSystemUsage(record('upgrade-v1'));
+  assert.equal(result.calls, 3);
+  assert.equal(JSON.parse(await fsp.readFile(path.join(memory.usageDir(), '2026-12-10.json'), 'utf8')).schema, 2);
+});
+
+test('usage writes refuse to downgrade a future daily schema', async t => {
+  const {memory} = await temp(t);
+  await fsp.mkdir(memory.usageDir(), {recursive: true});
+  const file = path.join(memory.usageDir(), '2026-12-10.json');
+  const future = {schema: 999, day: '2026-12-10', calls: 50, future_data: {kept: true}};
+  await fsp.writeFile(file, JSON.stringify(future));
+  await assert.rejects(memory.recordSystemUsage(record('future-schema')), error => error.details?.kind === 'future_schema');
+  assert.deepEqual(JSON.parse(await fsp.readFile(file, 'utf8')), future);
+});
+
+test('usage transaction recovery refuses to overwrite an external conflicting edit', async t => {
+  const {root, memory} = await temp(t);
+  await memory.startMission('p', 'm', {goal: 'conflict'});
+  const usage = record('usage-conflict');
+  const daily = path.join(memory.usageDir(), '2026-12-10.json');
+  const rename = fsp.rename;
+  let fail = true;
+  fsp.rename = async (source, destination, ...args) => {
+    if (fail && destination === daily && source.endsWith('.tmp')) {
+      fail = false;
+      throw Object.assign(new Error('injected daily write failure'), {code: 'EIO'});
+    }
+    return rename(source, destination, ...args);
+  };
+  try {
+    await assert.rejects(memory.recordUsage('p', 'm', usage), error => error.code === 'memory_write_failed');
+  } finally {
+    fsp.rename = rename;
+  }
+  await fsp.writeFile(daily, JSON.stringify({external_edit: true}));
+  await assert.rejects(new ProjectMemory(root).getDailyUsage('2026-12-10'), error => error.details?.kind === 'usage_transaction_conflict');
+  assert.deepEqual(JSON.parse(await fsp.readFile(daily, 'utf8')), {external_edit: true});
+});
+
+test('usage transaction recovery rejects symlink targets outside the state root', async t => {
+  const {root, memory} = await temp(t);
+  const outside = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-usage-outside-'));
+  t.after(() => fsp.rm(outside, {recursive: true, force: true}));
+  const sentinel = path.join(outside, 'sentinel.txt');
+  await fsp.writeFile(sentinel, 'keep');
+  const link = path.join(root, 'outside-link');
+  try {
+    await fsp.symlink(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    if (['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) return t.skip(`symlink unavailable: ${error.code}`);
+    throw error;
+  }
+  const pending = path.join(root, 'usage', 'transactions', 'pending-symlink-check.json');
+  await fsp.mkdir(path.dirname(pending), {recursive: true});
+  const beforeHash = crypto.createHash('sha256').update(JSON.stringify(null)).digest('hex');
+  await fsp.writeFile(pending, JSON.stringify({schema: 1, writes: [{
+    path: 'outside-link/sentinel.txt', before_hash: beforeHash, contents: 'overwritten'
+  }]}));
+  await assert.rejects(memory.getDailyUsage('2026-12-10'), error => error.details?.kind === 'usage_transaction_symlink');
+  assert.equal(await fsp.readFile(sentinel, 'utf8'), 'keep');
+});

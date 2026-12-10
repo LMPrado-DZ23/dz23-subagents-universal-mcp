@@ -84,4 +84,4 @@ export const COST_POLICIES = Object.freeze(['allow_unknown_cost', 'deny_unknown_
 
 export const LOG_LEVELS = Object.freeze({error: 0, warn: 1, info: 2, debug: 3});
 
-export const SCHEMA_VERSIONS = Object.freeze({project: 2, mission: 2, event: 2, checkpoint: 2, usage: 1, agent: 1, lock: 2});
+export const SCHEMA_VERSIONS = Object.freeze({project: 2, mission: 2, event: 2, checkpoint: 2, usage: 2, agent: 1, lock: 2});
