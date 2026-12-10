@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/MEMORY_ERASURE_CONTRACT.md",
-      "sha256": "dda81fab729e75a3d375513244531407df4470ad5604c7dbfa80397bac9594cf"
+      "sha256": "9661a4dca7934edcd7a422fb3e256fde4ea0e7c528e5e8e807efa52df811a728"
     },
     {
       "path": "docs/MEMORY_STORE_BENCHMARK_BASELINE.json",
@@ -661,6 +661,10 @@
     {
       "path": "test/memory-erasure-snapshot.test.js",
       "sha256": "28250cbfbdaeda2db9fd1193cac523d13d9f9d44fcaec3047fe965f472c47c32"
+    },
+    {
+      "path": "test/memory-erasure-startup.test.js",
+      "sha256": "c01e34b01b43068d792915ee7aff9f8407b0326bda8b9adb62ccc88d58358a2a"
     },
     {
       "path": "test/memory-io.test.js",

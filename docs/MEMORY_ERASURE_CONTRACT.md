@@ -103,11 +103,17 @@ explicitamente confirmada.
   40/40; `npm run check:release`: PASS (184 allowlisted, sem padrões de segredo);
   `npm run check:public`: PASS (185 tracked / 184 allowlisted). CI run
   `48614121746` concluiu success com 11/11 jobs no SHA `70942a55f9bbe7eefef1388c50b391c7d3328ff6`.
-- Ainda não comprovado: crash injection em cada fronteira pelo startup real do
-  servidor, corrida entre versões diferentes de processo, parity do fluxo público
-  para SQLite e auditoria independente aprovada sobre o SHA final. Backups manuais
-  externos permanecem `NOT_VERIFIED`.
+- Verificado adicionalmente: subprocesso escreve um guard durável, encerra, e o
+  `serve()` real recupera antes de emitir `server_started`; o teste confirma
+  exclusão do alvo na memória primária e no backup automático, preserva um
+  projeto vizinho, registra auditoria e remove o guard.
+- Ainda não comprovado: crash injection em cada fronteira do fluxo real de
+  confirmação/reescrita de múltiplos backups, corrida entre versões diferentes
+  do processo e cobertura em todos os sistemas/runtime anunciados. Backups
+  manuais externos permanecem `NOT_VERIFIED`.
 - Snapshot portátil ignora diretórios operacionais `audit/`, `leases/` e
   `erasures/`; se houver intent pendente, export falha fechado até recuperação.
 - Não execute exclusão sobre a memória real do operador durante testes. Gate G03
   permanece aberto até auditoria e verificações listadas acima.
+
+EVIDENCE: `node --test --test-reporter=spec test/memory-erasure-startup.test.js` -> 1 pass, 0 fail; subprocesso owner foi encerrado e o servidor recuperou a exclusão antes de iniciar o transporte.
