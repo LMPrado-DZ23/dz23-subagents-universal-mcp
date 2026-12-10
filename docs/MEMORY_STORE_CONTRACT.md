@@ -154,11 +154,11 @@ host or device loss, power-loss behavior, network filesystems, or remotely
 distributed profiles. The code has no scheduled verified-backup job, so RPO
 and the 12-hour backup cadence remain unverified. One synthetic event-heavy
 SQLite fixture measured 266,121,216 source bytes (253.8 MiB) on Windows x64,
-Node 26.13.1: backup verification took 9,999 ms and restore, integrity
-inspection, reopening and a ready read took 13,126 ms, within the proposed
-one-hour RTO for that run. See `MEMORY_STORE_RECOVERY_RTO.json`. This is one
-host-specific observation, not a guarantee or cross-platform result; the
-recovery gate remains open.
+Node 26.13.1: the recorded run verified its backup in 7,903 ms and restored,
+inspected integrity, reopened and completed a ready read in 9,421 ms, within
+the proposed one-hour RTO for that run. See `MEMORY_STORE_RECOVERY_RTO.json`.
+This is a host-specific observation, not a guarantee or cross-platform result;
+the recovery gate remains open.
 Keep verified backups until the operator removes them; automatic age-based
 purging is disabled by the owner's retention decision. Backup storage growth
 must be measured before enabling a schedule.

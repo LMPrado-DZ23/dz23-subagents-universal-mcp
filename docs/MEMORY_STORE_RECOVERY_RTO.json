@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "recorded_at": "2026-12-10T15:35:41.156Z",
+  "source_sha": "ecd414a52b011eb30064244974dd4910bc5b6605",
+  "harness_sha256": "037fb98672e13c9fcc3de0042d93fd7a0de5a8e5499e83489e17b75a74439edf",
+  "command": "npm run benchmark:recovery-rto",
+  "package_version": "4.4.1",
+  "environment": {
+    "node": "v26.13.1",
+    "platform": "win32",
+    "arch": "x64",
+    "os_release": "10.0.26300",
+    "cpu_count": 6
+  },
+  "methodology": {
+    "adapter": "sqlite-wal-prototype",
+    "synthetic_profile": "one valid project and mission with schema-valid large event records inserted in one committed transaction",
+    "events": 4050,
+    "payload_bytes_per_event": 65000,
+    "source_size_bytes": 266121216,
+    "target_size_bytes": 268435456,
+    "backup_restore_paths": "SQLite VACUUM INTO backupTo; restoreBackupTo into a distinct file; integrity, foreign-key, and semantic inspection; reopen SQLiteMemory and read project, mission and recovery-point journal markers",
+    "rto_definition": "restoreBackupTo duration including integrity validation, plus reopening the store and a bounded service-ready read probe",
+    "limitations": "one local Windows x64 host run on Node 26.13.1; synthetic event-heavy profile; no power-loss or device-loss simulation; backup cadence and RPO window are not measured; observed duration is not a service guarantee"
+  },
+  "result": {
+    "fixture_build_ms": 5906.443,
+    "source_database_bytes": 266121216,
+    "backup_ms": 7902.506,
+    "backup_bytes": 265920512,
+    "backup_verified": true,
+    "backup_sha256": "992ce4dadf8686376378b748e5303e8fd9b6fcfa0f1ee7d6a14512cc23a40fab",
+    "restore_and_integrity_ms": 9408.921,
+    "semantic_inspection_issues": 0,
+    "service_ready_probe_ms": 12.414,
+    "observed_rto_ms": 9421.335,
+    "target_rto_ms": 3600000,
+    "target_met_in_this_run": true,
+    "recovery_point_anchor_restored": true,
+    "post_backup_marker_excluded": true,
+    "proposed_rpo_seconds": 86400,
+    "rpo_status": "NOT_MEASURED: no scheduled verified-backup cadence or fault-injection workload"
+  }
+}

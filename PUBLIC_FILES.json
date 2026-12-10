@@ -152,7 +152,11 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "927eb3ff3c69d2316d88db6815dcc39cc903c92b1246b502922ec718185ee8aa"
+      "sha256": "8ac5b6d6f5628f81ddec99c837c9c55e459ef7bd466d19c43472b70fff5d6e0d"
+    },
+    {
+      "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
+      "sha256": "7bb75a3acc34df96fda82b1be15b9ab0536bceb65dd46b32040ecc4d0cd6fb1b"
     },
     {
       "path": "docs/OPERATIONS.md",
