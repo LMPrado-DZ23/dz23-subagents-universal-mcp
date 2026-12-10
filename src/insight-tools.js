@@ -62,8 +62,9 @@ export async function accountStatus(router, {refresh = false} = {}) {
 }
 
 /** Missions across projects for harnesses without MCP resources support. */
-export async function listMissionsTool(memory, {project_id, limit = 50, cursor} = {}) {
-  const projects = project_id ? [project_id] : await memory.listProjects();
+export async function listMissionsTool(memory, {project_id, limit = 50, cursor} = {}, projectIds = null) {
+  if (project_id && projectIds && !projectIds.has(project_id)) return {missions: [], ...(cursor ? {nextCursor: null} : {})};
+  const projects = project_id ? [project_id] : projectIds ? [...projectIds] : await memory.listProjects();
   const all = [];
   for (const project of projects) for (const mission of await memory.listMissions(project).catch(() => [])) all.push([project, mission]);
   const start = cursor ? Number.parseInt(cursor, 10) : 0;

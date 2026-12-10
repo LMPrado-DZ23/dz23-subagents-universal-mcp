@@ -148,6 +148,11 @@ export async function missionStatus(memory, {job_id, project_id, mission_id} = {
   return {job_id, project_id, mission_id, status, iteration: loop.iteration, persisted: true, ...(loop.reason ? {reason: loop.reason} : {})};
 }
 
+/** Returns the project boundary for a running in-process job without exposing job details. */
+export function missionProject(jobId) {
+  return jobs.get(jobId)?.project_id || null;
+}
+
 export function missionPause(id) {
   const job = get(id);
   if (ACTIVE.has(job.state)) job.pauseRequested = true;

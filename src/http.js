@@ -18,6 +18,8 @@ const BODY_ERRORS = {request_too_large: 'Request body is too large', request_tim
 export function httpSecurityProblem(cfg) {
   if (LOOPBACKS.has(cfg.host)) return null;
   const scoped = (cfg.scopedTokens || []).length > 0;
+  if (scoped && cfg.scopedTokens.some(entry => !(Array.isArray(entry.projectIds) && entry.projectIds.length) && !(entry.projectIds instanceof Set && entry.projectIds.size))) return 'Non-loopback scoped tokens require explicit project_ids';
+  if (scoped && cfg.scopedTokens.some(entry => entry.scopes?.some(scope => ['workspace:read', 'git:read'].includes(scope)) && !(entry.workspaceRoots?.length))) return 'Non-loopback workspace scopes require explicit workspace_roots';
   if (!scoped && (!cfg.token || cfg.token.length < 32)) {
     return 'Non-loopback HTTP requires DZ23_MCP_TOKEN with at least 32 characters (or scoped tokens) and TLS at the reverse proxy';
   }
@@ -262,6 +264,8 @@ export function startHttp(cfg, router, memory, mcpHandler, deps = {}) {
     }
     ctx.identity = principal.identity;
     ctx.scopes = principal.scopes;
+    ctx.projectIds = principal.projectIds || null;
+    ctx.workspaceRoots = principal.workspaceRoots || null;
     if (limiter) {
       try { limiter.consume(principal.identity, {costClass: 'light'}); } catch (error) { return rateLimited(res, error, ctx); }
       ctx.beforeToolCall = (tool, policy) => limiter.admitTool(principal.identity, tool, policy.costClass);

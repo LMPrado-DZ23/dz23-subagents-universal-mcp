@@ -14,11 +14,18 @@ exemplos, relatórios ou memória de projetos. O pacote público contém só `.e
   permissões acessíveis a grupo/outros geram aviso: use `chmod 600`.
 - Tokens com escopo (`DZ23_AUTH_MODE=scoped`): `DZ23_MCP_TOKENS_FILE` guarda apenas o SHA-256
   de cada token, com `id` e `scopes`. Gere o digest com
-  `printf %s "$TOKEN" | node src/index.js token hash`. O token primário, se configurado, continua
-  com todos os escopos. Revogar um token = remover a entrada e reiniciar o processo.
+  `printf %s "$TOKEN" | node src/index.js token hash`. Adicione `project_ids` para restringir o
+  token a projetos; cada ferramenta e recurso valida o projeto no servidor. Use `workspace_roots`
+  para limitar workspace tools e contexto anexado às raízes absolutas autorizadas. `project_ids` ausente
+  mantém o modo legado sem fronteira por projeto e é recusado para tokens com escopo em bind HTTP
+  não-loopback. O token primário, se configurado, continua irrestrito e deve ser tratado como uma
+  identidade administrativa de confiança única. Revogar um token = remover a entrada e reiniciar o processo.
 
 Escopos: `memory:read`, `memory:write`, `delegate:execute`, `health:execute`,
-`provider:discover`, `admin:inventory` (este último também libera `/metrics`).
+`provider:discover`, `admin:inventory` (este último também libera `/metrics`), `workspace:read`,
+`git:read`, `mission:control`, `mission:lease` e `sandbox:execute`. Uma chamada `delegate`,
+`consensus` ou `swarm_run` que lê arquivos, busca ou anexa um diff do workspace também exige
+`workspace:read`; o prompt não é encaminhado ao provider antes dessa checagem.
 
 ## O que nunca sai do processo
 

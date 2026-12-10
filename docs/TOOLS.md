@@ -15,12 +15,15 @@ e REST `/api/*`. Limites de texto são configuráveis e nunca ilimitados
 | `project_init` | `project_id`, `workspace`, `repository`, `branch` | Cria/atualiza metadados | `memory:write` | local | — |
 | `mission_status` | `project_id`, `mission_id`, `events_limit`, `include_outputs` | Estado, eventos recentes e integridade do journal | `memory:read` | local | sim |
 | `memory_checkpoint` | IDs e campos estruturados | Checkpoint de handoff; cria a missão se ausente | `memory:write` | local | — |
-| `delegate` | `prompt`, IDs, `role`, `target` | Uma resposta textual com retry/failover | `delegate:execute` + `memory:write` | **pode cobrar** | — |
-| `consensus` | `prompt`, `models` (2–5), roteamento, `synthesis` | Revisores em alvos distintos e síntese | `delegate:execute` + `memory:write` | **pode cobrar** | — |
-| `swarm_run` | `goal`, `roles`, `max_agents`, roteamento, `response_mode` | Especialistas em paralelo e um revisor integrador | `delegate:execute` + `memory:write` | **pode cobrar** | — |
+| `delegate` | `prompt`, IDs, `role`, `target`, contexto opcional | Uma resposta textual com retry/failover | `delegate:execute` + `memory:write`; `workspace:read` quando lê workspace | **pode cobrar** | — |
+| `consensus` | `prompt`, `models` (2–5), roteamento, `synthesis`, contexto opcional | Revisores em alvos distintos e síntese | `delegate:execute` + `memory:write`; `workspace:read` quando lê workspace | **pode cobrar** | — |
+| `swarm_run` | `goal`, `roles`, `max_agents`, roteamento, `response_mode`, contexto opcional | Especialistas em paralelo e um revisor integrador | `delegate:execute` + `memory:write`; `workspace:read` quando lê workspace | **pode cobrar** | — |
 
-Em stdio não há escopos: a instância é um único domínio de confiança. `project_id`
-organiza memória e nunca autentica ou autoriza.
+Em stdio não há escopos: a instância é um único domínio de confiança. `project_id` nunca autentica.
+Em HTTP, um token scoped com `project_ids` só pode acessar os projetos listados; omitir o projeto
+em `mission_list` lista apenas os projetos permitidos. Recursos, memória, ferramentas e jobs
+verificam o limite no servidor. Tokens antigos sem `project_ids` continuam irrestritos apenas para
+compatibilidade local/loopback e não podem ser usados em bind remoto.
 
 `delegate`, `consensus` e `swarm_run` aceitam IDs opcionais: sem `project_id` usam o projeto
 `default`; sem `mission_id` geram um UUID, devolvido no resultado. **Reutilize o `project_id` e o

@@ -30,6 +30,7 @@ export async function listResources(memory, params = {}, ctx = {}) {
   requireRead(ctx);
   const all = [];
   for (const project of await memory.listProjects()) {
+    if (ctx.projectIds && !ctx.projectIds.has(project)) continue;
     for (const mission of await memory.listMissions(project)) all.push({uri: `dz23://mission/${project}/${mission}`, name: `${project}/${mission}`, mimeType: 'application/json'});
   }
   const start = Number.parseInt(params.cursor || '0', 10);
@@ -48,6 +49,7 @@ export async function readResource(memory, params = {}, ctx = {}, compact = stat
   const uri = isPlainObject(params) ? params.uri : undefined;
   const match = MISSION_URI.exec(String(uri || ''));
   if (!match) throw new RpcError(RESOURCE_NOT_FOUND, 'Resource not found', {uri: String(uri || '').slice(0, 200)});
+  if (ctx.projectIds && !ctx.projectIds.has(match[1])) throw new RpcError(RESOURCE_NOT_FOUND, 'Resource not found', {uri});
   const state = await memory.getMission(match[1], match[2]).catch(() => null);
   if (!state) throw new RpcError(RESOURCE_NOT_FOUND, 'Resource not found', {uri});
   return {contents: [{uri, mimeType: 'application/json', text: JSON.stringify(compact(state))}]};

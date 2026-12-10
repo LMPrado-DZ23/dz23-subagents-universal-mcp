@@ -29,7 +29,8 @@ async function serve(t, {cfg = {}, caller} = {}) {
   const registry = {local: {name: 'local', baseURL: 'http://fixture.invalid', apiKey: 'local', keyName: 'LOCAL', credentialSource: 'none', defaultModel: 'm',
     tier: 'local', protocol: 'openai', location: 'local', capabilities: {text: true}, enabled: true, configured: true}};
   const full = {host: '127.0.0.1', port: 0, token: TOKEN, rotation: ['local:m'], allowPaid: false, policy: 'free-first', maxConcurrency: 4,
-    maxWorkersPerTarget: 4, timeoutMs: 5000, maxContextChars: 20000, ...cfg};
+    maxWorkersPerTarget: 4, timeoutMs: 5000, maxContextChars: 20000, ...cfg,
+    ...(cfg.workspaceRoots === true ? {workspaceRoots: [dir]} : {})};
   const calls = {count: 0};
   const router = new Router(full, memory, {registry, caller: async (...args) => { calls.count++; return caller ? caller(...args) : {content: 'ok'}; }});
   const server = await startHttp(full, router, memory, createMcpHandler(router, memory));
@@ -37,7 +38,7 @@ async function serve(t, {cfg = {}, caller} = {}) {
   const url = `http://127.0.0.1:${server.address().port}`;
   const rpc = (body, token = TOKEN) => fetch(`${url}/mcp`, {method: 'POST', body: JSON.stringify(body),
     headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'}});
-  return {url, server, calls, memory, rpc};
+  return {url, server, calls, memory, router, dir, rpc};
 }
 
 const toolCall = (id, name, args) => ({jsonrpc: '2.0', id, method: 'tools/call', params: {name, arguments: args}});
@@ -68,6 +69,10 @@ test('scoped token files store digests and are validated strictly', async t => {
   const write = content => { const f = path.join(dir, `tokens-${Math.random()}.json`); fs.writeFileSync(f, JSON.stringify(content)); return f; };
   const good = write({tokens: [{id: 'reader', sha256: sha256Hex(READER_TOKEN), scopes: ['memory:read']}]});
   assert.deepEqual(loadScopedTokens({DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: good}).tokens, [{id: 'reader', sha256: sha256Hex(READER_TOKEN), scopes: ['memory:read']}]);
+  const bounded = write({tokens: [{id: 'tenant', sha256: sha256Hex(READER_TOKEN), scopes: ['memory:read', 'workspace:read'], project_ids: ['tenant-a'], workspace_roots: [dir]}]});
+  assert.deepEqual(loadScopedTokens({DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: bounded}).tokens[0], {
+    id: 'tenant', sha256: sha256Hex(READER_TOKEN), scopes: ['memory:read', 'workspace:read'], projectIds: ['tenant-a'], workspaceRoots: [path.resolve(dir)]
+  });
   assert.throws(() => loadScopedTokens({DZ23_AUTH_MODE: 'multi'}), /DZ23_AUTH_MODE must be one of/);
   assert.throws(() => loadScopedTokens({DZ23_AUTH_MODE: 'scoped'}), /requires DZ23_MCP_TOKENS_FILE/);
   assert.throws(() => loadScopedTokens({DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: write({tokens: [{id: 'x', sha256: READER_TOKEN, scopes: ['memory:read']}]})}), /64 lowercase hex/);
@@ -94,7 +99,10 @@ test('insecure HTTP binds are refused', () => {
   assert.match(httpSecurityProblem({host: '0.0.0.0'}), /requires DZ23_MCP_TOKEN/);
   assert.match(httpSecurityProblem({host: '0.0.0.0', token: 'short'}), /at least 32/);
   assert.equal(httpSecurityProblem({host: '0.0.0.0', token: TOKEN}), null);
-  assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a'}]}), null);
+  assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a'}]}), /require explicit project_ids/);
+  assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a']}]}), null);
+  assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a'], scopes: ['workspace:read']}]}), /require explicit workspace_roots/);
+  assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a'], scopes: ['workspace:read'], workspaceRoots: ['/work']}]}), null);
   assert.equal(httpSecurityProblem({host: '127.0.0.1'}), null);
   assert.throws(() => parseWeights('delegate:5'), /DZ23_RATE_LIMIT_WEIGHTS/);
   assert.equal(parseWeights('moderate:9').moderate, 9);
@@ -162,6 +170,47 @@ test('scoped tokens: forbidden tools return 403 before execution; project_id gra
   assert.equal((await rpc(toolCall(4, 'delegate', {project_id: 'p', mission_id: 'm', prompt: 'x'}))).status, 200);
   assert.equal(calls.count, 1);
   assert.equal((await rpc(toolCall(5, 'list_models', {}), 'unknown-token-value')).status, 401);
+});
+
+test('scoped delegates cannot read workspace files or send them to providers without workspace:read', async t => {
+  const delegateToken = 'http-security-delegate-token-for-tests-2222';
+  const scopedTokens = [{id: 'delegate', sha256: sha256Hex(delegateToken), scopes: ['delegate:execute', 'memory:write']}];
+  const {calls, rpc, router, dir} = await serve(t, {cfg: {scopedTokens}});
+  router.cfg.workspaceRoots = [dir];
+  const workspace = path.join(dir, 'project');
+  await fsp.mkdir(workspace);
+  await fsp.writeFile(path.join(workspace, 'source.js'), 'synthetic private workspace text');
+  const response = await rpc(toolCall(1, 'delegate', {project_id: 'p', mission_id: 'm', prompt: 'review', workspace, context: {files: ['source.js']}}), delegateToken);
+  assert.equal(response.status, 403);
+  assert.deepEqual((await response.json()).error.data.required_scopes, ['workspace:read']);
+  assert.equal(calls.count, 0);
+});
+
+test('scoped project tokens cannot read or write another project and resource lists are filtered', async t => {
+  const scopedToken = 'http-security-project-token-for-tests-3333';
+  const scopedTokens = [{id: 'project-reader', sha256: sha256Hex(scopedToken), scopes: ['memory:read', 'memory:write', 'workspace:read'], projectIds: ['tenant-a'], workspaceRoots: [path.join(os.tmpdir(), 'dz23-unrelated-token-root')]}];
+  const {rpc, memory, router, dir} = await serve(t, {cfg: {scopedTokens, workspaceRoots: true}});
+  await memory.recordCheckpoint('tenant-a', 'mission-a', {status: 'active', next_action: 'allowed'});
+  await memory.recordCheckpoint('tenant-b', 'mission-b', {status: 'active', next_action: 'private'});
+  const writeAllowed = await rpc(toolCall(1, 'memory_checkpoint', {project_id: 'tenant-a', mission_id: 'mission-a', status: 'active'}), scopedToken);
+  assert.equal(writeAllowed.status, 200);
+  const writeDenied = await rpc(toolCall(2, 'memory_checkpoint', {project_id: 'tenant-b', mission_id: 'mission-b', status: 'active'}), scopedToken);
+  assert.equal(writeDenied.status, 403);
+  assert.deepEqual((await writeDenied.json()).error.data.required_scopes, ['project:access']);
+  const readDenied = await rpc(toolCall(3, 'mission_status', {project_id: 'tenant-b', mission_id: 'mission-b'}), scopedToken);
+  assert.equal(readDenied.status, 403);
+  const list = await rpc({jsonrpc: '2.0', id: 4, method: 'resources/list'}, scopedToken);
+  assert.deepEqual((await list.json()).result.resources.map(resource => resource.uri), ['dz23://mission/tenant-a/mission-a']);
+  const resourceDenied = await rpc({jsonrpc: '2.0', id: 5, method: 'resources/read', params: {uri: 'dz23://mission/tenant-b/mission-b'}}, scopedToken);
+  assert.equal((await resourceDenied.json()).error.message, 'Resource not found');
+  const missions = await rpc(toolCall(6, 'mission_list', {}), scopedToken);
+  assert.deepEqual((await missions.json()).result.structuredContent.missions.map(item => item.project_id), ['tenant-a']);
+  const workspace = path.join(dir, 'workspace');
+  await fsp.mkdir(workspace);
+  await fsp.writeFile(path.join(workspace, 'file.txt'), 'private');
+  const workspaceRead = await rpc(toolCall(7, 'workspace_read', {workspace, path: 'file.txt'}), scopedToken);
+  assert.equal(workspaceRead.status, 403, await workspaceRead.clone().text());
+  assert.deepEqual((await workspaceRead.json()).error.data.required_scopes, ['workspace:root']);
 });
 
 test('repeated authentication failures from one address are throttled', async t => {

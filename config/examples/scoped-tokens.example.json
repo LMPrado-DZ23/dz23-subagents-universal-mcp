@@ -3,12 +3,15 @@
     {
       "id": "ci-reader",
       "sha256": "REPLACE_WITH_OUTPUT_OF_dz23-subagents_token_hash",
-      "scopes": ["memory:read", "provider:discover"]
+      "scopes": ["memory:read", "provider:discover"],
+      "project_ids": ["project-alpha"]
     },
     {
       "id": "delegating-harness",
       "sha256": "REPLACE_WITH_OUTPUT_OF_dz23-subagents_token_hash",
-      "scopes": ["memory:read", "memory:write", "delegate:execute", "provider:discover"]
+      "scopes": ["memory:read", "memory:write", "delegate:execute", "provider:discover", "workspace:read"],
+      "project_ids": ["project-alpha"],
+      "workspace_roots": ["REPLACE_WITH_ABSOLUTE_CONFIGURED_WORKSPACE_ROOT"]
     }
   ]
 }

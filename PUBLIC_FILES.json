@@ -128,7 +128,7 @@
     },
     {
       "path": "config/examples/scoped-tokens.example.json",
-      "sha256": "c8aa3c48b523b06aa74a54444f5255dfd86e3baaae680a796e5eae598c3ef8a2"
+      "sha256": "3ff3c9771ceec857bc0eb410cb827645671bf69a6865b55534d8a5fc10ccb176"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -172,11 +172,11 @@
     },
     {
       "path": "docs/SECURITY_AND_SECRETS.md",
-      "sha256": "070e1b3d3880c863b51ca1ed5c6fef9f7edd2ac4d0eae3ba475b05b7a16ea023"
+      "sha256": "20414d3f4adc1b2a2f0351dadc997d9ea7ca39d0b684955af52eaf1259e627bf"
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "e9b71756f14607a689b263ac309812720ea129df69572d88cf4722e189e46d76"
+      "sha256": "52c537b3400356357c1de69541fdf119783143476572400ccd153f25c7383ebb"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -232,7 +232,7 @@
     },
     {
       "path": "src/auth.js",
-      "sha256": "806f01bb689d1509d9a1d25366f1c53541b2a559a5ea871629a132a1eeb59175"
+      "sha256": "00219363e0720391d63fabb6daf5fb92f1cdf775ac3ce7ed04158810c3e9c1e2"
     },
     {
       "path": "src/budget.js",
@@ -304,7 +304,7 @@
     },
     {
       "path": "src/http.js",
-      "sha256": "ab74e8a6d60cb3b6539db4db329a6b27ca8f16326efc52bc3e4cbbc6f5a0e8fd"
+      "sha256": "ee5b7c9f019f6fd6e26ece38f76c3467b7c759d934af06bad8b7f17cf64e4331"
     },
     {
       "path": "src/index.js",
@@ -312,7 +312,7 @@
     },
     {
       "path": "src/insight-tools.js",
-      "sha256": "d1493f861515c24b67d398d1c853d14ae9bd717ee51b99fc9c469b14f195e3ce"
+      "sha256": "33c21b6618a87a0885c7f2212f4f430f464996a26c354563a6b2bf50a3263975"
     },
     {
       "path": "src/journal.js",
@@ -328,11 +328,11 @@
     },
     {
       "path": "src/mcp-resources.js",
-      "sha256": "abdd7d128d1d4f7c8cc146db9ebec443018ba828faf1d1201c5cd1ae0f53bbe5"
+      "sha256": "7087040c72704e773dd50aa0debf0a5c95c5fe3028b5c706e81189c64c3cbdc2"
     },
     {
       "path": "src/mcp.js",
-      "sha256": "0b6425f94888f3a76ef134498c5330e647d1afef1fc33b0a4c34b13f8f8d4f11"
+      "sha256": "07e2fb60e26dceb01ed1b31e1fc57f78ef129fbc497225af160415b693fedc60"
     },
     {
       "path": "src/memory-repair.js",
@@ -356,7 +356,7 @@
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "b32cd0799f3306131bf5f022f5e2689c5a8c2eabe2ca6b6e81fc4093eb9d6a5c"
+      "sha256": "bec2c261798e4dcbe60c489fcabf9071cc4b155b72b4c372f7482db2c86cb6d8"
     },
     {
       "path": "src/orchestration.js",
@@ -424,7 +424,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "4efcab6862b009d8795182ab66e189f0ba75b278493272a2691b5363fd29df87"
+      "sha256": "51823fe994bbafd987537adaf6073e9cce1061b9d813155e5afb5becedf63605"
     },
     {
       "path": "src/usage.js",
@@ -452,7 +452,7 @@
     },
     {
       "path": "test/audit-410-tools.test.js",
-      "sha256": "0ade3ba9ac96d862e673197494243db365be23513782fa687d4593a8ce9cfa7e"
+      "sha256": "1ee2f4864163c3a0ba539fe199c41126e5cfde38a4b98890ea53fafb811c6572"
     },
     {
       "path": "test/audit-fixes.test.js",
@@ -524,7 +524,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "745d52ee3ce9f8e2d9ae9fab2493dba7517af2f52bb2bb50c4a92237d8639a3c"
+      "sha256": "2e9c27eb7a2243b5d2014fda3d5fc7a0bb84fa89e57eee284ebee91da7ea0200"
     },
     {
       "path": "test/installation.test.js",

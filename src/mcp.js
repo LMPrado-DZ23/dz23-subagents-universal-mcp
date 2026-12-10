@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import {
   SERVER_NAME, SERVER_VERSION, SERVER_DESCRIPTION, SUPPORTED_PROTOCOL_VERSIONS, LEGACY_PROTOCOL_VERSIONS, LATEST_LEGACY_PROTOCOL_VERSION,
   VALIDATION_AS_TOOL_ERROR_VERSIONS, CACHE_HINT_VERSIONS, RPC_ERRORS
@@ -6,9 +8,9 @@ import {validate, ValidationError, isPlainObject} from './schema.js';
 import {buildTools, toolLimits, toolEnabled, TOOL_POLICIES} from './tools.js';
 import {RpcError, ToolError, ForbiddenError, RateLimitError, safeText} from './errors.js';
 import {nullLogger} from './logger.js';
-import {readWorkspace, searchWorkspace, gitReadonly} from './workspace.js';
+import {readWorkspace, searchWorkspace, gitReadonly, resolveWorkspace} from './workspace.js';
 import {attachProjectContext} from './context-attachment.js';
-import {missionStart, missionStatus, missionPause, missionResume, missionCancel} from './mission-manager.js';
+import {missionStart, missionStatus, missionPause, missionResume, missionCancel, missionProject} from './mission-manager.js';
 import {claimMission, releaseMission, exportHandoff, assertLease} from './coordination.js';
 import {appendAudit} from './audit-log.js';
 import {parseStructured, structuredField, limitResult, limitText, withIdempotency, cacheKey, cacheGet, cacheSet, localOnlyRouter} from './tool-extensions.js';
@@ -124,6 +126,26 @@ function authorize(ctx, policy) {
   if (missing.length) throw new ForbiddenError(policy.scopes);
 }
 
+const PROJECT_TOOLS = new Set(['project_init', 'mission_status', 'memory_checkpoint', 'delegate', 'consensus', 'swarm_run',
+  'mission_start', 'mission_claim', 'mission_release', 'handoff_export']);
+function authorizeProject(ctx, projectId) {
+  if (ctx.projectIds && (!projectId || !ctx.projectIds.has(projectId))) throw new ForbiddenError(['project:access']);
+}
+async function authorizeWorkspace(cfg, ctx, requested) {
+  if (!ctx.projectIds) return;
+  if (!ctx.workspaceRoots?.length) throw new ForbiddenError(['workspace:root']);
+  let base;
+  try { base = await resolveWorkspace(cfg, requested); } catch { throw new ForbiddenError(['workspace:root']); }
+  const allowed = await Promise.all(ctx.workspaceRoots.map(root => fs.realpath(path.resolve(root)).catch(() => null)));
+  const equal = root => process.platform === 'win32' ? root?.toLowerCase() === base.root.toLowerCase() : root === base.root;
+  if (!allowed.some(equal)) throw new ForbiddenError(['workspace:root']);
+}
+function authorizeMissionJob(ctx, jobId) {
+  if (!ctx.projectIds) return;
+  const projectId = missionProject(jobId);
+  if (!projectId || !ctx.projectIds.has(projectId)) throw new ToolError('job_not_found', 'Mission job was not found in this process');
+}
+
 const SUMMARY_LISTS = ['acceptance_criteria', 'decisions', 'invariants', 'completed_tasks', 'active_tasks', 'blocked_tasks', 'next_tasks', 'known_failures', 'files_read', 'files_changed', 'artifacts'];
 
 /** Checkpoint acknowledgement without echoing the whole (possibly large) mission state. */
@@ -140,8 +162,12 @@ function toolRunner(router, memory) {
   const billable = (call, args, ctx) => withCallSignal(ctx.signal, router?.cfg?.delegateDeadlineMs,
     signal => call({...args, request_id: ctx.requestId, signal}));
   /** Lease check, workspace context and privacy routing shared by the three advisory tools. */
-  const prepare = async ({context, workspace, privacy = 'auto', lease_token, ...rest}) => {
+  const prepare = async ({context, workspace, privacy = 'auto', lease_token, ...rest}, ctx) => {
     await assertLease(router.cfg, {project_id: rest.project_id, mission_id: rest.mission_id, lease_token});
+    if (context && (context.files?.length || context.search || context.git_diff)) {
+      authorize(ctx, {scopes: ['workspace:read']});
+      await authorizeWorkspace(router.cfg, ctx, workspace);
+    }
     const scoped = privacy === 'local_only' ? localOnlyRouter(router) : router;
     const attachment = await attachProjectContext(router.cfg, {context, workspace, privacy});
     if (attachment && rest.prompt) rest.prompt += attachment;
@@ -168,7 +194,7 @@ function toolRunner(router, memory) {
     },
     delegate: (args, ctx) => idempotent('delegate', args, ctx, async () => {
       const {detail, max_response_chars, output_schema, cache, idempotency_key: _key, ...rest} = args;
-      const {input, scoped} = await prepare(rest);
+      const {input, scoped} = await prepare(rest, ctx);
       const ttl = router.cfg?.responseCacheTtlMs || 0;
       const key = cache && ttl > 0 ? cacheKey(ctx.identity, {...input, output_schema, privacy: rest.privacy}) : null;
       const hit = key ? cacheGet(key) : undefined;
@@ -187,14 +213,14 @@ function toolRunner(router, memory) {
     }),
     consensus: (args, ctx) => idempotent('consensus', args, ctx, async () => {
       const {detail, max_response_chars, output_schema, idempotency_key: _key, ...rest} = args;
-      const {input, scoped} = await prepare(rest);
+      const {input, scoped} = await prepare(rest, ctx);
       const result = await billable(value => scoped.consensus(value), input, ctx);
       const responses = result.responses.map(r => (r.ok ? {...limitResult(r, {detail, max_response_chars}), ...(output_schema ? structuredField(r.content, output_schema) : {})} : r));
       return {...result, responses};
     }),
     swarm_run: (args, ctx) => idempotent('swarm_run', args, ctx, async () => {
       const {response_mode, detail, max_response_chars, output_schema, idempotency_key: _key, ...rest} = args;
-      const {input, scoped} = await prepare(rest);
+      const {input, scoped} = await prepare(rest, ctx);
       const result = await billable(value => scoped.swarmRun(value), input, ctx);
       const value = response_mode === 'full' ? result : summarizeSwarm(result);
       if (value.integration?.ok && typeof value.integration.content === 'string') {
@@ -204,21 +230,30 @@ function toolRunner(router, memory) {
       }
       return value;
     }),
-    workspace_read: args => readWorkspace(router.cfg, args),
-    workspace_search: args => searchWorkspace(router.cfg, args),
-    git_readonly: args => gitReadonly(router.cfg, args),
+    workspace_read: async (args, ctx) => { await authorizeWorkspace(router.cfg, ctx, args.workspace); return readWorkspace(router.cfg, args); },
+    workspace_search: async (args, ctx) => { await authorizeWorkspace(router.cfg, ctx, args.workspace); return searchWorkspace(router.cfg, args); },
+    git_readonly: async (args, ctx) => { await authorizeWorkspace(router.cfg, ctx, args.workspace); return gitReadonly(router.cfg, args); },
     mission_start: async ({lease_token, ...args}) => {
       await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token});
       return missionStart({router, memory}, args);
     },
-    mission_status_job: args => missionStatus(memory, args),
-    mission_pause: ({job_id}) => missionPause(job_id),
-    mission_resume: ({job_id}) => missionResume({router, memory}, job_id),
-    mission_cancel: ({job_id}) => missionCancel(job_id),
+    mission_status_job: async (args, ctx) => {
+      if (!ctx.projectIds) return missionStatus(memory, args);
+      try {
+        const state = await missionStatus(memory, args);
+        if (!ctx.projectIds.has(state.project_id)) throw new Error('not_found');
+        return state;
+      } catch {
+        throw new ToolError('job_not_found', 'Mission job was not found in this process');
+      }
+    },
+    mission_pause: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionPause(job_id); },
+    mission_resume: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionResume({router, memory}, job_id); },
+    mission_cancel: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionCancel(job_id); },
     mission_claim: args => claimMission(router.cfg, args),
     mission_release: args => releaseMission(router.cfg, args),
     handoff_export: args => exportHandoff(memory, args),
-    mission_list: args => listMissionsTool(memory, args),
+    mission_list: (args, ctx) => listMissionsTool(memory, args, ctx.projectIds),
     playbook_get: args => playbook(args),
     routing_explain: args => explainRouting(router, args),
     cost_estimate: args => estimateCost(router, args),
@@ -261,6 +296,7 @@ export function createMcpHandler(router, memory, options = {}) {
       try { args = parseArguments(tool, rawArgs); } catch (error) { status = 'invalid_arguments'; throw error; }
       const policy = TOOL_POLICIES[tool.name];
       authorize(ctx, policy);
+      if (PROJECT_TOOLS.has(tool.name)) authorizeProject(ctx, args.project_id || (tool.name === 'mission_start' ? 'default' : null));
       const release = ctx.beforeToolCall ? await ctx.beforeToolCall(tool.name, policy) : undefined;
       try {
         const value = await runners[tool.name](args, ctx);

@@ -36,6 +36,27 @@ test('output_schema keeps the swarm integration and consensus synthesis instead 
   assert.deepEqual(consensus.responses.map(r => r.structured_output), [{verdict: 'ok'}, {verdict: 'ok'}]);
 });
 
+test('scoped delegates need workspace:read before reading or sending workspace context', async t => {
+  const s = await stack(t);
+  s.router.cfg.workspaceRoots = [s.root];
+  const dir = path.join(s.root, 'private-project');
+  await fs.mkdir(path.join(dir, 'src'), {recursive: true});
+  await fs.writeFile(path.join(dir, 'src', 'app.js'), 'synthetic workspace context\n');
+  const scopes = new Set(['delegate:execute', 'memory:write']);
+  const args = {project_id: 'p', mission_id: 'workspace-scope', prompt: 'review', workspace: dir, context: {files: ['src/app.js']}};
+  const attempts = [['delegate', args], ['consensus', {...args, models: 2}], ['swarm_run', {
+    project_id: 'p', mission_id: 'workspace-scope-swarm', goal: 'review', roles: ['qa'], workspace: dir, context: {files: ['src/app.js']}
+  }]];
+  for (const [tool, input] of attempts) {
+    const result = await s.tool(tool, input, {scopes});
+    assert.deepEqual(result.rpcError?.data?.required_scopes, ['workspace:read'], `${tool} denies workspace egress without the read scope`);
+  }
+  assert.equal(s.calls.length, 0, 'no provider receives context when the token lacks workspace:read');
+  const permitted = await s.tool('delegate', args, {scopes: new Set([...scopes, 'workspace:read'])});
+  assert.match(s.calls[0].text, /synthetic workspace context/);
+  assert.equal(permitted.content.includes('answer'), true);
+});
+
 test('idempotency keys are scoped to the caller and arguments, and a reused key cannot return another prompt', async t => {
   const s = await stack(t);
   const first = await s.tool('delegate', {project_id: 'p', mission_id: 'm', prompt: 'one', idempotency_key: 'key-000001'});
