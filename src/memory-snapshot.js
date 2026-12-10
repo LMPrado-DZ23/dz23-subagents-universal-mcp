@@ -5,6 +5,7 @@ import {isPlainObject} from './schema.js';
 export const MEMORY_SNAPSHOT_FORMAT = 'dz23.memory.snapshot';
 export const MEMORY_SNAPSHOT_VERSION = 1;
 export const MAX_MEMORY_SNAPSHOT_BYTES = 256 * 1024 * 1024;
+export const MAX_MEMORY_SNAPSHOT_FILE_BYTES = MAX_MEMORY_SNAPSHOT_BYTES + Buffer.byteLength(',"sha256":"') + 64 + Buffer.byteLength('"\n');
 const MAX_MEMORY_SNAPSHOT_DEPTH = 64;
 
 function canonical(value, ancestors = new WeakSet(), depth = 0) {

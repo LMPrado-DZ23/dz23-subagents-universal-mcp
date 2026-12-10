@@ -156,7 +156,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "9a233128fc1f938b971cecb52f1c7abac73029e99e9f3a4b55baa4e36acbbcc2"
+      "sha256": "c5913789bc123b7bcbef90060867e7568396ebda8655a3fe655f0fdf1484705e"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -256,7 +256,7 @@
     },
     {
       "path": "src/cli.js",
-      "sha256": "4677c1863373dc956c296e195449ed8ed0c3e79fd3ec0efb40f2a5af831ac08b"
+      "sha256": "69598917d4e27c05a6bbde7c29c041d82a1c3ece0592a49e7db8231c6ee71ab5"
     },
     {
       "path": "src/concurrency.js",
@@ -360,7 +360,7 @@
     },
     {
       "path": "src/memory-snapshot.js",
-      "sha256": "67a6d5f17ec52e45e1317aaa3206c54384afa0a277f16e92dd7a5a057531d3be"
+      "sha256": "ab2fa9c9b5ad862c5510d793dad435902ef374460d0cf856b0babea3fb5ee74b"
     },
     {
       "path": "src/memory-store.js",
@@ -600,7 +600,7 @@
     },
     {
       "path": "test/memory-snapshot.test.js",
-      "sha256": "0df4fcbf68f772506ee9f92536008efc4e13a2b855da112b06f455aac55c5b63"
+      "sha256": "5772100fccc63bb60bcdfbce6231e8e5bbcfb73d072d282090aaf3d5623079de"
     },
     {
       "path": "test/memory-store.test.js",

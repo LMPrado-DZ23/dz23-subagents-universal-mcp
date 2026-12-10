@@ -33,7 +33,8 @@ recuperação após falha do disco local, use um volume separado e validado; nã
 presuma suporte a filesystem de rede. Cada chamada de `memory backup` grava um
 arquivo JSON com nome UTC único, modo `0600` onde o sistema operacional honra
 esse modo, publicação sem sobrescrita e hash SHA-256. A saída é um snapshot
-portátil limitado a 256 MiB. O comando não remove backups antigos.
+portátil com corpo canônico limitado a 256 MiB (o arquivo acrescenta 77 bytes
+fixos para o SHA-256 externo e a quebra de linha). O comando não remove backups antigos.
 
 ```bash
 node src/index.js memory backup --directory /path/to/backup-volume --json

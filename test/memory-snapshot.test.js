@@ -4,7 +4,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
-import {sealMemorySnapshot, validateMemorySnapshot, MEMORY_SNAPSHOT_FORMAT} from '../src/memory-snapshot.js';
+import {sealMemorySnapshot, validateMemorySnapshot, MEMORY_SNAPSHOT_FORMAT, MAX_MEMORY_SNAPSHOT_BYTES, MAX_MEMORY_SNAPSHOT_FILE_BYTES} from '../src/memory-snapshot.js';
+
+test('snapshot file byte limit includes the SHA-256 envelope field and trailing newline', () => {
+  assert.equal(MAX_MEMORY_SNAPSHOT_FILE_BYTES - MAX_MEMORY_SNAPSHOT_BYTES, 77);
+});
 
 test('portable snapshot envelope is deterministic to validate and detects payload tampering', () => {
   const snapshot = sealMemorySnapshot({projects: [{id: 'demo'}]}, {store: 'filesystem', schema: 1});
