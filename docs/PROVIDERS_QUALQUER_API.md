@@ -58,6 +58,37 @@ DZ23_ROTATION=minhaapi:modelo-padrao,equipe:llama-3.3-70b,openai:gpt-4o
 | Revenda de API | `BASE_URL=https://revenda.exemplo/v1` + `API_KEY` + `TIER=paid` |
 | Gateway com auth Anthropic | `PROTOCOL=anthropic` + `BASE_URL=https://gateway.exemplo` |
 
+### AI Bridge (gateway local opcional)
+
+O [AI Bridge](https://github.com/LMPrado-DZ23/ai-bridge-chatgpt-web) oferece uma rota local
+OpenAI Chat Completions. Isso permite que o DZ23 envie inferência pelo Bridge mantendo a
+orquestração e a escolha do alvo no próprio DZ23; não incorpora a interface desktop nem o runtime
+Python ao servidor MCP.
+
+```dotenv
+DZ23_PROVIDERS=aibridge
+DZ23_AIBRIDGE_BASE_URL=http://127.0.0.1:38771/v1
+DZ23_AIBRIDGE_API_KEY=local
+DZ23_AIBRIDGE_MODEL=deepseek/deepseek-chat
+DZ23_AIBRIDGE_PROTOCOL=openai
+DZ23_AIBRIDGE_TIER=mixed
+DZ23_ROTATION=aibridge:deepseek/deepseek-chat
+DZ23_ALLOW_PAID=false
+```
+
+Troque `deepseek/deepseek-chat` pelo ID exato anunciado pelo endpoint `/v1/models` do Bridge.
+O valor `local` é um marcador para habilitar o provider genérico: o adapter OpenAI do DZ23 não
+envia bearer token quando a chave é exatamente `local`, e a rota de inferência do Bridge não pede
+token de controle. Mantenha o Bridge vinculado a loopback. O tier `mixed` é intencional: o endereço
+é local, mas o modelo selecionado pelo Bridge pode enviar dados a um serviço remoto e gerar cobrança.
+`privacy: local_only` não considera esse provider um destino local.
+
+Com `DZ23_ALLOW_PAID=false`, o alvo misto fica bloqueado até o operador declarar aquele alvo em
+`DZ23_FREE_MODELS`; faça isso somente se o modelo for realmente gratuito na conta configurada.
+O catálogo de modelos do Bridge não informa custo nem comprova acesso à inferência. Defina preço e
+limite no ledger do DZ23 antes de autorizar modelos potencialmente pagos. A configuração demonstra
+compatibilidade de protocolo, não homologação ponta a ponta de cada versão do AI Bridge.
+
 ## Diferença para `CUSTOM_*`
 
 `custom`, `lmstudio`, `vllm` e `omniroute` são adaptadores locais fixos, um por endpoint.

@@ -176,7 +176,7 @@
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
-      "sha256": "fab39c359057c8044add29eb2d0f8e4944488e9cab8cb558725c503ccac22d6e"
+      "sha256": "31287aa71a63ab304d5740d968a69dc23f76a8b1c3f73c3a29f41a36f767d152"
     },
     {
       "path": "docs/PROVIDER_ARCHITECTURE.md",
@@ -680,7 +680,7 @@
     },
     {
       "path": "test/generic-providers.test.js",
-      "sha256": "6a4493303c299e405cfe01d89c2e30244ce5101e66583349e01e18c5bf859e21"
+      "sha256": "a0ddeac7b9daeca086ce5b7a6e886d36e1a353efe55a51b5475d628692be0069"
     },
     {
       "path": "test/hardening-audit.test.js",

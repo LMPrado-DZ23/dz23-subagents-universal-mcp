@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {genericProviderDefs} from '../src/generic-providers.js';
 import {providerRegistry, parseTarget} from '../src/providers.js';
+import {ineligibleReason} from '../src/targets.js';
 
 function env(extra = {}) {
   return {...extra};
@@ -138,4 +139,22 @@ test('generic providers coexist with the built-in catalog', () => {
   const target = parseTarget('myapi:fast-model', registry);
   assert.equal(target.model, 'fast-model');
   assert.equal(target.protocol, 'openai');
+});
+
+test('AI Bridge profile stays mixed and is blocked by default', () => {
+  const registry = providerRegistry(env({
+    DZ23_PROVIDERS: 'aibridge',
+    DZ23_AIBRIDGE_BASE_URL: 'http://127.0.0.1:38771/v1',
+    DZ23_AIBRIDGE_API_KEY: 'local',
+    DZ23_AIBRIDGE_MODEL: 'deepseek/deepseek-chat',
+    DZ23_AIBRIDGE_PROTOCOL: 'openai',
+    DZ23_AIBRIDGE_TIER: 'mixed',
+  }));
+  const target = parseTarget('aibridge:deepseek/deepseek-chat', registry);
+  assert.equal(target.enabled, true);
+  assert.equal(target.location, 'cloud');
+  assert.equal(target.tier, 'mixed');
+  assert.equal(target.model, 'deepseek/deepseek-chat');
+  assert.equal(ineligibleReason(target, {allowPaid: false, freeModels: []}), 'mixed_not_allowed');
+  assert.equal(ineligibleReason(target, {allowPaid: false, freeModels: ['aibridge:deepseek/deepseek-chat']}), null);
 });
