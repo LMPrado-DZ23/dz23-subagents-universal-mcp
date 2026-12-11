@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "ccd88c9615cdec674ccb98987d024278f27cdd1df7a8a61a1ec51cf2867f7a72"
+      "sha256": "4a459ca2a5ac3d06e3d57c9e7870d5ef14f0a0608a9ef5eb6c05f7011ddd312b"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "8738f05749999d97ea312931ab8379e47e921030b214da07945097468371d1d2"
+      "sha256": "1dc815f2fa663efd483b6cf8910b39c1114fe557ad417b4dad5e68d3c91ccdc1"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -268,7 +268,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "4fc96e6ca2a761f2e3533600829107ac48864f9af2f28ca8f340c9743f032b1e"
+      "sha256": "40702e358603e762fbb0aefdb8ccc4b7b5e06389914965c046ec45a95a3e242c"
     },
     {
       "path": "scripts/audit-public-files.mjs",
@@ -301,6 +301,10 @@
     {
       "path": "scripts/memory-store-benchmark.mjs",
       "sha256": "81cf9afb2cbb13d50aae3296ce8270ae0bb36711e693858baaae87a8af6acc27"
+    },
+    {
+      "path": "scripts/package-smoke.mjs",
+      "sha256": "540c2c7134a6c04e965ce590a7307ca0b46b43aad36ef3e0b1880e5442f6e498"
     },
     {
       "path": "scripts/publish-github.mjs",

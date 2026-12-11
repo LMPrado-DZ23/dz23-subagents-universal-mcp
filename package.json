@@ -36,6 +36,7 @@
     "test:coverage": "node --test --experimental-test-coverage",
     "test:gate": "node --test --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=75 --test-coverage-functions=80",
     "check": "node scripts/check.mjs",
+    "check:package": "node scripts/package-smoke.mjs",
     "check:release": "node scripts/release-check.mjs",
     "check:public": "node scripts/audit-public-files.mjs",
     "benchmark:memory-store": "node scripts/memory-store-benchmark.mjs",

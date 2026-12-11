@@ -82,6 +82,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install exact lockfile dependencies
         run: npm ci
+      - name: Clean tarball install and CLI smoke
+        run: npm run check:package
       - name: Syntax and lint
         run: npm run check
       - name: Regression tests (fixtures only, no provider credentials)
