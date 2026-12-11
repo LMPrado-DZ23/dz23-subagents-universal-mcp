@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "fc8e94599d183106e9b6688d10b23a31bd69beabddfdf06daff6125f9fbb5edf"
+      "sha256": "92fefc6c9e44b139485d3e81df49d8ca177d67efaed6fb21aac8b10c466d94d2"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "48c07411dfe596de7eafb926d2ab5bc0b01798c7ad0762da006ae5192de904d3"
+      "sha256": "7a0e3cdfb80476dbf46c29b090cbcfff396d03569223f98b355bd50f7221e8c6"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -503,8 +503,12 @@
       "sha256": "b927fb74b7f96e74c8d3c6378e4e2c3cfd929ec57961a642727fd297e721d166"
     },
     {
+      "path": "src/mission-job-state.js",
+      "sha256": "f232397115a30ebb8f38aaa86c661bc3a90fa25b88a8065d87322171774155cb"
+    },
+    {
       "path": "src/mission-manager.js",
-      "sha256": "abb56b9e07dfbcc107480f73d175be61cb083ed9153a881fb403509980c58785"
+      "sha256": "8989d0d0f611a720259e7e346dfa72edcd98b72d70ddf26c9325a944d3cd6432"
     },
     {
       "path": "src/native-workspace.js",
@@ -636,7 +640,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "eb9e50096be886a5bb141818cc3ec276e62dc206cd759a875edf41d2c16b033e"
+      "sha256": "cb25ee834c4dadad8a5a90fef191ddcaca3f5a94bc373aa76bff844fe8d0ab8e"
     },
     {
       "path": "test/audit-410-tools.test.js",
@@ -796,7 +800,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "bbb669a1544dac64471ae5fbd681ed912e4e76daebf1d9d6821890ba1d079479"
+      "sha256": "90a9c49afe16883f433a9c1dc2f74a4f86eb83af4be556dac85a813a0fcb5df1"
     },
     {
       "path": "test/router.test.js",

@@ -5,6 +5,7 @@ import path from 'node:path';
 import {stack, entry, waitFor} from './helpers-410.js';
 import {parseRateLimits, RoutingStats} from '../src/routing-stats.js';
 import {validatePlan, planHash, initialDagState, runDag, assertDagTransition} from '../src/mission-dag.js';
+import {assertJobTransition, jobStateForLoopStatus} from '../src/mission-job-state.js';
 import {ToolError} from '../src/errors.js';
 
 const registry = {fast: entry('fast'), slow: entry('slow'), paid: entry('paid', 'paid'), local: entry('local', 'local', 'local')};
@@ -87,6 +88,18 @@ test('DAG task state machine accepts runner transitions and rejects terminal reo
   }
 });
 
+test('persisted JobState maps loop progress and rejects illegal transitions', () => {
+  assert.equal(jobStateForLoopStatus('iteration_completed'), 'running');
+  assert.equal(jobStateForLoopStatus('completed'), 'completed');
+  assertJobTransition(undefined, 'queued');
+  assertJobTransition('queued', 'running');
+  assertJobTransition('running', 'running');
+  assertJobTransition('running', 'awaiting_acceptance');
+  assertJobTransition('paused', 'cancelled');
+  assert.throws(() => assertJobTransition('completed', 'running'), error => error.code === 'invalid_job_transition');
+  assert.throws(() => jobStateForLoopStatus('unmapped_status'), error => error.code === 'invalid_job_state');
+});
+
 test('a mission graph runs independent nodes in parallel, passes dependency results and retries failures', async t => {
   let active = 0;
   let peak = 0;
@@ -126,6 +139,8 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
   assert.deepEqual([state.task_state.schema, state.task_state.tasks.tests.state, state.task_state.tasks.tests.attempts], [1, 'succeeded', 2]);
   assert.equal(state.task_state.job_id, undefined, 'logical task state is not attached to an execution job');
   assert.equal(state.task_state.plan_hash, state.dag_state.plan_hash);
+  assert.deepEqual([state.job_state.schema, state.job_state.job_id, state.job_state.state], [1, job.job_id, 'awaiting_acceptance']);
+  assert.equal(state.job_state.plan_hash, state.task_state.plan_hash);
   assert.equal(state.status, 'active', 'harness status untouched');
 });
 

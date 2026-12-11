@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {validatePlan, planHash, runDag, initialDagState, dagSummary} from './mission-dag.js';
-import {claimMissionFence, missionFenceForToken, releaseMissionFence, updateMissionFenced, updateMissionFencedAndRelease} from './mission-fencing.js';
+import {assertMissionFence, claimMissionFence, missionFenceForToken, releaseMissionFence, updateMissionFenced} from './mission-fencing.js';
 import {assertLease, claimMission} from './coordination.js';
+import {assertJobTransition, jobStateForLoopStatus} from './mission-job-state.js';
 
 // Asynchronous mission jobs. Jobs live in this process; their progress is persisted in the mission's
 // loop_state (never in the harness-owned status, next_action or goal) so another process can see a
@@ -11,6 +12,7 @@ const jobs = new Map();
 const ACTIVE = new Set(['queued', 'running']);
 const TERMINAL = new Set(['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'resumed']);
 const MAX_FINISHED_JOBS = 200;
+const JOB_HISTORY_LIMIT = 5000;
 const SIMILAR = 0.85;
 const now = () => new Date().toISOString();
 
@@ -35,11 +37,48 @@ function prune() {
   for (const job of finished.slice(0, Math.max(0, finished.length - MAX_FINISHED_JOBS))) jobs.delete(job.id);
 }
 
-const saveLoop = (memory, job, fields, {releaseFence = false} = {}) => {
-  const patch = {loop_state: {job_id: job.id, iteration: job.iteration, max_iterations: job.max_iterations, strategy: job.routing_strategy, updated_at: now(), ...fields}};
-  if (releaseFence && job.fence) return updateMissionFencedAndRelease(memory, job.project_id, job.mission_id, patch, job.fence);
-  return job.fence ? updateMissionFenced(memory, job.project_id, job.mission_id, patch, job.fence)
-    : memory.updateMission(job.project_id, job.mission_id, patch);
+const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
+  const updatedAt = now();
+  const loop = {job_id: job.id, iteration: job.iteration, max_iterations: job.max_iterations, strategy: job.routing_strategy, updated_at: updatedAt, ...fields};
+  const state = jobStateForLoopStatus(fields.status);
+  assertJobTransition(job.persistedJobState, state);
+  const jobState = {schema: 1, job_id: job.id, state, iteration: job.iteration, max_iterations: job.max_iterations,
+    queued_at: job.queued_at || fields.queued_at || job.started_at, started_at: fields.started_at || job.executionStartedAt,
+    updated_at: updatedAt, ...(fields.finished_at ? {finished_at: fields.finished_at} : {}),
+    ...(fields.reason ? {reason: fields.reason} : {}), ...(job.plan_hash ? {plan_hash: job.plan_hash} : {}),
+    ...(job.resumes_job_id ? {resumes_job_id: job.resumes_job_id} : {}),
+    ...(job.fence?.epoch ? {lease_epoch: job.fence.epoch} : {})};
+  if (fields.started_at) job.executionStartedAt = fields.started_at;
+  if (fields.queued_at) job.queued_at = fields.queued_at;
+  await memory.mutateMission(job.project_id, job.mission_id, current => {
+    if (job.fence) assertMissionFence(current, job.fence);
+    const history = current.job_history || [];
+    if (!Array.isArray(history)) throw new ToolError('memory_integrity', 'Persisted mission job history has an invalid shape');
+    const previous = current.job_state || (current.loop_state?.job_id ? {
+      schema: 0, job_id: current.loop_state.job_id, state: jobStateForLoopStatus(current.loop_state.status),
+      iteration: current.loop_state.iteration, max_iterations: current.loop_state.max_iterations,
+      queued_at: current.loop_state.queued_at, started_at: current.loop_state.started_at,
+      updated_at: current.loop_state.updated_at, ...(current.loop_state.reason ? {reason: current.loop_state.reason} : {})
+    } : null);
+    let archived = null;
+    if (previous && previous.job_id !== job.id && !history.some(item => item.job_id === previous.job_id)) {
+      if (previous.state === 'paused' && job.resumes_job_id === previous.job_id) {
+        assertJobTransition(previous.state, 'superseded');
+        archived = {...previous, state: 'superseded', superseded_by: job.id, updated_at: updatedAt};
+      } else if (['queued', 'running', 'paused'].includes(previous.state)) {
+        throw new ToolError('mission_reconciliation_required', 'An earlier nonterminal mission job must be resumed or reconciled before starting another job', {job_id: previous.job_id, state: previous.state});
+      } else archived = previous;
+    }
+    if (archived && history.length >= JOB_HISTORY_LIMIT) {
+      throw new ToolError('job_history_full', 'Mission job history reached its fixed capacity; export or continue in a new mission', {max_jobs: JOB_HISTORY_LIMIT});
+    }
+    const patch = {loop_state: loop, job_state: jobState,
+      ...(archived ? {job_history: [...history, archived]} : history.length ? {job_history: history} : {})};
+    const next = {...current, ...patch, sequence: (current.sequence || 0) + 1, updated_at: updatedAt};
+    if (releaseFence && job.fence) next.lease_fence = {...current.lease_fence, released: true, expires_at: new Date(0).toISOString()};
+    return next;
+  });
+  job.persistedJobState = state;
 };
 
 function stopError(signal) {
@@ -196,7 +235,11 @@ export async function missionStatus(memory, {job_id, project_id, mission_id} = {
   if (job) return {job_id, project_id: job.project_id, mission_id: job.mission_id, status: job.state, iteration: job.iteration, max_iterations: job.max_iterations,
     ...(job.reason ? {reason: job.reason} : {}), ...(job.resumed_as ? {resumed_as: job.resumed_as} : {}),
     ...(job.dag ? {dag: dagSummary(job.dag)} : {}), ...(job.failed_nodes ? {failed_nodes: job.failed_nodes} : {})};
-  const loop = project_id && mission_id ? (await memory.getMission(project_id, mission_id))?.loop_state : null;
+  const mission = project_id && mission_id ? await memory.getMission(project_id, mission_id) : null;
+  const historicalJob = mission?.job_history?.find(item => item.job_id === job_id);
+  if (historicalJob) return {job_id, project_id, mission_id, status: historicalJob.state, iteration: historicalJob.iteration, persisted: true,
+    ...(historicalJob.reason ? {reason: historicalJob.reason} : {}), ...(historicalJob.superseded_by ? {resumed_as: historicalJob.superseded_by} : {})};
+  const loop = mission?.loop_state?.job_id === job_id ? mission.loop_state : null;
   if (!loop || loop.job_id !== job_id) throw new ToolError('job_not_found', 'Mission job was not found in this process; pass project_id and mission_id to read persisted state');
   const status = ['running', 'queued', 'iteration_completed'].includes(loop.status) ? 'orphaned' : loop.status;
   return {job_id, project_id, mission_id, status, iteration: loop.iteration, persisted: true, ...(loop.reason ? {reason: loop.reason} : {})};
@@ -284,6 +327,7 @@ export async function missionResume(deps, id, {fence_token, external_fence = fal
   try {
     await old.settled;
     const started = await launch(deps, {...old, id: `job-${crypto.randomUUID()}`, state: 'queued', resumed: true,
+      resumes_job_id: old.id, started_at: now(), persistedJobState: undefined, queued_at: undefined, executionStartedAt: undefined,
       fenceToken: external_fence ? fence_token : undefined, externalFence: Boolean(external_fence && fence_token), controller: new AbortController(), pauseRequested: false});
     old.state = 'resumed';
     old.resumed_as = started.job_id;

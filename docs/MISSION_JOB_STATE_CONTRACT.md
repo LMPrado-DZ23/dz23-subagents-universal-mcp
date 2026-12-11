@@ -33,6 +33,8 @@ TaskState answers what remains to be done. JobState answers what happened to thi
 
 Each transition records timestamp, reason, actor, fencing epoch and compare-and-swap version. Terminal states never become active. Resume creates a new Job id linked to resumes_job_id; it does not rewrite old history.
 
+Current implementation persists a schema-v1 `job_state` snapshot for the current job in the mission record, atomically with the legacy `loop_state` compatibility view and under the mission fence. The snapshot stores the execution id, mapped state, progress counters, plan hash, timestamps, parent resume id and lease epoch, but no prompt or lease token. When a new job replaces a terminal one, the prior snapshot is appended to `job_history`; resume changes the paused record to `superseded` and links the new record with `resumes_job_id`. History is never age-purged; at 5,000 records admission fails closed, and the mission's byte limit may be reached earlier. A small transition guard rejects invalid changes for states currently emitted by the loop. This is not a durable queue: there is no worker claim/recovery API, attempt log, or full transition audit.
+
 ## TaskState
 
 | State | Meaning |

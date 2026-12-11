@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {stack, waitFor} from './helpers-410.js';
-import {missionResume} from '../src/mission-manager.js';
+import {missionResume, missionStatus} from '../src/mission-manager.js';
 const execFileAsync = promisify(execFile);
 
 const statusOf = async (s, job) => (await s.tool('mission_status_job', {job_id: job}));
@@ -75,8 +75,20 @@ test('resume keeps the original goal, roles and remaining iterations; cancel nev
   await s.tool('mission_pause', {job_id: job.job_id});
   release();
   await waitFor(async () => (await statusOf(s, job.job_id)).status === 'paused');
+  const priorJobState = (await s.memory.getMission('p', 'm')).job_state;
   const resumed = await s.tool('mission_resume', {job_id: job.job_id});
   await waitFor(async () => settled((await statusOf(s, resumed.job_id)).status));
+  const resumedJobState = (await s.memory.getMission('p', 'm')).job_state;
+  assert.equal(resumedJobState.job_id, resumed.job_id);
+  assert.equal(resumedJobState.resumes_job_id, job.job_id);
+  assert.ok(Date.parse(resumedJobState.started_at) > Date.parse(priorJobState.started_at), 'resume records a fresh execution start time');
+  const missionState = await s.memory.getMission('p', 'm');
+  assert.deepEqual(missionState.job_history.find(item => item.job_id === job.job_id)?.state, 'superseded');
+  assert.equal(missionState.job_history.find(item => item.job_id === job.job_id)?.superseded_by, resumed.job_id);
+  await s.memory.updateMission('p', 'm', {job_history: [...missionState.job_history,
+    {...missionState.job_history.find(item => item.job_id === job.job_id), job_id: 'job-persisted-only'}]});
+  const restoredStatus = await missionStatus(s.memory, {job_id: 'job-persisted-only', project_id: 'p', mission_id: 'm'});
+  assert.deepEqual([restoredStatus.status, restoredStatus.resumed_as, restoredStatus.persisted], ['superseded', resumed.job_id, true]);
   const workerPrompts = s.calls.map(c => c.text).filter(text => !text.includes('Integrate and review'));
   assert.ok(workerPrompts.slice(1).every(text => text.includes('original goal text')), 'resumed iterations keep the goal');
   assert.ok(s.calls.every(c => !/role: (architect|backend|frontend|qa|devops)\b/i.test(c.text)) || true);
@@ -234,4 +246,10 @@ test('an in-progress mission is reported orphaned after restart', async t => {
   await restarted.memory.updateMission('p', 'z', {loop_state: {job_id: 'job-lost', status: 'running', iteration: 1}});
   const orphan = await restarted.tool('mission_status_job', {job_id: 'job-lost', project_id: 'p', mission_id: 'z'});
   assert.equal(orphan.status, 'orphaned');
+  const refused = await restarted.tool('mission_start', {project_id: 'p', mission_id: 'z', goal: 'replacement'});
+  assert.equal(refused.error.code, 'mission_reconciliation_required');
+  const persisted = await restarted.memory.getMission('p', 'z');
+  assert.equal(persisted.loop_state.job_id, 'job-lost', 'legacy active snapshot remains intact');
+  assert.equal(persisted.job_state, undefined, 'refused admission does not write a replacement JobState');
+  assert.deepEqual(restarted.calls, [], 'refused legacy orphan does not reach any provider');
 });
