@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {ROLES} from './constants.js';
 import {TASK_TYPES} from './routing-stats.js';
-import {updateMissionFenced} from './mission-fencing.js';
+import {assertMissionFence} from './mission-fencing.js';
+import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT, taskTransitionReason} from './mission-task-state.js';
 
 // Mission plans as a small DAG. Each node is one delegated task; nodes whose dependencies are done run in
 // parallel, their dependency outputs are passed as untrusted data, and every transition is persisted in the
@@ -81,11 +82,15 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
   const {nodes} = job;
   const state = job.dag;
   const signal = job.controller.signal;
+  let checkpointVersion = job.taskCheckpointVersion ?? (job.previousTaskState?.plan_hash === job.plan_hash
+    ? Math.max(0, Number(job.previousTaskState.checkpoint_version) || 0) : 0);
   const persist = () => {
     const patch = {dag_state: {job_id: job.id, plan_hash: job.plan_hash, updated_at: new Date().toISOString(), nodes: JSON.parse(JSON.stringify(state))}};
     const previous = job.previousTaskState?.plan_hash === job.plan_hash
       ? (job.previousTaskState.tasks || job.previousTaskState.nodes || {}) : {};
-    patch.task_state = {schema: 1, plan_hash: job.plan_hash, updated_at: new Date().toISOString(), tasks: Object.fromEntries(nodes.map(node => {
+    const version = ++checkpointVersion;
+    patch.task_state = {schema: 1, plan_hash: job.plan_hash, checkpoint_version: version,
+      updated_at: new Date().toISOString(), tasks: Object.fromEntries(nodes.map(node => {
       const entry = state[node.id];
       const taskStatus = entry.status === 'done' ? 'succeeded' : entry.status === 'pending'
         ? (node.depends_on.every(id => state[id].status === 'done') ? 'ready' : 'blocked') : entry.status;
@@ -95,8 +100,32 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         ...(entry.model ? {model: entry.model} : {}), ...(entry.error ? {error: entry.error} : {}),
         ...(entry.finished_at ? {finished_at: entry.finished_at} : {})}];
     }))};
-    return job.fence ? updateMissionFenced(memory, job.project_id, job.mission_id, patch, job.fence)
-      : memory.updateMission(job.project_id, job.mission_id, patch);
+    return memory.mutateMission(job.project_id, job.mission_id, current => {
+      if (job.fence) assertMissionFence(current, job.fence);
+      const persisted = current.task_state;
+      if (persisted?.plan_hash === job.plan_hash && (Number(persisted.checkpoint_version) || 0) > version) return current;
+      const previousTasks = persisted?.plan_hash === job.plan_hash ? (persisted.tasks || {}) : {};
+      const transitions = current.task_transitions || [];
+      if (!Array.isArray(transitions)) throw new ToolError('memory_integrity', 'Persisted task transition history has an invalid shape');
+      const newTransitions = [];
+      const occurredAt = patch.task_state.updated_at;
+      for (const node of nodes) {
+        const fromState = previousTasks[node.id]?.state;
+        const toState = patch.task_state.tasks[node.id].state;
+        assertMissionTaskTransition(fromState, toState);
+        if (fromState === toState) continue;
+        if (transitions.length + newTransitions.length >= TASK_TRANSITION_LIMIT) {
+          throw new ToolError('task_transition_history_full', 'Mission task transition history reached its fixed capacity; export or continue in a new mission', {max_transitions: TASK_TRANSITION_LIMIT});
+        }
+        newTransitions.push({schema: 1, transition_id: crypto.randomUUID(), job_id: job.id, plan_hash: job.plan_hash,
+          task_id: node.id, generation: patch.task_state.tasks[node.id].generation, from_state: fromState ?? null,
+          to_state: toState, actor: 'mission_dag', reason: taskTransitionReason(fromState, toState), occurred_at: occurredAt,
+          checkpoint_version: version});
+      }
+      return {...current, ...patch,
+        ...(transitions.length || newTransitions.length ? {task_transitions: [...transitions, ...newTransitions]} : {}),
+        sequence: (current.sequence || 0) + 1, updated_at: occurredAt};
+    });
   };
   const running = new Map();
   let resolveAborted;

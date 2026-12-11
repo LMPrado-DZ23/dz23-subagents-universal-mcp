@@ -5,6 +5,7 @@ import path from 'node:path';
 import {stack, entry, waitFor} from './helpers-410.js';
 import {parseRateLimits, RoutingStats} from '../src/routing-stats.js';
 import {validatePlan, planHash, initialDagState, runDag, assertDagTransition} from '../src/mission-dag.js';
+import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT} from '../src/mission-task-state.js';
 import {assertJobTransition, jobStateForLoopStatus} from '../src/mission-job-state.js';
 import {ToolError} from '../src/errors.js';
 
@@ -100,6 +101,36 @@ test('persisted JobState maps loop progress and rejects illegal transitions', ()
   assert.throws(() => jobStateForLoopStatus('unmapped_status'), error => error.code === 'invalid_job_state');
 });
 
+test('persisted TaskState transition contract rejects terminal reopens', () => {
+  for (const [from, to] of [[undefined, 'blocked'], ['blocked', 'ready'], ['ready', 'running'],
+    ['running', 'succeeded'], ['running', 'ready'], ['running', 'uncertain'], ['failed', 'failed']]) {
+    assertMissionTaskTransition(from, to);
+  }
+  for (const [from, to] of [['succeeded', 'running'], ['failed', 'ready'], ['uncertain', 'succeeded'], ['blocked', 'succeeded']]) {
+    assert.throws(() => assertMissionTaskTransition(from, to), error => error.code === 'invalid_task_state_transition');
+  }
+});
+
+test('TaskState transition history capacity refuses admission before any provider dispatch', async t => {
+  let calls = 0;
+  const s = await stack(t, {caller: async () => { calls++; return {content: 'must not run'}; }});
+  const filler = Array.from({length: TASK_TRANSITION_LIMIT}, (_, index) => ({schema: 1, transition_id: `task-fixture-${index}`,
+    job_id: `fixture-job-${index}`, plan_hash: 'fixture', task_id: 'fixture', generation: 1, from_state: null,
+    to_state: 'blocked', actor: 'fixture', reason: 'fixture', occurred_at: new Date(0).toISOString(), checkpoint_version: index + 1}));
+  await s.memory.startMission('p', 'task-history-cap');
+  await s.memory.updateMission('p', 'task-history-cap', {task_transitions: filler});
+  const before = await s.memory.getMission('p', 'task-history-cap');
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'task-history-cap', goal: 'g', plan: {nodes: [{id: 'a', prompt: 'A'}]}});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  const status = await s.tool('mission_status_job', {job_id: job.job_id});
+  assert.deepEqual([status.status, status.reason], ['failed', 'task_transition_history_full']);
+  assert.equal(calls, 0);
+  const after = await s.memory.getMission('p', 'task-history-cap');
+  assert.equal(after.task_state, undefined);
+  assert.equal(after.dag_state, undefined);
+  assert.deepEqual(after.task_transitions, before.task_transitions);
+});
+
 test('a mission graph runs independent nodes in parallel, passes dependency results and retries failures', async t => {
   let active = 0;
   let peak = 0;
@@ -137,6 +168,14 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
   const state = await s.memory.getMission('p', 'dag');
   assert.deepEqual([state.dag_state.nodes.tests.status, state.dag_state.nodes.tests.attempts], ['done', 2]);
   assert.deepEqual([state.task_state.schema, state.task_state.tasks.tests.state, state.task_state.tasks.tests.attempts], [1, 'succeeded', 2]);
+  assert.ok(state.task_state.checkpoint_version > 0);
+  assert.ok(state.task_transitions.some(item => item.task_id === 'api' && item.from_state === 'running' && item.to_state === 'succeeded'));
+  assert.ok(state.task_transitions.some(item => item.task_id === 'tests' && item.from_state === 'blocked' && item.to_state === 'ready'));
+  assert.ok(state.task_transitions.some(item => item.task_id === 'tests' && item.from_state === 'running' && item.to_state === 'ready' && item.reason === 'attempt_failed_before_limit'));
+  assert.deepEqual(state.task_transitions.filter(item => item.task_id === 'api').map(item => [item.from_state, item.to_state]),
+    [[null, 'running'], ['running', 'succeeded']], 'parallel progress writes do not duplicate or rewind transitions');
+  assert.ok(state.task_transitions.every(item => item.schema === 1 && item.actor === 'mission_dag' && item.plan_hash === state.task_state.plan_hash));
+  assert.ok(state.task_transitions.every(item => !Object.hasOwn(item, 'prompt') && !Object.hasOwn(item, 'output') && !Object.hasOwn(item, 'token')));
   assert.equal(state.task_state.job_id, undefined, 'logical task state is not attached to an execution job');
   assert.equal(state.task_state.plan_hash, state.dag_state.plan_hash);
   assert.deepEqual([state.job_state.schema, state.job_state.job_id, state.job_state.state], [1, job.job_id, 'awaiting_acceptance']);
@@ -173,6 +212,23 @@ test('resume_plan preserves failed tasks and dependents instead of silently redr
   assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.c.state, 'skipped');
   assert.equal((await s.tool('mission_start', {goal: 'g', plan: {nodes: [{id: 'x', prompt: 'p', depends_on: ['x']}]}})).error.code, 'invalid_plan');
   await fs.access(s.stateDir);
+});
+
+test('a fresh job cannot reopen succeeded tasks from the same plan without explicit redrive', async t => {
+  let calls = 0;
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: async () => ({content: `result ${++calls}`})});
+  const plan = {nodes: [{id: 'done', prompt: 'finish once'}]};
+  const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'terminal-task', goal: 'g', plan});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: first.job_id})).status));
+  assert.equal((await s.memory.getMission('p', 'terminal-task')).task_state.tasks.done.state, 'succeeded');
+
+  const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'terminal-task', goal: 'g', plan});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: second.job_id})).status));
+  const refused = await s.tool('mission_status_job', {job_id: second.job_id});
+  assert.deepEqual([refused.status, refused.reason], ['failed', 'invalid_task_state_transition']);
+  assert.equal(calls, 1, 'terminal succeeded task is not dispatched again');
+  const mission = await s.memory.getMission('p', 'terminal-task');
+  assert.equal(mission.task_state.tasks.done.state, 'succeeded');
 });
 
 test('legacy DAG snapshots migrate into plan-scoped TaskState on resume', async t => {

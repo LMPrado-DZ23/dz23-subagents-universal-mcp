@@ -163,6 +163,8 @@ async function executePlan(job, {router, memory}) {
   if (!job.dag) {
     const mission = await memory.getMission(job.project_id, job.mission_id);
     job.previousTaskState = job.resume_plan ? mission?.task_state || mission?.dag_state : null;
+    job.taskCheckpointVersion = mission?.task_state?.plan_hash === job.plan_hash
+      ? Math.max(0, Number(mission.task_state.checkpoint_version) || 0) : 0;
     job.dag = initialDagState(job.nodes, job.previousTaskState, job.plan_hash);
   }
   const result = await runDag(job, {router, memory, parallel: router.cfg?.missionParallelNodes || 3, stopError});
