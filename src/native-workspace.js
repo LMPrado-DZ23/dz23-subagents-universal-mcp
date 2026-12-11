@@ -24,7 +24,7 @@ export function openNativeWorkspace(root, identity) {
     let WorkspaceRoot;
     let workspaceAbiVersion;
     try {
-      ({WorkspaceRoot, workspace_abi_version: workspaceAbiVersion} = require(addonPath));
+      ({WorkspaceRoot, workspaceAbiVersion} = require(addonPath));
     } catch {
       throw new ToolError('workspace_backend_unavailable', 'native workspace backend could not be loaded');
     }

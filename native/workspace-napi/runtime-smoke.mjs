@@ -20,10 +20,13 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   const workspace = new WorkspaceRoot(workerData.rootDir, workerData.rootIdentity.device, workerData.rootIdentity.inode);
   parentPort.postMessage({state: 'ready'});
   await new Promise(resolve => parentPort.once('message', resolve));
+  const activity = new Int32Array(workerData.activityBuffer);
   let reads = 0;
   let listings = 0;
   let leakedRead = false;
   let leakedListing = false;
+  let activeReads = 0;
+  let activeListings = 0;
   try {
     if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') leakedRead = true;
   } catch {}
@@ -34,24 +37,28 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   listings++;
   parentPort.postMessage({state: 'fixed-link-checked', reads, listings, leakedRead, leakedListing});
   await new Promise(resolve => parentPort.once('message', resolve));
-  for (let i = 0; i < workerData.iterations; i++) {
+  for (let i = 0; i < workerData.maxIterations && Atomics.load(activity, 0) === 1; i++) {
+    const readDuringRace = Atomics.load(activity, 1) === 1;
     try {
       if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') leakedRead = true;
     } catch {}
     reads++;
+    if (readDuringRace && Atomics.load(activity, 1) === 1) activeReads++;
+    const listDuringRace = Atomics.load(activity, 1) === 1;
     try {
       if (workspace.list('race', 64).some(entry => entry.name === 'outside-secret.txt')) leakedListing = true;
     } catch {}
     listings++;
+    if (listDuringRace && Atomics.load(activity, 1) === 1) activeListings++;
     if (leakedRead || leakedListing) break;
   }
-  parentPort.postMessage({state: 'done', reads, listings, leakedRead, leakedListing});
+  parentPort.postMessage({state: 'done', reads, listings, activeReads, activeListings, leakedRead, leakedListing});
   parentPort.close();
 }
 
 else if (first === '--worker') {
   const require = createRequire(import.meta.url);
-  const {WorkspaceRoot, workspace_abi_version: workspaceAbiVersion} = require(path.resolve(second));
+  const {WorkspaceRoot, workspaceAbiVersion} = require(path.resolve(second));
   assert.equal(typeof WorkspaceRoot, 'function', 'N-API exports WorkspaceRoot');
   assert.equal(workspaceAbiVersion(), 2, 'N-API addon advertises the expected identity-checking interface');
   const identity = rootIdentity(third);
@@ -114,8 +121,10 @@ else if (first === '--worker') {
   const racePath = path.join(third, 'race');
   fs.mkdirSync(racePath);
   fs.writeFileSync(path.join(racePath, 'inside.txt'), 'inside-race-marker');
+  const activityBuffer = new SharedArrayBuffer(8);
+  const activity = new Int32Array(activityBuffer);
   const reader = new Worker(script, {workerData: {mode: 'race-reader', addonPath: path.resolve(second), rootDir: third,
-    rootIdentity: identity, iterations: 30_000}});
+    rootIdentity: identity, activityBuffer, maxIterations: 1_000_000}});
   const message = () => new Promise((resolve, reject) => {
     const cleanup = () => {
       clearTimeout(timer);
@@ -152,15 +161,18 @@ else if (first === '--worker') {
     fs.unlinkSync(racePath);
     fs.renameSync(`${racePath}-held`, racePath);
     const raceDone = message();
+    Atomics.store(activity, 0, 1);
     reader.postMessage('continue');
     let attempts = 0;
-    while (swaps < 250 && attempts < 5000) {
+    const raceStartedAt = Date.now();
+    while ((swaps < 250 || Date.now() - raceStartedAt < 500) && attempts < 10_000) {
       attempts++;
       let moved = false;
       let linked = false;
       try {
         fs.renameSync(racePath, `${racePath}-held`);
         moved = true;
+        Atomics.store(activity, 1, 1);
         try {
           fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
           linked = true;
@@ -176,8 +188,11 @@ else if (first === '--worker') {
         if (linked && fs.existsSync(racePath)) fs.unlinkSync(racePath);
         if (moved && fs.existsSync(`${racePath}-held`) && !fs.existsSync(racePath)) fs.renameSync(`${racePath}-held`, racePath);
         if (!['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
+      } finally {
+        Atomics.store(activity, 1, 0);
       }
     }
+    Atomics.store(activity, 0, 0);
     raceResult = await raceDone;
   } finally {
     await reader.terminate();
@@ -185,6 +200,7 @@ else if (first === '--worker') {
   assert.ok(swaps >= 250, `race fixture completed only ${swaps} directory swaps`);
   assert.equal(raceResult.state, 'done');
   assert.ok(raceResult.reads > 0 && raceResult.listings > 0, 'Node worker exercised both N-API operations concurrently');
+  assert.ok(raceResult.activeReads > 0 && raceResult.activeListings > 0, 'both N-API operations ran during the directory swap window');
   assert.equal(raceResult.leakedRead, false, 'N-API read never returned outside workspace contents');
   assert.equal(raceResult.leakedListing, false, 'N-API list never returned outside workspace entries');
   console.log(`NAPI_WORKSPACE_RACE=PASS swaps=${swaps} reads=${raceResult.reads} listings=${raceResult.listings} outside_leaks=0`);
