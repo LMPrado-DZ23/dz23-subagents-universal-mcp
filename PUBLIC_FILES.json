@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "15a9500188b7e5a72042e74a28ecac713549034a1e2518c724ae87f124b4c86e"
+      "sha256": "8159f73792f0ce73a1e1630ccdbc15251c2172beab4bb3b823a08fcf754aabc0"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
-      "sha256": "bf34328aab4566f15484089fd951b868e2608be47c642a0493111b5cf65b05ff"
+      "sha256": "380731330af2014f42a87fa6c53688f24456aef0002765eb02350804f2fa1cc0"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
