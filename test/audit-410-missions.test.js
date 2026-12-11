@@ -343,6 +343,25 @@ test('conflicting persisted job records never claim that provider dispatch did n
   }
 });
 
+test('missing or mismatched loop state with a matching queue or JobState requires reconciliation', async t => {
+  const restarted = await stack(t);
+  const cases = [
+    {mission: 'missing-loop', loop: null, job: 'queued', queue: 'queued'},
+    {mission: 'mismatched-loop', loop: 'another-job', job: 'queued', queue: 'queued'}
+  ];
+  for (const item of cases) {
+    await restarted.memory.startMission('p', item.mission, {goal: 'g'});
+    const jobId = `job-${item.mission}`;
+    await restarted.memory.updateMission('p', item.mission, {
+      ...(item.loop ? {loop_state: {job_id: item.loop, status: 'queued', iteration: 0}} : {}),
+      job_state: {schema: 1, job_id: jobId, state: item.job},
+      job_queue: {schema: 1, job_id: jobId, state: item.queue, recoverable: true}
+    });
+    const status = await restarted.tool('mission_status_job', {job_id: jobId, project_id: 'p', mission_id: item.mission});
+    assert.deepEqual([status.status, status.effect_outcome, status.reconciliation_required], ['orphaned', 'unknown', true], item.mission);
+  }
+});
+
 test('startup queue recovery dispatches a durably admitted but unclaimed mission once', async t => {
   let calls = 0;
   const s = await stack(t, {caller: async () => { calls++; return {content: 'recovered result'}; }});

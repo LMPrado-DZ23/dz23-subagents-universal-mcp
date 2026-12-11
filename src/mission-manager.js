@@ -387,11 +387,17 @@ export async function missionStatus(memory, {job_id, project_id, mission_id} = {
   const historicalJob = mission?.job_history?.find(item => item.job_id === job_id);
   if (historicalJob) return {job_id, project_id, mission_id, status: historicalJob.state, iteration: historicalJob.iteration, persisted: true,
     ...(historicalJob.reason ? {reason: historicalJob.reason} : {}), ...(historicalJob.superseded_by ? {resumed_as: historicalJob.superseded_by} : {})};
+  const persistedJob = mission?.job_state?.job_id === job_id ? mission.job_state : null;
+  const persistedQueue = mission?.job_queue?.job_id === job_id ? mission.job_queue : null;
   const loop = mission?.loop_state?.job_id === job_id ? mission.loop_state : null;
-  if (!loop || loop.job_id !== job_id) throw new ToolError('job_not_found', 'Mission job was not found in this process; pass project_id and mission_id to read persisted state');
+  if (!loop) {
+    if (!persistedJob && !persistedQueue) throw new ToolError('job_not_found', 'Mission job was not found in this process; pass project_id and mission_id to read persisted state');
+    return {job_id, project_id, mission_id, status: 'orphaned', iteration: persistedJob?.iteration ?? 0, persisted: true,
+      effect_outcome: 'unknown', reconciliation_required: true, reason: 'mission_records_incomplete'};
+  }
   const status = ['running', 'queued', 'iteration_completed'].includes(loop.status) ? 'orphaned' : loop.status;
-  const queuedBeforeDispatch = loop.status === 'queued' && mission.job_state?.job_id === job_id && mission.job_state.state === 'queued' &&
-    mission.job_queue?.job_id === job_id && ['queued', 'claimed'].includes(mission.job_queue.state);
+  const queuedBeforeDispatch = loop.status === 'queued' && persistedJob?.state === 'queued' &&
+    ['queued', 'claimed'].includes(persistedQueue?.state);
   return {job_id, project_id, mission_id, status, iteration: loop.iteration, persisted: true,
     ...(loop.reason ? {reason: loop.reason} : {}),
     ...(status === 'orphaned' ? {effect_outcome: queuedBeforeDispatch ? 'not_dispatched' : 'unknown',
