@@ -55,3 +55,14 @@ export function updateMissionFenced(memory, projectId, missionId, patch, owner) 
     return {...current, ...patch, sequence: (current.sequence || 0) + 1, updated_at: new Date().toISOString()};
   });
 }
+
+/** Persist a fenced mission update and release its owner in the same store transaction. */
+export function updateMissionFencedAndRelease(memory, projectId, missionId, patch, owner) {
+  return memory.mutateMission(projectId, missionId, current => {
+    assertMissionFence(current, owner);
+    const fence = current.lease_fence;
+    return {...current, ...patch,
+      lease_fence: {...fence, released: true, expires_at: new Date(0).toISOString()},
+      sequence: (current.sequence || 0) + 1, updated_at: new Date().toISOString()};
+  });
+}

@@ -98,7 +98,6 @@ async function withCallSignal(signal, deadlineMs, run) {
     clearTimeout(timer);
   }
 }
-
 export function toolErrorPayload(error, ctx = {}) {
   return {error: {
     code: error.code || 'tool_error',
@@ -274,10 +273,11 @@ function toolRunner(router, memory) {
       authorizeMissionJob(ctx, job_id);
       const scope = await assertMissionJobLease(router.cfg, job_id, lease_token);
       if (!scope) return missionCancel(memory, job_id);
-      return withMissionLeaseGuard(router.cfg, scope.project_id, async () => {
-        await assertMissionJobLease(router.cfg, job_id, lease_token);
-        return missionCancel(memory, job_id, {fence_token: lease_token, external_fence: Boolean(lease_token)});
-      });
+      return missionCancel(memory, job_id, {fence_token: lease_token, external_fence: Boolean(lease_token),
+        withLeaseGuard: fn => withMissionLeaseGuard(router.cfg, scope.project_id, async () => {
+          await assertMissionJobLease(router.cfg, job_id, lease_token);
+          return fn();
+        })});
     },
     mission_claim: args => claimMission(router.cfg, args, memory),
     mission_release: args => releaseMission(router.cfg, args, memory),

@@ -95,7 +95,7 @@ test('cancelling a paused mission persists the terminal state for status after r
   await waitFor(async () => (await statusOf(s, job.job_id)).status === 'paused');
 
   const cancelled = await s.tool('mission_cancel', {job_id: job.job_id});
-  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.status, 'cancelled', JSON.stringify(cancelled));
   const memoryUrl = new URL('../src/memory.js', import.meta.url).href;
   const managerUrl = new URL('../src/mission-manager.js', import.meta.url).href;
   const script = `import {ProjectMemory} from ${JSON.stringify(memoryUrl)};
@@ -142,6 +142,62 @@ test('a paused job cancel racing lease release cannot reactivate the released fe
   assert.ok(results[1].status === 'cancelled' || results[1].error?.code === 'mission_lease_lost');
   const next = await s.tool('mission_claim', {project_id: 'p', mission_id: 'cancel-release-race', identity: 'next-owner'});
   assert.ok(next.token, 'the released lease is available to the next owner');
+});
+
+test('a paused external job cannot cancel by reviving a lease released during settlement', async t => {
+  let releaseProvider;
+  let releasePausedWrite;
+  let markPausedWrite;
+  const gate = new Promise(resolve => { releaseProvider = resolve; });
+  const pausedWrite = new Promise(resolve => { markPausedWrite = resolve; });
+  const pausedWriteGate = new Promise(resolve => { releasePausedWrite = resolve; });
+  const s = await stack(t, {caller: async () => { await gate; return {content: 'pause'}; }});
+  const originalMutate = s.memory.mutateMission.bind(s.memory);
+  let holdPausedWrite = true;
+  s.memory.mutateMission = async (projectId, missionId, mutate) => {
+    const result = await originalMutate(projectId, missionId, mutate);
+    if (projectId === 'p' && missionId === 'released-cancel' && holdPausedWrite && result.loop_state?.status === 'paused') {
+      holdPausedWrite = false;
+      markPausedWrite();
+      await pausedWriteGate;
+    }
+    return result;
+  };
+  const lease = await s.tool('mission_claim', {project_id: 'p', mission_id: 'released-cancel', identity: 'owner'});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'released-cancel', goal: 'g', roles: ['qa'], max_iterations: 2, lease_token: lease.token});
+  await s.tool('mission_pause', {job_id: job.job_id, lease_token: lease.token});
+  releaseProvider();
+  await pausedWrite;
+
+  const cancelling = s.tool('mission_cancel', {job_id: job.job_id, lease_token: lease.token});
+  await waitFor(async () => (await statusOf(s, job.job_id)).status === 'cancelling');
+  assert.equal((await s.tool('mission_release', {project_id: 'p', mission_id: 'released-cancel', token: lease.token})).released, true);
+  releasePausedWrite();
+  const result = await cancelling;
+  assert.equal(result.error?.code, 'mission_lease_lost', JSON.stringify(result));
+  assert.equal((await s.memory.getMission('p', 'released-cancel')).loop_state.status, 'paused');
+  const next = await s.tool('mission_claim', {project_id: 'p', mission_id: 'released-cancel', identity: 'next-owner'});
+  assert.ok(next.token, 'released external lease is not revived by cancellation');
+});
+
+test('the current lease owner can cancel a paused job after an authorized handoff', async t => {
+  let releaseProvider;
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const gate = new Promise(resolve => { releaseProvider = resolve; });
+  const s = await stack(t, {caller: async () => { markStarted(); await gate; return {content: 'pause'}; }});
+  const first = await s.tool('mission_claim', {project_id: 'p', mission_id: 'handoff-cancel', identity: 'first'});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'handoff-cancel', goal: 'g', roles: ['qa'], max_iterations: 2, lease_token: first.token});
+  await started;
+  await s.tool('mission_pause', {job_id: job.job_id, lease_token: first.token});
+  releaseProvider();
+  await waitFor(async () => (await statusOf(s, job.job_id)).status === 'paused');
+  assert.equal((await s.tool('mission_release', {project_id: 'p', mission_id: 'handoff-cancel', token: first.token})).released, true);
+
+  const second = await s.tool('mission_claim', {project_id: 'p', mission_id: 'handoff-cancel', identity: 'second'});
+  const result = await s.tool('mission_cancel', {job_id: job.job_id, lease_token: second.token});
+  assert.equal(result.status, 'cancelled', JSON.stringify(result));
+  assert.equal((await s.memory.getMission('p', 'handoff-cancel')).loop_state.status, 'cancelled');
 });
 test('mission job cap rejects another start while a provider call is active', async t => {
   let release;

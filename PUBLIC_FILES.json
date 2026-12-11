@@ -432,7 +432,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "f9e58f9b3920ea4cc6a88a283f5fbec5617999ab391592ea338257cd2e072399"
+      "sha256": "7bac5e91a555d1121a4a59f5bbc324732e1181998fdcd3075db7555a26f841ae"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -500,11 +500,11 @@
     },
     {
       "path": "src/mission-fencing.js",
-      "sha256": "48200e5b498dc4cca7ba1bfffa9dfcd1ccd0b36578db9c9acccccfdebbcb674a"
+      "sha256": "b927fb74b7f96e74c8d3c6378e4e2c3cfd929ec57961a642727fd297e721d166"
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "e22e5b681667ba83d7548c5b40700f0988613b9be9d4e763df472143eef3d9b2"
+      "sha256": "cc453513a4d760b4342f11b812279db86a0f357a8873815ca301e612d1c50766"
     },
     {
       "path": "src/native-workspace.js",
@@ -636,7 +636,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "5cefa85418a6f729c3ece05869c2dcfd3553a80522e224b4d57f2446c92700c2"
+      "sha256": "eb9e50096be886a5bb141818cc3ec276e62dc206cd759a875edf41d2c16b033e"
     },
     {
       "path": "test/audit-410-tools.test.js",
