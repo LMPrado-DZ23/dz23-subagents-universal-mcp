@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "66ad3f2a01c83e1563c3a1387091df040345fbfe53ab95b9b9b9be32287340ab"
+      "sha256": "327f0f55b0941515c54ef588a984dfa35d8cd1a9b24f18e9f16db3a9cce7fd54"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "43912a37bba1b7d2a402a75abcbea185310518d28cb6ad3dd7b77dec94a7dd92"
+      "sha256": "d4c8019911eb5eab9726353985dd6aea84c4264de443604c2d485902ddea06d8"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -496,7 +496,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "85e83d02b4024c03762275c3d1d7af5a394c95c29a312d0317f049646f5a1ea1"
+      "sha256": "1627738b9f8492914a8b2cd0a01a1563f1a1cf15cb267c0e4e64403aa8311351"
     },
     {
       "path": "src/mission-fencing.js",
@@ -804,7 +804,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "46e29856b9c95fc5b80ec6963bc966ba869c5052fdc542374cc06c79a83569f2"
+      "sha256": "f808295637e3e5eee23b4e795f9f825eea9f0b979adc90d38264398c1d816ad4"
     },
     {
       "path": "test/router.test.js",

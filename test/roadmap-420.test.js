@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {stack, entry, waitFor} from './helpers-410.js';
 import {parseRateLimits, RoutingStats} from '../src/routing-stats.js';
-import {validatePlan, planHash, initialDagState, runDag, assertDagTransition} from '../src/mission-dag.js';
+import {validatePlan, planHash, initialDagState, runDag, assertDagTransition, TASK_ATTEMPT_LIMIT} from '../src/mission-dag.js';
 import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT} from '../src/mission-task-state.js';
 import {assertJobTransition, jobStateForLoopStatus} from '../src/mission-job-state.js';
 import {ToolError} from '../src/errors.js';
@@ -131,6 +131,25 @@ test('TaskState transition history capacity refuses admission before any provide
   assert.deepEqual(after.task_transitions, before.task_transitions);
 });
 
+test('task attempt history capacity refuses admission before any provider dispatch', async t => {
+  let calls = 0;
+  const s = await stack(t, {caller: async () => { calls++; return {content: 'must not run'}; }});
+  const filler = Array.from({length: TASK_ATTEMPT_LIMIT}, (_, index) => ({schema: 1, event_id: `attempt-fixture-${index}`,
+    attempt_id: `attempt-${index}`, job_id: `fixture-job-${index}`, plan_hash: 'fixture', task_id: 'fixture',
+    generation: 1, attempt: 1, status: 'returned', actor: 'fixture', reason: 'fixture',
+    occurred_at: new Date(0).toISOString(), checkpoint_version: index + 1}));
+  await s.memory.startMission('p', 'task-attempt-history-cap');
+  await s.memory.updateMission('p', 'task-attempt-history-cap', {task_attempts: filler});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'task-attempt-history-cap', goal: 'g', plan: {nodes: [{id: 'a', prompt: 'A'}]}});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  const status = await s.tool('mission_status_job', {job_id: job.job_id});
+  assert.deepEqual([status.status, status.reason], ['failed', 'task_attempt_history_full']);
+  assert.equal(calls, 0);
+  const after = await s.memory.getMission('p', 'task-attempt-history-cap');
+  assert.equal(after.task_state, undefined);
+  assert.deepEqual(after.task_attempts, filler);
+});
+
 test('a mission graph runs independent nodes in parallel, passes dependency results and retries failures', async t => {
   let active = 0;
   let peak = 0;
@@ -176,6 +195,11 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
     [[null, 'running'], ['running', 'succeeded']], 'parallel progress writes do not duplicate or rewind transitions');
   assert.ok(state.task_transitions.every(item => item.schema === 1 && item.actor === 'mission_dag' && item.plan_hash === state.task_state.plan_hash));
   assert.ok(state.task_transitions.every(item => !Object.hasOwn(item, 'prompt') && !Object.hasOwn(item, 'output') && !Object.hasOwn(item, 'token')));
+  const testAttempts = state.task_attempts.filter(item => item.task_id === 'tests');
+  assert.deepEqual(testAttempts.map(item => item.status), ['started', 'error_returned', 'started', 'returned']);
+  assert.equal(new Set(testAttempts.filter(item => item.status === 'started').map(item => item.attempt_id)).size, 2);
+  assert.ok(state.task_attempts.every(item => item.schema === 1 && item.actor === 'mission_dag' &&
+    item.plan_hash === state.task_state.plan_hash && !Object.hasOwn(item, 'prompt') && !Object.hasOwn(item, 'output') && !Object.hasOwn(item, 'token')));
   assert.equal(state.task_state.job_id, undefined, 'logical task state is not attached to an execution job');
   assert.equal(state.task_state.plan_hash, state.dag_state.plan_hash);
   assert.deepEqual([state.job_state.schema, state.job_state.job_id, state.job_state.state], [1, job.job_id, 'awaiting_acceptance']);

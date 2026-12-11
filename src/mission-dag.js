@@ -11,6 +11,7 @@ import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT, taskTransitionReason
 const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const MAX_NODES = 30;
 const OUTPUT_CHARS = 4000;
+export const TASK_ATTEMPT_LIMIT = 10_000;
 const DAG_TRANSITIONS = Object.freeze({
   pending: new Set(['pending', 'running', 'skipped']),
   running: new Set(['running', 'pending', 'done', 'failed', 'uncertain']),
@@ -82,6 +83,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
   const {nodes} = job;
   const state = job.dag;
   const signal = job.controller.signal;
+  let persistence = Promise.resolve();
   let checkpointVersion = job.taskCheckpointVersion ?? (job.previousTaskState?.plan_hash === job.plan_hash
     ? Math.max(0, Number(job.previousTaskState.checkpoint_version) || 0) : 0);
   const persist = () => {
@@ -96,11 +98,13 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         ? (node.depends_on.every(id => state[id].status === 'done') ? 'ready' : 'blocked') : entry.status;
       return [node.id, {state: taskStatus, generation: entry.generation || previous[node.id]?.generation || 1,
         attempts: entry.attempts || 0, depends_on: [...node.depends_on], title: node.title,
+        ...(entry.attempt_id ? {attempt_id: entry.attempt_id} : {}),
+        ...(entry.attempt_status ? {attempt_status: entry.attempt_status} : {}),
         ...(entry.output !== undefined ? {output: entry.output} : {}), ...(entry.provider ? {provider: entry.provider} : {}),
         ...(entry.model ? {model: entry.model} : {}), ...(entry.error ? {error: entry.error} : {}),
         ...(entry.finished_at ? {finished_at: entry.finished_at} : {})}];
     }))};
-    return memory.mutateMission(job.project_id, job.mission_id, current => {
+    const write = () => memory.mutateMission(job.project_id, job.mission_id, current => {
       if (job.fence) assertMissionFence(current, job.fence);
       const persisted = current.task_state;
       if (persisted?.plan_hash === job.plan_hash && (Number(persisted.checkpoint_version) || 0) > version) return current;
@@ -108,6 +112,9 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       const transitions = current.task_transitions || [];
       if (!Array.isArray(transitions)) throw new ToolError('memory_integrity', 'Persisted task transition history has an invalid shape');
       const newTransitions = [];
+      const attempts = current.task_attempts || [];
+      if (!Array.isArray(attempts)) throw new ToolError('memory_integrity', 'Persisted mission task attempt history has an invalid shape');
+      const newAttempts = [];
       const occurredAt = patch.task_state.updated_at;
       for (const node of nodes) {
         const fromState = previousTasks[node.id]?.state;
@@ -122,10 +129,28 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
           to_state: toState, actor: 'mission_dag', reason: taskTransitionReason(fromState, toState), occurred_at: occurredAt,
           checkpoint_version: version});
       }
+      for (const node of nodes) {
+        const before = previousTasks[node.id];
+        const after = patch.task_state.tasks[node.id];
+        if (!after.attempt_id || !after.attempt_status ||
+            (before?.attempt_id === after.attempt_id && before?.attempt_status === after.attempt_status)) continue;
+        if (attempts.length + newAttempts.length >= TASK_ATTEMPT_LIMIT) {
+          throw new ToolError('task_attempt_history_full', 'Mission task attempt history reached its fixed capacity; export or continue in a new mission', {max_attempts: TASK_ATTEMPT_LIMIT});
+        }
+        newAttempts.push({schema: 1, event_id: crypto.randomUUID(), attempt_id: after.attempt_id,
+          job_id: job.id, plan_hash: job.plan_hash, task_id: node.id,
+          generation: after.generation, attempt: after.attempts, status: after.attempt_status,
+          actor: 'mission_dag', reason: after.attempt_status, occurred_at: occurredAt,
+          checkpoint_version: version});
+      }
       return {...current, ...patch,
         ...(transitions.length || newTransitions.length ? {task_transitions: [...transitions, ...newTransitions]} : {}),
+        ...(attempts.length || newAttempts.length ? {task_attempts: [...attempts, ...newAttempts]} : {}),
         sequence: (current.sequence || 0) + 1, updated_at: occurredAt};
     });
+    const pending = persistence.then(write);
+    persistence = pending.catch(() => undefined);
+    return pending;
   };
   const running = new Map();
   let resolveAborted;
@@ -140,16 +165,19 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, signal, fence: job.fence,
           prompt: nodePrompt(job.goal, node, nodes, state)});
         if (signal.aborted || entry.status !== 'running' || entry.attempts !== attempt) return;
+        entry.attempt_status = 'returned';
         setDagStatus(entry, 'done', {provider: out.provider, model: out.model, output: String(out.content).slice(0, OUTPUT_CHARS), finished_at: new Date().toISOString()});
         delete entry.error;
       } catch (error) {
         if (signal.aborted) {
           if (entry.status === 'running' && entry.attempts === attempt) {
+            entry.attempt_status = 'outcome_unknown';
             setDagStatus(entry, 'uncertain', {error: 'effect_outcome_unknown', finished_at: new Date().toISOString()});
           }
           throw stopError(signal);
         }
         if (entry.status !== 'running' || entry.attempts !== attempt) return;
+        entry.attempt_status = 'error_returned';
         entry.error = error instanceof ToolError ? error.code : 'internal_error';
         setDagStatus(entry, entry.attempts < node.max_attempts ? 'pending' : 'failed');
         if (entry.status === 'failed') entry.finished_at = new Date().toISOString();
@@ -168,6 +196,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       for (const [id, work] of running) {
         const entry = state[id];
         if (entry.status === 'running') {
+          entry.attempt_status = 'outcome_unknown';
           setDagStatus(entry, 'uncertain', {error: 'effect_outcome_unknown', finished_at: new Date().toISOString()});
           work.catch(() => undefined);
         } else settling.push(work);
@@ -187,7 +216,8 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       const ready = nodes.filter(n => state[n.id].status === 'pending' && n.depends_on.every(id => state[id].status === 'done'));
       const admitted = ready.slice(0, Math.max(0, parallel - running.size));
       for (const node of admitted) setDagStatus(state[node.id], 'running', {
-        attempts: (state[node.id].attempts || 0) + 1, started_at: new Date().toISOString()});
+        attempts: (state[node.id].attempts || 0) + 1, attempt_id: crypto.randomUUID(),
+        attempt_status: 'started', started_at: new Date().toISOString()});
       if (admitted.length) {
         await persist();
         if (signal.aborted || job.pauseRequested) {
