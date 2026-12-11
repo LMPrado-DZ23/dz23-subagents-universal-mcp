@@ -41,22 +41,27 @@ export function packageSmoke() {
     for (const required of ['package.json', 'README.md', 'src/index.js']) {
       assert.ok(files.has(required), `package tarball contains ${required}`);
     }
-    const nativeIncluded = [...files].some(file => file.startsWith('native/') || file.endsWith('.node'));
-    assert.equal(nativeIncluded, false, 'experimental native workspace backend is not a published npm feature');
+    const nativeRuntimePayloadIncluded = [...files].some(file => file.startsWith('native/') || /\.(?:node|dll|so|dylib)$/i.test(file));
+    assert.equal(nativeRuntimePayloadIncluded, false, 'experimental native workspace backend is not a published npm feature');
 
     const tarball = path.join(packageDir, report.filename);
     runNpm(npmCli, [
       'install', '--prefix', installDir, tarball, '--ignore-scripts', '--no-audit', '--no-fund', '--offline',
       '--cache', cacheDir,
     ], root, cacheDir);
-    const entrypoint = path.join(installDir, 'node_modules', '@dz23', 'subagents-universal-mcp', 'src', 'index.js');
-    assert.ok(fs.statSync(entrypoint).isFile(), 'installed package contains its CLI entrypoint');
-    const cli = spawnSync(process.execPath, [entrypoint, 'help'], {encoding: 'utf8', timeout: 30_000});
+    const installedPackage = path.join(installDir, 'node_modules', '@dz23', 'subagents-universal-mcp');
+    const installedManifest = JSON.parse(fs.readFileSync(path.join(installedPackage, 'package.json'), 'utf8'));
+    assert.equal(installedManifest.bin?.['dz23-subagents'], './src/index.js', 'installed package maps its CLI bin to the entrypoint');
+    const bin = path.join(installDir, 'node_modules', '.bin', process.platform === 'win32' ? 'dz23-subagents.cmd' : 'dz23-subagents');
+    assert.ok(fs.statSync(bin).isFile(), 'npm created the installed CLI shim');
+    const cli = process.platform === 'win32'
+      ? spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'call', bin, 'help'], {encoding: 'utf8', timeout: 30_000, windowsHide: true})
+      : spawnSync(bin, ['help'], {encoding: 'utf8', timeout: 30_000});
     if (cli.error) throw cli.error;
-    assert.equal(cli.status, 0, 'installed CLI help exits successfully');
+    assert.equal(cli.status, 0, `installed CLI shim exits successfully${cli.stderr ? `: ${cli.stderr.trim()}` : ''}`);
     assert.match(cli.stdout, /Usage:\s+dz23-subagents/);
     const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-    console.log(`PACKAGE_SMOKE=PASS version=${version} files=${report.files.length} nativeIncluded=false cleanInstall=offline cli=help`);
+    console.log(`PACKAGE_SMOKE=PASS version=${version} files=${report.files.length} nativeRuntimePayloadIncluded=false cleanInstall=offline cliShim=help`);
   } finally {
     fs.rmSync(scratch, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
   }
