@@ -25,3 +25,14 @@ export async function listProjectBudgetReservations(memory, {project_id, limit =
   }
   return {project_id, total, offset, limit, reservations};
 }
+
+/** Read-only view of system-scope reservations, restricted to inventory operators. */
+export async function listSystemBudgetReservations(memory, {limit = 100, offset = 0}) {
+  const {total, items} = await memory.listBudgetReservations(null, {scope: 'system', limit, offset});
+  return {scope: 'system', total, offset, limit, reservations: items.map(item => ({
+    usage_id: item.id, project_id: null, mission_id: null, provider: item.provider, model: item.model, status: item.status,
+    calls: item.calls, tokens: item.tokens, reserved_cost_usd: item.cost, created_at: item.created_at,
+    updated_at: item.updated_at ?? null,
+    provider_attempt_state: null, provider_attempt_at: null, provider_attempt_correlation: 'not_applicable'
+  }))};
+}

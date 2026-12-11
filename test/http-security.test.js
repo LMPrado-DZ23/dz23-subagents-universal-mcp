@@ -255,6 +255,27 @@ test('budget reservation inspection enforces memory:read and project_ids over HT
   assert.deepEqual((await denied.json()).error.data.required_scopes, ['project:access']);
 });
 
+test('system reservation inventory requires admin:inventory over HTTP', async t => {
+  const readerToken = 'http-system-budget-reader-token-5555';
+  const adminToken = 'http-system-budget-admin-token-6666';
+  const scopedTokens = [
+    {id: 'system-reader', sha256: sha256Hex(readerToken), scopes: ['memory:read']},
+    {id: 'system-admin', sha256: sha256Hex(adminToken), scopes: ['admin:inventory']}
+  ];
+  const {rpc, memory} = await serve(t, {cfg: {scopedTokens}});
+  await memory.reserveBudgetReservation({id: 'system-http-a', usage_id: 'system-http-a', day: new Date().toISOString().slice(0, 10), scope: 'system',
+    calls: 1, tokens: 10, cost: 0.1, input_tokens: 2, status: 'submitted', created_at: new Date().toISOString(), provider: 'fixture', model: 'fixture-model'},
+  {dailyCostUsd: 1, projectCostUsd: 1, missionCostUsd: 1, missionCalls: 2, missionTokens: 100});
+  const listing = await rpc({jsonrpc: '2.0', id: 1, method: 'tools/list'}, readerToken);
+  assert.equal((await listing.json()).result.tools.some(tool => tool.name === 'budget_system_reservations_list'), false);
+  const denied = await rpc(toolCall(2, 'budget_system_reservations_list', {}), readerToken);
+  assert.equal(denied.status, 403);
+  assert.deepEqual((await denied.json()).error.data.required_scopes, ['admin:inventory']);
+  const allowed = await rpc(toolCall(3, 'budget_system_reservations_list', {}), adminToken);
+  assert.equal(allowed.status, 200, await allowed.clone().text());
+  assert.equal((await allowed.json()).result.structuredContent.reservations[0].usage_id, 'system-http-a');
+});
+
 test('workspace_roots scopes apply without project_ids and pin authorized symlink targets', async t => {
   const scopedToken = 'http-security-root-only-token-for-tests-4444';
   const workspaceBase = await tempDir(t, 'dz23-httpsec-roots-');

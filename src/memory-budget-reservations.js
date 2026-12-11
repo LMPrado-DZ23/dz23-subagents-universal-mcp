@@ -186,6 +186,29 @@ export async function listFilesystemBudgetReservations(memory, projectId, {limit
   });
 }
 
+/** List system-scope reservations across UTC days for an authorized operator. */
+export async function listFilesystemSystemBudgetReservations(memory, {limit = 100, offset = 0} = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0 || offset > 99_999) {
+    throw new ToolError('invalid_budget_reservation_page', 'Budget reservation pagination is outside its supported bounds');
+  }
+  return withUsageTransactions(memory, async transactions => {
+    const ledger = await readActiveBudgetLedger(memory, transactions);
+    const mirrors = await allBudgetReservations(memory);
+    if (mirrors.length !== ledger.count || mirrors.some(item => JSON.stringify(ledger.reservations[item.id]) !== JSON.stringify(item))) {
+      throw new ToolError('memory_integrity', 'Filesystem budget ledger disagrees with daily mirrors', {kind: 'budget_ledger_mismatch'});
+    }
+    const days = Object.keys(ledger.by_day).sort();
+    const items = days.flatMap(day => indexedReservations(ledger, 'by_day', day, item => item.day === day).filter(item => item.scope === 'system'));
+    for (const day of new Set(items.map(item => item.day))) {
+      const daily = await readJson(path.join(memory.usageDir(), `${day}.json`), null, {root: memory.root});
+      assertUsageSchema(daily);
+      assertBucketMatchesLedger(daily, day, ledger);
+    }
+    items.sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
+    return {total: items.length, items: items.slice(offset, offset + limit)};
+  });
+}
+
 function assertBucketMatchesLedger(daily, day, ledger) {
   const bucket = reservationsOf(daily);
   validateReservations(bucket, day);

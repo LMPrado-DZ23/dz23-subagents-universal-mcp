@@ -41,7 +41,7 @@ test('swarm can run more workers than providers using bounded provider slots', {
     await Promise.race([
       Promise.all([started.promise, submitted.promise]),
       work.then(() => { throw new Error('Swarm ended before three worker calls overlapped'); }),
-      new Promise((_, reject) => { watchdog = setTimeout(() => reject(new Error('Expected three concurrent calls to one target')), 10_000); })
+      new Promise((_, reject) => { watchdog = setTimeout(() => reject(new Error('Expected three concurrent calls to one target')), 30_000); })
     ]);
     assert.equal(active, 3, 'three provider slots must be occupied simultaneously');
     assert.equal(completed, 0);

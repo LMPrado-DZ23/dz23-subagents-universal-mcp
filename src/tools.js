@@ -48,6 +48,7 @@ const BASE_TOOL_POLICIES = {
   handoff_export: {scopes: ['memory:read'], costClass: 'light', billable: false},
   mission_list: {scopes: ['memory:read'], costClass: 'light', billable: false},
   budget_reservations_list: {scopes: ['memory:read'], costClass: 'light', billable: false},
+  budget_system_reservations_list: {scopes: ['admin:inventory'], costClass: 'light', billable: false},
   playbook_get: {scopes: ['memory:read'], costClass: 'light', billable: false},
   routing_explain: {scopes: ['provider:discover'], costClass: 'light', billable: false},
   cost_estimate: {scopes: ['provider:discover'], costClass: 'light', billable: false},
@@ -143,6 +144,12 @@ const OUTPUT_SCHEMAS = {
       provider_attempt_state: {type: ['string', 'null']}, provider_attempt_at: {type: ['string', 'null']},
       provider_attempt_correlation: {type: 'string', enum: ['matched', 'missing', 'mismatch', 'not_applicable']}}))
   }, ['project_id', 'total', 'offset', 'limit', 'reservations']),
+  budgetSystemReservations: outObject({scope: {type: 'string', enum: ['system']}, total: {type: 'integer'}, offset: {type: 'integer'}, limit: {type: 'integer'},
+    reservations: outArrayOf(outObject({usage_id: {type: 'string'}, project_id: {type: 'null'}, mission_id: {type: 'null'}, provider: {type: 'string'}, model: {type: 'string'},
+      status: {type: 'string'}, calls: {type: 'integer'}, tokens: {type: 'integer'}, reserved_cost_usd: {type: 'number'},
+      created_at: {type: 'string'}, updated_at: {type: ['string', 'null']}, provider_attempt_state: {type: 'null'},
+      provider_attempt_at: {type: 'null'}, provider_attempt_correlation: {type: 'string', enum: ['not_applicable']}}))
+  }, ['scope', 'total', 'offset', 'limit', 'reservations']),
   routingExplain: outObject({
     task_type: {type: 'string'}, policy: {type: 'string'}, adaptive: {type: 'boolean'},
     order: outArrayOf({type: 'string'}), targets: outArrayOf({type: 'object'}),
@@ -332,6 +339,11 @@ export function buildTools(limits = toolLimits()) {
       inputSchema: object({project_id: idField('Project to inspect.'), limit: {type: 'integer', minimum: 1, maximum: 200, default: 100}, offset: {type: 'integer', minimum: 0, maximum: 99999, default: 0}}, ['project_id']),
       outputSchema: OUTPUT_SCHEMAS.budgetReservations,
       annotations: annotations('List active budget reservations', {readOnly: true, idempotent: true})},
+    {name: 'budget_system_reservations_list', title: 'List active system budget reservations',
+      description: 'Read-only inventory of unsettled system-scope calls such as health_check and verify_model. Requires admin:inventory. Results are not a snapshot. Does not release or settle reservations; use the regular reconciliation process.',
+      inputSchema: object({limit: {type: 'integer', minimum: 1, maximum: 200, default: 100}, offset: {type: 'integer', minimum: 0, maximum: 99999, default: 0}}),
+      outputSchema: OUTPUT_SCHEMAS.budgetSystemReservations,
+      annotations: annotations('List active system reservations', {readOnly: true, idempotent: true})},
     {name: 'playbook_get', title: 'Get playbook', description: 'Without name: list the playbooks (the MCP prompts). With name and arguments: the rendered instructions. For harnesses without MCP prompts support.',
       inputSchema: object({name: {type: 'string', maxLength: 64}, arguments: {type: 'object', additionalProperties: {type: 'string', maxLength: 8000}}}),
       annotations: annotations('Get playbook', {readOnly: true, idempotent: true})},

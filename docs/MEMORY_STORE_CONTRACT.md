@@ -34,7 +34,7 @@ schema v5 stores active reservations in a dedicated table with day, project and
 mission indexes. The filesystem adapter keeps a global JSON index and daily mirrors;
 it validates index consistency but still reads and rewrites the global JSON document,
 so it does not provide constant-cost admission at large ledger sizes.
-Budget capability v2 adds project-scoped, read-only active-reservation listing.
+Budget capability v3 adds project-scoped and system-scope read-only active-reservation listing.
 Both adapters validate the selected index entries against their daily mirrors
 before returning them. `budget_reservations_list` also correlates each mission
 reservation with the latest persisted attempt only when attempt ID, call ID,
@@ -42,6 +42,13 @@ project, mission, provider and model agree; missing or mismatched events remain
 visible as distinct states. Pagination is bounded and ordered but is not a snapshot
 across calls; settlements may change later pages. This supports operator discovery
 but does not mutate, settle, release, or automatically reconcile a reservation.
+`budget_system_reservations_list` exposes only system-scope calls such as
+`health_check` and `verify_model` and requires `admin:inventory`; it omits owner
+host/PID and does not prove provider effect or settle the reservation. A separate
+auditable reconciliation operation remains required. To detect mirror-only
+reservations even when the index/query returns no rows, filesystem scans the daily
+reservation mirrors and SQLite verifies each `usage_daily` day during this system
+listing. The added listing cost at long retention horizons is NOT_VERIFIED.
 Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.

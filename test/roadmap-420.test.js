@@ -16,7 +16,7 @@ test('adaptive routing learns the best free model per task type without crossing
   // Both free-tier models answer; slow takes much longer. The local model refuses (no cooldown for that kind).
   const s = await stack(t, {registry, cfg: {rotation: ['slow:m', 'fast:m', 'local:m'], allowPaid: false}, caller: async target => {
     if (target.name === 'local') throw Object.assign(new Error('prompt is too long'), {status: 413, effectOutcome: 'failed_before_effect'});
-    await new Promise(resolve => setTimeout(resolve, target.name === 'slow' ? 250 : 5));
+    await new Promise(resolve => setTimeout(resolve, target.name === 'slow' ? 1000 : 1));
     return {content: `ok ${target.name}`};
   }});
   const first = await s.tool('routing_explain', {task_type: 'code'});

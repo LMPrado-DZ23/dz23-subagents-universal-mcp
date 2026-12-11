@@ -169,3 +169,16 @@ export async function listSQLiteBudgetReservations(store, projectId, {limit = 10
   items.sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
   return {total: items.length, items: items.slice(offset, offset + limit)};
 }
+
+/** List system-scope reservations across UTC days for an authorized operator. */
+export async function listSQLiteSystemBudgetReservations(store, {limit = 100, offset = 0} = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0 || offset > 99_999) {
+    throw new ToolError('invalid_budget_reservation_page', 'Budget reservation pagination is outside its supported bounds');
+  }
+  const items = queryReservations(store, "scope = 'system'");
+  assertReservationMirrors(store, items);
+  const days = store.db.prepare('SELECT day FROM usage_daily ORDER BY day').all();
+  for (const {day} of days) assertDailyBucketComplete(store, day, reservationsOf(store.dailyUsageStored(day)));
+  items.sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
+  return {total: items.length, items: items.slice(offset, offset + limit)};
+}

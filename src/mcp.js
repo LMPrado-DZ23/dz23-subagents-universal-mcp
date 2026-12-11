@@ -19,7 +19,7 @@ import {activateMemoryErasureGuard, assertNoErasureGuard, clearMemoryErasureGuar
 import {appendAudit} from './audit-log.js';
 import {parseStructured, structuredField, limitResult, limitText, withIdempotency, cacheKey, cacheGet, cacheSet, localOnlyRouter} from './tool-extensions.js';
 import {listResources, listResourceTemplates, readResource, listPrompts, getPrompt} from './mcp-resources.js';
-import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus, listProjectBudgetReservations} from './insight-tools.js';
+import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus, listProjectBudgetReservations, listSystemBudgetReservations} from './insight-tools.js';
 import {patchValidate} from './sandbox.js';
 const DATE_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 const JSON_ONLY = '\n\nReturn ONLY JSON matching the requested schema, without markdown or commentary.';
@@ -374,7 +374,7 @@ function toolRunner(router, memory) {
       });
     },
     handoff_export: args => exportHandoff(memory, args),
-    mission_list: (args, ctx) => listMissionsTool(memory, args, ctx.projectIds), budget_reservations_list: args => listProjectBudgetReservations(memory, args),
+    mission_list: (args, ctx) => listMissionsTool(memory, args, ctx.projectIds), budget_reservations_list: args => listProjectBudgetReservations(memory, args), budget_system_reservations_list: args => listSystemBudgetReservations(memory, args),
     playbook_get: args => playbook(args),
     routing_explain: args => explainRouting(router, args),
     cost_estimate: args => estimateCost(router, args),

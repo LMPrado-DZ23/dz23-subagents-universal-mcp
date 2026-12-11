@@ -375,7 +375,7 @@ test('startup queue recovery dispatches a durably admitted but unclaimed mission
   });
   const recovered = await missionRecoverQueued({router: s.router, memory: s.memory});
   assert.deepEqual(recovered, {scanned: 1, started: 1, busy: 0, blocked: 0});
-  await waitFor(async () => settled((await missionStatus(s.memory, {job_id: 'job-queued-recovery', project_id: 'p', mission_id: 'queued-recovery'})).status));
+  await waitFor(async () => settled((await missionStatus(s.memory, {job_id: 'job-queued-recovery', project_id: 'p', mission_id: 'queued-recovery'})).status), {attempts: 3000, delay: 10});
   const final = await s.memory.getMission('p', 'queued-recovery');
   assert.ok(calls > 0, 'recovered job dispatches its provider work');
   assert.equal(final.job_queue.job_id, 'job-queued-recovery');

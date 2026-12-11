@@ -17,7 +17,7 @@ import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
-import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
+import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
@@ -372,7 +372,7 @@ export class ProjectMemory {
     return updateFilesystemBudgetReservation(this, id, update);
   }
 
-  async listBudgetReservations(projectId, options) { return listFilesystemBudgetReservations(this, projectId, options); }
+  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listFilesystemSystemBudgetReservations(this, options) : listFilesystemBudgetReservations(this, projectId, options); }
   /** Per-call usage: mission totals, bounded usage.jsonl, project totals and the shared daily file. */
   async recordUsage(projectId, missionId, record, {budget_reservation_id} = {}) {
     await this.checkIds(projectId, missionId);

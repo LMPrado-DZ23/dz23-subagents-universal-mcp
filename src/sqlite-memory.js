@@ -16,7 +16,7 @@ import {inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-int
 import {backupSQLiteDatabase, restoreSQLiteDatabase} from './sqlite-memory-backup.js';
 import {runSQLiteReadTransaction, runSQLiteTransaction} from './sqlite-memory-transactions.js';
 import {migrateSQLiteDatabase} from './sqlite-memory-migration.js';
-import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation, listSQLiteBudgetReservations, findSQLiteBudgetReservationDay, assertSQLiteBudgetReservationMatch} from './sqlite-budget-reservations.js';
+import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation, listSQLiteBudgetReservations, listSQLiteSystemBudgetReservations, findSQLiteBudgetReservationDay, assertSQLiteBudgetReservationMatch} from './sqlite-budget-reservations.js';
 import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
@@ -401,7 +401,7 @@ export class SQLiteMemory {
   async updateBudgetReservation(id, update) {
     return updateSQLiteBudgetReservation(this, id, update);
   }
-  async listBudgetReservations(projectId, options) { this.assertProjectId(projectId); return listSQLiteBudgetReservations(this, projectId, options); }
+  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listSQLiteSystemBudgetReservations(this, options) : (this.assertProjectId(projectId), listSQLiteBudgetReservations(this, projectId, options)); }
   recordUsageEntry(projectId, missionId, record, {budget_reservation_id} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
