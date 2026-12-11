@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {stack, waitFor} from './helpers-410.js';
-import {missionResume, missionStatus} from '../src/mission-manager.js';
+import {JOB_TRANSITION_LIMIT, missionResume, missionStatus} from '../src/mission-manager.js';
 const execFileAsync = promisify(execFile);
 
 const statusOf = async (s, job) => (await s.tool('mission_status_job', {job_id: job}));
@@ -45,6 +45,8 @@ test('mission loop passes the integration text forward, detects near-identical s
   assert.equal(s.calls.some(c => c.text.includes('[object Object]')), false);
   const mission = await s.memory.getMission('p', 'm');
   assert.deepEqual([mission.goal, mission.status, mission.next_action], ['harness goal', 'active', 'harness step']);
+  assert.deepEqual(mission.job_transitions.filter(item => item.job_id === job.job_id).map(item => [item.from_state, item.to_state]),
+    [[null, 'queued'], ['queued', 'running'], ['running', 'failed_safe']], 'same-state loop progress does not duplicate transition events');
 });
 
 test('job transition validation rechecks the persisted state inside the atomic mission mutation', async t => {
@@ -105,6 +107,11 @@ test('resume keeps the original goal, roles and remaining iterations; cancel nev
   const missionState = await s.memory.getMission('p', 'm');
   assert.deepEqual(missionState.job_history.find(item => item.job_id === job.job_id)?.state, 'superseded');
   assert.equal(missionState.job_history.find(item => item.job_id === job.job_id)?.superseded_by, resumed.job_id);
+  const transitions = missionState.job_transitions;
+  assert.ok(transitions.some(item => item.job_id === job.job_id && item.from_state === null && item.to_state === 'queued'));
+  assert.ok(transitions.some(item => item.job_id === job.job_id && item.from_state === 'paused' && item.to_state === 'superseded' && item.reason === 'resume'));
+  assert.ok(transitions.some(item => item.job_id === resumed.job_id && item.from_state === null && item.to_state === 'queued'));
+  assert.ok(transitions.every(item => item.schema === 1 && item.actor === 'mission_manager' && Number.isInteger(item.mission_sequence)));
   await s.memory.updateMission('p', 'm', {job_history: [...missionState.job_history,
     {...missionState.job_history.find(item => item.job_id === job.job_id), job_id: 'job-persisted-only'}]});
   const restoredStatus = await missionStatus(s.memory, {job_id: 'job-persisted-only', project_id: 'p', mission_id: 'm'});
@@ -115,6 +122,32 @@ test('resume keeps the original goal, roles and remaining iterations; cancel nev
   const finished = (await statusOf(s, resumed.job_id)).status;
   assert.equal((await s.tool('mission_cancel', {job_id: resumed.job_id})).status, finished);
   assert.ok((await statusOf(s, resumed.job_id)).iteration <= 3);
+});
+
+test('resume fails atomically when job transition history cannot fit both transition records', async t => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const s = await stack(t, {caller: async () => { await gate; return {content: 'paused output'}; }});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'transition-cap', goal: 'g', roles: ['qa'], max_iterations: 2});
+  await s.tool('mission_pause', {job_id: job.job_id});
+  release();
+  await waitFor(async () => (await statusOf(s, job.job_id)).status === 'paused');
+
+  const initial = await s.memory.getMission('p', 'transition-cap');
+  const filler = Array.from({length: JOB_TRANSITION_LIMIT - 1}, (_, index) => ({schema: 1, transition_id: `test-${index}`,
+    job_id: `test-job-${index}`, from_state: null, to_state: 'queued', actor: 'test', reason: 'fixture',
+    occurred_at: new Date(0).toISOString(), mission_sequence: index}));
+  await s.memory.updateMission('p', 'transition-cap', {job_transitions: filler});
+  const before = await s.memory.getMission('p', 'transition-cap');
+
+  const resumed = await s.tool('mission_resume', {job_id: job.job_id});
+  assert.equal(resumed.error?.code, 'job_transition_history_full');
+  const after = await s.memory.getMission('p', 'transition-cap');
+  assert.deepEqual(after.job_state, before.job_state, 'current JobState is unchanged');
+  assert.deepEqual(after.loop_state, before.loop_state, 'compatibility state is unchanged');
+  assert.deepEqual(after.job_history, before.job_history, 'archived history is unchanged');
+  assert.deepEqual(after.job_transitions, before.job_transitions, 'existing transition log is unchanged');
+  assert.equal(before.job_state.job_id, initial.job_state.job_id);
 });
 
 test('cancelling a paused mission persists the terminal state for status after restart', async t => {
@@ -155,6 +188,10 @@ test('concurrent resume calls consume a paused job only once', async t => {
   assert.equal(results.filter(result => result.status === 'rejected').length, 1);
   const resumed = results.find(result => result.status === 'fulfilled').value;
   await waitFor(async () => settled((await statusOf(s, resumed.job_id)).status));
+  const transitions = (await s.memory.getMission('p', 'resume-once')).job_transitions;
+  assert.equal(transitions.filter(item => item.job_id === job.job_id && item.to_state === 'superseded').length, 1);
+  assert.equal(transitions.filter(item => item.job_id === resumed.job_id && item.to_state === 'queued').length, 1,
+    'concurrent resume appends one admission sequence only');
 });
 
 test('a paused job cancel racing lease release cannot reactivate the released fence', async t => {

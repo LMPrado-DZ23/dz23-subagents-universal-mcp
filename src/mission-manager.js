@@ -13,6 +13,7 @@ const ACTIVE = new Set(['queued', 'running']);
 const TERMINAL = new Set(['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'resumed']);
 const MAX_FINISHED_JOBS = 200;
 const JOB_HISTORY_LIMIT = 5000;
+export const JOB_TRANSITION_LIMIT = 10_000;
 const SIMILAR = 0.85;
 const now = () => new Date().toISOString();
 
@@ -54,6 +55,8 @@ const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
     if (job.fence) assertMissionFence(current, job.fence);
     const history = current.job_history || [];
     if (!Array.isArray(history)) throw new ToolError('memory_integrity', 'Persisted mission job history has an invalid shape');
+    const transitions = current.job_transitions || [];
+    if (!Array.isArray(transitions)) throw new ToolError('memory_integrity', 'Persisted mission job transition history has an invalid shape');
     const previous = current.job_state || (current.loop_state?.job_id ? {
       schema: 0, job_id: current.loop_state.job_id, state: jobStateForLoopStatus(current.loop_state.status),
       iteration: current.loop_state.iteration, max_iterations: current.loop_state.max_iterations,
@@ -76,8 +79,22 @@ const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
     if (archived && history.length >= JOB_HISTORY_LIMIT) {
       throw new ToolError('job_history_full', 'Mission job history reached its fixed capacity; export or continue in a new mission', {max_jobs: JOB_HISTORY_LIMIT});
     }
+    const newTransitions = [];
+    const missionSequence = (current.sequence || 0) + 1;
+    const addTransition = (jobId, fromState, toState, reason) => {
+      if (transitions.length + newTransitions.length >= JOB_TRANSITION_LIMIT) {
+        throw new ToolError('job_transition_history_full', 'Mission job transition history reached its fixed capacity; export or continue in a new mission', {max_transitions: JOB_TRANSITION_LIMIT});
+      }
+      newTransitions.push({schema: 1, transition_id: crypto.randomUUID(), job_id: jobId,
+        from_state: fromState ?? null, to_state: toState, actor: 'mission_manager',
+        reason: /^[a-z0-9_.:-]{1,80}$/i.test(String(reason || '')) ? String(reason) : 'state_update',
+        occurred_at: updatedAt, mission_sequence: missionSequence});
+    };
+    if (persistedState !== state) addTransition(job.id, persistedState, state, fields.reason || fields.status);
+    if (archived?.state === 'superseded') addTransition(archived.job_id, previous.state, 'superseded', 'resume');
     const patch = {loop_state: loop, job_state: jobState,
-      ...(archived ? {job_history: [...history, archived]} : history.length ? {job_history: history} : {})};
+      ...(archived ? {job_history: [...history, archived]} : history.length ? {job_history: history} : {}),
+      ...(transitions.length || newTransitions.length ? {job_transitions: [...transitions, ...newTransitions]} : {})};
     const next = {...current, ...patch, sequence: (current.sequence || 0) + 1, updated_at: updatedAt};
     if (releaseFence && job.fence) next.lease_fence = {...current.lease_fence, released: true, expires_at: new Date(0).toISOString()};
     return next;
