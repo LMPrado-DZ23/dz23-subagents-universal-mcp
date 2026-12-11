@@ -17,6 +17,7 @@ jobs:
         with:
           toolchain: stable-x86_64-pc-windows-msvc
           components: rustfmt
+          cache: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
@@ -32,7 +33,7 @@ jobs:
         run: |
           $addon = Join-Path $env:RUNNER_TEMP 'dz23_workspace_napi.node'
           Copy-Item native/workspace-napi/target/x86_64-pc-windows-msvc/debug/dz23_workspace_napi.dll $addon
-          node native/workspace-napi/test/runtime-smoke.mjs $addon
+          node native/workspace-napi/runtime-smoke.mjs $addon
       - name: Run the Windows handle and race proof
         shell: pwsh
         run: ./native/workspace-napi-probe/run-proof.ps1
@@ -48,6 +49,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           toolchain: stable-x86_64-unknown-linux-gnu
+          cache: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
@@ -56,7 +58,7 @@ jobs:
       - name: Load the compiled addon in Node and verify workspace boundaries
         run: |
           cp native/workspace-napi/target/debug/libdz23_workspace_napi.so "$RUNNER_TEMP/dz23_workspace_napi.node"
-          node native/workspace-napi/test/runtime-smoke.mjs "$RUNNER_TEMP/dz23_workspace_napi.node"
+          node native/workspace-napi/runtime-smoke.mjs "$RUNNER_TEMP/dz23_workspace_napi.node"
 
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})

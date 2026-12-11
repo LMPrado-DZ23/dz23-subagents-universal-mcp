@@ -7,13 +7,13 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 
 const script = fileURLToPath(import.meta.url);
-const [mode, addonPath, root] = process.argv.slice(2);
+const [first, second, third] = process.argv.slice(2);
 
-if (mode === '--worker') {
+if (first === '--worker') {
   const require = createRequire(import.meta.url);
-  const {WorkspaceRoot} = require(path.resolve(addonPath));
+  const {WorkspaceRoot} = require(path.resolve(second));
   assert.equal(typeof WorkspaceRoot, 'function', 'N-API exports WorkspaceRoot');
-  const workspace = new WorkspaceRoot(root);
+  const workspace = new WorkspaceRoot(third);
   assert.equal(workspace.read('plain.txt', 64).toString(), 'inside-marker');
   assert.ok(workspace.list('', 32).some(entry => entry.name === 'plain.txt'));
   assert.throws(() => workspace.read('../outside/outside-secret.txt', 4096), 'parent traversal is rejected');
@@ -21,9 +21,10 @@ if (mode === '--worker') {
   assert.throws(() => workspace.list('jump', 32), 'directory symlink or junction cannot be listed');
   assert.throws(() => workspace.read('plain.txt', 1), 'read byte limit is enforced');
   assert.throws(() => workspace.read('linked.txt', 4096), 'file with an outside hardlink is rejected');
-  assert.throws(() => new WorkspaceRoot(path.join(path.dirname(root), 'root-alias')), 'symlinked workspace root is rejected');
+  assert.throws(() => new WorkspaceRoot(path.join(path.dirname(third), 'root-alias')), 'symlinked workspace root is rejected');
   console.log('NAPI_WORKSPACE_SMOKE=PASS read=list traversal=deny symlink=deny hardlink=deny size_limit=deny root_symlink=deny');
 } else {
+  const addonPath = first;
   assert.ok(addonPath, 'usage: node runtime-smoke.mjs <loadable-addon.node>');
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'dz23-napi-runtime-'));
   const rootDir = path.join(fixture, 'root');
