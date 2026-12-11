@@ -16,6 +16,7 @@ import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-t
 import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-filesystem.js';
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
+import {assertMissionFence} from './mission-fencing.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -275,8 +276,9 @@ export class ProjectMemory {
     return this.mutateMission(projectId, missionId, current => ({...current, ...patch, sequence: (current.sequence || 0) + 1, updated_at: new Date().toISOString()}));
   }
 
-  recordAgentResult(projectId, missionId, agent, output) {
+  recordAgentResult(projectId, missionId, agent, output, {fence} = {}) {
     return this.mutateMission(projectId, missionId, current => {
+      if (fence) assertMissionFence(current, fence);
       const content = String(output ?? '').slice(0, this.maxStoredOutputChars);
       const at = new Date().toISOString();
       return {
@@ -288,9 +290,14 @@ export class ProjectMemory {
     });
   }
 
-  async appendEvent(projectId, missionId, type, payload = {}) {
+  async appendEvent(projectId, missionId, type, payload = {}, {fence} = {}) {
     await this.checkIds(projectId, missionId);
     return this.withLock(projectId, async () => {
+      if (fence) {
+        const state = await this.readRecord(this.missionFile(projectId, missionId), migrateMission);
+        if (!state) throw new ToolError('mission_not_found', 'Mission not found');
+        assertMissionFence(state, fence);
+      }
       const {event, recovered} = await appendJournalEvent(this.journalFile(projectId, missionId), type, payload,
         {maxJournalBytes: this.maxJournalBytes, maxEventBytes: this.maxEventBytes, durable: this.durable});
       if (recovered) this.logger.warn('journal_recovered', {project_id: projectId, mission_id: missionId, reason: 'incomplete_trailing_line'});
@@ -298,11 +305,15 @@ export class ProjectMemory {
     }, missionId);
   }
 
-  async checkpoint(projectId, missionId, extra = {}) {
+  async checkpoint(projectId, missionId, extra = {}, {fence, fence_token} = {}) {
     await this.checkIds(projectId, missionId);
     return this.withLock(projectId, async () => {
       const state = await this.readRecord(this.missionFile(projectId, missionId), migrateMission);
       if (!state) throw new ToolError('mission_not_found', 'Mission not found');
+      if (fence) assertMissionFence(state, fence);
+      else if (state.lease_fence && state.lease_fence.released !== true && Date.parse(state.lease_fence.expires_at) > Date.now()) {
+        assertMissionFence(state, {epoch: state.lease_fence.epoch, token: fence_token});
+      }
       const sequence = (state.sequence || 0) + 1;
       // A function patch is computed from the state read under this lock (no lost concurrent appends).
       const patch = typeof extra === 'function' ? extra(state) : extra;
@@ -319,17 +330,17 @@ export class ProjectMemory {
   }
 
   /** Structured checkpoint from a harness. Creates the mission when absent. */
-  async recordCheckpoint(projectId, missionId, fields = {}, {merge = 'append'} = {}) {
+  async recordCheckpoint(projectId, missionId, fields = {}, {merge = 'append', fence_token} = {}) {
     if (!await this.getMission(projectId, missionId)) await this.startMission(projectId, missionId, {goal: fields.goal || ''});
     const truncated = {};
-    const snapshot = await this.checkpoint(projectId, missionId, state => mergeCheckpointFields(state, fields, merge, this.maxListItems, truncated));
+    const snapshot = await this.checkpoint(projectId, missionId, state => mergeCheckpointFields(state, fields, merge, this.maxListItems, truncated), {fence_token});
     return Object.keys(truncated).length ? {...snapshot, truncated_lists: truncated} : snapshot;
   }
 
   /** Tool handoff after a paid provider call: a state-size cap is logged, never raised. */
-  async recordHandoff(projectId, missionId, handoff) {
+  async recordHandoff(projectId, missionId, handoff, {fence} = {}) {
     try {
-      await this.checkpoint(projectId, missionId, {last_tool_handoff: handoff});
+      await this.checkpoint(projectId, missionId, {last_tool_handoff: handoff}, {fence});
       return true;
     } catch (error) {
       if (error?.code !== 'memory_limit_exceeded') throw error;

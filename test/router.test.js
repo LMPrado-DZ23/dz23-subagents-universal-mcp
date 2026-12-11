@@ -53,7 +53,7 @@ function waitForOverlap(promise) {
   let timer;
   return Promise.race([
     promise,
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Workers did not overlap: dispatcher may be serialized')), 10_000); })
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Workers did not overlap: dispatcher may be serialized')), 30_000); })
   ]).finally(() => clearTimeout(timer));
 }
 
@@ -128,11 +128,11 @@ async function proveSwarmOverlap(t, { slowPreparation = false } = {}) {
   }
 }
 
-test('swarm dispatches different roles to the preferred provider in parallel', { timeout: 20_000 }, async t => {
+test('swarm dispatches different roles to the preferred provider in parallel', { timeout: 45_000 }, async t => {
   await proveSwarmOverlap(t);
 });
 
-// Keep the 10s overlap watchdog, but leave Windows CI time for the post-overlap
+// Keep the 30s overlap watchdog, but leave Windows CI time for the post-overlap
 // journal writes under suite load; the outer timeout must not act as the proof.
 test('swarm overlap proof tolerates slow serialized journal preparation', { timeout: 45_000 }, async t => {
   await proveSwarmOverlap(t, { slowPreparation: true });

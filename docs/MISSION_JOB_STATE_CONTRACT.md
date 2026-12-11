@@ -1,6 +1,6 @@
 # Mission Job and Task State Contract
 
-Status: normative design for G04 implementation; not yet implemented.
+Status: normative contract; G04 implementation is partial and the acceptance gate remains open.
 Scope: local single-user and same-host multiprocess profiles using filesystem and SQLite MemoryStore adapters. Network filesystems, distributed replicas and exactly-once provider execution are not promised.
 
 ## Terms
@@ -77,6 +77,10 @@ Retry only a classified transient failure that proves no external effect occurre
 ## Lease and fencing
 
 Persist lease owner and epoch with job/task claims. Every worker state write, result commit, task completion, budget settlement and lease renewal checks owner, epoch, expiry and expected record version in the same MemoryStore transaction. Reject stale epochs with a stable lease-lost error. Checking a token only at job start is insufficient.
+
+The current implementation stores a SHA-256 digest of the random lease token and the monotonically increasing epoch in the mission record. The plaintext token for an externally claimed lease is also stored in its lease file; an internally generated job token exists only in the active process and the `mission_start` result given to its caller. Claim/renew/release updates the durable fence through `MemoryStore.mutateMission`; `updateMissionFenced` checks epoch, token digest, release state and expiry inside that same atomic mutation. The job runner carries the fence into loop/DAG state, swarm bookkeeping, consensus reviewer and model-synthesis delegates, swarm/delegate results, provider event writes, handoff checkpoints and public `memory_checkpoint`; it renews the fence while active. A paused internal job releases its fence and must claim a fresh epoch to cancel or resume. For an externally claimed mission, pause/resume/cancel require the live lease token; cancelling a paused external job serializes with lease release. Expired/released tokens cannot renew or recreate a lease; reacquisition requires an explicit new claim.
+
+This implementation slice does not yet fence every event append, all generic checkpoint mutations or all provider-side effects; those remain required before the acceptance list below can pass. Usage settlement after a provider may have charged must still be recorded even if the worker lease is lost, so the final design must account for that outcome without letting the stale worker commit task/job success. Same-process concurrent resume requests are serialized by the mission-start guard and the job's `paused -> resuming` transition is claimed before launch; durable cross-process recovery remains incomplete because jobs are not yet stored in a persistent queue.
 
 Renew before the lease safety margin. If renewal fails, stop admitting work, abort cancellable calls and mark unresolved dispatched attempts unknown. A new owner recovers only with a larger epoch. This covers cooperating same-host processes, not network filesystem lock semantics.
 

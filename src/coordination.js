@@ -5,6 +5,7 @@ import {ToolError} from './errors.js';
 import {withDirLock} from './locks.js';
 import {ID_PATTERN} from './constants.js';
 import {assertNoErasureGuardAt} from './memory-erasure-guard.js';
+import {assertMissionFence, claimMissionFence, releaseMissionFence} from './mission-fencing.js';
 
 // Leases coordinate cooperating harnesses; they are not authentication. The token proves who
 // claimed the lease, so only the holder renews or releases it and passes it to mutating tools.
@@ -85,13 +86,28 @@ export async function withMissionLeaseGuard(cfg, project_id, fn) {
 }
 
 /** Throws mission_busy when another holder has a live lease and the caller did not present its token. */
-export async function assertLease(cfg, {project_id = 'default', mission_id, lease_token} = {}) {
+export async function assertLease(cfg, {project_id = 'default', mission_id, lease_token} = {}, memory) {
   if (!cfg?.stateDir || !mission_id) return;
-  const lease = await activeLease(cfg, project_id, mission_id);
-  if (lease && lease.token !== lease_token) throw new ToolError('mission_busy', 'mission is claimed by another harness', {identity: lease.identity, expires_at: lease.expires_at});
+  const stored = await readLease(leaseFile(cfg.stateDir, project_id, mission_id));
+  if (live(stored) && stored.token !== lease_token) throw new ToolError('mission_busy', 'mission is claimed by another harness', {identity: stored.identity, expires_at: stored.expires_at});
+  const mission = memory ? await memory.getMission(project_id, mission_id) : null;
+  const fence = mission?.lease_fence;
+  const fenceLive = fence && fence.released !== true && Number.isFinite(Date.parse(fence.expires_at)) && Date.parse(fence.expires_at) > Date.now();
+  if (live(stored) && lease_token === stored.token && memory && !fenceLive) {
+    throw new ToolError('mission_fence_uninitialized', 'renew this legacy lease with mission_claim before writing');
+  }
+  if (fenceLive) {
+    if (!lease_token) throw new ToolError('mission_busy', 'mission has an active fencing owner', {expires_at: fence.expires_at});
+    assertMissionFence(mission, {epoch: fence.epoch, token: lease_token});
+    return {epoch: fence.epoch, token: lease_token};
+  }
+  if (lease_token && (!stored || stored.token !== lease_token || !live(stored))) {
+    throw new ToolError('mission_lease_lost', 'the supplied lease token is absent, expired or superseded');
+  }
 }
 
-export async function claimMission(cfg, {project_id, mission_id, identity, lease_ms = 300000, lease_token}) {
+export async function claimMission(cfg, {project_id, mission_id, identity, lease_ms = 300000, lease_token}, memory) {
+  if (!memory) throw new TypeError('claimMission requires a MemoryStore for atomic fencing');
   const dir = leaseDir(cfg.stateDir, project_id);
   const file = leaseFile(cfg.stateDir, project_id, mission_id);
   await fs.mkdir(dir, {recursive: true});
@@ -99,16 +115,25 @@ export async function claimMission(cfg, {project_id, mission_id, identity, lease
     await assertNoErasureGuardAt(cfg.stateDir, project_id, mission_id);
     const existing = await readLease(file);
     const renewing = live(existing) && lease_token && existing.token === lease_token;
+    if (lease_token && !renewing) throw new ToolError('mission_lease_lost', 'an expired or released lease token cannot acquire a new lease');
     if (live(existing) && !renewing) throw new ToolError('mission_busy', 'mission is claimed by another harness', {identity: existing.identity, expires_at: existing.expires_at});
     const now = Date.now();
-    const record = {project_id, mission_id, identity: identity || 'unknown', token: renewing ? existing.token : crypto.randomUUID(),
+    const record = {project_id, mission_id, identity: renewing ? existing.identity : identity || 'unknown', token: renewing ? existing.token : crypto.randomUUID(),
       claimed_at: renewing ? existing.claimed_at : new Date(now).toISOString(), expires_at: new Date(now + Math.min(Math.max(lease_ms, 1000), 3_600_000)).toISOString()};
     await writeAtomic(file, record);
-    return record;
+    try {
+      const fence = await claimMissionFence(memory, project_id, mission_id, record.token, record.expires_at);
+      return {...record, epoch: fence.epoch};
+    } catch (error) {
+      if (existing) await writeAtomic(file, existing);
+      else await fs.rm(file, {force: true});
+      throw error;
+    }
   }, {timeoutMs: 10_000});
 }
 
-export async function releaseMission(cfg, {project_id, mission_id, token}) {
+export async function releaseMission(cfg, {project_id, mission_id, token}, memory) {
+  if (!memory) throw new TypeError('releaseMission requires a MemoryStore for atomic fencing');
   const dir = leaseDir(cfg.stateDir, project_id);
   const file = leaseFile(cfg.stateDir, project_id, mission_id);
   await fs.mkdir(dir, {recursive: true});
@@ -116,6 +141,7 @@ export async function releaseMission(cfg, {project_id, mission_id, token}) {
     const existing = await readLease(file);
     if (!existing) return {released: false, project_id, mission_id};
     if (existing.token !== token) throw new ToolError('mission_lease_denied', 'only the lease holder can release the mission');
+    await releaseMissionFence(memory, project_id, mission_id, token);
     await fs.rm(file, {force: true});
     return {released: true, project_id, mission_id};
   }, {timeoutMs: 10_000});

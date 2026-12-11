@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {stack, waitFor} from './helpers-410.js';
+import {missionResume} from '../src/mission-manager.js';
 const execFileAsync = promisify(execFile);
 
 const statusOf = async (s, job) => (await s.tool('mission_status_job', {job_id: job}));
@@ -23,6 +24,7 @@ test('mission leases are atomic, enforced by mutating tools and renewable only w
   assert.equal(renewed.token, lease.token);
   assert.equal((await s.tool('mission_release', {project_id: 'p', mission_id: 'm', identity: lease.identity, token: lease.token})).released, true);
   assert.equal((await s.tool('memory_checkpoint', {project_id: 'p', mission_id: 'm', status: 'active'})).error, undefined);
+  assert.equal((await s.tool('memory_checkpoint', {project_id: 'p', mission_id: 'm', status: 'active', lease_token: lease.token})).error?.code, 'mission_lease_lost');
 });
 
 test('mission loop passes the integration text forward, detects near-identical stagnation and never touches harness fields', async t => {
@@ -51,6 +53,18 @@ test('completion needs test evidence recorded after the job started; old evidenc
   const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'm', goal: 'g', roles: ['qa'], max_iterations: 1, acceptance_criteria: ['tests pass']});
   await waitFor(async () => settled((await statusOf(s, job.job_id)).status));
   assert.equal((await statusOf(s, job.job_id)).status, 'awaiting_acceptance');
+});
+
+test('active job checkpoints require the returned token and persist atomically under its fence', {timeout: 60_000}, async t => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const s = await stack(t, {cfg: {delegateDeadlineMs: 60_000}, caller: async () => { await gate; return {content: 'done'}; }});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'fenced-checkpoint', goal: 'g', roles: ['qa'], max_iterations: 1});
+  assert.equal((await s.tool('memory_checkpoint', {project_id: 'p', mission_id: 'fenced-checkpoint', tests: {passed: ['npm test']}})).error?.code, 'mission_busy');
+  assert.equal((await s.tool('memory_checkpoint', {project_id: 'p', mission_id: 'fenced-checkpoint', tests: {passed: ['npm test']}, lease_token: job.lease_token})).error, undefined);
+  release();
+  await waitFor(async () => settled((await statusOf(s, job.job_id)).status), {attempts: 3000, delay: 10});
+  assert.equal((await statusOf(s, job.job_id)).status, 'completed');
 });
 
 test('resume keeps the original goal, roles and remaining iterations; cancel never rewrites a finished job', async t => {
@@ -92,14 +106,73 @@ process.stdout.write(JSON.stringify(await missionStatus(memory, {job_id: ${JSON.
   const {stdout} = await execFileAsync(process.execPath, ['--input-type=module', '-e', script], {timeout: 10_000});
   assert.equal(JSON.parse(stdout).status, 'cancelled', 'a fresh process with an empty jobs map reads the persisted terminal state');
 });
-test('mission jobs are capped, honor the deadline and report orphaned jobs after a restart', async t => {
-  const s = await stack(t, {cfg: {maxMissionJobs: 1, delegateDeadlineMs: 300}, caller: (target, messages, {signal} = {}) => new Promise((resolve, reject) => {
+
+test('concurrent resume calls consume a paused job only once', async t => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const s = await stack(t, {caller: async () => { await gate; return {content: 'one resume only'}; }});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'resume-once', goal: 'g', roles: ['qa'], max_iterations: 2});
+  await s.tool('mission_pause', {job_id: job.job_id});
+  release();
+  await waitFor(async () => (await statusOf(s, job.job_id)).status === 'paused');
+  const results = await Promise.allSettled([
+    missionResume({router: s.router, memory: s.memory}, job.job_id),
+    missionResume({router: s.router, memory: s.memory}, job.job_id)
+  ]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  assert.equal(results.filter(result => result.status === 'rejected').length, 1);
+  const resumed = results.find(result => result.status === 'fulfilled').value;
+  await waitFor(async () => settled((await statusOf(s, resumed.job_id)).status));
+});
+
+test('a paused job cancel racing lease release cannot reactivate the released fence', async t => {
+  let releaseProvider;
+  const gate = new Promise(resolve => { releaseProvider = resolve; });
+  const s = await stack(t, {caller: async () => { await gate; return {content: 'pause'}; }});
+  const lease = await s.tool('mission_claim', {project_id: 'p', mission_id: 'cancel-release-race', identity: 'owner'});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'cancel-release-race', goal: 'g', roles: ['qa'], lease_token: lease.token});
+  await s.tool('mission_pause', {job_id: job.job_id, lease_token: lease.token});
+  releaseProvider();
+  await waitFor(async () => (await statusOf(s, job.job_id)).status === 'paused');
+  const results = await Promise.all([
+    s.tool('mission_release', {project_id: 'p', mission_id: 'cancel-release-race', token: lease.token}),
+    s.tool('mission_cancel', {job_id: job.job_id, lease_token: lease.token})
+  ]);
+  assert.equal(results[0].released, true);
+  assert.ok(results[1].status === 'cancelled' || results[1].error?.code === 'mission_lease_lost');
+  const next = await s.tool('mission_claim', {project_id: 'p', mission_id: 'cancel-release-race', identity: 'next-owner'});
+  assert.ok(next.token, 'the released lease is available to the next owner');
+});
+test('mission job cap rejects another start while a provider call is active', async t => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const s = await stack(t, {cfg: {maxMissionJobs: 1, delegateDeadlineMs: 30_000}, caller: async () => {
+    markStarted();
+    await gate;
+    return {content: 'done'};
+  }});
+  const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'a', goal: 'g', roles: ['qa'], max_iterations: 1});
+  try {
+    await started;
+    assert.equal((await s.tool('mission_start', {project_id: 'p', mission_id: 'b', goal: 'g', roles: ['qa']})).error?.code, 'mission_jobs_busy');
+  } finally {
+    release();
+  }
+  await waitFor(async () => settled((await statusOf(s, first.job_id)).status));
+});
+
+test('mission deadline aborts a stalled provider and persists deadline_exceeded', {timeout: 30_000}, async t => {
+  const s = await stack(t, {cfg: {delegateDeadlineMs: 5_000}, caller: (target, messages, {signal} = {}) => new Promise((resolve, reject) => {
     signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), {name: 'AbortError'})), {once: true});
   })});
-  const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'a', goal: 'g', roles: ['qa'], max_iterations: 2});
-  assert.equal((await s.tool('mission_start', {project_id: 'p', mission_id: 'b', goal: 'g', roles: ['qa']})).error?.code, 'mission_jobs_busy');
-  await waitFor(async () => settled((await statusOf(s, first.job_id)).status));
+  const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'deadline', goal: 'g', roles: ['qa'], max_iterations: 1});
+  await waitFor(async () => settled((await statusOf(s, first.job_id)).status), {attempts: 1000, delay: 10});
   assert.equal((await statusOf(s, first.job_id)).status, 'deadline_exceeded');
+});
+
+test('an in-progress mission is reported orphaned after restart', async t => {
   const restarted = await stack(t);
   await restarted.memory.startMission('p', 'z', {goal: 'g'});
   await restarted.memory.updateMission('p', 'z', {loop_state: {job_id: 'job-lost', status: 'running', iteration: 1}});

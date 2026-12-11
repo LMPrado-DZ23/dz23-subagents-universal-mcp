@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {ROLES} from './constants.js';
 import {TASK_TYPES} from './routing-stats.js';
+import {updateMissionFenced} from './mission-fencing.js';
 
 // Mission plans as a small DAG. Each node is one delegated task; nodes whose dependencies are done run in
 // parallel, their dependency outputs are passed as untrusted data, and every transition is persisted in the
@@ -61,8 +62,11 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
   const {nodes} = job;
   const state = job.dag;
   const signal = job.controller.signal;
-  const persist = () => memory.updateMission(job.project_id, job.mission_id, {dag_state: {job_id: job.id, plan_hash: job.plan_hash, updated_at: new Date().toISOString(),
-    nodes: JSON.parse(JSON.stringify(state))}});
+  const persist = () => {
+    const patch = {dag_state: {job_id: job.id, plan_hash: job.plan_hash, updated_at: new Date().toISOString(), nodes: JSON.parse(JSON.stringify(state))}};
+    return job.fence ? updateMissionFenced(memory, job.project_id, job.mission_id, patch, job.fence)
+      : memory.updateMission(job.project_id, job.mission_id, patch);
+  };
   const running = new Map();
   const start = node => {
     const entry = state[node.id];
@@ -72,7 +76,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
     const work = (async () => {
       await persist();
       try {
-        const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, signal,
+        const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, signal, fence: job.fence,
           prompt: nodePrompt(job.goal, node, nodes, state)});
         Object.assign(entry, {status: 'done', provider: out.provider, model: out.model, output: String(out.content).slice(0, OUTPUT_CHARS), finished_at: new Date().toISOString()});
         delete entry.error;

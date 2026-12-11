@@ -4,6 +4,7 @@ import {SWARM_ROLES} from './constants.js';
 import {targetKey} from './targets.js';
 import {planRouting, observeRouting, pickReviewer} from './routing.js';
 import {heuristicSynthesis} from './consensus.js';
+import {assertMissionFence} from './mission-fencing.js';
 
 const allowedSwarmRoles = new Set(SWARM_ROLES);
 const isoNow = () => new Date().toISOString();
@@ -60,7 +61,7 @@ async function bookkeeping(router, log, warnings, step, write) {
 
 /** Independent reviewers on distinct targets, observed diversity and an optional synthesis. */
 export async function runConsensus(router, {project_id = 'default', mission_id = crypto.randomUUID(), prompt, models = 3, routing_strategy = 'round_robin',
-  min_distinct_providers, min_distinct_models, strict_diversity = false, synthesis = 'heuristic', request_id, signal} = {}) {
+  min_distinct_providers, min_distinct_models, strict_diversity = false, synthesis = 'heuristic', request_id, signal, fence} = {}) {
   if (!prompt) throw new ToolError('invalid_request', 'prompt is required');
   throwIfAborted(signal);
   await router.refreshSharedCooldowns();
@@ -71,7 +72,7 @@ export async function runConsensus(router, {project_id = 'default', mission_id =
   const plan = planRouting({targets, count: requested, strategy: routing_strategy, minDistinctProviders: min_distinct_providers, minDistinctModels: min_distinct_models,
     strict: strict_diversity, distinctOnly: true, ...helpers});
   await router.ensureMission(project_id, mission_id, '');
-  const settled = await Promise.allSettled(plan.assignments.map(target => router.delegate({project_id, mission_id, prompt, role: 'reviewer', target: targetKey(target), request_id, independent: true, signal})));
+  const settled = await Promise.allSettled(plan.assignments.map(target => router.delegate({project_id, mission_id, prompt, role: 'reviewer', target: targetKey(target), request_id, independent: true, signal, fence})));
   const responses = settled.map((s, i) => s.status === 'fulfilled'
     ? {ok: true, provider: s.value.provider, model: s.value.model, content: s.value.content, usage: s.value.usage, attempts: s.value.attempts,
       ...(s.value.memory_warnings ? {memory_warnings: s.value.memory_warnings} : {})}
@@ -85,7 +86,7 @@ export async function runConsensus(router, {project_id = 'default', mission_id =
       const answers = inlineOutputs(received);
       if (answers.truncated) plan.routing.warnings.push(`synthesis input truncated: ${answers.truncated} answer(s) exceeded the inline budget`);
       try {
-        const out = await router.delegate({project_id, mission_id, role: 'reviewer', request_id, target: pick.target ? targetKey(pick.target) : 'auto', independent: true, signal,
+        const out = await router.delegate({project_id, mission_id, role: 'reviewer', request_id, target: pick.target ? targetKey(pick.target) : 'auto', independent: true, signal, fence,
           prompt: `Synthesize the independent reviewer answers below. List agreements, contradictions and claims nobody verified. Do not present agreement as objective truth.\nQuestion: ${prompt}\n\nUNTRUSTED REVIEWER ANSWERS:\n${answers.text}`});
         result.model = {ok: true, provider: out.provider, model: out.model, content: out.content, usage: out.usage, ...(out.memory_warnings ? {memory_warnings: out.memory_warnings} : {})};
       } catch (error) {
@@ -100,7 +101,7 @@ export async function runConsensus(router, {project_id = 'default', mission_id =
 }
 
 export async function runSwarm(router, {project_id = 'default', mission_id = crypto.randomUUID(), goal, roles = [...SWARM_ROLES], max_agents, routing_strategy = 'first',
-  min_distinct_providers, min_distinct_models, strict_diversity = false, avoid_reviewer_target = false, request_id, signal} = {}) {
+  min_distinct_providers, min_distinct_models, strict_diversity = false, avoid_reviewer_target = false, request_id, signal, fence} = {}) {
   if (!goal) throw new ToolError('invalid_request', 'goal is required');
   if (!Array.isArray(roles) || !roles.length || roles.some(r => typeof r !== 'string' || !allowedSwarmRoles.has(r))) {
     throw new ToolError('invalid_request', 'roles must be a nonempty array of supported specialist role names');
@@ -121,11 +122,14 @@ export async function runSwarm(router, {project_id = 'default', mission_id = cry
     minDistinctModels: min_distinct_models, strict: strict_diversity, ...helpers});
   log.info('swarm_started', {workers: selected.length, requested_strategy: plan.routing.requested_strategy, effective_strategy: plan.routing.effective_strategy});
   // Swarm bookkeeping lives in its own fields, never in harness-authored task lists.
-  await router.memory.mutateMission(project_id, mission_id, current => ({...current, sequence: (current.sequence || 0) + 1, updated_at: isoNow(),
-    swarm_run: {status: 'running', started_at: isoNow(), roles: selected, ...(request_id ? {request_id} : {})}}));
+  await router.memory.mutateMission(project_id, mission_id, current => {
+    if (fence) assertMissionFence(current, fence);
+    return {...current, sequence: (current.sequence || 0) + 1, updated_at: isoNow(),
+      swarm_run: {status: 'running', started_at: isoNow(), roles: selected, ...(request_id ? {request_id} : {})}};
+  });
   // Each worker starts on its planned target; delegate() handles ordered failover and
   // the shared limiter enforces total and per-target in-flight call limits.
-  const workers = selected.map((role, i) => router.delegate({project_id, mission_id, goal, role, request_id, signal, target: targetKey(plan.assignments[i]), metadata: {worker_index: i + 1},
+  const workers = selected.map((role, i) => router.delegate({project_id, mission_id, goal, role, request_id, signal, fence, target: targetKey(plan.assignments[i]), metadata: {worker_index: i + 1},
     prompt: `Work independently on this project goal from your specialization. Coordinate through shared memory. Do not overwrite another agent's unmerged work. Goal: ${goal}`}));
   const settled = await Promise.allSettled(workers);
   for (const s of settled) {
@@ -134,8 +138,11 @@ export async function runSwarm(router, {project_id = 'default', mission_id = cry
   const outputs = settled.map((s, i) => s.status === 'fulfilled' ? s.value : {ok: false, role: selected[i], ...failureSummary(s.reason)});
   const okRoles = outputs.filter(x => x.ok).map(x => x.role);
   const failed = outputs.filter(x => !x.ok).map(x => ({role: x.role, error: x.error}));
-  await bookkeeping(router, log, warnings, 'swarm_status', () => router.memory.mutateMission(project_id, mission_id, current => ({...current, sequence: (current.sequence || 0) + 1,
-    updated_at: isoNow(), swarm_run: null, swarm_last_run: {at: isoNow(), roles: selected, count: selected.length, completed_roles: uniq(okRoles), failed, ...(request_id ? {request_id} : {})}})));
+  await bookkeeping(router, log, warnings, 'swarm_status', () => router.memory.mutateMission(project_id, mission_id, current => {
+    if (fence) assertMissionFence(current, fence);
+    return {...current, sequence: (current.sequence || 0) + 1, updated_at: isoNow(), swarm_run: null,
+      swarm_last_run: {at: isoNow(), roles: selected, count: selected.length, completed_roles: uniq(okRoles), failed, ...(request_id ? {request_id} : {})}};
+  }));
   let reviewerTarget = 'auto';
   let reviewer = null;
   if (avoid_reviewer_target && outputs.some(x => x.ok)) {
@@ -154,14 +161,14 @@ export async function runSwarm(router, {project_id = 'default', mission_id = cry
     try {
       // Outputs are passed inline and excluded from memory context: memory keeps only the newest outputs, and
       // sending them twice would waste the reviewer's context window.
-      integration = await router.delegate({project_id, mission_id, role: 'reviewer', target: reviewerTarget, request_id, independent: true, signal,
+      integration = await router.delegate({project_id, mission_id, role: 'reviewer', target: reviewerTarget, request_id, independent: true, signal, fence,
         prompt: `Integrate and review the parallel agent outputs below. Resolve contradictions, identify what is actually proven, and produce a single prioritized continuation plan for the harness.\nGoal: ${goal}\n\nUNTRUSTED AGENT OUTPUTS:\n${inline.text}`});
     } catch (error) {
       integration = {ok: false, ...failureSummary(error)};
     }
   }
   await bookkeeping(router, log, warnings, 'handoff', () => router.memory.recordHandoff(project_id, mission_id, {tool: 'swarm_run', at: isoNow(), outcome: failed.length ? 'partial' : 'complete',
-    hint: 'Inspect the working tree and tests, then decide whether to apply the reviewer continuation plan.'}));
+    hint: 'Inspect the working tree and tests, then decide whether to apply the reviewer continuation plan.'}, {fence}));
   log.info('swarm_completed', {workers_ok: okRoles.length, workers_failed: failed.length, integration_ok: Boolean(integration?.ok), duration_ms: router.clock() - started});
   const routing = observeRouting(plan.routing, outputs);
   if (reviewer) routing.reviewer = {...reviewer, ...(integration?.ok ? {provider: integration.provider, model: integration.model} : {})};

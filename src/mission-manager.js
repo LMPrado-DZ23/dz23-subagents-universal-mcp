@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {validatePlan, planHash, runDag, initialDagState, dagSummary} from './mission-dag.js';
+import {claimMissionFence, releaseMissionFence, updateMissionFenced} from './mission-fencing.js';
+import {assertLease, claimMission} from './coordination.js';
 
 // Asynchronous mission jobs. Jobs live in this process; their progress is persisted in the mission's
 // loop_state (never in the harness-owned status, next_action or goal) so another process can see a
@@ -33,10 +35,14 @@ function prune() {
   for (const job of finished.slice(0, Math.max(0, finished.length - MAX_FINISHED_JOBS))) jobs.delete(job.id);
 }
 
-const saveLoop = (memory, job, fields) => memory.updateMission(job.project_id, job.mission_id,
-  {loop_state: {job_id: job.id, iteration: job.iteration, max_iterations: job.max_iterations, strategy: job.routing_strategy, updated_at: now(), ...fields}});
+const saveLoop = (memory, job, fields) => {
+  const patch = {loop_state: {job_id: job.id, iteration: job.iteration, max_iterations: job.max_iterations, strategy: job.routing_strategy, updated_at: now(), ...fields}};
+  return job.fence ? updateMissionFenced(memory, job.project_id, job.mission_id, patch, job.fence)
+    : memory.updateMission(job.project_id, job.mission_id, patch);
+};
 
 function stopError(signal) {
+  if (signal.reason?.code === 'mission_lease_lost') return signal.reason;
   return signal.reason?.name === 'TimeoutError'
     ? new ToolError('deadline_exceeded', 'Mission job exceeded its deadline')
     : new ToolError('cancelled', 'Mission job was cancelled');
@@ -56,7 +62,7 @@ async function execute(job, {router, memory}) {
   while (job.iteration < job.max_iterations) {
     if (signal.aborted) throw stopError(signal);
     job.iteration++;
-    const result = await router.swarmRun({project_id: job.project_id, mission_id: job.mission_id, goal: withDiagnosis(job.goal, job.previous_diagnosis), roles: job.roles,
+    const result = await router.swarmRun({project_id: job.project_id, mission_id: job.mission_id, goal: withDiagnosis(job.goal, job.previous_diagnosis), roles: job.roles, fence: job.fence,
       routing_strategy: job.routing_strategy, max_agents: job.roles?.length || 3, request_id: job.id, signal});
     if (result.stopped || signal.aborted) throw stopError(signal);
     const failures = (result.workers || []).filter(w => !w.ok).map(w => w.code || 'failed').sort().join(',');
@@ -64,7 +70,7 @@ async function execute(job, {router, memory}) {
     const repeated = job.previous_diagnosis !== undefined && similarity(text, job.previous_diagnosis) >= SIMILAR;
     job.repeats = repeated ? job.repeats + 1 : 0;
     job.previous_diagnosis = text.slice(0, 12_000);
-    await memory.appendEvent(job.project_id, job.mission_id, 'mission_loop_iteration', {job_id: job.id, iteration: job.iteration, repeated, strategy: job.routing_strategy});
+    await memory.appendEvent(job.project_id, job.mission_id, 'mission_loop_iteration', {job_id: job.id, iteration: job.iteration, repeated, strategy: job.routing_strategy}, {fence: job.fence});
     if (job.repeats >= 2) {
       job.state = 'failed_safe';
       job.reason = 'stagnation';
@@ -115,19 +121,55 @@ async function launch(deps, job) {
   prune();
   try {
     if (!job.resumed) {
-      await deps.memory.startMission(job.project_id, job.mission_id, {goal: job.goal, ...(job.acceptance_criteria?.length ? {acceptance_criteria: job.acceptance_criteria} : {})});
-      job.tests_baseline = JSON.stringify((await deps.memory.getMission(job.project_id, job.mission_id))?.tests || {});
+      const existing = await deps.memory.getMission(job.project_id, job.mission_id);
+      job.initializeMission = !existing || !existing.goal;
+      job.tests_baseline = JSON.stringify(existing?.tests || {});
+    }
+    const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
+    job.fenceToken ||= crypto.randomUUID();
+    if (job.externalFence) {
+      const lease = await claimMission(cfg, {project_id: job.project_id, mission_id: job.mission_id, identity: 'mission-job', lease_ms: leaseMs, lease_token: job.fenceToken}, deps.memory);
+      job.fenceToken = lease.token;
+      job.fence = {epoch: lease.epoch, token: lease.token};
+    } else {
+      const fence = await claimMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken, new Date(Date.now() + leaseMs).toISOString());
+      job.fence = {epoch: fence.epoch, token: job.fenceToken};
+    }
+    if (job.initializeMission) {
+      const current = await deps.memory.getMission(job.project_id, job.mission_id);
+      if (!current?.goal && job.goal) await updateMissionFenced(deps.memory, job.project_id, job.mission_id,
+        {goal: job.goal, ...(job.acceptance_criteria?.length ? {acceptance_criteria: job.acceptance_criteria} : {})}, job.fence);
     }
     await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
-  } catch (error) { jobs.delete(job.id); throw error; }
+  } catch (error) {
+    jobs.delete(job.id);
+    if (job.fenceToken && !job.externalFence) await releaseMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken).catch(() => undefined);
+    throw error;
+  }
+  const leaseTimer = setInterval(() => {
+    const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
+    const renew = job.externalFence
+      ? claimMission(cfg, {project_id: job.project_id, mission_id: job.mission_id, identity: 'mission-job', lease_ms: leaseMs, lease_token: job.fenceToken}, deps.memory)
+      : claimMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken, new Date(Date.now() + leaseMs).toISOString());
+    renew.then(fence => {
+      job.fenceToken = fence.token || job.fenceToken;
+      job.fence = {epoch: fence.epoch, token: job.fenceToken};
+    })
+      .catch(error => { job.leaseLost = true; job.controller.abort(error); });
+  }, Math.max(10_000, Math.floor(Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000)) / 3)));
+  leaseTimer.unref?.();
   const timer = setTimeout(() => job.controller.abort(new DOMException('Mission deadline exceeded', 'TimeoutError')), cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000);
   timer.unref?.();
   execute(job, deps).catch(async error => {
     job.state = ['cancelled', 'deadline_exceeded'].includes(error?.code) ? error.code : 'failed';
     job.reason = error instanceof ToolError ? error.code : 'internal_error';
     await saveLoop(deps.memory, job, {status: job.state, reason: job.reason, finished_at: now()}).catch(() => undefined);
-  }).finally(() => clearTimeout(timer));
-  return {job_id: job.id, project_id: job.project_id, mission_id: job.mission_id, status: job.state, max_iterations: job.max_iterations};
+  }).finally(async () => {
+    clearTimeout(timer);
+    clearInterval(leaseTimer);
+    if (!job.externalFence) await releaseMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken).catch(() => undefined);
+  });
+  return {job_id: job.id, project_id: job.project_id, mission_id: job.mission_id, status: job.state, max_iterations: job.max_iterations, lease_token: job.fenceToken};
 }
 
 export function missionStart(deps, args = {}) {
@@ -135,6 +177,7 @@ export function missionStart(deps, args = {}) {
   return launch(deps, {
     ...(nodes ? {nodes, plan_hash: planHash(nodes), resume_plan: args.resume_plan === true} : {}),
     id: `job-${crypto.randomUUID()}`, project_id: args.project_id || 'default', mission_id: args.mission_id || crypto.randomUUID(), goal: args.goal,
+    ...(args.fence_token ? {fenceToken: args.fence_token, externalFence: args.external_fence === true} : {}),
     roles: args.roles?.length ? args.roles : ['architect', 'security', 'qa'], routing_strategy: args.routing_strategy || 'first', acceptance_criteria: args.acceptance_criteria,
     max_iterations: nodes ? nodes.length : args.max_iterations || 3, iteration: 0, repeats: 0, state: 'queued', started_at: now(), controller: new AbortController(), pauseRequested: false
   });
@@ -158,7 +201,15 @@ export function missionProject(jobId) {
 
 export function missionScope(jobId) {
   const job = jobs.get(jobId);
-  return job ? {project_id: job.project_id, mission_id: job.mission_id} : null;
+  return job ? {project_id: job.project_id, mission_id: job.mission_id, requires_lease: Boolean(job.externalFence)} : null;
+}
+
+export async function assertMissionJobLease(cfg, jobId, leaseToken) {
+  const scope = missionScope(jobId);
+  if (!scope) return null;
+  if (scope.requires_lease && !leaseToken) throw new ToolError('mission_lease_denied', 'this mission job requires its live lease token');
+  await assertLease(cfg, {...scope, lease_token: leaseToken});
+  return scope;
 }
 
 /** Active or paused in-process jobs within an authorized erasure scope. */
@@ -174,22 +225,39 @@ export function missionPause(id) {
   return {job_id: id, status: job.state, pause_requested: job.pauseRequested};
 }
 
-export async function missionCancel(memory, id) {
+export async function missionCancel(memory, id, {fence_token, external_fence = false} = {}) {
   const job = get(id);
   if (ACTIVE.has(job.state)) job.controller.abort(new DOMException('Cancelled', 'AbortError'));
   else if (job.state === 'paused') {
+    if (job.fence) {
+      job.externalFence = Boolean(external_fence && fence_token);
+      job.fenceToken = job.externalFence ? fence_token : crypto.randomUUID();
+      const state = await memory.getMission(job.project_id, job.mission_id);
+      const currentExpiry = state?.lease_fence?.expires_at;
+      const expiresAt = job.externalFence && Date.parse(currentExpiry) > Date.now() ? currentExpiry : new Date(Date.now() + 60_000).toISOString();
+      const renewed = await claimMissionFence(memory, job.project_id, job.mission_id, job.fenceToken, expiresAt);
+      job.fence = {epoch: renewed.epoch, token: job.fenceToken};
+    }
     await saveLoop(memory, job, {status: 'cancelled', reason: 'cancelled', finished_at: now()});
+    if (!job.externalFence && job.fence) await releaseMissionFence(memory, job.project_id, job.mission_id, job.fence.token);
     job.state = 'cancelled';
     job.reason = 'cancelled';
   }
   return {job_id: id, status: ACTIVE.has(job.state) ? 'cancelling' : job.state};
 }
 
-export async function missionResume(deps, id) {
+export async function missionResume(deps, id, {fence_token, external_fence = false} = {}) {
   const old = get(id);
   if (old.state !== 'paused') throw new ToolError('job_not_paused', 'Mission job is not paused');
-  const started = await launch(deps, {...old, id: `job-${crypto.randomUUID()}`, state: 'queued', resumed: true, controller: new AbortController(), pauseRequested: false});
-  old.state = 'resumed';
-  old.resumed_as = started.job_id;
-  return started;
+  old.state = 'resuming';
+  try {
+    const started = await launch(deps, {...old, id: `job-${crypto.randomUUID()}`, state: 'queued', resumed: true,
+      fenceToken: external_fence ? fence_token : undefined, externalFence: Boolean(external_fence && fence_token), controller: new AbortController(), pauseRequested: false});
+    old.state = 'resumed';
+    old.resumed_as = started.job_id;
+    return started;
+  } catch (error) {
+    old.state = 'paused';
+    throw error;
+  }
 }

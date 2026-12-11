@@ -3,6 +3,7 @@ import {ConcurrencyLimiter} from './concurrency.js';
 import {providerRegistry, parseTarget, callProvider, discoverModels, catalogCapabilities} from './providers.js';
 import {toProviderError, MAX_RETRY_AFTER_MS} from './provider-errors.js';
 import {ToolError, safeText, abortError, throwIfAborted} from './errors.js';
+import {assertMissionFence} from './mission-fencing.js';
 import {COOLDOWN_MS, NO_FAILOVER_KINDS, ROLES, SHARED_COOLDOWN_KINDS, SWARM_ROLES} from './constants.js';
 import {eligibleTargets, isEligible, ineligibleReason, modelAllowed, targetKey, withRotationOptIn} from './targets.js';
 import {buildMessages} from './prompts.js';
@@ -340,7 +341,7 @@ export class Router {
    * (no provider call when denied) and settled afterwards, retries included. A cancelled call is neither a
    * provider failure (no retry, cooldown or failover) nor free: it is settled as failed and rethrown.
    */
-  async attemptTarget(target, messages, {project_id, mission_id, role, request_id, log, signal, task_type = taskTypeOf(role)}) {
+  async attemptTarget(target, messages, {project_id, mission_id, role, request_id, log, signal, task_type = taskTypeOf(role), fence}) {
     const attempts = [];
     const startedAt = this.clock();
     const maxTokens = this.cfg.maxOutputTokens || 4096;
@@ -353,7 +354,7 @@ export class Router {
         return {ok: false, attempts, startedAt, denied: {target: targetKey(target), reason: admission.denied, ...(admission.estimated_cost_usd != null ? {estimated_cost_usd: admission.estimated_cost_usd} : {})}};
       }
       try {
-        await this.memory.appendEvent(project_id, mission_id, 'agent_attempt', {role, provider: target.name, model: target.model, attempt, request_id});
+        await this.memory.appendEvent(project_id, mission_id, 'agent_attempt', {role, provider: target.name, model: target.model, attempt, request_id}, {fence});
         log.debug('provider_call_started', {provider: target.name, model: target.model, attempt});
         const callStarted = this.clock();
         let output;
@@ -374,7 +375,7 @@ export class Router {
           log.warn('provider_call_failed', {provider: target.name, model: target.model, attempt, duration_ms: this.clock() - callStarted, status: 'failed',
             kind: error.kind, retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || undefined});
           await this.memory.appendEvent(project_id, mission_id, 'provider_failed', {role, provider: target.name, model: target.model, attempt, kind: error.kind,
-            retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || 0, request_id, error: safeText(error.message, 300)});
+            retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || 0, request_id, error: safeText(error.message, 300)}, {fence});
           const delay = this.retryDelay(error, attempt);
           if (delay === null) return {ok: false, error, attempts, startedAt};
           this.metrics?.increment('provider_retries_total', {kind: error.kind});
@@ -406,20 +407,21 @@ export class Router {
     }
   }
 
-  async delegate({project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, independent = false, signal, task_type} = {}) {
+  async delegate({project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, independent = false, signal, task_type, fence} = {}) {
     if (!goal && !prompt) throw new ToolError('invalid_request', 'goal or prompt is required');
     assertRole(role);
     throwIfAborted(signal);
     const preferred = this.resolvePreferred(target);
     const log = this.logger.child({request_id, project_id, mission_id, role});
     await this.ensureMission(project_id, mission_id, goal || ''); // explicit goal only; prompts never overwrite harness fields
+    if (fence) assertMissionFence(await this.memory.getMission(project_id, mission_id), fence);
     await this.memory.assertHeadroom(project_id, mission_id); // a full mission fails before any billable call
-    await this.memory.appendEvent(project_id, mission_id, 'delegation_started', {role, target, metadata, request_id});
+    await this.memory.appendEvent(project_id, mission_id, 'delegation_started', {role, target, metadata, request_id}, {fence});
     await this.refreshSharedCooldowns();
     const taskType = taskTypeOf(role, task_type);
     const candidates = [...preferred, ...this.availableTargets(taskType).filter(t => !preferred.some(p => targetKey(p) === targetKey(t)))];
     if (!candidates.length) {
-      await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'no_providers', request_id});
+      await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'no_providers', request_id}, {fence});
       throw new ToolError('no_providers', 'No eligible providers are configured or all are cooling down', {cooldowns: this.cooldowns()});
     }
     this.metrics?.increment('delegations_total', {role});
@@ -436,28 +438,28 @@ export class Router {
         log.info('provider_failover', {provider: candidate.name, model: candidate.model, candidate_index: index});
       }
       const messages = buildMessages(role, context, assignment, {previousTargetFailed: attempts.length > 0});
-      const outcome = await this.attemptTarget(candidate, messages, {project_id, mission_id, role, request_id, log, signal, task_type: taskType});
+      const outcome = await this.attemptTarget(candidate, messages, {project_id, mission_id, role, request_id, log, signal, task_type: taskType, fence});
       attempts.push(...outcome.attempts);
       if (outcome.denied) {
         denials.push(outcome.denied);
         this.metrics?.increment('budget_denials_total', {reason: outcome.denied.reason});
         continue;
       }
-      if (outcome.ok) return this.completeDelegation({project_id, mission_id, role, candidate, outcome, attempts, denials, request_id, log});
+      if (outcome.ok) return this.completeDelegation({project_id, mission_id, role, candidate, outcome, attempts, denials, request_id, log, fence});
       await this.markFailure(candidate, outcome.error);
       if (NO_FAILOVER_KINDS.has(outcome.error.kind)) {
-        await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: outcome.error.kind, request_id});
+        await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: outcome.error.kind, request_id}, {fence});
         throw new ToolError('invalid_request', 'Provider rejected the request as invalid; it was not sent to other providers', {attempts});
       }
       context = await this.contextFor(project_id, mission_id, contextOptions);
     }
     if (!attempts.length && denials.length) {
-      await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'budget_exceeded', request_id});
+      await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'budget_exceeded', request_id}, {fence});
       throw new ToolError('budget_exceeded', 'No eligible target fits the configured budget or cost policy', {limit: 'target_policy', denials});
     }
     // Every target said the input is too large: tell the caller to shrink it instead of reporting generic outages.
     const reason = attempts.length && attempts.every(item => item.kind === 'context_length_exceeded') ? 'context_too_large' : 'all_providers_failed';
-    await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason, failed_attempts: attempts.length, request_id});
+    await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason, failed_attempts: attempts.length, request_id}, {fence});
     if (reason === 'context_too_large') {
       throw new ToolError('context_too_large', 'Every eligible target rejected the input as too large; shorten the prompt or start a new mission with less context', {attempts});
     }
@@ -465,7 +467,7 @@ export class Router {
   }
 
   /** Persist a successful answer. Memory failures after the paid call become warnings, never a lost answer. */
-  async completeDelegation({project_id, mission_id, role, candidate, outcome, attempts, denials, request_id, log}) {
+  async completeDelegation({project_id, mission_id, role, candidate, outcome, attempts, denials, request_id, log, fence}) {
     const warnings = [...(outcome.memoryWarnings || [])];
     const persist = async (step, write) => {
       try {
@@ -476,10 +478,10 @@ export class Router {
       }
     };
     const agent = {id: crypto.randomUUID(), role, provider: candidate.name, model: candidate.model, started_at: new Date(outcome.startedAt).toISOString(), finished_at: isoNow(), status: 'completed'};
-    await persist('agent_result', () => this.memory.recordAgentResult(project_id, mission_id, agent, outcome.output.content));
-    await persist('event', () => this.memory.appendEvent(project_id, mission_id, 'delegation_completed', {role, provider: candidate.name, model: candidate.model, latency_ms: outcome.latencyMs, failed_attempts: attempts.length, request_id}));
+    await persist('agent_result', () => this.memory.recordAgentResult(project_id, mission_id, agent, outcome.output.content, {fence}));
+    await persist('event', () => this.memory.appendEvent(project_id, mission_id, 'delegation_completed', {role, provider: candidate.name, model: candidate.model, latency_ms: outcome.latencyMs, failed_attempts: attempts.length, request_id}, {fence}));
     await persist('handoff', () => this.memory.recordHandoff(project_id, mission_id, {tool: 'delegate', role, provider: candidate.name, model: candidate.model, at: isoNow(),
-      hint: 'Review the latest agent output and verify repository state before editing.'}));
+      hint: 'Review the latest agent output and verify repository state before editing.'}, {fence}));
     return {ok: true, project_id, mission_id, role, provider: candidate.name, model: candidate.model, content: outcome.output.content, usage: outcome.usage, attempts,
       ...(denials.length ? {budget_denials: denials} : {}), ...(warnings.length ? {memory_warnings: warnings} : {}), ...(request_id ? {request_id} : {})};
   }

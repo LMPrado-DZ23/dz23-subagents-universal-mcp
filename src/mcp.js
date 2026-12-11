@@ -11,7 +11,7 @@ import {RpcError, ToolError, ForbiddenError, RateLimitError, safeText} from './e
 import {nullLogger} from './logger.js';
 import {readWorkspace, searchWorkspace, gitReadonly, resolveWorkspace} from './workspace.js';
 import {attachProjectContext} from './context-attachment.js';
-import {missionStart, missionStatus, missionPause, missionResume, missionCancel, missionProject, missionScope, missionJobsForScope} from './mission-manager.js';
+import {missionStart, missionStatus, missionPause, missionResume, missionCancel, missionProject, missionJobsForScope, assertMissionJobLease} from './mission-manager.js';
 import {claimMission, releaseMission, exportHandoff, assertLease, activeLeasesForScope, clearExpiredLeasesForScope, withMissionLeaseGuard} from './coordination.js';
 import {scrubAutomaticMemoryBackupsUnlocked} from './memory-erasure-backups.js';
 import {withMemoryBackupLock} from './memory-backup-lock.js';
@@ -21,10 +21,8 @@ import {parseStructured, structuredField, limitResult, limitText, withIdempotenc
 import {listResources, listResourceTemplates, readResource, listPrompts, getPrompt} from './mcp-resources.js';
 import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus} from './insight-tools.js';
 import {patchValidate} from './sandbox.js';
-
 const DATE_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 const JSON_ONLY = '\n\nReturn ONLY JSON matching the requested schema, without markdown or commentary.';
-
 /** Legacy initialize negotiates only revisions that define the handshake. */
 export function negotiateProtocolVersion(requested) {
   if (typeof requested !== 'string' || !DATE_VERSION.test(requested)) {
@@ -35,11 +33,9 @@ export function negotiateProtocolVersion(requested) {
   }
   return LEGACY_PROTOCOL_VERSIONS.includes(requested) ? requested : LATEST_LEGACY_PROTOCOL_VERSION;
 }
-
 export function toolDefinitions(cfg = {}) {
   return buildTools(toolLimits(cfg));
 }
-
 // Cache hints (spec 2026-07-28). ttlMs=0 means "do not reuse"; prompts are static, so they may be cached publicly.
 const CACHE_HINTS = Object.freeze({
   'tools/list': {ttlMs: 30_000, cacheScope: 'private'},
@@ -173,7 +169,7 @@ function toolRunner(router, memory) {
     signal => call({...args, request_id: ctx.requestId, signal}));
   /** Lease check, workspace context and privacy routing shared by the three advisory tools. */
   const prepare = async ({context, workspace, privacy = 'auto', lease_token, ...rest}, ctx) => {
-    await assertLease(router.cfg, {project_id: rest.project_id, mission_id: rest.mission_id, lease_token});
+    const fence = await assertLease(router.cfg, {project_id: rest.project_id, mission_id: rest.mission_id, lease_token}, memory);
     if (context && (context.files?.length || context.search || context.git_diff)) {
       authorize(ctx, {scopes: ['workspace:read']});
       workspace = await authorizeWorkspace(router.cfg, ctx, workspace);
@@ -182,7 +178,7 @@ function toolRunner(router, memory) {
     const attachment = await attachProjectContext(router.cfg, {context, workspace, privacy});
     if (attachment && rest.prompt) rest.prompt += attachment;
     else if (attachment && rest.goal) rest.goal += attachment;
-    return {input: rest, scoped};
+    return {input: {...rest, ...(fence ? {fence} : {})}, scoped};
   };
   const idempotent = (tool, args, ctx, run) => withIdempotency({tool, identity: ctx.identity, key: args.idempotency_key, args}, run);
   return {
@@ -199,8 +195,8 @@ function toolRunner(router, memory) {
         journal_integrity: {invalid_lines: journal.invalid_lines, last_seq: journal.last_seq}};
     },
     memory_checkpoint: async ({project_id, mission_id, merge, lease_token, ...fields}) => {
-      await assertLease(router.cfg, {project_id, mission_id, lease_token});
-      return checkpointSummary(await memory.recordCheckpoint(project_id, mission_id, fields, {merge}));
+      await assertLease(router.cfg, {project_id, mission_id, lease_token}, memory);
+      return checkpointSummary(await memory.recordCheckpoint(project_id, mission_id, fields, {merge, fence_token: lease_token}));
     },
     delegate: (args, ctx) => idempotent('delegate', args, ctx, async () => {
       const {detail, max_response_chars, output_schema, cache, idempotency_key: _key, ...rest} = args;
@@ -244,12 +240,12 @@ function toolRunner(router, memory) {
     workspace_search: async (args, ctx) => { const workspace = await authorizeWorkspace(router.cfg, ctx, args.workspace); return searchWorkspace(router.cfg, {...args, workspace}); },
     git_readonly: async (args, ctx) => { const workspace = await authorizeWorkspace(router.cfg, ctx, args.workspace); return gitReadonly(router.cfg, {...args, workspace}); },
     mission_start: async ({lease_token, ...args}) => {
-      await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token});
+      await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token}, memory);
       const projectId = args.project_id || 'default';
       const missionId = args.mission_id;
       return withMissionStartGuard(memory, projectId, async () => {
         await assertNoErasureGuard(memory, projectId, missionId);
-        return missionStart({router, memory}, args);
+        return missionStart({router, memory}, {...args, fence_token: lease_token || crypto.randomUUID(), external_fence: Boolean(lease_token)});
       });
     },
     mission_status_job: async (args, ctx) => {
@@ -264,19 +260,27 @@ function toolRunner(router, memory) {
       }
       return missionStatus(memory, args);
     },
-    mission_pause: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionPause(job_id); },
-    mission_resume: ({job_id}, ctx) => {
+    mission_pause: async ({job_id, lease_token}, ctx) => { authorizeMissionJob(ctx, job_id); await assertMissionJobLease(router.cfg, job_id, lease_token); return missionPause(job_id); },
+    mission_resume: async ({job_id, lease_token}, ctx) => {
       authorizeMissionJob(ctx, job_id);
-      const scope = missionScope(job_id);
+      const scope = await assertMissionJobLease(router.cfg, job_id, lease_token);
       if (!scope) throw new ToolError('job_not_found', 'Mission job was not found');
       return withMissionStartGuard(memory, scope.project_id, async () => {
         await assertNoErasureGuard(memory, scope.project_id, scope.mission_id);
-        return missionResume({router, memory}, job_id);
+        return missionResume({router, memory}, job_id, {fence_token: lease_token, external_fence: Boolean(lease_token)});
       });
     },
-    mission_cancel: async ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionCancel(memory, job_id); },
-    mission_claim: args => claimMission(router.cfg, args),
-    mission_release: args => releaseMission(router.cfg, args),
+    mission_cancel: async ({job_id, lease_token}, ctx) => {
+      authorizeMissionJob(ctx, job_id);
+      const scope = await assertMissionJobLease(router.cfg, job_id, lease_token);
+      if (!scope) return missionCancel(memory, job_id);
+      return withMissionLeaseGuard(router.cfg, scope.project_id, async () => {
+        await assertMissionJobLease(router.cfg, job_id, lease_token);
+        return missionCancel(memory, job_id, {fence_token: lease_token, external_fence: Boolean(lease_token)});
+      });
+    },
+    mission_claim: args => claimMission(router.cfg, args, memory),
+    mission_release: args => releaseMission(router.cfg, args, memory),
     memory_erase_preview: async ({project_id, mission_id}) => {
       await memory.checkIds(project_id, mission_id);
       const [missions, leases] = await Promise.all([
@@ -488,7 +492,6 @@ export function createMcpHandler(router, memory, options = {}) {
     if (method === 'tools/call') return callTool(msg.params, ctx);
     throw new RpcError(RPC_ERRORS.METHOD_NOT_FOUND, 'Method not found', {method: safeText(method, 64)});
   }
-
   handler.tools = tools;
   handler.listTools = listTools;
   handler.executeTool = executeTool;

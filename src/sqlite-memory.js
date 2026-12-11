@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {withDirLock} from './locks.js';
 import {assertNoErasureGuardAt} from './memory-erasure-guard.js';
+import {assertMissionFence} from './mission-fencing.js';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
@@ -248,8 +249,9 @@ export class SQLiteMemory {
     }));
   }
 
-  recordAgentResult(projectId, missionId, agent, output) {
+  recordAgentResult(projectId, missionId, agent, output, {fence} = {}) {
     return this.mutateMission(projectId, missionId, current => {
+      if (fence) assertMissionFence(current, fence);
       const content = String(output ?? '').slice(0, this.maxStoredOutputChars ?? 100_000);
       const at = new Date().toISOString();
       const max = this.maxAgentOutputs ?? 20;
@@ -260,11 +262,12 @@ export class SQLiteMemory {
     });
   }
 
-  async appendEvent(projectId, missionId, type, payload = {}) {
+  async appendEvent(projectId, missionId, type, payload = {}, {fence} = {}) {
     return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
       const mission = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
       if (!mission) throw new Error('Mission does not exist');
+      if (fence) assertMissionFence(migrateMission(mission), fence);
       const row = this.db.prepare('SELECT COALESCE(MAX(sequence), 0) + 1 AS sequence FROM events WHERE project_id = ? AND mission_id = ?').get(projectId, missionId);
       const event = {schema: SCHEMA_VERSIONS.event, seq: row.sequence, id: crypto.randomUUID(), ts: new Date().toISOString(), type, payload};
       this.db.prepare('INSERT INTO events(project_id, mission_id, sequence, data) VALUES (?, ?, ?, ?)').run(projectId, missionId, event.seq, JSON.stringify(event));
@@ -283,12 +286,16 @@ export class SQLiteMemory {
 
   async recentEvents(projectId, missionId, limit = 50) { return (await this.readJournal(projectId, missionId, limit)).events; }
 
-  async checkpoint(projectId, missionId, extra = {}) {
+  async checkpoint(projectId, missionId, extra = {}, {fence, fence_token} = {}) {
     return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
       const raw = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
       if (!raw) throw new ToolError('mission_not_found', 'Mission not found');
       const state = migrateMission(raw), sequence = (state.sequence || 0) + 1;
+      if (fence) assertMissionFence(state, fence);
+      else if (state.lease_fence && state.lease_fence.released !== true && Date.parse(state.lease_fence.expires_at) > Date.now()) {
+        assertMissionFence(state, {epoch: state.lease_fence.epoch, token: fence_token});
+      }
       const patch = typeof extra === 'function' ? extra(state) : extra;
       if (patch && typeof patch.then === 'function') throw new TypeError('Checkpoint patch must be synchronous');
       const snapshot = {...state, ...patch, sequence, checkpoint_at: new Date().toISOString(), checkpoint_schema: SCHEMA_VERSIONS.checkpoint};
@@ -302,15 +309,15 @@ export class SQLiteMemory {
     }));
   }
 
-  async recordCheckpoint(projectId, missionId, fields = {}, {merge = 'append'} = {}) {
+  async recordCheckpoint(projectId, missionId, fields = {}, {merge = 'append', fence_token} = {}) {
     if (!await this.getMission(projectId, missionId)) await this.startMission(projectId, missionId, {goal: fields.goal || ''});
     const truncated = {};
-    const snapshot = await this.checkpoint(projectId, missionId, state => mergeCheckpointFields(state, fields, merge, this.maxListItems ?? DEFAULT_MAX_LIST_ITEMS, truncated));
+    const snapshot = await this.checkpoint(projectId, missionId, state => mergeCheckpointFields(state, fields, merge, this.maxListItems ?? DEFAULT_MAX_LIST_ITEMS, truncated), {fence_token});
     return Object.keys(truncated).length ? {...snapshot, truncated_lists: truncated} : snapshot;
   }
 
-  async recordHandoff(projectId, missionId, handoff) {
-    try { await this.checkpoint(projectId, missionId, {last_tool_handoff: handoff}); return true; }
+  async recordHandoff(projectId, missionId, handoff, {fence} = {}) {
+    try { await this.checkpoint(projectId, missionId, {last_tool_handoff: handoff}, {fence}); return true; }
     catch (error) { if (error?.code !== 'memory_limit_exceeded') throw error; return false; }
   }
 

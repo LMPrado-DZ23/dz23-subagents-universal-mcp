@@ -69,6 +69,9 @@ export function throwIfAborted(signal) {
 
 const TOOL_ERROR_HTTP_STATUS = {
   mission_busy: 409,
+  mission_lease_lost: 409,
+  mission_lease_denied: 409,
+  mission_fence_uninitialized: 409,
   sandbox_disabled: 403,
   command_not_allowed: 403,
   patch_denied: 403,
