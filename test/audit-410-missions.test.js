@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {stack, waitFor} from './helpers-410.js';
-import {JOB_TRANSITION_LIMIT, missionRecoverQueued, missionResume, missionStatus, startMissionQueueWorker} from '../src/mission-manager.js';
+import {JOB_TRANSITION_LIMIT, MISSION_QUEUE_SPEC_LIMIT_BYTES, missionRecoverQueued, missionResume, missionStart, missionStatus, startMissionQueueWorker} from '../src/mission-manager.js';
 const execFileAsync = promisify(execFile);
 
 const statusOf = async (s, job) => (await s.tool('mission_status_job', {job_id: job}));
@@ -334,6 +334,72 @@ test('startup queue recovery dispatches a durably admitted but unclaimed mission
   const repeated = await missionRecoverQueued({router: s.router, memory: s.memory});
   assert.deepEqual(repeated, {scanned: 0, started: 0, busy: 0, blocked: 0});
   assert.equal(calls, callsAfterCompletion, 'terminal jobs are never replayed');
+});
+
+test('mission_start rejects an oversized serialized recovery spec before persistence or provider dispatch', async t => {
+  const s = await stack(t, {caller: async () => ({content: 'must not run'})});
+  let reads = 0;
+  let writes = 0;
+  const getMission = s.memory.getMission.bind(s.memory);
+  const startMission = s.memory.startMission.bind(s.memory);
+  const updateMission = s.memory.updateMission.bind(s.memory);
+  s.memory.getMission = async (...args) => { reads++; return getMission(...args); };
+  s.memory.startMission = async (...args) => { writes++; return startMission(...args); };
+  s.memory.updateMission = async (...args) => { writes++; return updateMission(...args); };
+
+  const goal = 'x'.repeat(MISSION_QUEUE_SPEC_LIMIT_BYTES);
+  await assert.rejects(missionStart({router: s.router, memory: s.memory},
+    {project_id: 'p', mission_id: 'oversized-spec', goal, roles: ['qa'], max_iterations: 1}),
+  error => error.code === 'mission_queue_payload_too_large');
+  assert.equal(reads, 0, 'oversized payload is rejected before reading mission state');
+  assert.equal(writes, 0, 'oversized payload is rejected before any persistence operation');
+  assert.equal(s.calls.length, 0, 'oversized payload is rejected before provider dispatch');
+});
+
+test('queued recovery with an unsupported spec schema is durably blocked without provider dispatch', async t => {
+  const s = await stack(t, {caller: async () => ({content: 'must not run'})});
+  const queuedAt = new Date().toISOString();
+  await s.memory.startMission('p', 'unsupported-recovery', {goal: 'g'});
+  await s.memory.updateMission('p', 'unsupported-recovery', {
+    job_state: {schema: 1, job_id: 'job-unsupported-recovery', state: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    loop_state: {job_id: 'job-unsupported-recovery', status: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    job_queue: {schema: 1, job_id: 'job-unsupported-recovery', state: 'queued', queued_at: queuedAt, recoverable: true,
+      spec: {schema: 2, goal: 'g', roles: ['qa'], routing_strategy: 'first', max_iterations: 1}}
+  });
+
+  const recovered = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.deepEqual(recovered, {scanned: 1, started: 0, busy: 0, blocked: 1});
+  assert.equal(s.calls.length, 0, 'unsupported recovery schema never reaches a provider');
+  const persisted = await s.memory.getMission('p', 'unsupported-recovery');
+  assert.equal(persisted.job_queue.state, 'recovery_blocked');
+  assert.equal(persisted.job_queue.reason, 'mission_queue_spec_invalid');
+});
+
+test('transient recovery persistence errors leave the queued job eligible for retry', async t => {
+  let calls = 0;
+  const s = await stack(t, {caller: async () => { calls++; return {content: 'recovered after retry'}; }});
+  const queuedAt = new Date().toISOString();
+  const spec = {schema: 1, goal: 'retry recovery persistence', roles: ['qa'], routing_strategy: 'first', max_iterations: 1};
+  await s.memory.startMission('p', 'recovery-retry', {goal: spec.goal});
+  await s.memory.updateMission('p', 'recovery-retry', {
+    job_state: {schema: 1, job_id: 'job-recovery-retry', state: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    loop_state: {job_id: 'job-recovery-retry', status: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    job_queue: {schema: 1, job_id: 'job-recovery-retry', state: 'queued', queued_at: queuedAt, recoverable: true, spec}
+  });
+  const mutateMission = s.memory.mutateMission.bind(s.memory);
+  let failOnce = true;
+  s.memory.mutateMission = async (...args) => {
+    if (failOnce) { failOnce = false; throw new Error('transient storage fault'); }
+    return mutateMission(...args);
+  };
+
+  const first = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.deepEqual(first, {scanned: 1, started: 0, busy: 1, blocked: 0});
+  assert.equal((await s.memory.getMission('p', 'recovery-retry')).job_queue.state, 'queued');
+  const second = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.deepEqual(second, {scanned: 1, started: 1, busy: 0, blocked: 0});
+  await waitFor(async () => settled((await missionStatus(s.memory, {job_id: 'job-recovery-retry', project_id: 'p', mission_id: 'recovery-retry'})).status));
+  assert.ok(calls > 0);
 });
 
 test('startup recovery leaves running jobs untouched because their effects may be uncertain', async t => {

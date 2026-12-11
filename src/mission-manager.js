@@ -4,6 +4,7 @@ import {validatePlan, planHash, runDag, initialDagState, dagSummary} from './mis
 import {assertMissionFence, claimMissionFence, missionFenceForToken, releaseMissionFence, updateMissionFenced} from './mission-fencing.js';
 import {assertLease, claimMission} from './coordination.js';
 import {assertJobTransition, jobStateForLoopStatus} from './mission-job-state.js';
+import {ROUTING_STRATEGIES, SWARM_ROLES} from './constants.js';
 
 // Asynchronous mission jobs. Jobs live in this process; their progress is persisted in the mission's
 // loop_state (never in the harness-owned status, next_action or goal) so another process can see a
@@ -15,6 +16,9 @@ const MAX_FINISHED_JOBS = 200;
 const JOB_HISTORY_LIMIT = 5000;
 export const JOB_TRANSITION_LIMIT = 10_000;
 export const MISSION_QUEUE_SPEC_LIMIT_BYTES = 512 * 1024;
+const RECOVERY_BLOCKING_ERRORS = new Set(['invalid_plan', 'invalid_job_transition', 'memory_integrity',
+  'mission_queue_spec_invalid', 'mission_queue_payload_too_large', 'mission_reconciliation_required',
+  'job_history_full', 'job_transition_history_full']);
 const SIMILAR = 0.85;
 const now = () => new Date().toISOString();
 const recovering = new Set();
@@ -30,6 +34,25 @@ function missionQueueSpec(job) {
       {bytes, max_bytes: MISSION_QUEUE_SPEC_LIMIT_BYTES});
   }
   return spec;
+}
+
+function validateMissionQueueSpec(spec) {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec) || spec.schema !== 1 ||
+      typeof spec.goal !== 'string' || !spec.goal.trim() || !Array.isArray(spec.roles) ||
+      !spec.roles.length || spec.roles.length > 7 || spec.roles.some(role => !SWARM_ROLES.includes(role)) ||
+      !ROUTING_STRATEGIES.includes(spec.routing_strategy) || !Number.isInteger(spec.max_iterations) ||
+      spec.max_iterations < 1 || spec.max_iterations > (spec.nodes === undefined ? 20 : 30) ||
+      (spec.acceptance_criteria !== undefined && (!Array.isArray(spec.acceptance_criteria) || spec.acceptance_criteria.some(item => typeof item !== 'string')))) {
+    throw new ToolError('mission_queue_spec_invalid', 'Persisted mission queue recovery specification is invalid or unsupported');
+  }
+  if (Buffer.byteLength(JSON.stringify(spec)) > MISSION_QUEUE_SPEC_LIMIT_BYTES) {
+    throw new ToolError('mission_queue_payload_too_large', 'Persisted mission queue recovery specification exceeds its size limit');
+  }
+  if (spec.nodes === undefined) return null;
+  if (typeof spec.plan_hash !== 'string' || typeof spec.resume_plan !== 'boolean') {
+    throw new ToolError('mission_queue_spec_invalid', 'Persisted plan recovery metadata is invalid or unsupported');
+  }
+  return validatePlan({nodes: spec.nodes});
 }
 
 const words = text => new Set(String(text || '').toLowerCase().replace(/\d+/g, '#').split(/[^\p{L}\p{N}#]+/u).filter(Boolean));
@@ -297,7 +320,7 @@ export async function missionRecoverQueued(deps) {
       recovering.add(key);
       try {
         const spec = queue.spec;
-        const nodes = Array.isArray(spec.nodes) ? validatePlan({nodes: spec.nodes}) : null;
+        const nodes = validateMissionQueueSpec(spec);
         if (nodes && planHash(nodes) !== spec.plan_hash) {
           await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
             {...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason: 'plan_hash_mismatch', updated_at: now()}, sequence: (current.sequence || 0) + 1, updated_at: now()});
@@ -311,7 +334,7 @@ export async function missionRecoverQueued(deps) {
           claimingQueued: true, controller: new AbortController(), pauseRequested: false});
         result.started++;
       } catch (error) {
-        if (['mission_busy', 'mission_jobs_busy'].includes(error?.code)) result.busy++;
+        if (!(error instanceof ToolError) || !RECOVERY_BLOCKING_ERRORS.has(error.code)) result.busy++;
         else {
           result.blocked++;
           await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
