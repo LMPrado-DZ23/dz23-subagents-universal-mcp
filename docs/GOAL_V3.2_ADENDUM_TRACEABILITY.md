@@ -1,0 +1,77 @@
+# V3.2 addendum traceability inside GOAL V3.1
+
+**Owner decision (2026-12-11):** incorporate V3.2 into the existing V3.1 execution. This does not create a parallel goal or waive G00–G11/U01–U24. V3.2 prevails only over incompatible delegation details and cannot weaken existing safety, budget, privacy, or release gates.
+
+**Baseline:** branch `codex/goal-v3.1-g03`, HEAD `499bf4c6387984700b577ce06f7fc0a4fdf95231`. This is a traceability checkpoint, not completion of V3.2 or the overall goal.
+
+## Reconciliation rules
+
+1. G00–G11 and U01–U24 remain canonical. A01–A09 are mapped subdeliveries; H01–H18 add full-profile homologation cases.
+2. V3.1 local/remote profiles, four modes, privacy, zero incremental paid spend absent authorization, identity, recovery, and no-publication gates remain active.
+3. A detected CLI version is `DETECTED_ONLY`, not proof of host/runtime compatibility. Statuses are per host/runtime/task/platform: `VERIFIED_REAL`, `FIXTURE_ONLY`, `UNSUPPORTED`, `BLOCKED_EXTERNAL`, or `NOT_IMPLEMENTED`.
+4. A worktree is change isolation, not a security sandbox. Untrusted execution requires verified OS/container/VM isolation and tool, credential, and network policy; otherwise block it.
+5. Provider inference and agent-runtime execution are separate. A model API call does not prove a real CLI agent, tool use, patch, or isolated execution.
+6. Native session IDs/transcripts are opaque. Portable handoff is `HANDOFF_CONTEXT_ONLY` unless official native import/export is proven and consented.
+7. Unknown spend fails closed when policy requires a ceiling. Do not call paid reviewers if bounded cost cannot be established under the approved US$0.10 ceiling.
+8. Do not claim exactly-once external effects. Unknown effects require reconciliation before retry, runtime substitution, or integration.
+
+## A01–A09 mapping
+
+| ID | Requirement and V3.1 linkage | Current status | Acceptance evidence still required |
+|---|---|---|---|
+| A01 | Baseline inventory/reference parity (G00–G01) | PARTIAL: repository/docs inspected; reference audit partial; no comparative benchmark. | Reproducible pinned-SHA baseline; inventory and tested parity claims. |
+| A02 | HostAdapter/ModelProvider/AgentRuntime contracts and migrations (G01–G03) | NOT_VERIFIED as a complete typed boundary. Existing provider/CLI/MCP code does not prove all abstractions or migration compatibility. | Runtime-validated versioned schemas, stable IDs/provenance/error classes, migration and public API tests. |
+| A03 | Execution policies and isolated workspace (G02/G08) | PARTIAL: workspace/sandbox/auth code exists; full OS isolation, brokered execution and adversarial coverage not established. | Enforced profiles; refuse untrusted execution without verified isolation; preserve local changes. |
+| A04 | Durable jobs, leases, sessions and budget ledger (G03–G06) | PARTIAL: persisted TaskState/JobState, fencing and pre-dispatch queue recovery exist. Running/orphan recovery, retry/backoff, DLQ, effect reconciliation and store parity remain open. | Crash/restart and concurrency tests per store; legal transitions; uncertain effects block replay. |
+| A05 | P0 adapters and official auth (G05/G09) | NOT_VERIFIED for real authenticated host→runtime flows. Versions alone are not proof. | Per-pair compatibility results, official auth, real task, version/SHA/platform/result. |
+| A06 | MCP/CLI/plugins/setup (G07–G09) | PARTIAL: MCP/CLI exist; canonical parity, reversible setup/update/uninstall/rollback and per-host docs not fully homologated. | Operation-to-tool/CLI map, MCP regression, idempotent reversible setup, real host checks. Slash commands only where supported. |
+| A07 | Swarm/review/rescue/handoff/integration (G07–G09) | PARTIAL/NOT_VERIFIED for real host/runtime flows; fixtures are not real homologation. | Independent reviewer, seeded defect, isolated patch, conflict swarm, portable handoff and authorized integration. |
+| A08 | Observability/benchmarks/distribution/supply chain (G06/G10) | PARTIAL: release/public checks and SBOM artifacts exist; comparison and final reproducible distribution evidence outstanding. | Freeze benchmark protocol first; raw comparable runs; final SBOM/license/provenance/scans/install artifact. |
+| A09 | Final homologation and independent audit (G11) | NOT_STARTED for final SHA/artifact. | H01–H18 for announced profile; independent review of final SHA and installed artifact; no open critical/high finding. |
+
+## H01–H18 homologation ledger
+
+Statuses below are conservative. Unit/contract fixtures alone never upgrade a case to `VERIFIED_REAL`.
+
+| ID | Proof required | Current status / next verification |
+|---|---|---|
+| H01 | Clean install/update/uninstall/rollback on announced OSes, preserving config | NOT_VERIFIED — clean OS matrix for claimed platforms. |
+| H02 | Claude Code→Gemini CLI and Claude Code→Qwen Code real tasks | NOT_VERIFIED — controlled tasks with auth/version/SHA/artifact evidence. |
+| H03 | Codex→independent runtime; another host→DZ23; ≥3 real hosts and runtimes including Gemini and Qwen | NOT_VERIFIED — separate host/runtime matrix. |
+| H04 | Read-only review makes no writes; adversarial review detects seeded flaw | NOT_VERIFIED — workspace manifest before/after and finding proof. |
+| H05 | Rescue fixes reproducible failing test with minimal patch | NOT_VERIFIED — before/after test output and isolated diff. |
+| H06 | Parallel swarm conflict, independent review, safe integration | NOT_VERIFIED — inject conflict; prove no overwrite and preserve base SHA. |
+| H07 | Background/status/result/pause/resume/cancel/crash/restart/orphan reconciliation | PARTIAL — pre-dispatch queued recovery exists; running/orphan reconciliation/full lifecycle open. |
+| H08 | Cross-host handoff without requirement loss or duplicate task | NOT_VERIFIED — provenance; `HANDOFF_CONTEXT_ONLY` unless native transfer proven. |
+| H09 | Quota/timeout/unavailability fallback without duplicate effects | NOT_VERIFIED — fault injection and effect reconciliation; separate provider/runtime fallback. |
+| H10 | Concurrent budget ledger blocks unknown/unauthorized paid spend | PARTIAL — unit/accounting evidence exists; real end-to-end auth not verified. |
+| H11 | Isolation/injection/traversal/symlink/egress/secret/IDOR/privilege/replay/recursion attacks | PARTIAL — existing security tests are not the full delegated-runtime campaign. |
+| H12 | Backup/restore/migration/rollback | PARTIAL — storage tests exist; complete profile/release rollback unverified. |
+| H13 | Real MCP negotiation/schema/errors/cancel and announced clients/transports | PARTIAL — fixtures/Inspector CI exist; full real-client matrix unverified. |
+| H14 | Regression of all existing tools | PARTIAL — latest CI passed; final integrated SHA and full implementation still need regression. |
+| H15 | Reproducible release/SBOM/licenses/provenance/scans/synced docs | PARTIAL — checks/artifacts exist; final artifact verification remains. |
+| H16 | Fair benchmark versus codex-plugin-cc and DZ23 baseline | NOT_STARTED — predefine tasks, metrics, sample count, environment and budget. |
+| H17 | Independent audit of final SHA and installed artifact | NOT_STARTED — final independent review required. |
+| H18 | External failures never reported as success; real tests distinguished from fixtures | PARTIAL — existing patterns/tests; full inventory/homologation remains. |
+
+## Reference and architecture boundary
+
+- DZ23 remains the mission orchestrator/execution coordinator and independent auditor when configured. AI Bridge remains optional under the existing modular-boundary decision; this addendum does not require repository merger.
+- `openai/codex-plugin-cc` was inspected as a functional reference, not adopted code. The inspected repository declares Apache-2.0 and documents review, adversarial review, rescue, transfer and status/result flows. No superiority claim or benchmark result is made.
+- Official Gemini CLI documentation describes headless execution and JSON output; Qwen Code documentation describes CLI/SDK/ACP and an evolving TypeScript SDK; Codex documents app-server integration. This informs adapter discovery only and does not prove DZ23 compatibility.
+- Locally detected versions: Codex 0.172.0, Claude Code 2.1.332, Gemini CLI 0.71.1, Qwen Code 0.29.1. All are `DETECTED_ONLY`; no authenticated host→runtime task was verified by version output.
+- No reference code was copied; no comparative benchmark was run.
+
+## Active checkpoint and sequence
+
+G04 remains active on the existing V3.1 branch. GitHub Actions run `48814564552` passed 13/13 on SHA `499bf4c6387984700b577ce06f7fc0a4fdf95231`. The queue recovers persisted queued pre-dispatch work only; running/orphaned work is not replayed, and external effects are not exactly-once.
+
+Next: (1) finish G04 recovery semantics and store parity; (2) continue independently actionable G00–G11/U01–U24 work, tracked through A01–A09; (3) execute a real vertical host→DZ23→runtime slice only after baseline, contracts, auth and isolation prerequisites; (4) expand adapters and H01–H18; (5) perform final independent audit on integrated SHA and install artifact. Do not mark the goal complete before all mandatory gates and profile criteria pass.
+
+## Evidence ledger
+
+- EVIDENCE: `gh run view 48814564552 --json status,conclusion,headSha,url` → completed/success, 13/13 jobs on `499bf4c6387984700b577ce06f7fc0a4fdf95231`.
+- EVIDENCE: `node --test test/audit-410-missions.test.js` → 21/21 on local G04 checkpoint; pushed SHA independently passed CI.
+- EVIDENCE: read-only subagent crosswalk → confirmed V3.1 preservation and expanded host/runtime/H01–H18 requirements; reviewer made no code changes/tests.
+- EVIDENCE: installed CLI version checks → versions listed above; evidence supports detection only, not compatibility.
+- NOT_VERIFIED: any authenticated real cross-harness runtime flow, full H01–H18, benchmark, and final-artifact independent audit.

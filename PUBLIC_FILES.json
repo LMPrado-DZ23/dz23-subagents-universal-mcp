@@ -139,8 +139,16 @@
       "sha256": "ba342dcb4de12d60a4cab09d33b51f78329ed08d909dfc05e7fb584b4c1d8095"
     },
     {
+      "path": "docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt",
+      "sha256": "aa9ad159e37e7386975acdd4913264d5f21128eb8cc64d4f50162a7a67874c2f"
+    },
+    {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-          "sha256": "a67ff9e065acd90ac2aa3ced748a87a8356e7ff1d2a0fec7e65433208d8c8977"
+      "sha256": "9f68417d5436edd745d066095b9e3b1799205bb7377823280bfde16f6e3e2ddc"
+    },
+    {
+      "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
+      "sha256": "e63ea02ef4ffb34749148d62a673f91243b3e7f073d65ea0590c8bbb7c0abf75"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -172,7 +180,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-        "sha256": "4e9baf71286accc635faa5adcbee2a9c6ced4f7e00e6d17f9fc08a667a8b0783"
+      "sha256": "4e9baf71286accc635faa5adcbee2a9c6ced4f7e00e6d17f9fc08a667a8b0783"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -508,7 +516,7 @@
     },
     {
       "path": "src/mission-manager.js",
-        "sha256": "9b3b30c0caa5b504606a4aab8fda6ccc664ff377a87f9e575eba439bce948a55"
+      "sha256": "9b3b30c0caa5b504606a4aab8fda6ccc664ff377a87f9e575eba439bce948a55"
     },
     {
       "path": "src/mission-task-state.js",
@@ -568,7 +576,7 @@
     },
     {
       "path": "src/server.js",
-        "sha256": "23f871090005ad3dc4dc1c9af376a8d99499f2863670fb4233e7238441f481e8"
+      "sha256": "23f871090005ad3dc4dc1c9af376a8d99499f2863670fb4233e7238441f481e8"
     },
     {
       "path": "src/sqlite-memory-backup.js",
@@ -644,7 +652,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-        "sha256": "15d39569134560622b73ca6b3dd48df17cb1032aac7507734a6ab758a1895a7a"
+      "sha256": "15d39569134560622b73ca6b3dd48df17cb1032aac7507734a6ab758a1895a7a"
     },
     {
       "path": "test/audit-410-tools.test.js",
