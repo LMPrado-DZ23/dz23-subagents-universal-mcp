@@ -47,6 +47,26 @@ test('mission loop passes the integration text forward, detects near-identical s
   assert.deepEqual([mission.goal, mission.status, mission.next_action], ['harness goal', 'active', 'harness step']);
 });
 
+test('job transition validation rechecks the persisted state inside the atomic mission mutation', async t => {
+  const s = await stack(t, {caller: async () => ({content: 'must not run'})});
+  const mutateMission = s.memory.mutateMission.bind(s.memory);
+  let sawConcurrentTerminalState = false;
+  s.memory.mutateMission = (projectId, missionId, mutate) => mutateMission(projectId, missionId, current => {
+    const proposed = mutate(current);
+    if (!sawConcurrentTerminalState && proposed.job_state?.state === 'running') {
+      sawConcurrentTerminalState = true;
+      return mutate({...current, job_state: {...current.job_state, state: 'completed'}});
+    }
+    return proposed;
+  });
+
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'transition-cas', goal: 'g', roles: ['qa'], max_iterations: 1});
+  await waitFor(async () => settled((await statusOf(s, job.job_id)).status));
+  assert.equal(sawConcurrentTerminalState, true);
+  assert.equal(s.calls.length, 0, 'invalid persisted transition is rejected before provider dispatch');
+  assert.equal((await statusOf(s, job.job_id)).status, 'failed');
+});
+
 test('completion needs test evidence recorded after the job started; old evidence is not enough', async t => {
   const s = await stack(t);
   await s.tool('memory_checkpoint', {project_id: 'p', mission_id: 'm', tests: {passed: ['npm test (old run)']}});

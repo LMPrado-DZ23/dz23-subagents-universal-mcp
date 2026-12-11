@@ -68,7 +68,7 @@ Persist submitted immediately before network dispatch. On recovery, a submitted 
 - uncertain to succeeded, ready or dead_letter only through recorded reconciliation. Ready requires proof of non-application or provider-supported idempotent replay.
 - Redrive of failed/dead_letter task requires explicit operator identity and reason, increments task generation, and preserves all prior attempts.
 
-The current DAG runner enforces its implemented subset in code: `pending -> running|skipped`, `running -> pending|done|failed|uncertain`, and terminal `done|failed|skipped|uncertain` states may only remain unchanged. Illegal transitions fail with `invalid_task_transition`. This guard does not yet implement the full canonical machine above: `retry_wait`, `cancelled`, `dead_letter`, recorded reconciliation, or a durable transition log remain open.
+The current DAG runner enforces its implemented subset in code: `pending -> running|skipped`, `running -> pending|done|failed|uncertain`, and terminal `done|failed|skipped|uncertain` states may only remain unchanged. Illegal transitions fail with `invalid_task_transition`. Mission JobState transitions are checked against both the in-process view and the persisted state read inside the same atomic mission mutation, so the persisted read is the authoritative transition guard. The job check remains a subset: the full canonical machine, normalized transition history, and durable queue remain open. `retry_wait`, `cancelled`, `dead_letter`, and recorded task reconciliation are not implemented as durable task states.
 
 ## Idempotency, budgets and retries
 

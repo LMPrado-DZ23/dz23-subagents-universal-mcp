@@ -60,6 +60,10 @@ const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
       queued_at: current.loop_state.queued_at, started_at: current.loop_state.started_at,
       updated_at: current.loop_state.updated_at, ...(current.loop_state.reason ? {reason: current.loop_state.reason} : {})
     } : null);
+    // Validate against the state read inside the same atomic mutation. The in-process
+    // snapshot above is useful for early rejection, but it cannot be the CAS authority.
+    const persistedState = previous?.job_id === job.id ? previous.state : undefined;
+    assertJobTransition(persistedState, state);
     let archived = null;
     if (previous && previous.job_id !== job.id && !history.some(item => item.job_id === previous.job_id)) {
       if (previous.state === 'paused' && job.resumes_job_id === previous.job_id) {
