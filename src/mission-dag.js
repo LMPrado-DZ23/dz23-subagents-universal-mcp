@@ -10,6 +10,25 @@ import {updateMissionFenced} from './mission-fencing.js';
 const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const MAX_NODES = 30;
 const OUTPUT_CHARS = 4000;
+const DAG_TRANSITIONS = Object.freeze({
+  pending: new Set(['pending', 'running', 'skipped']),
+  running: new Set(['running', 'pending', 'done', 'failed', 'uncertain']),
+  done: new Set(['done']),
+  failed: new Set(['failed']),
+  skipped: new Set(['skipped']),
+  uncertain: new Set(['uncertain']),
+});
+
+export function assertDagTransition(from, to) {
+  if (!DAG_TRANSITIONS[from]?.has(to)) {
+    throw new ToolError('invalid_task_transition', 'Mission task state transition is not allowed', {from, to});
+  }
+}
+
+function setDagStatus(entry, status, fields = {}) {
+  assertDagTransition(entry.status, status);
+  Object.assign(entry, fields, {status});
+}
 
 export function validatePlan(plan) {
   const nodes = plan?.nodes;
@@ -92,18 +111,18 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, signal, fence: job.fence,
           prompt: nodePrompt(job.goal, node, nodes, state)});
         if (signal.aborted || entry.status !== 'running' || entry.attempts !== attempt) return;
-        Object.assign(entry, {status: 'done', provider: out.provider, model: out.model, output: String(out.content).slice(0, OUTPUT_CHARS), finished_at: new Date().toISOString()});
+        setDagStatus(entry, 'done', {provider: out.provider, model: out.model, output: String(out.content).slice(0, OUTPUT_CHARS), finished_at: new Date().toISOString()});
         delete entry.error;
       } catch (error) {
         if (signal.aborted) {
           if (entry.status === 'running' && entry.attempts === attempt) {
-            Object.assign(entry, {status: 'uncertain', error: 'effect_outcome_unknown', finished_at: new Date().toISOString()});
+            setDagStatus(entry, 'uncertain', {error: 'effect_outcome_unknown', finished_at: new Date().toISOString()});
           }
           throw stopError(signal);
         }
         if (entry.status !== 'running' || entry.attempts !== attempt) return;
         entry.error = error instanceof ToolError ? error.code : 'internal_error';
-        entry.status = entry.attempts < node.max_attempts ? 'pending' : 'failed';
+        setDagStatus(entry, entry.attempts < node.max_attempts ? 'pending' : 'failed');
         if (entry.status === 'failed') entry.finished_at = new Date().toISOString();
       }
       if (entry.attempts === attempt && entry.status !== 'uncertain' && !(signal.aborted && entry.status !== 'done')) await persist();
@@ -120,7 +139,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       for (const [id, work] of running) {
         const entry = state[id];
         if (entry.status === 'running') {
-          Object.assign(entry, {status: 'uncertain', error: 'effect_outcome_unknown', finished_at: new Date().toISOString()});
+          setDagStatus(entry, 'uncertain', {error: 'effect_outcome_unknown', finished_at: new Date().toISOString()});
           work.catch(() => undefined);
         } else settling.push(work);
       }
@@ -132,18 +151,18 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
     for (const node of nodes) {
       const entry = state[node.id];
       if (entry.status === 'pending' && node.depends_on.some(id => ['failed', 'skipped'].includes(state[id].status))) {
-        Object.assign(entry, {status: 'skipped', error: 'dependency_failed'});
+        setDagStatus(entry, 'skipped', {error: 'dependency_failed'});
       }
     }
     if (!stopped && !job.pauseRequested) {
       const ready = nodes.filter(n => state[n.id].status === 'pending' && n.depends_on.every(id => state[id].status === 'done'));
       const admitted = ready.slice(0, Math.max(0, parallel - running.size));
-      for (const node of admitted) Object.assign(state[node.id], {status: 'running',
+      for (const node of admitted) setDagStatus(state[node.id], 'running', {
         attempts: (state[node.id].attempts || 0) + 1, started_at: new Date().toISOString()});
       if (admitted.length) {
         await persist();
         if (signal.aborted || job.pauseRequested) {
-          for (const node of admitted) state[node.id].status = 'pending';
+          for (const node of admitted) setDagStatus(state[node.id], 'pending');
           await persist();
           if (signal.aborted) throw stopError(signal);
         } else for (const node of admitted) start(node);

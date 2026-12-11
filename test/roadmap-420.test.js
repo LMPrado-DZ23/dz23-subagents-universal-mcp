@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {stack, entry, waitFor} from './helpers-410.js';
 import {parseRateLimits, RoutingStats} from '../src/routing-stats.js';
-import {validatePlan, planHash, initialDagState, runDag} from '../src/mission-dag.js';
+import {validatePlan, planHash, initialDagState, runDag, assertDagTransition} from '../src/mission-dag.js';
 import {ToolError} from '../src/errors.js';
 
 const registry = {fast: entry('fast'), slow: entry('slow'), paid: entry('paid', 'paid'), local: entry('local', 'local', 'local')};
@@ -74,6 +74,17 @@ test('plans are validated: unique ids, existing dependencies and no cycles', () 
   assert.throws(() => validatePlan({nodes: [{id: 'a', prompt: 'x', depends_on: ['zzz']}]}), /existing/);
   assert.throws(() => validatePlan({nodes: [{id: 'a', prompt: 'x', depends_on: ['b']}, {id: 'b', prompt: 'y', depends_on: ['a']}]}), /cycle/);
   assert.equal(validatePlan({nodes: [{id: 'a', prompt: 'x'}, {id: 'b', prompt: 'y', depends_on: ['a']}]}).length, 2);
+});
+
+test('DAG task state machine accepts runner transitions and rejects terminal reopens', () => {
+  for (const [from, to] of [['pending', 'running'], ['pending', 'skipped'], ['running', 'pending'],
+    ['running', 'done'], ['running', 'failed'], ['running', 'uncertain'], ['uncertain', 'uncertain'], ['done', 'done']]) {
+    assertDagTransition(from, to);
+  }
+  for (const [from, to] of [['unknown', 'running'], ['pending', 'done'], ['done', 'running'],
+    ['failed', 'pending'], ['skipped', 'running'], ['uncertain', 'running']]) {
+    assert.throws(() => assertDagTransition(from, to), error => error.code === 'invalid_task_transition', `${from} -> ${to}`);
+  }
 });
 
 test('a mission graph runs independent nodes in parallel, passes dependency results and retries failures', async t => {

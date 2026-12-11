@@ -66,6 +66,8 @@ Persist submitted immediately before network dispatch. On recovery, a submitted 
 - uncertain to succeeded, ready or dead_letter only through recorded reconciliation. Ready requires proof of non-application or provider-supported idempotent replay.
 - Redrive of failed/dead_letter task requires explicit operator identity and reason, increments task generation, and preserves all prior attempts.
 
+The current DAG runner enforces its implemented subset in code: `pending -> running|skipped`, `running -> pending|done|failed|uncertain`, and terminal `done|failed|skipped|uncertain` states may only remain unchanged. Illegal transitions fail with `invalid_task_transition`. This guard does not yet implement the full canonical machine above: `retry_wait`, `cancelled`, `dead_letter`, recorded reconciliation, or a durable transition log remain open.
+
 ## Idempotency, budgets and retries
 
 Logical task key: stable hash of project, mission, normalized plan hash, task id and task generation. An attempt key adds the persisted attempt sequence. These keys prevent duplicate local admission and usage receipts; they do not prove provider-side inference or billing deduplication.
