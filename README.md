@@ -85,7 +85,7 @@ node src/index.js doctor
 ```
 
 Não é necessário `npm install`: o código usa apenas módulos nativos do Node.js 22+.
-O campo `private: true` em `package.json` só impede publicação acidental no npm.
+O pacote não declara `private: true` e configura publicação pública no npm; a existência e o acesso ao pacote no registry precisam ser verificados separadamente.
 
 **Linux/macOS:** `bash scripts/install-local.sh` cria `.env` se ausente, preserva uma
 configuração existente, executa a regressão e gera snippets.

@@ -84,7 +84,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "5bf4602947b5469b97b9802fa2d0704c6d3e599467e87bcc613978074dcd5508"
+      "sha256": "4beeda43afd83c1176016dc132ca6cb4bed874a232e65fe5806e1e19073c6407"
     },
     {
       "path": "SBOM.spdx.json",
@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "561471a98faa2ed03e16b53b992fb1ad296ff34e3344ce685ce4b1fd649294a2"
+      "sha256": "67abc3c69f855612649467c8216a71366fd9339d9df296ff6f4c6240ff9aca00"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
