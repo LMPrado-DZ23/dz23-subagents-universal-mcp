@@ -17,6 +17,9 @@ jobs:
         with:
           toolchain: stable-x86_64-pc-windows-msvc
           components: rustfmt
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
       - name: Check native Rust formatting
         shell: pwsh
         run: |
@@ -24,9 +27,36 @@ jobs:
           cargo fmt --manifest-path native/workspace-napi-probe/Cargo.toml -- --check
       - name: Build the Windows N-API addon with MSVC
         run: cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-pc-windows-msvc
+      - name: Load the compiled addon in Node and verify workspace boundaries
+        shell: pwsh
+        run: |
+          $addon = Join-Path $env:RUNNER_TEMP 'dz23_workspace_napi.node'
+          Copy-Item native/workspace-napi/target/x86_64-pc-windows-msvc/debug/dz23_workspace_napi.dll $addon
+          node native/workspace-napi/test/runtime-smoke.mjs $addon
       - name: Run the Windows handle and race proof
         shell: pwsh
         run: ./native/workspace-napi-probe/run-proof.ps1
+
+  native-workspace-linux-runtime:
+    name: Native workspace N-API runtime (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, verified 2026-09-12
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          toolchain: stable-x86_64-unknown-linux-gnu
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Build the Linux N-API addon
+        run: cargo build --locked --manifest-path native/workspace-napi/Cargo.toml
+      - name: Load the compiled addon in Node and verify workspace boundaries
+        run: |
+          cp native/workspace-napi/target/debug/libdz23_workspace_napi.so "$RUNNER_TEMP/dz23_workspace_napi.node"
+          node native/workspace-napi/test/runtime-smoke.mjs "$RUNNER_TEMP/dz23_workspace_napi.node"
 
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
