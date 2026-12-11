@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "8b190f6473c0305aba8a134577799331e90c00cb676f770ec06269ca608f1c2a"
+      "sha256": "ccd88c9615cdec674ccb98987d024278f27cdd1df7a8a61a1ec51cf2867f7a72"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -237,6 +237,18 @@
     {
       "path": "native/workspace-napi/build.rs",
       "sha256": "fcbd1ff3f627a7553fa1704dc6f558998daff8bc256015c37aace62cc49ce584"
+    },
+    {
+      "path": "native/workspace-napi/hardlink-race-gate.c",
+      "sha256": "e9964e20cafc1a1a08b212ab2c0703f1b6c4ed00d0881cbe1c51eea1ef597fcd"
+    },
+    {
+      "path": "native/workspace-napi/hardlink-race-reader.mjs",
+      "sha256": "1e34045476f8f4fcd0752af80d97295d3c3e29b0252ff82138e40710938b6a0e"
+    },
+    {
+      "path": "native/workspace-napi/hardlink-race-smoke.mjs",
+      "sha256": "0b3bdf1a623f56a441ca08cc810ef0c8752be9f72794f37e4b764921e292fe1d"
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
