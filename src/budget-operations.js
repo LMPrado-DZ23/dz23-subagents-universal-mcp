@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+
 /** Read-only view of persisted reservations for an authorized project operator. */
 export async function listProjectBudgetReservations(memory, {project_id, limit = 100, offset = 0}) {
   const {total, items} = await memory.listBudgetReservations(project_id, {limit, offset});
@@ -25,14 +27,24 @@ export async function listProjectBudgetReservations(memory, {project_id, limit =
   }
   return {project_id, total, offset, limit, reservations};
 }
-
 /** Read-only view of system-scope reservations, restricted to inventory operators. */
 export async function listSystemBudgetReservations(memory, {limit = 100, offset = 0}) {
   const {total, items} = await memory.listBudgetReservations(null, {scope: 'system', limit, offset});
-  return {scope: 'system', total, offset, limit, reservations: items.map(item => ({
+  const reservations = await Promise.all(items.map(async item => {
+    const {events = []} = item.attempt_id
+      ? await memory.listSystemProviderAttemptEvents({attempt_id: item.attempt_id, limit: 200}) : {};
+    const event = events.at(-1) || null;
+    const matches = event && event.reservation_id === item.id && event.provider_call_id === item.provider_call_id &&
+      event.provider === item.provider && event.model === item.model;
+    return {
     usage_id: item.id, project_id: null, mission_id: null, provider: item.provider, model: item.model, status: item.status,
     calls: item.calls, tokens: item.tokens, reserved_cost_usd: item.cost, created_at: item.created_at,
     updated_at: item.updated_at ?? null,
-    provider_attempt_state: null, provider_attempt_at: null, provider_attempt_correlation: 'not_applicable'
-  }))};
+    provider_attempt_state: matches ? event.state : null,
+    provider_attempt_at: matches ? event.at : null,
+    provider_attempt_digest: matches ? createHash('sha256').update(JSON.stringify(event), 'utf8').digest('hex') : null,
+    provider_attempt_correlation: !item.attempt_id ? 'not_applicable' : !event ? 'missing' : matches ? 'matched' : 'mismatch'
+    };
+  }));
+  return {scope: 'system', total, offset, limit, reservations};
 }

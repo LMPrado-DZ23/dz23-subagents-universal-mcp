@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "961e806fef3904a44a8ca6403a17d51d79bbca68aab50f3824b32855b6913916"
+      "sha256": "9b29a30935e5439373286a62d3a3345248ff0b783b35ba4e589a2e2be7085e8d"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "53719b1f6cab003b9d1667e70758dfd4cca25a5c2b18492be5c51fd3533a549d"
+      "sha256": "3756d0409d4dbc514f4ead743ab5e7daf3d8e8b47c9b2ebb580f45c9a1053412"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -221,6 +221,10 @@
     {
       "path": "docs/VALIDATION.md",
       "sha256": "0409c463a4ac7c2de646053df79f6fdb2aa09bd3b6a1756f153e26ae3e5bb366"
+    },
+    {
+      "path": "docs/decisions/2026-12-11-a04-operator-reconciliation.md",
+      "sha256": "6fb65ead30d166dae0f0553b1e91b36f89bac23c78075cc2ab11a6f1afb85075"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
@@ -348,7 +352,7 @@
     },
     {
       "path": "src/budget-operations.js",
-      "sha256": "288a343233aab97492e03c66d231bbb90bd77603b05339b03230cef2a0608c71"
+      "sha256": "a2b55f7852abfe8dd6c68dcc903ce2993ee518ffe78fd765445424fff63c8d42"
     },
     {
       "path": "src/budget.js",
@@ -656,7 +660,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "fc5e0e7d7f76a212823a5b467373e5f279e8643af3a27c9e9e0933fe0dc034c7"
+      "sha256": "3dba8511dc9925dee449c0bde1975600313439ea37353004ba3e75fd2858ea12"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -888,7 +892,7 @@
     },
     {
       "path": "test/system-provider-attempts.test.js",
-      "sha256": "a180d412bfdc4186f4f5a7c3b0d855995f25bac99756e5a83e76b0cd929e42b6"
+      "sha256": "0cdeb6efbbce8379c06875cd0d455795bf09c3598795b28a459f472b04c37d0d"
     },
     {
       "path": "test/tooling.test.js",

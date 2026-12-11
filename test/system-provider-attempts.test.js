@@ -6,9 +6,34 @@ import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
 import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
+import {listSystemBudgetReservations} from '../src/budget-operations.js';
 
 const metadata = Object.freeze({attempt_id: 'attempt-system-1', provider_call_id: 'call-system-1', reservation_id: 'reservation-system-1',
   provider: 'fixture', model: 'fixture-model', operation: 'verify_model'});
+
+test('system reservation listing exposes the matching latest event digest in both adapters', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-attempt-digest-'));
+  const stores = [new ProjectMemory(path.join(dir, 'fs')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
+  for (const store of stores) {
+    const day = new Date().toISOString().slice(0, 10);
+    const reservation = {id: metadata.reservation_id, usage_id: metadata.reservation_id, day, scope: 'system', calls: 1, tokens: 2, cost: 0.1,
+      input_tokens: 1, status: 'reserved', created_at: new Date().toISOString(), attempt_id: metadata.attempt_id,
+      provider_call_id: metadata.provider_call_id, provider: metadata.provider, model: metadata.model};
+    const limits = {dailyCostUsd: 1, projectCostUsd: null, missionCostUsd: null, missionCalls: null, missionTokens: null};
+    const prepared = makeSystemProviderAttemptEvent(metadata, 'prepared');
+    await store.reserveBudgetReservation(reservation, limits, prepared);
+    const submitted = makeSystemProviderAttemptEvent(metadata, 'submitted');
+    await store.updateBudgetReservation(metadata.reservation_id, {day, status: 'submitted', updated_at: new Date().toISOString(), system_provider_attempt_event: submitted});
+    const unknown = makeSystemProviderAttemptEvent(metadata, 'unknown');
+    await store.appendSystemProviderAttemptEvent(unknown);
+    const result = await listSystemBudgetReservations(store, {});
+    assert.equal(result.reservations[0].provider_attempt_state, 'unknown');
+    assert.equal(result.reservations[0].provider_attempt_correlation, 'matched');
+    assert.equal(result.reservations[0].provider_attempt_digest.length, 64);
+    assert.equal((await store.listBudgetReservations(null, {scope: 'system'})).total, 1, 'inspection retains the reservation');
+  }
+});
 
 async function verifyStore(t, createStore) {
   const store = await createStore(t);

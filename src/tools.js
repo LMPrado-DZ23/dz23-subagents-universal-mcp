@@ -147,8 +147,9 @@ const OUTPUT_SCHEMAS = {
   budgetSystemReservations: outObject({scope: {type: 'string', enum: ['system']}, total: {type: 'integer'}, offset: {type: 'integer'}, limit: {type: 'integer'},
     reservations: outArrayOf(outObject({usage_id: {type: 'string'}, project_id: {type: 'null'}, mission_id: {type: 'null'}, provider: {type: 'string'}, model: {type: 'string'},
       status: {type: 'string'}, calls: {type: 'integer'}, tokens: {type: 'integer'}, reserved_cost_usd: {type: 'number'},
-      created_at: {type: 'string'}, updated_at: {type: ['string', 'null']}, provider_attempt_state: {type: 'null'},
-      provider_attempt_at: {type: 'null'}, provider_attempt_correlation: {type: 'string', enum: ['not_applicable']}}))
+      created_at: {type: 'string'}, updated_at: {type: ['string', 'null']}, provider_attempt_state: {type: ['string', 'null']},
+      provider_attempt_at: {type: ['string', 'null']}, provider_attempt_digest: {type: ['string', 'null']},
+      provider_attempt_correlation: {type: 'string', enum: ['matched', 'missing', 'mismatch', 'not_applicable']}}))
   }, ['scope', 'total', 'offset', 'limit', 'reservations']),
   routingExplain: outObject({
     task_type: {type: 'string'}, policy: {type: 'string'}, adaptive: {type: 'boolean'},
