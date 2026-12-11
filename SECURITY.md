@@ -15,8 +15,11 @@ Teste exclusivamente cópias locais/ambientes autorizados com dados sintéticos.
 
 ## Limites
 
-- Uma instância = um domínio de confiança. `project_id` não é autenticação nem autorização.
-  O modo `scoped` restringe ferramentas por token, não isola projetos entre clientes.
+- Uma instância = um domínio de confiança. `project_id` não é autenticação. Tokens `scoped`
+  podem limitar acesso por `project_ids` e `workspace_roots`; esses limites são autorização
+  aplicada pelo DZ23, não isolamento de sistema operacional ou garantia de multitenancy.
+  `scopes` continuam controlando as ferramentas; sem os limites de recurso, tokens scoped
+  mantêm o comportamento legado local/loopback. O token primário é irrestrito.
 - Proteja o diretório de memória e seus backups; ele pode conter código e dados privados.
 - HTTP permanece desativado por padrão. Se habilitado fora de loopback, exige token de 32+
   caracteres (ou tokens com escopo) e TLS no proxy; não há OAuth.
