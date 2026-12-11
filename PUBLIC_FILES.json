@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "904d97107eb8f07f3428e703789f4b6ac0de2a1066a94bee928623b25b72e217"
+      "sha256": "fe5c1ccf795760d65d972054611aff832e39833cd52dcb6a67fc1251176d4043"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -848,7 +848,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "a03bb58c526329e4b8cf520d80ab4602a045dd59d2f0a94e38f400c5cb37a5ac"
+      "sha256": "bc2e82417757983eb0f30e6268b4044eef20c5b90eeec6e3a4881fcad6032533"
     },
     {
       "path": "test/router.test.js",

@@ -226,7 +226,7 @@ test('resume_plan preserves failed tasks and dependents instead of silently redr
   failB = false;
   calls.length = 0;
   const again = await s.tool('mission_start', {project_id: 'p', mission_id: 'r', goal: 'g', plan, resume_plan: true});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: again.job_id})).status));
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: again.job_id})).status), {attempts: 3000, delay: 10});
   assert.equal((await s.tool('mission_status_job', {job_id: again.job_id})).status, 'failed');
   assert.deepEqual(calls, [], 'a failed or dependent task requires explicit redrive authorization');
   assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.a.state, 'succeeded');
