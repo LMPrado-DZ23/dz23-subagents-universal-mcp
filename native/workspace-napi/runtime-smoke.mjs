@@ -161,11 +161,16 @@ else if (first === '--worker') {
   let raceResult;
   const waitForCounter = (index, target) => {
     const deadline = Date.now() + 5000;
-    while (Atomics.load(activity, index) <= target) {
+    while (true) {
+      const observed = Atomics.load(activity, index);
+      if (observed > target) return;
       if (Atomics.load(activity, 4) !== 0) throw new Error('outside workspace content observed during concurrent N-API access');
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error(`N-API operation ${index} did not run during a directory swap`);
-      Atomics.wait(activity, index, Atomics.load(activity, index), remaining);
+      if (Atomics.wait(activity, index, observed, remaining) === 'timed-out'
+        && Atomics.load(activity, index) <= target) {
+        throw new Error(`N-API operation ${index} did not run during a directory swap`);
+      }
     }
   };
   try {
