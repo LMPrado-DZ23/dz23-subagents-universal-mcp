@@ -390,13 +390,12 @@ export async function missionStatus(memory, {job_id, project_id, mission_id} = {
   const loop = mission?.loop_state?.job_id === job_id ? mission.loop_state : null;
   if (!loop || loop.job_id !== job_id) throw new ToolError('job_not_found', 'Mission job was not found in this process; pass project_id and mission_id to read persisted state');
   const status = ['running', 'queued', 'iteration_completed'].includes(loop.status) ? 'orphaned' : loop.status;
-  const queuedBeforeDispatch = loop.status === 'queued' || (mission.job_state?.job_id === job_id && mission.job_state.state === 'queued' &&
-    mission.job_queue?.job_id === job_id && ['queued', 'claimed'].includes(mission.job_queue.state));
-  const effectsUnknown = ['running', 'iteration_completed'].includes(loop.status) && !queuedBeforeDispatch;
+  const queuedBeforeDispatch = loop.status === 'queued' && mission.job_state?.job_id === job_id && mission.job_state.state === 'queued' &&
+    mission.job_queue?.job_id === job_id && ['queued', 'claimed'].includes(mission.job_queue.state);
   return {job_id, project_id, mission_id, status, iteration: loop.iteration, persisted: true,
     ...(loop.reason ? {reason: loop.reason} : {}),
-    ...(status === 'orphaned' ? {effect_outcome: queuedBeforeDispatch ? 'not_dispatched' : effectsUnknown ? 'unknown' : 'not_classified',
-      reconciliation_required: effectsUnknown} : {})};
+    ...(status === 'orphaned' ? {effect_outcome: queuedBeforeDispatch ? 'not_dispatched' : 'unknown',
+      reconciliation_required: !queuedBeforeDispatch} : {})};
 }
 
 /** Returns the project boundary for a running in-process job without exposing job details. */

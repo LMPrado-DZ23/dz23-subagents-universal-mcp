@@ -324,6 +324,25 @@ test('a persisted queued job reports that provider dispatch has not started', as
   assert.deepEqual([status.status, status.effect_outcome, status.reconciliation_required], ['orphaned', 'not_dispatched', false]);
 });
 
+test('conflicting persisted job records never claim that provider dispatch did not start', async t => {
+  const restarted = await stack(t);
+  const cases = [
+    {mission: 'loop-behind', loop: 'queued', job: 'running', queue: 'running'},
+    {mission: 'job-behind', loop: 'running', job: 'queued', queue: 'queued'}
+  ];
+  for (const item of cases) {
+    await restarted.memory.startMission('p', item.mission, {goal: 'g'});
+    const jobId = `job-${item.mission}`;
+    await restarted.memory.updateMission('p', item.mission, {
+      loop_state: {job_id: jobId, status: item.loop, iteration: 1},
+      job_state: {schema: 1, job_id: jobId, state: item.job},
+      job_queue: {schema: 1, job_id: jobId, state: item.queue, recoverable: true}
+    });
+    const status = await restarted.tool('mission_status_job', {job_id: jobId, project_id: 'p', mission_id: item.mission});
+    assert.deepEqual([status.effect_outcome, status.reconciliation_required], ['unknown', true], item.mission);
+  }
+});
+
 test('startup queue recovery dispatches a durably admitted but unclaimed mission once', async t => {
   let calls = 0;
   const s = await stack(t, {caller: async () => { calls++; return {content: 'recovered result'}; }});

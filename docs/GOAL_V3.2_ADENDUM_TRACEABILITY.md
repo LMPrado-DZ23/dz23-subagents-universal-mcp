@@ -41,7 +41,7 @@ Statuses below are conservative. Unit/contract fixtures alone never upgrade a ca
 | H04 | Read-only review makes no writes; adversarial review detects seeded flaw | NOT_VERIFIED — workspace manifest before/after and finding proof. |
 | H05 | Rescue fixes reproducible failing test with minimal patch | NOT_VERIFIED — before/after test output and isolated diff. |
 | H06 | Parallel swarm conflict, independent review, safe integration | NOT_VERIFIED — inject conflict; prove no overwrite and preserve base SHA. |
-| H07 | Background/status/result/pause/resume/cancel/crash/restart/orphan reconciliation | PARTIAL — pre-dispatch queued recovery exists; status now distinguishes `not_dispatched` from `unknown` effects and flags required reconciliation. Actual running/orphan reconciliation/full lifecycle remain open. |
+| H07 | Background/status/result/pause/resume/cancel/crash/restart/orphan reconciliation | PARTIAL — pre-dispatch queued recovery exists; status reports `not_dispatched` only when loop, JobState and queue agree. Missing/conflicting state defaults to `unknown` and requires reconciliation. Actual reconciliation/full lifecycle remain open. |
 | H08 | Cross-host handoff without requirement loss or duplicate task | NOT_VERIFIED — provenance; `HANDOFF_CONTEXT_ONLY` unless native transfer proven. |
 | H09 | Quota/timeout/unavailability fallback without duplicate effects | NOT_VERIFIED — fault injection and effect reconciliation; separate provider/runtime fallback. |
 | H10 | Concurrent budget ledger blocks unknown/unauthorized paid spend | PARTIAL — unit/accounting evidence exists; real end-to-end auth not verified. |
@@ -64,7 +64,7 @@ Statuses below are conservative. Unit/contract fixtures alone never upgrade a ca
 
 ## Active checkpoint and sequence
 
-G04 remains active on the existing V3.1 branch. GitHub Actions run `48814564552` passed 13/13 on SHA `499bf4c6387984700b577ce06f7fc0a4fdf95231`. A later slice makes persisted `mission_status_job` explicitly report proven pre-dispatch queue state versus unknown effects after a running job is orphaned. It does not reconcile, retry, or alter persisted state. The queue recovers queued pre-dispatch work only; running/orphaned work is not replayed, and external effects are not exactly-once.
+G04 remains active on the existing V3.1 branch. GitHub Actions run `48814564552` passed 13/13 on SHA `499bf4c6387984700b577ce06f7fc0a4fdf95231`. Persisted `mission_status_job` reports `not_dispatched` only when loop, JobState and queue all agree; missing/conflicting state defaults to unknown effects and requires reconciliation. This is status disclosure only. The queue recovers queued pre-dispatch work only; running/orphaned work is not replayed, and external effects are not exactly-once.
 
 Next: (1) finish G04 recovery semantics and store parity; (2) continue independently actionable G00–G11/U01–U24 work, tracked through A01–A09; (3) execute a real vertical host→DZ23→runtime slice only after baseline, contracts, auth and isolation prerequisites; (4) expand adapters and H01–H18; (5) perform final independent audit on integrated SHA and install artifact. Do not mark the goal complete before all mandatory gates and profile criteria pass.
 

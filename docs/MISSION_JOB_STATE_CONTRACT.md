@@ -128,4 +128,4 @@ Pending queue capacity is not configured or bounded; a 512 KiB per-job recovery-
 
 ## Orphan status effect signal
 
-Persisted `mission_status_job` reports an orphaned queued job as `effect_outcome: not_dispatched` only when durable queue/JobState records confirm it has not begun. Persisted running/iteration jobs report `effect_outcome: unknown` and `reconciliation_required: true`. Status inspection does not reconcile, retry or mutate these jobs. This is an operator safety signal, not a provider-attempt effect ledger.
+Persisted `mission_status_job` reports an orphaned job as `effect_outcome: not_dispatched` only when `loop_state`, JobState and queue records all refer to the same job and confirm the pre-dispatch queued state. Missing or conflicting records default to `effect_outcome: unknown` and `reconciliation_required: true`, as do running/iteration jobs. Status inspection does not reconcile, retry or mutate these jobs. This is an operator safety signal, not a provider-attempt effect ledger.
