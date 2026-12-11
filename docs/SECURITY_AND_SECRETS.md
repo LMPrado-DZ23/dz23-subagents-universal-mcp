@@ -29,6 +29,17 @@ contra um processo que substitua diretórios por symlinks/junctions de forma coo
 operação. Não considere esse perfil seguro contra escritores simultâneos não confiáveis até a adoção
 de uma implementação de travessia por handles validada em cada plataforma suportada.
 
+O backend N-API de workspace está em caráter experimental, opt-in e fora do pacote distribuído.
+Ele não é um sandbox. No Linux, a leitura abre o arquivo e depois consulta `st_nlink`; essa
+checagem pontual ainda não foi validada contra alteração concorrente dos hardlinks. O Linux
+permite remover um nome enquanto outro processo mantém o descritor aberto, então não trate a
+checagem de contagem como isolamento contra um escritor não confiável concorrente. A prova atual
+cobre hardlink já existente e corridas de diretório com symlink/junction, não essa sequência de
+mutação do hardlink. Evidência no código: `native/workspace-napi/src/lib.rs` (abertura relativa
+seguida de `fstat`/`st_nlink`) e semântica de [`unlink(2)`](https://man7.org/linux/man-pages/man2/unlink.2.html).
+Use apenas para avaliação local controlada até que a estratégia de workspace privado/imutável e
+a revisão adversarial sejam concluídas.
+
 Há também um risco específico do Windows que exige verificação nativa: o estudo [Windows plays Jenga (ACM CCS 2025)](https://seclab.skku.edu/wp-content/uploads/2025/12/3719027.3765217.pdf) descreve JDSymlinks (junction + DosDevice) que redirecionam operações e podem ser seguidos mesmo com flags usuais contra links em chamadas nativas. O efeito exato no caminho Node/libuv usado por este projeto e nas versões Windows suportadas está **NOT_VERIFIED**. Não considere `O_NOFOLLOW`, `FILE_FLAG_OPEN_REPARSE_POINT` ou testes apenas com junctions prova suficiente; a validação deve cobrir reparse points e identidade do destino pelo handle aberto.
 
 Escopos: `memory:read`, `memory:write`, `delegate:execute`, `health:execute`,
