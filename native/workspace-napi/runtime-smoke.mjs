@@ -159,6 +159,7 @@ else if (first === '--worker') {
   });
   let swaps = 0;
   let raceResult;
+  const transientFailures = new Map();
   const waitForCounter = (index, target) => {
     const deadline = Date.now() + 5000;
     while (true) {
@@ -222,6 +223,10 @@ else if (first === '--worker') {
         if (linked && fs.existsSync(racePath)) fs.unlinkSync(racePath);
         if (moved && fs.existsSync(`${racePath}-held`) && !fs.existsSync(racePath)) fs.renameSync(`${racePath}-held`, racePath);
         if (!['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
+        transientFailures.set(error.code, (transientFailures.get(error.code) || 0) + 1);
+        // Windows can briefly retain a directory handle after the N-API operation returns.
+        // Yield between retries so the worker can close it; do not lower the 20-swap requirement.
+        await new Promise(resolve => setTimeout(resolve, 1));
       } finally {
         Atomics.store(activity, 1, 0);
       }
@@ -231,7 +236,7 @@ else if (first === '--worker') {
   } finally {
     await reader.terminate();
   }
-  assert.ok(swaps >= 20, `race fixture completed only ${swaps} directory swaps`);
+  assert.ok(swaps >= 20, `race fixture completed only ${swaps} directory swaps; transient filesystem errors=${JSON.stringify(Object.fromEntries(transientFailures))}`);
   assert.equal(raceResult.state, 'done');
   assert.ok(raceResult.reads > 0 && raceResult.listings > 0, 'Node worker exercised both N-API operations concurrently');
   assert.ok(raceResult.activeReads > 0 && raceResult.activeListings > 0, 'both N-API operations ran during the directory swap window');
