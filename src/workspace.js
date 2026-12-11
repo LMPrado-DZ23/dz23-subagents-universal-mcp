@@ -197,7 +197,7 @@ export async function searchWorkspace(cfg, {workspace, query, regex = false, max
       const lines = text.split(/\r?\n/);
       const limit = max_results - results.length;
       const hits = matcher ? await matcher.match(text, limit) : lines.flatMap((line, i) => (line.toLowerCase().includes(needle) ? [i] : [])).slice(0, limit);
-      for (const i of hits) results.push({path: path.relative(target.root, file), line: i + 1, text: maskSecrets(lines[i].slice(0, cfg.workspaceMaxLineChars))});
+      for (const i of hits) results.push({path: nativeMode ? file : path.relative(target.root, file), line: i + 1, text: maskSecrets(lines[i].slice(0, cfg.workspaceMaxLineChars))});
     }
   } finally {
     await matcher?.close();
