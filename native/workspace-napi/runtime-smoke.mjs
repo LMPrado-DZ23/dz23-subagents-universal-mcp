@@ -142,7 +142,7 @@ else if (first === '--worker') {
   const activity = new Int32Array(activityBuffer);
   const reader = new Worker(script, {workerData: {mode: 'race-reader', addonPath: path.resolve(second), rootDir: third,
     rootIdentity: identity, activityBuffer, maxIterations: 1_000_000}});
-  const message = () => new Promise((resolve, reject) => {
+  const message = expectedState => new Promise((resolve, reject) => {
     const cleanup = () => {
       clearTimeout(timer);
       reader.off('message', onMessage);
@@ -151,8 +151,8 @@ else if (first === '--worker') {
     };
     const onMessage = value => { cleanup(); resolve(value); };
     const onError = error => { cleanup(); reject(error); };
-    const onExit = code => { cleanup(); reject(new Error(`race reader exited before replying (${code})`)); };
-    const timer = setTimeout(() => { cleanup(); reject(new Error('race reader timed out')); }, 120_000);
+    const onExit = code => { cleanup(); reject(new Error(`race reader exited before ${expectedState} (${code})`)); };
+    const timer = setTimeout(() => { cleanup(); reject(new Error(`race reader timed out waiting for ${expectedState}`)); }, 120_000);
     reader.once('message', onMessage);
     reader.once('error', onError);
     reader.once('exit', onExit);
@@ -175,7 +175,7 @@ else if (first === '--worker') {
     }
   };
   try {
-    assert.deepEqual(await message(), {state: 'ready'});
+    assert.deepEqual(await message('ready'), {state: 'ready'});
     fs.renameSync(racePath, `${racePath}-held`);
     try {
       fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
@@ -184,7 +184,7 @@ else if (first === '--worker') {
       throw error;
     }
     reader.postMessage('start');
-    const fixedLinkResult = await message();
+    const fixedLinkResult = await message('fixed-link-checked');
     assert.equal(fixedLinkResult.state, 'fixed-link-checked');
     assert.equal(fixedLinkResult.reads, 1);
     assert.equal(fixedLinkResult.listings, 1);
@@ -192,7 +192,6 @@ else if (first === '--worker') {
     assert.equal(fixedLinkResult.leakedListing, false, 'N-API list denied an external junction/symlink in a deterministic phase');
     fs.unlinkSync(racePath);
     fs.renameSync(`${racePath}-held`, racePath);
-    const raceDone = message();
     Atomics.store(activity, 0, 1);
     reader.postMessage('continue');
     let attempts = 0;
@@ -232,7 +231,7 @@ else if (first === '--worker') {
       }
     }
     Atomics.store(activity, 0, 0);
-    raceResult = await raceDone;
+    raceResult = await message('done');
   } finally {
     await reader.terminate();
   }
