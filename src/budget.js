@@ -2,6 +2,8 @@ import {COST_POLICIES} from './constants.js';
 import {ToolError, ConfigError} from './errors.js';
 import {estimateTokens, normalizeUsage, emptyUsage, roundUsd} from './usage.js';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import {MEMORY_STORE_BUDGET_API_VERSION, inspectMemoryStoreBudget} from './memory-store.js';
 
 const PRICE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}:(?:\*|\S{1,200})$/;
 // Failures after which the provider may still have generated (and billed) the answer.
@@ -10,6 +12,7 @@ const DEFAULT_BUDGET = Object.freeze({
   missionCostUsd: null, projectCostUsd: null, dailyCostUsd: null, callCostUsd: null,
   missionTokens: null, missionCalls: null, inputTokens: null, policy: 'allow_unknown_cost', prices: {}
 });
+const PROCESS_INSTANCE_ID = crypto.randomUUID();
 
 /** {"prices": {"provider:model"|"provider:*": {"input_per_million_usd": n, "output_per_million_usd": n}}} */
 export function parsePriceTable(value, label = 'price table') {
@@ -55,6 +58,8 @@ export class BudgetLedger {
     this.limits = {...DEFAULT_BUDGET, ...provided, policy: provided.policy || (costLimits ? 'deny_unknown_cost' : 'allow_unknown_cost')};
     if (!COST_POLICIES.includes(this.limits.policy)) throw new ConfigError(`DZ23_COST_POLICY must be one of: ${COST_POLICIES.join(', ')}`);
     this.memory = memory;
+    this.durableReservations = memory?.budgetApiVersion === MEMORY_STORE_BUDGET_API_VERSION && inspectMemoryStoreBudget(memory).ok;
+    if (memory?.budgetApiVersion !== undefined && !this.durableReservations) throw new ConfigError('MemoryStore advertises an incomplete or unsupported durable budget capability');
     this.clock = clock;
     this.metrics = metrics;
     this.reserved = new Map();
@@ -90,7 +95,7 @@ export class BudgetLedger {
    * allowed (another target might be), or throws budget_exceeded/input_too_large when
    * no target can proceed.
    */
-  admit({project_id, mission_id, target, messages, maxOutputTokens, scope = 'mission'}) {
+  admit({project_id, mission_id, target, messages, maxOutputTokens, scope = 'mission', attempt_id, provider_call_id}) {
     return this.mutex.run(async () => {
       const limits = this.limits;
       const inputTokens = estimateTokens(messages.map(message => String(message.content ?? '')).join('\n'));
@@ -126,7 +131,18 @@ export class BudgetLedger {
         if (over) return {denied: `${over.name}_cost_limit`, estimated_cost_usd: estimatedCost};
       }
       const reservation = {keys: checks.map(check => check.key), calls: 1, tokens: requestedTokens, cost: estimatedCost || 0, inputTokens, scope, released: false, record: null,
-        usageId: crypto.randomUUID(), pendingRecord: null};
+        usageId: crypto.randomUUID(), pendingRecord: null, day, project_id: scope === 'mission' ? project_id : null,
+        mission_id: scope === 'mission' ? mission_id : null, attempt_id, provider_call_id};
+      const persistent = {id: reservation.usageId, usage_id: reservation.usageId, day, scope, calls: 1, tokens: requestedTokens,
+        cost: estimatedCost || 0, input_tokens: inputTokens, status: 'reserved', created_at: new Date(this.clock()).toISOString(),
+        owner: {host: os.hostname(), pid: process.pid, instance_id: PROCESS_INSTANCE_ID},
+        ...(scope === 'mission' ? {project_id, mission_id} : {}), ...(attempt_id ? {attempt_id} : {}), ...(provider_call_id ? {provider_call_id} : {}),
+        provider: target.name, model: target.model};
+      if (this.durableReservations) {
+        const result = await this.memory.reserveBudgetReservation(persistent, limits);
+        if (!result?.ok) return {denied: result?.denied || 'budget_reservation_conflict', estimated_cost_usd: estimatedCost ?? undefined};
+        reservation.persistent = true;
+      }
       for (const key of reservation.keys) {
         const current = this.reservedFor(key);
         this.reserved.set(key, {calls: current.calls + 1, tokens: current.tokens + reservation.tokens, cost: roundUsd(current.cost + reservation.cost)});
@@ -135,8 +151,9 @@ export class BudgetLedger {
     });
   }
 
-  release(reservation) {
+  async release(reservation, {persist = true} = {}) {
     if (!reservation || reservation.released) return;
+    if (persist && reservation.persistent) await this.memory.updateBudgetReservation(reservation.usageId, {day: reservation.day});
     reservation.released = true;
     for (const key of reservation.keys) {
       const current = this.reservedFor(key);
@@ -178,11 +195,12 @@ export class BudgetLedger {
       if (reservation.record) return reservation.record;
       const record = reservation.pendingRecord || this.buildRecord(reservation, details);
       reservation.pendingRecord = record;
-      if (reservation.scope === 'mission') await this.memory.recordUsage(details.project_id, details.mission_id, record);
-      else await this.memory.recordSystemUsage(record);
+      const options = reservation.persistent ? {budget_reservation_id: reservation.usageId} : undefined;
+      if (reservation.scope === 'mission') await this.memory.recordUsage(details.project_id, details.mission_id, record, options);
+      else await this.memory.recordSystemUsage(record, options);
       // Cache and release only after the write succeeds; failed settlement stays reserved and can be retried.
       reservation.record = record;
-      this.release(reservation);
+      await this.release(reservation, {persist: false});
       this.metrics?.increment('usage_records_total', {status: record.status, cost_source: record.cost_source});
       this.metrics?.increment('tokens_total', {direction: 'input'}, record.input_tokens);
       this.metrics?.increment('tokens_total', {direction: 'output'}, record.output_tokens);
@@ -190,5 +208,13 @@ export class BudgetLedger {
       else if (record.status === 'success') this.metrics?.increment('unknown_cost_calls_total');
       return record;
     });
+  }
+
+  async markSubmitted(reservation) {
+    if (!reservation?.persistent) return;
+    const updated = await this.memory.updateBudgetReservation(reservation.usageId, {
+      day: reservation.day, status: 'submitted', updated_at: new Date(this.clock()).toISOString()
+    });
+    if (!updated) throw new ToolError('memory_integrity', 'Budget reservation disappeared before provider dispatch', {kind: 'budget_reservation_missing'});
   }
 }

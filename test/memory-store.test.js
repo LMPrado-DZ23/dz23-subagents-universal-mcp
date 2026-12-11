@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import {ProjectMemory} from '../src/memory.js';
-import {assertMemoryStore, inspectMemoryStore, MEMORY_STORE_API_VERSION, MEMORY_STORE_METHODS, inspectMemoryStoreMaintenance, assertMemoryStoreMaintenance} from '../src/memory-store.js';
+import {assertMemoryStore, inspectMemoryStore, MEMORY_STORE_API_VERSION, MEMORY_STORE_METHODS, inspectMemoryStoreMaintenance, assertMemoryStoreMaintenance,
+  inspectMemoryStoreBudget, MEMORY_STORE_BUDGET_API_VERSION, MEMORY_STORE_BUDGET_METHODS} from '../src/memory-store.js';
 
 test('filesystem ProjectMemory satisfies the versioned store contract', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-port-'));
@@ -14,6 +15,13 @@ test('filesystem ProjectMemory satisfies the versioned store contract', async t 
   assert.deepEqual([report.ok, report.api_version, report.store_type], [true, MEMORY_STORE_API_VERSION, 'filesystem']);
   assert.ok(MEMORY_STORE_METHODS.includes('recordUsage'));
   assert.equal(assertMemoryStoreMaintenance(store).ok, true);
+  assert.equal(inspectMemoryStoreBudget(store).ok, true);
+});
+
+test('durable budget capability is versioned separately and requires every method', () => {
+  const complete = Object.fromEntries(MEMORY_STORE_BUDGET_METHODS.map(name => [name, () => {}]));
+  assert.equal(inspectMemoryStoreBudget({...complete, budgetApiVersion: MEMORY_STORE_BUDGET_API_VERSION}).ok, true);
+  assert.deepEqual(inspectMemoryStoreBudget({budgetApiVersion: MEMORY_STORE_BUDGET_API_VERSION}).missing_methods, [...MEMORY_STORE_BUDGET_METHODS]);
 });
 
 test('MemoryStore maintenance API is reported and validated independently of the domain contract', () => {

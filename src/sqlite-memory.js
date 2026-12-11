@@ -8,39 +8,22 @@ import {assertMissionFence} from './mission-fencing.js';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
-import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION} from './memory-store.js';
-import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
+import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, MEMORY_STORE_BUDGET_API_VERSION} from './memory-store.js';
+import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution, emptyUsage} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
 import {inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-integrity.js';
 import {backupSQLiteDatabase, restoreSQLiteDatabase} from './sqlite-memory-backup.js';
 import {runSQLiteReadTransaction, runSQLiteTransaction} from './sqlite-memory-transactions.js';
 import {migrateSQLiteDatabase} from './sqlite-memory-migration.js';
+import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation} from './sqlite-budget-reservations.js';
 import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
+import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
-
-function publicDailyUsage(value) {
-  if (!value) return value;
-  const result = {...value};
-  delete result._usage_receipts;
-  delete result._usage_receipt_order;
-  delete result._usage_attribution;
-  delete result._usage_receipt_attribution;
-  return result;
-}
-
-function dailyTotalsOnly(value) {
-  const result = {...(value || {})};
-  delete result._usage_receipts;
-  delete result._usage_receipt_order;
-  delete result._usage_attribution;
-  delete result._usage_receipt_attribution;
-  return result;
-}
 
 function receiptState(value, usageId, recordHash) {
   if (value?._usage_receipts !== undefined && (!value._usage_receipts || typeof value._usage_receipts !== 'object' || Array.isArray(value._usage_receipts))) {
@@ -87,6 +70,7 @@ export class SQLiteMemory {
   constructor(file, {busyTimeoutMs = 5000, caseInsensitive, maxJournalBytes = 1024 * 1024, maxStoredOutputChars = 12_000, maxAgentOutputs = 16, maxCheckpoints = 8, maxStateBytes = 4 * 1024 * 1024, maxListItems = DEFAULT_MAX_LIST_ITEMS} = {}) {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
+    this.budgetApiVersion = MEMORY_STORE_BUDGET_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
     this.storeSchemaVersion = 4;
     this.file = path.resolve(file);
@@ -410,7 +394,15 @@ export class SQLiteMemory {
 
   dailyUsage(day) { return publicDailyUsage(this.dailyUsageStored(day)); }
 
-  recordUsageEntry(projectId, missionId, record) {
+  async reserveBudgetReservation(reservation, limits) {
+    return reserveSQLiteBudgetReservation(this, reservation, limits);
+  }
+
+  async updateBudgetReservation(id, update) {
+    return updateSQLiteBudgetReservation(this, id, update);
+  }
+
+  recordUsageEntry(projectId, missionId, record, {budget_reservation_id} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
     delete usageRecord.usage_id;
@@ -424,7 +416,10 @@ export class SQLiteMemory {
 
     const nextDaily = {...addUsage(dailyTotalsOnly(daily), usageRecord), schema: SCHEMA_VERSIONS.usage, day};
     const attribution = projectId === null ? usageAttributionMetadata(daily) : addUsageAttribution(daily, usageId, projectId, missionId, usageRecord);
-    const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+    const reservations = budgetReservations(daily);
+    if (budget_reservation_id) delete reservations[budget_reservation_id];
+    const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
+      ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
     this.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(day, JSON.stringify(storedDaily));
 
     if (projectId !== null) {
@@ -461,15 +456,15 @@ export class SQLiteMemory {
 
   async getDailyUsage(day) { return this.dailyUsage(day); }
 
-  async recordSystemUsage(record) {
-    return this.transaction(() => this.recordUsageEntry(null, null, record));
+  async recordSystemUsage(record, options) {
+    return this.transaction(() => this.recordUsageEntry(null, null, record, options));
   }
 
-  async recordUsage(projectId, missionId, record) {
+  async recordUsage(projectId, missionId, record, options) {
     return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId);
       this.assertMissionId(projectId, missionId);
-      return this.recordUsageEntry(projectId, missionId, record);
+      return this.recordUsageEntry(projectId, missionId, record, options);
     }));
   }
 

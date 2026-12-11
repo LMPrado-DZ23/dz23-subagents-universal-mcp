@@ -42,7 +42,9 @@ test('available budget: provider usage is recorded and priced from the configure
   assert.deepEqual([mission.usage.calls, mission.usage.cost_usd, mission.usage.total_tokens], [1, 0.002, 1500]);
   assert.equal((await memory.getProject('proj')).usage_totals.cost_usd, 0.002);
   const day = new Date().toISOString().slice(0, 10);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'usage', 'daily', `${day}.json`), 'utf8')).cost_usd, 0.002);
+  const rawDaily = JSON.parse(fs.readFileSync(path.join(dir, 'usage', 'daily', `${day}.json`), 'utf8'));
+  assert.equal(rawDaily.cost_usd, 0.002);
+  assert.deepEqual(rawDaily._budget_reservations || {}, {});
   const records = await memory.usageRecords('proj', 'm1');
   assert.equal(records.length, 1);
   assert.deepEqual(Object.keys(records[0]).sort(), ['at', 'attempt_id', 'cost_source', 'estimated_cost_usd', 'input_tokens', 'model', 'output_tokens', 'provider', 'provider_call_id', 'request_id', 'role', 'schema', 'status', 'token_source', 'total_tokens']);

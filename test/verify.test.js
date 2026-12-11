@@ -57,7 +57,9 @@ test('verification default leaves enough output budget for reasoning models', as
   const {router, calls} = await fixture(t);
   const out = await router.verifyModel({target: 'p1:m1'});
   assert.equal(out.ok, true);
-  assert.deepEqual(calls[0].options, {timeoutMs: 15_000, maxTokens: 128, maxResponseBytes: 65_536});
+  const options = {...calls[0].options}; delete options.beforeDispatch;
+  assert.deepEqual(options, {timeoutMs: 15_000, maxTokens: 128, maxResponseBytes: 65_536});
+  assert.equal(typeof calls[0].options.beforeDispatch, 'function');
 });
 
 test('successful verification is minimal, persisted and visible in the inventory', async t => {
@@ -65,7 +67,9 @@ test('successful verification is minimal, persisted and visible in the inventory
   const out = await handler.executeTool('verify_model', {target: 'p1:m1', confirm_billable: true, timeout_ms: 2000, max_output_tokens: 4}, {requestId: 'req-verify-0001'});
   assert.equal(out.ok, true);
   assert.deepEqual([out.value.ok, out.value.inference_verified, out.value.expected_reply, out.value.usage.role, out.value.usage.request_id], [true, true, true, 'verify_model', 'req-verify-0001']);
-  assert.deepEqual(calls[0].options, {timeoutMs: 2000, maxTokens: 4, maxResponseBytes: 65_536});
+  const options = {...calls[0].options}; delete options.beforeDispatch;
+  assert.deepEqual(options, {timeoutMs: 2000, maxTokens: 4, maxResponseBytes: 65_536});
+  assert.equal(typeof calls[0].options.beforeDispatch, 'function');
   assert.deepEqual(calls[0].messages, [{role: 'user', content: 'Reply with the single word OK.'}]);
   const stored = (await new ProjectMemory(dir).getProviderStatus()).providers.p1.models[0];
   assert.deepEqual([stored.model, stored.inference_verified, stored.last_success_at], ['m1', true, out.value.verified_at]);

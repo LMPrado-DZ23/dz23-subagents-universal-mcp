@@ -19,6 +19,15 @@ The structural port is versioned in `src/memory-store.js` by
 selected adapter and maintenance API before constructing the router.
 Maintenance operations use a separate versioned port so the domain API and
 operational lifecycle can be audited independently.
+Budget reservations use a separate optional `budgetApiVersion` capability
+(`MEMORY_STORE_BUDGET_API_VERSION`), so existing domain adapters are not silently
+reinterpreted as cross-process safe. Filesystem and SQLite implementations
+persist reservations atomically with admission under their usage transaction / DB
+transaction. Reservation metadata is private and excluded from public daily usage
+summaries. Settlement removes the reservation in the same transaction that records
+usage. The capability currently keeps reservations durable across process restarts;
+the ledger is capped at 10,000 active reservations per day and fails closed at the
+cap. Stale-reservation reconciliation and operator release remain separate G04 work.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
 prototype implements the listed domain API and advertises storage schema v4,
 and is selectable as an explicit local profile. It remains experimental. It provides

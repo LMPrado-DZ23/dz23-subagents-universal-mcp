@@ -36,7 +36,12 @@ export async function attemptProviderTarget(router, target, messages,
   const settleDetails = {target, project_id, mission_id, role, request_id};
   for (let attempt = 1; ; attempt++) {
     throwIfAborted(signal);
-    const admission = await router.budget.admit({project_id, mission_id, target, messages, maxOutputTokens: maxTokens});
+    const relatedId = typeof request_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(request_id) ? request_id : crypto.randomUUID();
+    const providerAttempt = {attempt_id: crypto.randomUUID(), job_id: relatedId,
+      task_id: typeof task_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(task_id) ? task_id : mission_id,
+      provider_call_id: crypto.randomUUID(), provider: target.name, model: target.model, role};
+    const admission = await router.budget.admit({project_id, mission_id, target, messages, maxOutputTokens: maxTokens,
+      attempt_id: providerAttempt.attempt_id, provider_call_id: providerAttempt.provider_call_id});
     if (admission.denied) {
       log.warn('budget_denied', {provider: target.name, model: target.model, reason: admission.denied, estimated_cost_usd: admission.estimated_cost_usd ?? undefined});
       return {ok: false, attempts, startedAt, denied: {target: targetKey(target), reason: admission.denied,
@@ -47,10 +52,6 @@ export async function attemptProviderTarget(router, target, messages,
       await router.memory.appendEvent(project_id, mission_id, 'agent_attempt', {role, provider: target.name, model: target.model, attempt, request_id}, {fence});
       log.debug('provider_call_started', {provider: target.name, model: target.model, attempt});
       const callStarted = router.clock();
-      const relatedId = typeof request_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(request_id) ? request_id : crypto.randomUUID();
-      const providerAttempt = {attempt_id: crypto.randomUUID(), job_id: relatedId,
-        task_id: typeof task_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(task_id) ? task_id : mission_id,
-        provider_call_id: crypto.randomUUID(), provider: target.name, model: target.model, role};
       const attemptSettleDetails = {...settleDetails, attempt_id: providerAttempt.attempt_id, provider_call_id: providerAttempt.provider_call_id};
       let dispatched = false;
       let output;
@@ -61,6 +62,7 @@ export async function attemptProviderTarget(router, target, messages,
           maxResponseBytes: router.cfg.maxResponseBytes || 2 * 1024 * 1024, signal,
           beforeDispatch: async () => {
             if (providerAttempt) await appendProviderAttemptEvent(router.memory, project_id, mission_id, providerAttempt, 'submitted', {fence});
+            await router.budget.markSubmitted(admission.reservation);
             dispatched = true;
           }});
       } catch (raw) {
@@ -134,6 +136,6 @@ export async function attemptProviderTarget(router, target, messages,
         input_tokens: usage?.input_tokens, output_tokens: usage?.output_tokens, token_source: usage?.token_source,
         estimated_cost_usd: usage?.estimated_cost_usd, cost_source: usage?.cost_source});
       return {ok: true, output, usage, attempts, startedAt, latencyMs, memoryWarnings};
-    } finally { if (!retainReservation) router.budget.release(admission.reservation); }
+    } finally { if (!retainReservation) await router.budget.release(admission.reservation); }
   }
 }

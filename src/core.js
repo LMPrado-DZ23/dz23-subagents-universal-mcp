@@ -232,7 +232,8 @@ export class Router {
       const started = this.clock();
       const settleDetails = {target, role: 'health_check', request_id};
       try {
-        const output = await this.callTarget(target, messages, {timeoutMs: this.cfg.healthTimeoutMs, maxTokens: HEALTH_CHECK_MAX_OUTPUT_TOKENS});
+        const output = await this.callTarget(target, messages, {timeoutMs: this.cfg.healthTimeoutMs, maxTokens: HEALTH_CHECK_MAX_OUTPUT_TOKENS,
+          beforeDispatch: () => this.budget.markSubmitted(admission.reservation)});
         const latency = this.clock() - started;
         const usage = await this.budget.settle(admission.reservation, {...settleDetails, status: 'success', output});
         log.info('health_check_target', {...base, status: 'success', duration_ms: latency});
@@ -247,7 +248,7 @@ export class Router {
         log.warn('health_check_target', {...base, status: 'failed', kind: error.kind, http_status: error.status, duration_ms: latency});
         return {...base, ok: false, latency_ms: latency, kind: error.kind, retryable: error.retryable, ...(error.status ? {http_status: error.status} : {}), error: safeText(error.message, 300)};
       } finally {
-        if (!admission.reservation.pendingRecord || admission.reservation.record) this.budget.release(admission.reservation);
+        if (!admission.reservation.pendingRecord || admission.reservation.record) await this.budget.release(admission.reservation);
       }
     }));
   }
@@ -291,7 +292,8 @@ export class Router {
     const settleDetails = {target: resolved, role: 'verify_model', request_id};
     let result;
     try {
-      const output = await this.callTarget(resolved, messages, {timeoutMs: timeout_ms, maxTokens: max_output_tokens, maxResponseBytes: 65_536});
+      const output = await this.callTarget(resolved, messages, {timeoutMs: timeout_ms, maxTokens: max_output_tokens, maxResponseBytes: 65_536,
+        beforeDispatch: () => this.budget.markSubmitted(admission.reservation)});
       const usage = await this.budget.settle(admission.reservation, {...settleDetails, status: 'success', output});
       result = {provider: resolved.name, model: resolved.model, verified_at: verifiedAt, ok: true, inference_verified: true, latency_ms: this.clock() - started,
         response_chars: output.content.length, expected_reply: /\bok\b/i.test(output.content), usage};
@@ -303,7 +305,7 @@ export class Router {
       result = {provider: resolved.name, model: resolved.model, verified_at: verifiedAt, ok: false, inference_verified: false, latency_ms: this.clock() - started,
         kind: error.kind, retryable: error.retryable, ...(error.status ? {http_status: error.status} : {})};
     } finally {
-      if (!admission.reservation.pendingRecord || admission.reservation.record) this.budget.release(admission.reservation);
+      if (!admission.reservation.pendingRecord || admission.reservation.record) await this.budget.release(admission.reservation);
     }
     this.logger.child({request_id}).info('model_verification', {provider: resolved.name, model: resolved.model, status: result.ok ? 'success' : 'failed', kind: result.kind, duration_ms: result.latency_ms});
     await this.recordProviderStatus(resolved.name, entry => {

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
-import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution} from './usage.js';
+import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution, emptyUsage} from './usage.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {atomicJson, readJson, readTextFile, keepNewestText, relativePath, MISSING} from './fsutil.js';
 import {KeyedMutex, withDirLock} from './locks.js';
@@ -11,12 +11,14 @@ import {newProject, newMission, migrateProject, migrateMission} from './memory-s
 import {buildContext} from './context.js';
 import {isPlainObject} from './schema.js';
 import {nullLogger} from './logger.js';
-import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
+import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, MEMORY_STORE_BUDGET_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
 import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-transactions.js';
 import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-filesystem.js';
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
+import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation} from './memory-budget-reservations.js';
+import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -24,25 +26,6 @@ const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
 const CHECKPOINT_LISTS = ['acceptance_criteria', 'decisions', 'invariants', 'completed_tasks', 'active_tasks', 'blocked_tasks', 'next_tasks', 'known_failures', 'files_read', 'files_changed', 'artifacts'];
 const CHECKPOINT_SCALARS = ['next_action', 'status', 'summary', 'goal'];
-
-function publicDailyUsage(value) {
-  if (!value) return value;
-  const result = {...value};
-  delete result._usage_receipts;
-  delete result._usage_receipt_order;
-  delete result._usage_attribution;
-  delete result._usage_receipt_attribution;
-  return result;
-}
-
-function dailyTotalsOnly(value) {
-  const result = {...(value || {})};
-  delete result._usage_receipts;
-  delete result._usage_receipt_order;
-  delete result._usage_attribution;
-  delete result._usage_receipt_attribution;
-  return result;
-}
 
 function assertSupportedUsageSchema(value) {
   if (value && Number.isInteger(value.schema) && value.schema > SCHEMA_VERSIONS.usage) {
@@ -128,6 +111,7 @@ export class ProjectMemory {
   constructor(root, options = {}) {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
+    this.budgetApiVersion = MEMORY_STORE_BUDGET_API_VERSION;
     this.storeType = 'filesystem';
     this.storeSchemaVersion = filesystemStoreSchemaVersion();
     this.root = root;
@@ -380,8 +364,16 @@ export class ProjectMemory {
     return withUsageTransactions(this, async () => publicDailyUsage(await this.readLocked(this.usageDir(), () => readJson(path.join(this.usageDir(), `${day}.json`), null, {root: this.root}))));
   }
 
+  async reserveBudgetReservation(reservation, limits) {
+    return reserveFilesystemBudgetReservation(this, reservation, limits);
+  }
+
+  async updateBudgetReservation(id, update) {
+    return updateFilesystemBudgetReservation(this, id, update);
+  }
+
   /** Per-call usage: mission totals, bounded usage.jsonl, project totals and the shared daily file. */
-  async recordUsage(projectId, missionId, record) {
+  async recordUsage(projectId, missionId, record, {budget_reservation_id} = {}) {
     await this.checkIds(projectId, missionId);
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
@@ -404,7 +396,10 @@ export class ProjectMemory {
         const dailyTotals = dailyTotalsOnly(daily);
         const nextDaily = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
         const attribution = addUsageAttribution(daily, usageId, projectId, missionId, usageRecord);
-        const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+        const reservations = budgetReservations(daily);
+        if (budget_reservation_id) delete reservations[budget_reservation_id];
+        const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
+          ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
         const logFile = path.join(this.missionDir(projectId, missionId), 'usage.jsonl');
         const oldLog = await readTextFile(logFile);
         let nextLog = `${oldLog || ''}${JSON.stringify(usageRecord)}\n`;
@@ -422,7 +417,7 @@ export class ProjectMemory {
     });
   }
 
-  async recordSystemUsage(record) {
+  async recordSystemUsage(record, {budget_reservation_id} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
     delete usageRecord.usage_id;
@@ -436,7 +431,10 @@ export class ProjectMemory {
       if (receipt.duplicate) return publicDailyUsage(daily);
       const dailyTotals = dailyTotalsOnly(daily);
       const next = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
-      const stored = {...next, ...usageAttributionMetadata(daily), _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order};
+      const reservations = budgetReservations(daily);
+      if (budget_reservation_id) delete reservations[budget_reservation_id];
+      const stored = {...next, ...usageAttributionMetadata(daily), _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
+        ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
       await transactions.commit(usageId, [{path: path.relative(this.root, file), contents: stored}]);
       return next;
     });

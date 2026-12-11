@@ -2,6 +2,8 @@ import {SCHEMA_VERSIONS} from './constants.js';
 
 export const MEMORY_STORE_API_VERSION = 1;
 export const MEMORY_STORE_MAINTENANCE_API_VERSION = 2;
+export const MEMORY_STORE_BUDGET_API_VERSION = 1;
+export const MEMORY_STORE_BUDGET_METHODS = Object.freeze(['reserveBudgetReservation', 'updateBudgetReservation']);
 
 export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity', 'repairIntegrity', 'exportSnapshot', 'importSnapshot', 'eraseMission', 'eraseProject']);
 
@@ -65,6 +67,13 @@ export function assertMemoryStoreMaintenance(store) {
   const report = inspectMemoryStoreMaintenance(store);
   if (!report.ok) throw new TypeError(`MemoryStore maintenance contract v${MEMORY_STORE_MAINTENANCE_API_VERSION} rejected adapter: ${!report.api_version ? 'API version is missing' : ''}${report.missing_methods.length ? `; missing methods: ${report.missing_methods.join(', ')}` : ''}`);
   return report;
+}
+
+export function inspectMemoryStoreBudget(store) {
+  const missingMethods = MEMORY_STORE_BUDGET_METHODS.filter(name => typeof store?.[name] !== 'function');
+  const versionValid = store?.budgetApiVersion === MEMORY_STORE_BUDGET_API_VERSION;
+  return {ok: versionValid && missingMethods.length === 0, api_version: store?.budgetApiVersion ?? null, missing_methods: missingMethods,
+    supported_api_version: MEMORY_STORE_BUDGET_API_VERSION};
 }
 
 export function filesystemStoreSchemaVersion() {

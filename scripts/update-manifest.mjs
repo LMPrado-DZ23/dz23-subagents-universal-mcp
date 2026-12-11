@@ -9,7 +9,7 @@ function collect(folder){return fs.readdirSync(path.join(root,folder),{withFileT
   if(entry.isSymbolicLink())throw new Error('Symbolic links are not release inputs');
   return entry.isDirectory()?collect(name):[name];
 });}
-const paths=[...rootFiles,...['src','scripts','test','docs','.github','config','native'].flatMap(collect)].sort();
+const paths=[...rootFiles,...['src','scripts','test','test-fixtures','docs','.github','config','native'].flatMap(collect)].sort();
 const files=paths.map(name=>{
   const bytes=fs.readFileSync(path.join(root,name));
   if(forbiddenPath(name)||secretDetected(bytes.toString('utf8')))throw new Error(`Release input rejected: ${name}`);
