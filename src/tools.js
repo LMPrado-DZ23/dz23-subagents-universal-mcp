@@ -290,7 +290,7 @@ export function buildTools(limits = toolLimits()) {
         resume_plan: {type: 'boolean', default: false, description: 'Reuse nodes already done in this mission dag_state when the plan is identical.'},
         lease_token: outputFields.lease_token}, ['goal']), annotations: annotations('Start asynchronous mission', {openWorld: true})},
     {name: 'mission_status_job', title: 'Asynchronous mission status',
-      description: 'Status of a mission job. After a server restart pass project_id and mission_id: a job that was still running is reported as orphaned.',
+      description: 'Status of a mission job. After a server restart pass project_id and mission_id: queued work is reported as orphaned but not dispatched; work that was running is reported as orphaned with effect_outcome=unknown and reconciliation_required=true. Unknown effects are never automatically replayed.',
       inputSchema: object({job_id: text(128, 'Job id.'), project_id: idField('Project of the job (for persisted status).'), mission_id: idField('Mission of the job (for persisted status).')}, ['job_id']),
       annotations: annotations('Asynchronous mission status', {readOnly: true, idempotent: true})},
     {name: 'mission_pause', title: 'Pause asynchronous mission', description: 'Request a pause; the job stops after the current iteration and can be resumed. Supply lease_token when the mission is claimed by another harness.',

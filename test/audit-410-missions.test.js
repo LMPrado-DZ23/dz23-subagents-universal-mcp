@@ -303,12 +303,25 @@ test('an in-progress mission is reported orphaned after restart', async t => {
   await restarted.memory.updateMission('p', 'z', {loop_state: {job_id: 'job-lost', status: 'running', iteration: 1}});
   const orphan = await restarted.tool('mission_status_job', {job_id: 'job-lost', project_id: 'p', mission_id: 'z'});
   assert.equal(orphan.status, 'orphaned');
+  assert.deepEqual([orphan.effect_outcome, orphan.reconciliation_required], ['unknown', true]);
   const refused = await restarted.tool('mission_start', {project_id: 'p', mission_id: 'z', goal: 'replacement'});
   assert.equal(refused.error.code, 'mission_reconciliation_required');
   const persisted = await restarted.memory.getMission('p', 'z');
   assert.equal(persisted.loop_state.job_id, 'job-lost', 'legacy active snapshot remains intact');
   assert.equal(persisted.job_state, undefined, 'refused admission does not write a replacement JobState');
   assert.deepEqual(restarted.calls, [], 'refused legacy orphan does not reach any provider');
+});
+
+test('a persisted queued job reports that provider dispatch has not started', async t => {
+  const restarted = await stack(t);
+  await restarted.memory.startMission('p', 'queued-status', {goal: 'g'});
+  await restarted.memory.updateMission('p', 'queued-status', {
+    loop_state: {job_id: 'job-queued-status', status: 'queued', iteration: 0},
+    job_state: {schema: 1, job_id: 'job-queued-status', state: 'queued'},
+    job_queue: {schema: 1, job_id: 'job-queued-status', state: 'queued', recoverable: true}
+  });
+  const status = await restarted.tool('mission_status_job', {job_id: 'job-queued-status', project_id: 'p', mission_id: 'queued-status'});
+  assert.deepEqual([status.status, status.effect_outcome, status.reconciliation_required], ['orphaned', 'not_dispatched', false]);
 });
 
 test('startup queue recovery dispatches a durably admitted but unclaimed mission once', async t => {

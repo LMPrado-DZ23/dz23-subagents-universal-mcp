@@ -125,3 +125,7 @@ Keep durable jobs behind explicit opt-in until filesystem and SQLite acceptance 
 ## Open decisions
 
 Pending queue capacity is not configured or bounded; a 512 KiB per-job recovery-spec limit is not a queue-capacity limit. Lease duration still requires measurement. Provider-specific inference idempotency and outcome reconciliation remain NOT_VERIFIED. Multi-host scheduling, network filesystems and exactly-once inference require separate scope and proof.
+
+## Orphan status effect signal
+
+Persisted `mission_status_job` reports an orphaned queued job as `effect_outcome: not_dispatched` only when durable queue/JobState records confirm it has not begun. Persisted running/iteration jobs report `effect_outcome: unknown` and `reconciliation_required: true`. Status inspection does not reconcile, retry or mutate these jobs. This is an operator safety signal, not a provider-attempt effect ledger.
