@@ -32,7 +32,11 @@ test('a full delegation queue fails the call without putting the target into coo
     {registry: {local: LOCAL}, caller: async () => { calls++; await gate; return {content: 'ok'}; }});
   const first = router.delegate({project_id: 'p', mission_id: 'm1', prompt: 'one'});
   const second = router.delegate({project_id: 'p', mission_id: 'm2', prompt: 'two'});
-  for (let i = 0; i < 400 && !(calls === 1 && router.limiter.queue.length === 1); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  const queueDeadline = Date.now() + 15_000;
+  while (calls !== 1 || router.limiter.queue.length !== 1) {
+    if (Date.now() >= queueDeadline) break;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
   assert.deepEqual([calls, router.limiter.queue.length], [1, 1]);
   await assert.rejects(router.delegate({project_id: 'p', mission_id: 'm3', prompt: 'three'}), error => error instanceof ToolError && error.code === 'queue_full');
   assert.equal(router.exhausted.size, 0, 'queue_full must not mark the target as failed');

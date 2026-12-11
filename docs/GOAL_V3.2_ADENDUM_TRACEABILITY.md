@@ -91,3 +91,9 @@ Final test-discovery correction: the child-process helper was moved to `test-fix
 Final local gates for this checkpoint: contract 41/41; release audit PASS (222 files); public-file audit PASS (223 tracked/222 listed); package smoke PASS (clean offline install and CLI shim, 136 archive files). Remote CI on the integrated work SHA remains pending.
 
 At the time of the preceding local-gate note, remote CI was pending. Final remote validation: CI run `48848081570` completed SUCCESS 13/13 on SHA `7973506bdd75fbb703dfa956415e3bb7c04197d0`, covering Windows/Linux Node 22/24/26, package install/CLI, MCP Inspector, coverage, native runtime, contract fixtures, release and public audits. This validates the integrated checkpoint only; full G04 and the rest of the GOAL remain open. EVIDENCE: `gh run view 48848081570 --json status,conclusion,headSha,jobs` -> completed/success, 13/13.
+
+### G04 CI timing regression — 2026-12-11
+
+CI `48848780562` on documentation SHA `d9b039f758e4465e852b5acbd97a6160d999b573` failed only in Ubuntu/Node 24 regression tests: 446 passed, 1 failed, 1 skipped. `test/audit-round2.test.js` assumed a second concurrent delegation would reach the observable queue within 2 seconds; under full-suite load it had not. The assertion now waits up to 15 seconds for the same observable state. Local Node v26.13.1 full suite after the change -> 448/448 pass, 0 skipped. Windows Node 24/26 in the failed run were cancelled by fail-fast and remain unverified on that SHA. The corrected commit's CI is pending. No product behavior was changed by this timing fix; G04 and all other goal requirements remain open.
+
+EVIDENCE: GitHub job `150208267550` logs for run `48848780562`; local `npm test` -> 448/448, exit 0.
