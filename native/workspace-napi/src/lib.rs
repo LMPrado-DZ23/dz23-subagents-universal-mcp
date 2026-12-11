@@ -443,7 +443,14 @@ mod platform {
                 .lock()
                 .map_err(|_| err("workspace descriptor lock poisoned"))?;
             let dir = walk_dir(self.inner.root.as_raw_fd(), &components(relative)?)?;
-            let dup = unsafe { libc::dup(dir.as_raw_fd()) };
+            // walk_dir keeps O_PATH descriptors for safe traversal; fdopendir needs a readable fd.
+            let readable = openat2(
+                dir.as_raw_fd(),
+                ".",
+                libc::O_RDONLY | libc::O_DIRECTORY,
+                RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV,
+            )?;
+            let dup = unsafe { libc::dup(readable.as_raw_fd()) };
             if dup < 0 {
                 return Err(err("duplicate directory descriptor failed"));
             }

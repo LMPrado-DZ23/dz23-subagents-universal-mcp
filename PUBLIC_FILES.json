@@ -244,7 +244,7 @@
     },
     {
       "path": "native/workspace-napi/src/lib.rs",
-      "sha256": "03db32752d19a7aaee6c0f1d1b27b7dde0f7d6c2885b5c9e4c3dc581fd620631"
+      "sha256": "bd9341bc4f30e8afc928b36bffa0e6a22d94131b1f652605b9da5aea6b3a7590"
     },
     {
       "path": "native/workspace-napi/src/nt_open.rs",
