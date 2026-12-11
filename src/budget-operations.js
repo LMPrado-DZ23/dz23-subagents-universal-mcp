@@ -11,9 +11,10 @@ export async function listProjectBudgetReservations(memory, {project_id, limit =
       if (!missions.has(key)) missions.set(key, await memory.getMission(item.project_id, item.mission_id));
       const events = missions.get(key)?.provider_attempt_events || [];
       const candidates = events.filter(event => event.attempt_id === item.attempt_id);
-      const matches = candidates.filter(event => event.project_id === item.project_id && event.mission_id === item.mission_id &&
-        event.provider_call_id === item.provider_call_id && event.provider === item.provider && event.model === item.model);
-      attempt = matches.at(-1) || null;
+      const latest = candidates.at(-1) || null;
+      const matches = latest && latest.project_id === item.project_id && latest.mission_id === item.mission_id &&
+        latest.provider_call_id === item.provider_call_id && latest.provider === item.provider && latest.model === item.model;
+      attempt = matches ? latest : null;
       providerAttemptCorrelation = !candidates.length ? 'missing' : attempt ? 'matched' : 'mismatch';
     }
     reservations.push({usage_id: item.id, mission_id: item.mission_id ?? null,

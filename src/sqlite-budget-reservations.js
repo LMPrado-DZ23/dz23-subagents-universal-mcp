@@ -17,6 +17,8 @@ function reservationsOf(value) {
 function validateReservations(reservations, day) {
   for (const [id, item] of Object.entries(reservations)) {
     if (!item || item.id !== id || item.day !== day || !['mission', 'system'].includes(item.scope) ||
+        !['reserved', 'submitted'].includes(item.status) || typeof item.created_at !== 'string' ||
+        !Number.isFinite(Date.parse(item.created_at)) || new Date(item.created_at).toISOString() !== item.created_at ||
         !Number.isInteger(item.calls) || item.calls < 0 || !Number.isInteger(item.tokens) || item.tokens < 0 ||
         !Number.isFinite(item.cost) || item.cost < 0 ||
         (item.scope === 'mission' && (typeof item.project_id !== 'string' || typeof item.mission_id !== 'string'))) {
@@ -79,6 +81,7 @@ export function assertSQLiteBudgetReservationMatch(store, id, day, dailyReservat
 }
 
 export async function reserveSQLiteBudgetReservation(store, reservation, limits) {
+  validateReservations({[reservation?.id]: reservation}, reservation?.day);
   const reserve = () => store.transaction(() => {
     const daily = store.dailyUsageStored(reservation.day);
     const reservations = reservationsOf(daily);
@@ -156,8 +159,13 @@ export async function updateSQLiteBudgetReservation(store, id, update) {
 }
 
 export async function listSQLiteBudgetReservations(store, projectId, {limit = 100, offset = 0} = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0 || offset > 99_999) {
+    throw new ToolError('invalid_budget_reservation_page', 'Budget reservation pagination is outside its supported bounds');
+  }
   const items = queryReservations(store, 'project_id = ?', [projectId]);
   assertReservationMirrors(store, items);
+  const days = new Set(items.map(item => item.day));
+  for (const day of days) assertDailyBucketComplete(store, day, reservationsOf(store.dailyUsageStored(day)));
   items.sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
   return {total: items.length, items: items.slice(offset, offset + limit)};
 }

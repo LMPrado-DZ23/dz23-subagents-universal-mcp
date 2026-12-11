@@ -328,7 +328,7 @@ export function buildTools(limits = toolLimits()) {
       inputSchema: object({project_id: idField('Only this project (optional).'), limit: {type: 'integer', minimum: 1, maximum: 200, default: 50}, cursor: {type: 'string', maxLength: 16, pattern: '^[0-9]+$'}}),
       annotations: annotations('List missions', {readOnly: true, idempotent: true})},
     {name: 'budget_reservations_list', title: 'List active budget reservations',
-      description: 'Read-only, project-scoped list of unsettled provider-call reservations with their latest persisted provider-attempt state. Use it to identify calls requiring operator reconciliation after a restart. Does not release or settle reservations.',
+      description: 'Read-only, project-scoped list of unsettled provider-call reservations with their latest persisted provider-attempt state. Use it to identify calls requiring operator reconciliation after a restart. Results are not a snapshot and may shift while other calls settle. Does not release or settle reservations.',
       inputSchema: object({project_id: idField('Project to inspect.'), limit: {type: 'integer', minimum: 1, maximum: 200, default: 100}, offset: {type: 'integer', minimum: 0, maximum: 99999, default: 0}}, ['project_id']),
       outputSchema: OUTPUT_SCHEMAS.budgetReservations,
       annotations: annotations('List active budget reservations', {readOnly: true, idempotent: true})},

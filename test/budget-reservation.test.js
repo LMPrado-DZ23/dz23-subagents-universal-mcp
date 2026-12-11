@@ -102,6 +102,7 @@ test('both MemoryStores list only verified active project reservations and corre
     await store.startMission('p', 'm');
     const active = reservation(`${store.storeType}-active`);
     assert.equal((await store.reserveBudgetReservation(active, limits)).ok, true);
+    await assert.rejects(store.listBudgetReservations('p', {limit: 0}), {code: 'invalid_budget_reservation_page'});
     const metadata = {attempt_id: active.attempt_id, job_id: 'job-1', task_id: 'task-1', provider_call_id: active.provider_call_id,
       provider: active.provider, model: active.model, role: 'worker'};
     await appendProviderAttemptEvent(store, 'p', 'm', metadata, 'prepared');
@@ -114,10 +115,23 @@ test('both MemoryStores list only verified active project reservations and corre
     assert.equal(Object.hasOwn(result.reservations[0], 'owner'), false);
     assert.equal((await store.listBudgetReservations('other')).total, 0);
     await store.mutateMission('p', 'm', mission => ({...mission, provider_attempt_events: mission.provider_attempt_events.map(event =>
-      event.attempt_id === active.attempt_id ? {...event, provider_call_id: 'different-call'} : event)}));
+      event.attempt_id === active.attempt_id && event.state === 'submitted' ? {...event, provider_call_id: 'different-call'} : event)}));
     const mismatch = await listProjectBudgetReservations(store, {project_id: 'p'});
     assert.equal(mismatch.reservations[0].provider_attempt_correlation, 'mismatch', 'attempt IDs alone must not correlate different provider calls');
   }
+});
+
+test('SQLite reservation listing rejects a daily mirror entry missing from the indexed table', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-budget-reservation-mirror-'));
+  t.after(async () => { store.close(); await fs.rm(dir, {recursive: true, force: true}); });
+  const store = new SQLiteMemory(path.join(dir, 'memory.sqlite'));
+  await store.startMission('p', 'm');
+  assert.equal((await store.reserveBudgetReservation(reservation('indexed-a'), limits)).ok, true);
+  const row = store.db.prepare('SELECT data FROM usage_daily WHERE day = ?').get(DAY);
+  const daily = JSON.parse(row.data);
+  daily._budget_reservations['orphan-a'] = {...reservation('orphan-a'), id: 'orphan-a', usage_id: 'orphan-a'};
+  store.db.prepare('UPDATE usage_daily SET data = ? WHERE day = ?').run(JSON.stringify(daily), DAY);
+  await assert.rejects(store.listBudgetReservations('p'), {code: 'memory_integrity'});
 });
 
 test('filesystem reservations remain counted across UTC days and settle from their original day', async t => {

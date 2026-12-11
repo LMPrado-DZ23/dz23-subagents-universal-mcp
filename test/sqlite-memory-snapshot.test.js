@@ -18,7 +18,7 @@ test('SQLite exports a portable snapshot that filesystem memory imports without 
   await source.recordSystemUsage({usage_id: 'system-1', at: new Date().toISOString(), status: 'success', provider: 'test', model: 'system', input_tokens: 2, output_tokens: 1, total_tokens: 3, estimated_cost_usd: 0});
   const reservationDay = new Date().toISOString().slice(0, 10);
   const portableReservation = {id: 'portable-active-reservation', usage_id: 'portable-reservation-usage', day: reservationDay,
-    scope: 'mission', project_id: 'portable', mission_id: 'mission-1', calls: 1, tokens: 2, cost: 0.01, status: 'reserved'};
+    scope: 'mission', project_id: 'portable', mission_id: 'mission-1', calls: 1, tokens: 2, cost: 0.01, status: 'reserved', created_at: new Date().toISOString()};
   await source.reserveBudgetReservation(portableReservation, {});
   await source.updateProviderStatus('test', () => ({status: 'healthy'}));
   const archive = {archive_id: '01234567-89ab-cdef-0123-456789abcdef', project_id: 'portable', mission_id: 'mission-1', created_at: new Date().toISOString(), reason: 'corrupt_mission_state', checkpoint_sequence: 1, original_data: '{broken state'};
@@ -55,7 +55,7 @@ test('filesystem exports a portable snapshot that SQLite imports atomically into
   await source.recordUsage('portable', 'mission-2', {usage_id: 'portable-usage', at: new Date().toISOString(), status: 'success', provider: 'test', model: 'test', input_tokens: 4, output_tokens: 5, total_tokens: 9, estimated_cost_usd: 0});
   const reservationDay = new Date().toISOString().slice(0, 10);
   await source.reserveBudgetReservation({id: 'sqlite-import-reservation', usage_id: 'sqlite-import-usage', day: reservationDay,
-    scope: 'mission', project_id: 'portable', mission_id: 'mission-2', calls: 1, tokens: 9, cost: 0.01, status: 'reserved'}, {});
+    scope: 'mission', project_id: 'portable', mission_id: 'mission-2', calls: 1, tokens: 9, cost: 0.01, status: 'reserved', created_at: new Date().toISOString()}, {});
   await source.updateProviderStatus('test', () => ({status: 'healthy'}));
 
   const snapshot = await source.exportSnapshot();

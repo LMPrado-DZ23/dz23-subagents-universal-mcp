@@ -171,7 +171,7 @@ test('memory integrity reports a corrupt indexed budget ledger without rewriting
   await memory.startMission('p', 'm');
   const day = new Date().toISOString().slice(0, 10);
   const reservation = {id: 'ledger-integrity-case', usage_id: 'usage-ledger-integrity', day, scope: 'mission',
-    project_id: 'p', mission_id: 'm', calls: 1, tokens: 2, cost: 0.01, status: 'reserved'};
+    project_id: 'p', mission_id: 'm', calls: 1, tokens: 2, cost: 0.01, status: 'reserved', created_at: new Date().toISOString()};
   await memory.reserveBudgetReservation(reservation, {});
   const ledgerFile = path.join(memory.usageDir(), 'budget-reservations.json');
   const original = fs.readFileSync(ledgerFile, 'utf8');

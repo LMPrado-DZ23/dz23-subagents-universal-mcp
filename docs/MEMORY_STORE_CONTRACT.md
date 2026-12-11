@@ -39,8 +39,10 @@ Both adapters validate the selected index entries against their daily mirrors
 before returning them. `budget_reservations_list` also correlates each mission
 reservation with the latest persisted attempt only when attempt ID, call ID,
 project, mission, provider and model agree; missing or mismatched events remain
-visible as distinct states. This supports operator discovery but does not mutate,
-settle, release, or automatically reconcile a reservation. Confirmed memory erasure is blocked while a matching mission
+visible as distinct states. Pagination is bounded and ordered but is not a snapshot
+across calls; settlements may change later pages. This supports operator discovery
+but does not mutate, settle, release, or automatically reconcile a reservation.
+Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite

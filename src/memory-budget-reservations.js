@@ -23,6 +23,8 @@ function reservationsOf(value) {
 function validateReservations(reservations, day) {
   for (const [id, item] of Object.entries(reservations)) {
     if (!item || item.id !== id || item.day !== day || !['mission', 'system'].includes(item.scope) ||
+        !['reserved', 'submitted'].includes(item.status) || typeof item.created_at !== 'string' ||
+        !Number.isFinite(Date.parse(item.created_at)) || new Date(item.created_at).toISOString() !== item.created_at ||
         !Number.isInteger(item.calls) || item.calls < 0 || !Number.isInteger(item.tokens) || item.tokens < 0 ||
         !Number.isFinite(item.cost) || item.cost < 0 ||
         (item.scope === 'mission' && (typeof item.project_id !== 'string' || typeof item.mission_id !== 'string'))) {
@@ -168,6 +170,9 @@ export async function assertFilesystemBudgetLedgerConsistent(memory) {
 
 /** List project reservations for operator inspection; verify the index against daily mirrors first. */
 export async function listFilesystemBudgetReservations(memory, projectId, {limit = 100, offset = 0} = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0 || offset > 99_999) {
+    throw new ToolError('invalid_budget_reservation_page', 'Budget reservation pagination is outside its supported bounds');
+  }
   return withUsageTransactions(memory, async transactions => {
     const ledger = await readActiveBudgetLedger(memory, transactions);
     const items = indexedReservations(ledger, 'by_project', projectId, item => item.scope === 'mission' && item.project_id === projectId);
@@ -210,6 +215,7 @@ export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlem
 }
 
 export async function reserveFilesystemBudgetReservation(memory, reservation, limits) {
+  validateReservations({[reservation?.id]: reservation}, reservation?.day);
   return withUsageTransactions(memory, async transactions => {
     const reserve = async () => {
       const file = path.join(memory.usageDir(), `${reservation.day}.json`);

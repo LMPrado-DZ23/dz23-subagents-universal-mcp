@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "9473ea0fbc011e4a4e27723e5d71b22c19502d99ba4278217e14aadb855d75c7"
+      "sha256": "904d97107eb8f07f3428e703789f4b6ac0de2a1066a94bee928623b25b72e217"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -168,7 +168,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "5fce775ce3329442faaca6a773b0ca829e95f706ce5ddb7eb9c7c610fdac7e8d"
+      "sha256": "53e5948af6a1523c4c241b549411349fc6a1f732b32813784064db44a393b223"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -344,7 +344,7 @@
     },
     {
       "path": "src/budget-operations.js",
-      "sha256": "3c0ff5d3cc42561d444e91cb72faadaa3fab58180840ea49fbd2100c89994bc6"
+      "sha256": "388494b9332fb9f14d1b9d48badbf7bce0da9281d0436bb3cd40c701320e69d8"
     },
     {
       "path": "src/budget.js",
@@ -456,7 +456,7 @@
     },
     {
       "path": "src/memory-budget-reservations.js",
-      "sha256": "ff623957c13098786f2d11e4cbc05e56225673854f3643412396a78811c7d1a1"
+      "sha256": "d9f4008ad266ee816e8b74953810f1fc05de0272db440175c8a212fdfac2aa37"
     },
     {
       "path": "src/memory-erase-filesystem.js",
@@ -552,7 +552,7 @@
     },
     {
       "path": "src/provider-call-attempt.js",
-      "sha256": "d9bbfc46348777595405a6d94c086f51c6c4d5ed4938171de108b2dd9a0041af"
+      "sha256": "fa9d729cf9d7bc2e93750c5fa424ad9912b15692987c81f818ea43ec71a428bf"
     },
     {
       "path": "src/provider-errors.js",
@@ -596,7 +596,7 @@
     },
     {
       "path": "src/sqlite-budget-reservations.js",
-      "sha256": "b7f4e87537e73f2486baf86de34a6cd273ab2c36176c25b6ad6f3c3008941fd8"
+      "sha256": "2f4ff5f4f2f500f5ebc3f38375e5bf911502e7ab7baba5ca3cb7a1d8d11576f5"
     },
     {
       "path": "src/sqlite-memory-backup.js",
@@ -644,7 +644,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "3a851890b6b91d9c3aa0dd8058427bbb774443accd6879eca97923a9c86208da"
+      "sha256": "6c70d56cfcaec48d005f3f5bcfa53827437bd571d266dc71c61b49606aa7e25f"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -716,7 +716,7 @@
     },
     {
       "path": "test/budget-reservation.test.js",
-      "sha256": "db8d36175c188087cfbe304b71af63fcec9812caa0d43f6077a27a503060c4cb"
+      "sha256": "7f622e02f97a975642aa0470efa0af4be81ffd95470bc6178506deb2f7ed238e"
     },
     {
       "path": "test/budget.test.js",
@@ -760,7 +760,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "9a9576fb4b06340469da3f6079f1cf3fc2a1cfbbae508033c73958354f1871cf"
+      "sha256": "ae25f5bf7e872376bb7344d5b5f13e46495b502bdbed8e773390cb31ea1b4328"
     },
     {
       "path": "test/installation.test.js",
@@ -816,7 +816,7 @@
     },
     {
       "path": "test/memory-v2.test.js",
-      "sha256": "6d0c48cc1c49f6427b05b5369771cd1793c71b368ce2ceae006c03fe8233089d"
+      "sha256": "b6177d2c7ca6b85fa248fec6da1ccda4c112a00d413fb7b6658252a3caba0159"
     },
     {
       "path": "test/mission-fencing.test.js",
@@ -828,7 +828,7 @@
     },
     {
       "path": "test/provider-attempt-ledger.test.js",
-      "sha256": "912dbd65a6ddcbf2ad24988e671d15cbd943f8504bb94d65d02a244d52d626ea"
+      "sha256": "a6886ededf860a0a4f24a2e193c8fbd2589ae77d97c030fe69059fd4accff7ea"
     },
     {
       "path": "test/provider-errors.test.js",
@@ -868,7 +868,7 @@
     },
     {
       "path": "test/sqlite-memory-snapshot.test.js",
-      "sha256": "6d293366c5b2dd14540548ed3c53d10458886166029cd3f38f417e62db4d263f"
+      "sha256": "a30cf5d0c999588456a0e981a5e29e6032825f66dd15993450444fc5efca8bd1"
     },
     {
       "path": "test/sqlite-memory.test.js",

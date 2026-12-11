@@ -7,6 +7,7 @@ import {ProjectMemory} from '../src/memory.js';
 import {createMemoryStore} from '../src/memory-store-factory.js';
 import {claimMissionFence, releaseMissionFence} from '../src/mission-fencing.js';
 import {appendProviderAttemptEvent, PROVIDER_ATTEMPT_EVENT_LIMIT} from '../src/provider-attempt-ledger.js';
+import {ProviderError} from '../src/provider-errors.js';
 import {stack, waitFor} from './helpers-410.js';
 
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
@@ -188,6 +189,18 @@ test('unsettled unknown-call usage remains reserved and is surfaced to the calle
     error.code === 'provider_effect_unknown' && error.details.usage_record_failed === true);
   assert.ok(f.router.budget.reservedFor('mission:project/unknown-usage-failure').tokens > 0,
     'unsettled provider usage remains reserved to block further budget admission');
+});
+
+test('a known pre-effect provider failure keeps its durable reservation when usage settlement fails', async t => {
+  const f = await stack(t, {cfg: {maxRetries: 0}, caller: async () => {
+    throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm', effectOutcome: 'failed_before_effect'});
+  }});
+  f.memory.recordUsage = async () => { throw new Error('injected usage persistence failure'); };
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'pre-effect-usage-failure', prompt: 'do work', target: 'p1:m'}),
+    error => error.code === 'all_providers_failed');
+  const reservations = await f.memory.listBudgetReservations('project');
+  assert.ok(reservations.total > 0, 'failed settlement must not erase budget protection');
+  assert.ok(reservations.items.every(item => item.status === 'submitted'));
 });
 
 test('router records succeeded only after a real provider response', async t => {

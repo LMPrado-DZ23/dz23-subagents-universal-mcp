@@ -95,17 +95,23 @@ export async function attemptProviderTarget(router, target, messages,
         }
         if (raw instanceof ToolError) throw raw;
         if (signal?.aborted) {
-          await router.budget.settle(admission.reservation, {...attemptSettleDetails, status: 'failed', kind: 'cancelled'}).catch(() => undefined);
+          const usageRecorded = await settleFailedAttempt(router, admission.reservation, attemptSettleDetails, 'cancelled', target, log);
+          retainReservation = !usageRecorded;
           log.warn('provider_call_cancelled', {provider: target.name, model: target.model, attempt, duration_ms: router.clock() - callStarted});
-          throw abortError(signal);
+          const cancellation = abortError(signal);
+          if (!usageRecorded) cancellation.details = {usage_record_failed: true};
+          throw cancellation;
         }
         const error = toProviderError(raw, target);
-        await router.budget.settle(admission.reservation, {...attemptSettleDetails, status: 'failed', kind: error.kind});
+        const usageRecorded = await settleFailedAttempt(router, admission.reservation, attemptSettleDetails, error.kind, target, log);
+        retainReservation = !usageRecorded;
         attempts.push(attemptRecord(error, attempt));
         router.stats?.record(target, task_type, {ok: false, kind: error.kind});
         router.metrics?.increment('provider_failures_total', {kind: error.kind});
         log.warn('provider_call_failed', {provider: target.name, model: target.model, attempt, duration_ms: router.clock() - callStarted,
           status: 'failed', kind: error.kind, retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || undefined});
+        if (!usageRecorded) return {ok: false, error: new ToolError('usage_record_failed', 'Provider failure could not be recorded; its budget reservation remains held',
+          {provider: target.name, model: target.model, attempt, usage_record_failed: true}), attempts, startedAt};
         await router.memory.appendEvent(project_id, mission_id, 'provider_failed', {role, provider: target.name, model: target.model, attempt, kind: error.kind,
           retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || 0, request_id, error: safeText(error.message, 300)}, {fence});
         const delay = router.retryDelay(error, attempt);

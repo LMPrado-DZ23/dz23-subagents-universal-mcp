@@ -238,6 +238,23 @@ test('scoped project tokens cannot read or write another project and resource li
   assert.deepEqual((await workspaceRead.json()).error.data.required_scopes, ['workspace:root']);
 });
 
+test('budget reservation inspection enforces memory:read and project_ids over HTTP', async t => {
+  const token = 'http-budget-read-token-for-tests-5555';
+  const scopedTokens = [{id: 'budget-reader', sha256: sha256Hex(token), scopes: ['memory:read'], projectIds: ['tenant-a']}];
+  const {rpc, memory} = await serve(t, {cfg: {scopedTokens}});
+  await memory.startMission('tenant-a', 'mission-a');
+  await memory.reserveBudgetReservation({id: 'usage-a', usage_id: 'usage-a', day: new Date().toISOString().slice(0, 10), scope: 'mission',
+    calls: 1, tokens: 10, cost: 0.1, input_tokens: 2, status: 'reserved', created_at: new Date().toISOString(),
+    project_id: 'tenant-a', mission_id: 'mission-a', attempt_id: 'attempt-a', provider_call_id: 'call-a', provider: 'fixture', model: 'fixture-model'},
+  {dailyCostUsd: 1, projectCostUsd: 1, missionCostUsd: 1, missionCalls: 2, missionTokens: 100});
+  const allowed = await rpc(toolCall(1, 'budget_reservations_list', {project_id: 'tenant-a'}), token);
+  assert.equal(allowed.status, 200, await allowed.clone().text());
+  assert.equal((await allowed.json()).result.structuredContent.total, 1);
+  const denied = await rpc(toolCall(2, 'budget_reservations_list', {project_id: 'tenant-b'}), token);
+  assert.equal(denied.status, 403);
+  assert.deepEqual((await denied.json()).error.data.required_scopes, ['project:access']);
+});
+
 test('workspace_roots scopes apply without project_ids and pin authorized symlink targets', async t => {
   const scopedToken = 'http-security-root-only-token-for-tests-4444';
   const workspaceBase = await tempDir(t, 'dz23-httpsec-roots-');
