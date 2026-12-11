@@ -38,12 +38,12 @@ if (first === '--worker') {
   process.env.DZ23_WORKSPACE_NATIVE_ADDON = path.resolve(second);
   assert.equal((await readWorkspace(cfg, {workspace: third, path: 'plain.txt'})).content, 'inside-marker');
   assert.ok((await readWorkspace(cfg, {workspace: third})).entries.some(entry => entry.name === 'inside'));
-  assert.ok((await searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'})).results.some(hit => hit.path === 'inside/inside-marker.txt'));
+  await assert.rejects(() => searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'}), error => error.code === 'workspace_denied');
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'jump/public.txt'}));
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'jump'}));
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'linked.txt'}));
-  await assert.rejects(() => searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'}), error => error.code === 'workspace_denied');
   fs.unlinkSync(path.join(third, 'linked.txt'));
+  assert.ok((await searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'})).results.some(hit => hit.path === 'inside/inside-marker.txt'));
   assert.equal((await searchWorkspace(cfg, {workspace: third, query: 'outside-marker'})).results.length, 0);
   assert.equal((await searchWorkspace(cfg, {workspace: third, query: 'outside-public-marker'})).results.length, 0);
   await assert.rejects(() => gitReadonly(cfg, {workspace: third}), error => error.code === 'workspace_backend_unsupported');
