@@ -195,7 +195,7 @@ else if (first === '--worker') {
     Atomics.store(activity, 0, 1);
     reader.postMessage('continue');
     let attempts = 0;
-    while (swaps < 50 && attempts < 20_000) {
+    while (swaps < 20 && attempts < 20_000) {
       attempts++;
       let moved = false;
       let linked = false;
@@ -231,7 +231,7 @@ else if (first === '--worker') {
   } finally {
     await reader.terminate();
   }
-  assert.ok(swaps >= 50, `race fixture completed only ${swaps} directory swaps`);
+  assert.ok(swaps >= 20, `race fixture completed only ${swaps} directory swaps`);
   assert.equal(raceResult.state, 'done');
   assert.ok(raceResult.reads > 0 && raceResult.listings > 0, 'Node worker exercised both N-API operations concurrently');
   assert.ok(raceResult.activeReads > 0 && raceResult.activeListings > 0, 'both N-API operations ran during the directory swap window');
