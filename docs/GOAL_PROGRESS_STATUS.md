@@ -15,7 +15,7 @@ Snapshot date: 2026-12-11. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 - The branch contains 147 first-parent commits dated since 2026-12-09. Commit count is activity evidence, not requirement completion.
 - Current uncommitted system-attempt integrity correction: private terminal receipt markers are matched bidirectionally with attempt events and active reservations in filesystem and SQLite; normal mission usage preserves those markers. Two independent read-only review rounds found three P2 findings in total; all were corrected. The final static re-review found no remaining findings.
 - Current local evidence: focused attempt suite 7/7; `npm test` 472/472; `npm run test:contract` 45/45; `npm run test:gate` 472/472 with 93.07% lines, 82.98% branches and 88.17% functions; `npm run check` 153 JS files, lint 0; release check PASS for 227 files; public audit PASS for 228 tracked/227 listed; clean offline package install and CLI shim PASS.
-- The current worktree change has no remote CI result yet; do not count its requirement row as `VERIFIED` until it is committed, pushed, and accepted by the required integrated proof.
+- Code SHA `d167a3f2e768b93835e88f30652676436b89c729` passed GitHub Actions run `48897619135`, 13/13 jobs, including Windows/Node 26. This verifies this code checkpoint; the G05/A04 row remains open because operator reconciliation and broader acceptance are still missing.
 
 ## Major work still open
 
@@ -27,4 +27,4 @@ Snapshot date: 2026-12-11. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 
 ## Release state
 
-`NOT_RELEASE_READY`. The correction is local and uncommitted; remote CI for its eventual SHA does not exist yet. Overall GOAL remains active.
+`NOT_RELEASE_READY`. Code checkpoint `d167a3f` is committed, pushed and CI-green; documentation is being updated for that result. Overall GOAL remains active.
