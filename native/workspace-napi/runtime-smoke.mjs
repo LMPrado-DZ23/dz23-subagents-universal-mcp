@@ -21,6 +21,7 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   parentPort.postMessage({state: 'ready'});
   await new Promise(resolve => parentPort.once('message', resolve));
   const activity = new Int32Array(workerData.activityBuffer);
+  const betweenCalls = new Int32Array(new SharedArrayBuffer(4));
   let reads = 0;
   let listings = 0;
   let leakedRead = false;
@@ -51,6 +52,7 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
     listings++;
     if (listDuringRace && Atomics.load(activity, 1) === 1) activeListings++;
     if (leakedRead || leakedListing) break;
+    Atomics.wait(betweenCalls, 0, 0, 1);
   }
   parentPort.postMessage({state: 'done', reads, listings, activeReads, activeListings, leakedRead, leakedListing});
   parentPort.close();
@@ -166,7 +168,7 @@ else if (first === '--worker') {
     reader.postMessage('continue');
     let attempts = 0;
     const raceStartedAt = Date.now();
-    while ((swaps < 250 || Date.now() - raceStartedAt < 500) && attempts < 10_000) {
+    while ((swaps < 250 || Date.now() - raceStartedAt < 1000) && attempts < 20_000) {
       attempts++;
       let moved = false;
       let linked = false;
