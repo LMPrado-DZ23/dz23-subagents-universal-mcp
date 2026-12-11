@@ -1,0 +1,117 @@
+# Mission Job and Task State Contract
+
+Status: normative design for G04 implementation; not yet implemented.
+Scope: local single-user and same-host multiprocess profiles using filesystem and SQLite MemoryStore adapters. Network filesystems, distributed replicas and exactly-once provider execution are not promised.
+
+## Terms
+
+- Job: one execution attempt to advance a mission plan. It has a JobState, deadline, controller lease and execution identity.
+- Task: one logical DAG node. Its TaskState persists independently of any particular job attempt.
+- Attempt: one provider dispatch with immutable attempt id, idempotency key, budget reservation and effect outcome.
+- Fencing epoch: monotonically increasing number assigned on every lease acquisition or takeover. A stale worker cannot commit using an older epoch.
+- Uncertain effect: the provider may have accepted or completed a request, but DZ23 did not persist a definitive outcome.
+
+TaskState answers what remains to be done. JobState answers what happened to this execution. Neither is inferred from the other.
+
+## JobState
+
+| State | Meaning | Terminal |
+|---|---|---|
+| queued | Admitted durably; no worker claimed it. | no |
+| running | A worker holds a live lease and advances the job. | no |
+| pause_requested | Stop admitting new attempts; settle or classify in-flight calls. | no |
+| paused | No active dispatch is owned; resumable. | no |
+| cancel_requested | Stop new work; classify active calls before finalizing. | no |
+| completed | Required tasks succeeded and acceptance evidence exists. | yes |
+| awaiting_acceptance | Work ended but harness acceptance evidence is missing. | yes |
+| failed | Non-retryable or exhausted failure. | yes |
+| failed_safe | Stopped by safety or stagnation rule. | yes |
+| cancelled | Cancellation durably committed after in-flight calls were settled or marked uncertain. | yes |
+| deadline_exceeded | Deadline ended admission; in-flight calls are settled or uncertain. | yes |
+| superseded | A newer resume job owns the continuation. | yes |
+| dead_letter | Job requires operator review and is not automatically retried. | yes |
+
+Each transition records timestamp, reason, actor, fencing epoch and compare-and-swap version. Terminal states never become active. Resume creates a new Job id linked to resumes_job_id; it does not rewrite old history.
+
+## TaskState
+
+| State | Meaning |
+|---|---|
+| blocked | At least one dependency is not successful. |
+| ready | Dependencies succeeded and work may start. |
+| running | A worker owns a live task attempt. |
+| retry_wait | A classified safe failure may retry after persisted not_before. |
+| succeeded | A definitive successful result was committed. |
+| failed | Failure is non-retryable or attempts are exhausted. |
+| skipped | A predecessor failed or policy explicitly excludes this task. |
+| cancelled | No further attempt is admitted; prior calls are settled or uncertain. |
+| uncertain | An attempt may have taken effect; redispatch is forbidden until reconciliation. |
+| dead_letter | Retry budget is exhausted or safety requires operator review. |
+
+A task is ready only when every predecessor is succeeded. Failed, skipped and cancelled prerequisites cause explicit dependent outcomes; work is never silently dropped.
+
+## Attempt and effect state
+
+Each provider dispatch has a separate immutable attempt record. EffectState is prepared, submitted, succeeded, failed_before_effect, unknown, reconciled_succeeded or reconciled_not_applied.
+
+Persist submitted immediately before network dispatch. On recovery, a submitted attempt becomes unknown unless a verified provider query or idempotency contract proves its outcome. Unknown attempts never auto-retry. Timeout, abort and client disconnect do not prove the provider did not execute the request.
+
+## Transition rules
+
+- Job: queued to running; running to pause_requested, cancel_requested, deadline_exceeded or a terminal outcome.
+- pause_requested to paused and cancel_requested to cancelled only after no dispatch remains active and each attempt has a definitive or unknown outcome.
+- paused to superseded only after a replacement resume job is durably admitted; otherwise it stays paused.
+- Task: blocked to ready to running; running to succeeded, retry_wait, failed, uncertain or cancelled.
+- retry_wait to ready only after not_before, within attempt budget and deadline, with a valid fencing epoch and safe retry classification.
+- uncertain to succeeded, ready or dead_letter only through recorded reconciliation. Ready requires proof of non-application or provider-supported idempotent replay.
+- Redrive of failed/dead_letter task requires explicit operator identity and reason, increments task generation, and preserves all prior attempts.
+
+## Idempotency, budgets and retries
+
+Logical task key: stable hash of project, mission, normalized plan hash, task id and task generation. An attempt key adds the persisted attempt sequence. These keys prevent duplicate local admission and usage receipts; they do not prove provider-side inference or billing deduplication.
+
+Before dispatch, atomically persist the attempt, reserve its authorized budget and record the idempotency key. Settle the reservation once from the provider result or configured conservative unknown-cost rule. Never refund an uncertain attempt as if it did not run.
+
+Retry only a classified transient failure that proves no external effect occurred, or an operation with a verified idempotency contract. Use bounded attempts, persisted not_before and deadline-aware exponential backoff with jitter. Authorization, policy, budget, validation, unknown outcome and non-retryable errors do not retry. Escalation shares the remaining mission budget and has finite depth.
+
+## Lease and fencing
+
+Persist lease owner and epoch with job/task claims. Every worker state write, result commit, task completion, budget settlement and lease renewal checks owner, epoch, expiry and expected record version in the same MemoryStore transaction. Reject stale epochs with a stable lease-lost error. Checking a token only at job start is insufficient.
+
+Renew before the lease safety margin. If renewal fails, stop admitting work, abort cancellable calls and mark unresolved dispatched attempts unknown. A new owner recovers only with a larger epoch. This covers cooperating same-host processes, not network filesystem lock semantics.
+
+## Durable queue and backpressure
+
+Admission atomically creates JobState and task snapshot. Workers atomically claim eligible work and receive a fresh epoch. Queue capacity is bounded globally and per project/mission. A full queue rejects admission explicitly; accepted jobs are never silently discarded. Expose queue depth, oldest age, live leases, retries, uncertain tasks and DLQ counts without prompts or secrets.
+
+## Crash and recovery matrix
+
+| Crash point | Recovery |
+|---|---|
+| Before admission commit | No job is visible; retry with same admission key. |
+| After queued commit, before claim | Another worker may claim with a higher epoch. |
+| After task claim, before attempt prepared | Expired lease permits safe requeue after fencing checks. |
+| After prepared, before submitted | Classify as not dispatched and retry after lease recovery. |
+| After submitted, before definitive outcome | Mark unknown; reconcile or dead-letter, never blindly redispatch. |
+| After success returned, before result commit | Unknown unless provider query/idempotency proves outcome. |
+| During result commit | Store transaction publishes task/result/usage together or none; inspect attempt before retry. |
+| During pause/cancel | Preserve request state; settle active calls and atomically finalize job and task outcomes. |
+
+## Required acceptance evidence
+
+1. Table-driven tests reject illegal JobState, TaskState and EffectState transitions.
+2. Filesystem and SQLite prove atomic admission, claim, fencing, result commit and usage settlement.
+3. Two processes racing to claim yield one owner; stale epoch writes fail after takeover.
+4. Crash injection covers every recovery row and proves no silent duplicate dispatch or budget refund.
+5. Timeout/cancel tests separate definitive pre-dispatch failure from unknown post-dispatch outcome.
+6. Retry, backpressure, pause/resume, cancellation and redrive are tested at attempt and job boundaries.
+7. DLQ stores classified metadata and attempt references, never prompts, credentials or raw provider bodies.
+8. Legacy migration is conservative and versioned: pending derives blocked/ready from dependencies; running with a possibly dispatched call becomes uncertain; done maps to succeeded. Migration is idempotent and crash-tested in both stores.
+
+## Rollback
+
+Keep durable jobs behind explicit opt-in until filesystem and SQLite acceptance suites pass. Rollback disables new queue admission but preserves readable history. Never downgrade schema, erase attempts or resume uncertain work automatically. Existing durable jobs may become read-only; rollback must not silently re-run them.
+
+## Open decisions
+
+Exact queue capacity and lease duration require measurement before enablement. Provider-specific inference idempotency and outcome reconciliation remain NOT_VERIFIED. Multi-host scheduling, network filesystems and exactly-once inference require separate scope and proof.
