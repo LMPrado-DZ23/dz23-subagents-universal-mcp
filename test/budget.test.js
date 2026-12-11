@@ -158,6 +158,9 @@ test('health_check respects the unknown-cost policy and records system usage', a
   const allowed = await budgetRouter(t, {budget: {prices: PRICES, dailyCostUsd: 1}});
   const [result] = await allowed.router.healthCheck({request_id: 'req-health-0001'});
   assert.deepEqual([result.ok, result.usage.role, result.usage.cost_source], [true, 'health_check', 'configured_price']);
+  const attempts = await allowed.memory.listSystemProviderAttemptEvents({limit: 10});
+  assert.deepEqual(attempts.events.map(event => event.state), ['prepared', 'submitted', 'succeeded']);
+  assert.equal(attempts.events[0].operation, 'health_check');
   const day = new Date().toISOString().slice(0, 10);
   assert.equal((await allowed.memory.getDailyUsage(day)).calls, 1);
 });

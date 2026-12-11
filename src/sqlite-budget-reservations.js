@@ -2,6 +2,7 @@ import {ToolError} from './errors.js';
 import {emptyUsage} from './usage.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateProject, migrateMission} from './memory-schema.js';
+import {appendSQLiteSystemProviderAttemptEventInTransaction} from './sqlite-system-provider-attempts.js';
 
 const MAX_BUDGET_RESERVATIONS_PER_DAY = 10_000;
 const MAX_BUDGET_RESERVATIONS_TOTAL = 100_000;
@@ -80,7 +81,7 @@ export function assertSQLiteBudgetReservationMatch(store, id, day, dailyReservat
   }
 }
 
-export async function reserveSQLiteBudgetReservation(store, reservation, limits) {
+export async function reserveSQLiteBudgetReservation(store, reservation, limits, system_provider_attempt_event) {
   validateReservations({[reservation?.id]: reservation}, reservation?.day);
   const reserve = () => store.transaction(() => {
     const daily = store.dailyUsageStored(reservation.day);
@@ -125,6 +126,12 @@ export async function reserveSQLiteBudgetReservation(store, reservation, limits)
     const stored = {...(daily || emptyUsage()), _budget_reservations: reservations, schema: SCHEMA_VERSIONS.usage, day: reservation.day};
     store.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(reservation.day, JSON.stringify(stored));
     insertReservation(store, reservation);
+    if (system_provider_attempt_event) {
+      if (system_provider_attempt_event.state !== 'prepared' || system_provider_attempt_event.reservation_id !== reservation.id) {
+        throw new ToolError('invalid_system_provider_attempt', 'System reservation requires its matching prepared attempt event');
+      }
+      appendSQLiteSystemProviderAttemptEventInTransaction(store, system_provider_attempt_event);
+    }
     return {ok: true};
   });
   if (reservation.scope !== 'mission') return reserve();
@@ -144,6 +151,12 @@ export async function updateSQLiteBudgetReservation(store, id, update) {
     validateReservations(reservations, day);
     assertDailyBucketComplete(store, day, reservations);
     if (!Object.hasOwn(reservations, id) || JSON.stringify(reservations[id]) !== JSON.stringify(reservation)) throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent', {kind: 'budget_reservation_index_mismatch'});
+    if (update.system_provider_attempt_event) {
+      if (update.system_provider_attempt_event.state !== 'submitted' || update.system_provider_attempt_event.reservation_id !== id) {
+        throw new ToolError('invalid_system_provider_attempt', 'Reservation submission requires its matching submitted attempt event');
+      }
+      appendSQLiteSystemProviderAttemptEventInTransaction(store, update.system_provider_attempt_event);
+    }
     if (update.status) {
       reservations[id] = {...reservation, status: update.status, updated_at: update.updated_at};
       store.db.prepare('UPDATE budget_reservations SET data = ? WHERE reservation_id = ?').run(JSON.stringify(reservations[id]), id);

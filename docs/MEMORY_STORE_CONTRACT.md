@@ -30,7 +30,7 @@ active reservations from earlier UTC days continue to count against project and
 mission exposure, and settlement on a later day removes the reservation from its
 original bucket atomically with usage. The per-day ledger is capped at 10,000
 reservations and the active ledger at 100,000; both fail closed at their caps. SQLite
-schema v5 stores active reservations in a dedicated table with day, project and
+schema v6 stores active reservations and the append-only system provider-attempt event table; the reservation table has day, project and
 mission indexes. The filesystem adapter keeps a global JSON index and daily mirrors;
 it validates index consistency but still reads and rewrites the global JSON document,
 so it does not provide constant-cost admission at large ledger sizes.
@@ -48,12 +48,21 @@ host/PID and does not prove provider effect or settle the reservation. A separat
 auditable reconciliation operation remains required. To detect mirror-only
 reservations even when the index/query returns no rows, filesystem scans the daily
 reservation mirrors and SQLite verifies each `usage_daily` day during this system
-listing. The added listing cost at long retention horizons is NOT_VERIFIED.
+listing. The added listing cost at long retention horizons is NOT_VERIFIED. Budget
+capability v4 adds a separate global system-attempt ledger with bounded append/list
+operations. `health_check` and `verify_model` correlate prepared events with
+reservations at admission, submitted events with the reservation status transition,
+and terminal success or proven-no-effect events with usage settlement in the same
+storage transaction. A possible external effect without a verified response is
+recorded as `unknown`; its submitted reservation remains active. The ledger is
+portable in snapshots and checked for shape and transition integrity. Explicit
+operator reconciliation, unknown-effect release, and independent review remain
+unimplemented.
 Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
-prototype implements the listed domain API and advertises storage schema v5,
+prototype implements the listed domain API and advertises storage schema v6,
 and is selectable as an explicit local profile. It remains experimental. It provides
 adapter-specific `backupTo(destination)` and
 `SQLiteMemory.restoreBackupTo(source, destination, options)`. Backup uses
@@ -252,7 +261,7 @@ runtime, or an inconclusive restore is a release blocker.
   still uses its own path and lock helpers.
 - Baseline measurements and exact environments are recorded in the G03 handoff
   in the shared vault; they are synthetic Windows x64 measurements only.
-- `DZ23_MEMORY_STORE=sqlite-wal` selects the SQLite v5 adapter in server and CLI
+- `DZ23_MEMORY_STORE=sqlite-wal` selects the SQLite v6 adapter in server and CLI
   store construction. Existing filesystem project/daily-usage entries cause a
   configuration error; automatic migration is not implemented. Benchmark,
   cross-process/crash, measured RPO/RTO and rollback gates remain open.

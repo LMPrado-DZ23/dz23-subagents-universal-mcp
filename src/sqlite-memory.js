@@ -21,10 +21,10 @@ import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
+import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, listSQLiteSystemProviderAttemptEvents} from './sqlite-system-provider-attempts.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
-
 function receiptState(value, usageId, recordHash) {
   if (value?._usage_receipts !== undefined && (!value._usage_receipts || typeof value._usage_receipts !== 'object' || Array.isArray(value._usage_receipts))) {
     throw new ToolError('memory_integrity', 'Usage receipts have an invalid shape', {kind: 'usage_receipts_invalid'});
@@ -72,7 +72,7 @@ export class SQLiteMemory {
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.budgetApiVersion = MEMORY_STORE_BUDGET_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
-    this.storeSchemaVersion = 5;
+    this.storeSchemaVersion = 6;
     this.file = path.resolve(file);
     this.root = path.dirname(this.file);
     this.lockTimeoutMs = 20_000;
@@ -393,16 +393,14 @@ export class SQLiteMemory {
   }
 
   dailyUsage(day) { return publicDailyUsage(this.dailyUsageStored(day)); }
-
-  async reserveBudgetReservation(reservation, limits) {
-    return reserveSQLiteBudgetReservation(this, reservation, limits);
+  async reserveBudgetReservation(reservation, limits, system_provider_attempt_event) {
+    return reserveSQLiteBudgetReservation(this, reservation, limits, system_provider_attempt_event);
   }
-
   async updateBudgetReservation(id, update) {
     return updateSQLiteBudgetReservation(this, id, update);
   }
-  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listSQLiteSystemBudgetReservations(this, options) : (this.assertProjectId(projectId), listSQLiteBudgetReservations(this, projectId, options)); }
-  recordUsageEntry(projectId, missionId, record, {budget_reservation_id} = {}) {
+  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listSQLiteSystemBudgetReservations(this, options) : (this.assertProjectId(projectId), listSQLiteBudgetReservations(this, projectId, options)); } async appendSystemProviderAttemptEvent(event) { return appendSQLiteSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listSQLiteSystemProviderAttemptEvents(this, options); }
+  recordUsageEntry(projectId, missionId, record, {budget_reservation_id, system_provider_attempt_event} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
     delete usageRecord.usage_id;
@@ -412,7 +410,10 @@ export class SQLiteMemory {
     const missionRaw = projectId !== null ? this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]) : null;
     if (projectId !== null && !missionRaw) throw new ToolError('mission_not_found', 'Mission not found');
     const receipt = receiptState(daily, usageId, recordHash);
-    if (receipt.duplicate) return publicDailyUsage(daily);
+    if (system_provider_attempt_event) appendSQLiteSystemProviderAttemptSettlementInTransaction(this, system_provider_attempt_event, receipt.duplicate, budget_reservation_id);
+    if (receipt.duplicate) {
+      return publicDailyUsage(daily);
+    }
     const reservationDay = budget_reservation_id ? findSQLiteBudgetReservationDay(this, budget_reservation_id) : null;
     if (budget_reservation_id && !reservationDay) throw new ToolError('memory_integrity', 'Budget reservation is missing during settlement', {kind: 'budget_reservation_missing'});
     const nextDaily = {...addUsage(dailyTotalsOnly(daily), usageRecord), schema: SCHEMA_VERSIONS.usage, day};
@@ -469,7 +470,6 @@ export class SQLiteMemory {
   }
 
   async getDailyUsage(day) { return this.dailyUsage(day); }
-
   async recordSystemUsage(record, options) {
     return this.transaction(() => this.recordUsageEntry(null, null, record, options));
   }

@@ -7,6 +7,7 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {validateUsageAttribution} from './usage.js';
 import {isPlainObject} from './schema.js';
 import {assertFilesystemBudgetLedgerConsistent} from './memory-budget-reservations.js';
+import {validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -23,7 +24,8 @@ function validSnapshotPath(value) {
     if (parts.length === 6 && parts[4] === 'checkpoints') return /^\d{6,}\.json$/.test(parts[5]);
     return parts.length === 6 && parts[4] === 'recovery-archives' && /^[a-zA-Z0-9_-]{1,120}\.json$/.test(parts[5]);
   }
-  if (parts[0] === 'usage') return parts.length === 3 && parts[1] === 'daily' && /^\d{4}-\d{2}-\d{2}\.json$/.test(parts[2]);
+  if (parts[0] === 'usage') return (parts.length === 3 && parts[1] === 'daily' && /^\d{4}-\d{2}-\d{2}\.json$/.test(parts[2])) ||
+    (value === 'usage/system-provider-attempts.json');
   return parts.length === 2 && parts[0] === 'providers' && parts[1] === 'status.json';
 }
 
@@ -135,6 +137,21 @@ function validateEntryContent(entries) {
           throw new TypeError(`Checkpoint schema is unsupported: ${entry.path}`);
         }
       } else if (parts[0] === 'usage') {
+        if (entry.path === 'usage/system-provider-attempts.json') {
+          if (!isPlainObject(value) || Object.keys(value).length !== 2 || value.schema !== 1 || !Array.isArray(value.events)) {
+            throw new TypeError(`System provider attempt ledger is invalid: ${entry.path}`);
+          }
+          validateSystemProviderAttemptHistory(value.events);
+          const latestAt = new Map();
+          for (const event of value.events) {
+            const priorAt = latestAt.get(event.attempt_id);
+            if (priorAt !== undefined && Date.parse(event.at) < priorAt) {
+              throw new TypeError(`System provider attempt timestamps are out of order: ${entry.path}`);
+            }
+            latestAt.set(event.attempt_id, Date.parse(event.at));
+          }
+          continue;
+        }
         if (!isPlainObject(value) || (value.schema !== undefined && (!Number.isInteger(value.schema) || value.schema < 1 || value.schema > SCHEMA_VERSIONS.usage)) || (value.day && `${value.day}.json` !== parts[2])) {
           throw new TypeError(`Daily usage record is invalid or from a newer schema: ${entry.path}`);
         }

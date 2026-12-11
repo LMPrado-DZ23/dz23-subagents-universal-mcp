@@ -2,6 +2,7 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateProject, migrateMission, normalizeEvent} from './memory-schema.js';
 import {isPlainObject} from './schema.js';
 import {randomUUID} from 'node:crypto';
+import {validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
 
 export function createSQLiteRecoveryArchive(db) {
   db.exec(`
@@ -144,6 +145,19 @@ export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
     for (const row of memory.db.prepare('SELECT provider, data FROM provider_status ORDER BY provider').iterate()) {
       const value = parse(row.data, 'corrupt_provider_status', {provider: row.provider});
       if (value !== undefined && !isPlainObject(value)) add('corrupt_provider_status', {provider: row.provider, detail: 'invalid_shape'});
+    }
+    try {
+      const attemptEvents = memory.db.prepare('SELECT sequence, attempt_id, state, data FROM system_provider_attempt_events ORDER BY sequence').all();
+      const parsedEvents = attemptEvents.map(row => {
+        const event = parse(row.data, 'corrupt_system_provider_attempt', {sequence: row.sequence, attempt_id: row.attempt_id});
+        if (event && (event.attempt_id !== row.attempt_id || event.state !== row.state)) {
+          add('corrupt_system_provider_attempt', {sequence: row.sequence, attempt_id: row.attempt_id, detail: 'index_mismatch'});
+        }
+        return event;
+      }).filter(Boolean);
+      validateSystemProviderAttemptHistory(parsedEvents);
+    } catch (error) {
+      add('corrupt_system_provider_attempt_ledger', {detail: error.details?.kind || error.code || 'invalid_history'});
     }
     return {state_dir_exists: true, projects_scanned: projectsScanned, missions_scanned: missionsScanned, issues};
   });

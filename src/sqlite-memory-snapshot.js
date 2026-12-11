@@ -74,6 +74,13 @@ export function exportSQLiteMemory(memory) {
       if (budget.bytes > MAX_MEMORY_SNAPSHOT_BYTES) throw new RangeError('SQLite snapshot exceeds the 256 MiB export limit');
       add(entries, `usage/daily/${row.day}.json`, row.data, budget, true);
     }
+    const systemAttemptEvents = [];
+    for (const row of memory.db.prepare('SELECT data, length(CAST(data AS BLOB)) AS bytes FROM system_provider_attempt_events ORDER BY sequence').iterate()) {
+      budget.bytes += row.bytes;
+      if (budget.bytes > MAX_MEMORY_SNAPSHOT_BYTES) throw new RangeError('SQLite snapshot exceeds the 256 MiB export limit');
+      systemAttemptEvents.push(JSON.parse(row.data));
+    }
+    add(entries, 'usage/system-provider-attempts.json', JSON.stringify({schema: 1, events: systemAttemptEvents}), budget);
     const providers = Object.create(null);
     let providerBytes = 0;
     for (const row of memory.db.prepare('SELECT provider, data, length(CAST(data AS BLOB)) AS bytes FROM provider_status ORDER BY provider').iterate()) {

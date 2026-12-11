@@ -17,7 +17,7 @@ import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
-import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
+import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, appendFilesystemSystemProviderAttemptEvent, listFilesystemSystemProviderAttemptEvents, prepareFilesystemSystemProviderAttemptWrite, prepareFilesystemSystemProviderAttemptSettlementWrite, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
@@ -364,15 +364,13 @@ export class ProjectMemory {
     return withUsageTransactions(this, async () => publicDailyUsage(await this.readLocked(this.usageDir(), () => readJson(path.join(this.usageDir(), `${day}.json`), null, {root: this.root}))));
   }
 
-  async reserveBudgetReservation(reservation, limits) {
-    return reserveFilesystemBudgetReservation(this, reservation, limits);
+  async reserveBudgetReservation(reservation, limits, system_provider_attempt_event) {
+    return reserveFilesystemBudgetReservation(this, reservation, limits, system_provider_attempt_event);
   }
-
   async updateBudgetReservation(id, update) {
     return updateFilesystemBudgetReservation(this, id, update);
   }
-
-  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listFilesystemSystemBudgetReservations(this, options) : listFilesystemBudgetReservations(this, projectId, options); }
+  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listFilesystemSystemBudgetReservations(this, options) : listFilesystemBudgetReservations(this, projectId, options); } async appendSystemProviderAttemptEvent(event) { return appendFilesystemSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listFilesystemSystemProviderAttemptEvents(this, options); }
   /** Per-call usage: mission totals, bounded usage.jsonl, project totals and the shared daily file. */
   async recordUsage(projectId, missionId, record, {budget_reservation_id} = {}) {
     await this.checkIds(projectId, missionId);
@@ -420,7 +418,7 @@ export class ProjectMemory {
     });
   }
 
-  async recordSystemUsage(record, {budget_reservation_id} = {}) {
+  async recordSystemUsage(record, {budget_reservation_id, system_provider_attempt_event} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
     delete usageRecord.usage_id;
@@ -431,6 +429,7 @@ export class ProjectMemory {
       const daily = await readJson(file, null, {root: this.root});
       assertSupportedUsageSchema(daily);
       const receipt = receiptState(daily, usageId, recordHash);
+      const attemptWrite = system_provider_attempt_event ? await prepareFilesystemSystemProviderAttemptSettlementWrite(this, system_provider_attempt_event, receipt.duplicate, transactions) : null;
       if (receipt.duplicate) return publicDailyUsage(daily);
       const reservationWrites = budget_reservation_id ? await prepareFilesystemBudgetSettlementWrite(this, budget_reservation_id, day, transactions) : [];
       const dailyTotals = dailyTotalsOnly(daily);
@@ -441,6 +440,7 @@ export class ProjectMemory {
         ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
       const writes = [{path: path.relative(this.root, file), contents: stored}];
         writes.push(...reservationWrites);
+      if (attemptWrite) writes.push(attemptWrite);
       await transactions.commit(usageId, writes);
       return next;
     });

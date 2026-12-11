@@ -12,6 +12,7 @@ import {nullLogger} from './logger.js';
 import {BudgetLedger} from './budget.js';
 import {runConsensus, runSwarm} from './orchestration.js';
 import {createRoutingStats, taskTypeOf} from './routing-stats.js';
+import {makeSystemProviderAttemptEvent} from './system-provider-attempts.js';
 
 const HEALTH_CHECK_MAX_OUTPUT_TOKENS = 128;
 const VERIFY_MODEL_MAX_OUTPUT_TOKENS = 128;
@@ -221,21 +222,28 @@ export class Router {
     const messages = [{role: 'user', content: 'Reply only OK'}];
     return Promise.all(this.targets().map(async target => {
       const base = {provider: target.name, model: target.model};
+      const attempt = {attempt_id: crypto.randomUUID(), provider_call_id: crypto.randomUUID(), operation: 'health_check', provider: target.name, model: target.model};
       let admission;
       try {
-        admission = await this.budget.admit({target, messages, maxOutputTokens: HEALTH_CHECK_MAX_OUTPUT_TOKENS, scope: 'system'});
+        admission = await this.budget.admit({target, messages, maxOutputTokens: HEALTH_CHECK_MAX_OUTPUT_TOKENS, scope: 'system', ...attempt});
       } catch (error) {
         if (!(error instanceof ToolError)) throw error;
         return {...base, ok: false, latency_ms: 0, kind: 'budget_exceeded', reason: error.details?.limit || error.code};
       }
       if (admission.denied) return {...base, ok: false, latency_ms: 0, kind: 'budget_exceeded', reason: admission.denied};
+      attempt.reservation_id = admission.reservation.usageId;
       const started = this.clock();
+      let submitted = false;
       const settleDetails = {target, role: 'health_check', request_id};
       try {
         const output = await this.callTarget(target, messages, {timeoutMs: this.cfg.healthTimeoutMs, maxTokens: HEALTH_CHECK_MAX_OUTPUT_TOKENS,
-          beforeDispatch: () => this.budget.markSubmitted(admission.reservation)});
+          beforeDispatch: async () => {
+            await this.budget.markSubmitted(admission.reservation, makeSystemProviderAttemptEvent(attempt, 'submitted'));
+            submitted = true;
+          }});
         const latency = this.clock() - started;
-        const usage = await this.budget.settle(admission.reservation, {...settleDetails, status: 'success', output});
+        const system_provider_attempt_event = makeSystemProviderAttemptEvent(attempt, 'succeeded');
+        const usage = await this.budget.settle(admission.reservation, {...settleDetails, status: 'success', output, system_provider_attempt_event});
         log.info('health_check_target', {...base, status: 'success', duration_ms: latency});
         return {...base, ok: true, latency_ms: latency, usage};
       } catch (raw) {
@@ -243,12 +251,15 @@ export class Router {
         if (raw instanceof ToolError) throw raw;
         const error = toProviderError(raw, target);
         const latency = this.clock() - started;
-        await this.budget.settle(admission.reservation, {...settleDetails, status: 'failed', kind: error.kind});
+        const state = submitted ? error.effectOutcome === 'failed_before_effect' ? 'failed_before_effect' : 'unknown' : 'failed_before_effect';
+        const system_provider_attempt_event = makeSystemProviderAttemptEvent(attempt, state);
+        if (state === 'failed_before_effect') await this.budget.settle(admission.reservation, {...settleDetails, status: 'failed', kind: error.kind, system_provider_attempt_event});
+        else if (admission.reservation.persistent) await this.memory.appendSystemProviderAttemptEvent(system_provider_attempt_event);
         this.metrics?.increment('provider_failures_total', {kind: error.kind});
         log.warn('health_check_target', {...base, status: 'failed', kind: error.kind, http_status: error.status, duration_ms: latency});
         return {...base, ok: false, latency_ms: latency, kind: error.kind, retryable: error.retryable, ...(error.status ? {http_status: error.status} : {}), error: safeText(error.message, 300)};
       } finally {
-        if (!admission.reservation.pendingRecord || admission.reservation.record) await this.budget.release(admission.reservation);
+        if (!submitted) await this.budget.release(admission.reservation);
       }
     }));
   }
@@ -283,29 +294,39 @@ export class Router {
       throw new ToolError('target_not_allowed', 'Only rotation targets or provider default models can be verified unless DZ23_ALLOW_PAID=true', {reason: 'model_not_allowed', target: targetKey(resolved)});
     }
     const messages = [{role: 'user', content: 'Reply with the single word OK.'}];
-    const admission = await this.budget.admit({target: resolved, messages, maxOutputTokens: max_output_tokens, scope: 'system'});
+    const attempt = {attempt_id: crypto.randomUUID(), provider_call_id: crypto.randomUUID(), operation: 'verify_model', provider: resolved.name, model: resolved.model};
+    const admission = await this.budget.admit({target: resolved, messages, maxOutputTokens: max_output_tokens, scope: 'system', ...attempt});
     if (admission.denied) {
       throw new ToolError('budget_exceeded', 'Verification is not allowed by the budget or cost policy', {limit: 'target_policy', denials: [{target: targetKey(resolved), reason: admission.denied}]});
     }
+    attempt.reservation_id = admission.reservation.usageId;
     const started = this.clock();
     const verifiedAt = new Date(started).toISOString();
     const settleDetails = {target: resolved, role: 'verify_model', request_id};
     let result;
+    let submitted = false;
     try {
       const output = await this.callTarget(resolved, messages, {timeoutMs: timeout_ms, maxTokens: max_output_tokens, maxResponseBytes: 65_536,
-        beforeDispatch: () => this.budget.markSubmitted(admission.reservation)});
-      const usage = await this.budget.settle(admission.reservation, {...settleDetails, status: 'success', output});
+        beforeDispatch: async () => {
+          await this.budget.markSubmitted(admission.reservation, makeSystemProviderAttemptEvent(attempt, 'submitted'));
+          submitted = true;
+        }});
+      const system_provider_attempt_event = makeSystemProviderAttemptEvent(attempt, 'succeeded');
+      const usage = await this.budget.settle(admission.reservation, {...settleDetails, status: 'success', output, system_provider_attempt_event});
       result = {provider: resolved.name, model: resolved.model, verified_at: verifiedAt, ok: true, inference_verified: true, latency_ms: this.clock() - started,
         response_chars: output.content.length, expected_reply: /\bok\b/i.test(output.content), usage};
     } catch (raw) {
       if (raw instanceof ToolError) throw raw;
       const error = toProviderError(raw, resolved);
-      await this.budget.settle(admission.reservation, {...settleDetails, status: 'failed', kind: error.kind});
+      const state = submitted ? error.effectOutcome === 'failed_before_effect' ? 'failed_before_effect' : 'unknown' : 'failed_before_effect';
+      const system_provider_attempt_event = makeSystemProviderAttemptEvent(attempt, state);
+      if (state === 'failed_before_effect') await this.budget.settle(admission.reservation, {...settleDetails, status: 'failed', kind: error.kind, system_provider_attempt_event});
+      else if (admission.reservation.persistent) await this.memory.appendSystemProviderAttemptEvent(system_provider_attempt_event);
       await this.markFailure(resolved, error);
       result = {provider: resolved.name, model: resolved.model, verified_at: verifiedAt, ok: false, inference_verified: false, latency_ms: this.clock() - started,
         kind: error.kind, retryable: error.retryable, ...(error.status ? {http_status: error.status} : {})};
     } finally {
-      if (!admission.reservation.pendingRecord || admission.reservation.record) await this.budget.release(admission.reservation);
+      if (!submitted) await this.budget.release(admission.reservation);
     }
     this.logger.child({request_id}).info('model_verification', {provider: resolved.name, model: resolved.model, status: result.ok ? 'success' : 'failed', kind: result.kind, duration_ms: result.latency_ms});
     await this.recordProviderStatus(resolved.name, entry => {

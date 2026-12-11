@@ -4,6 +4,7 @@ import {estimateTokens, normalizeUsage, emptyUsage, roundUsd} from './usage.js';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import {MEMORY_STORE_BUDGET_API_VERSION, inspectMemoryStoreBudget} from './memory-store.js';
+import {makeSystemProviderAttemptEvent} from './system-provider-attempts.js';
 
 const PRICE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}:(?:\*|\S{1,200})$/;
 // Failures after which the provider may still have generated (and billed) the answer.
@@ -95,7 +96,7 @@ export class BudgetLedger {
    * allowed (another target might be), or throws budget_exceeded/input_too_large when
    * no target can proceed.
    */
-  admit({project_id, mission_id, target, messages, maxOutputTokens, scope = 'mission', attempt_id, provider_call_id}) {
+  admit({project_id, mission_id, target, messages, maxOutputTokens, scope = 'mission', attempt_id, provider_call_id, operation}) {
     return this.mutex.run(async () => {
       const limits = this.limits;
       const inputTokens = estimateTokens(messages.map(message => String(message.content ?? '')).join('\n'));
@@ -139,7 +140,10 @@ export class BudgetLedger {
         ...(scope === 'mission' ? {project_id, mission_id} : {}), ...(attempt_id ? {attempt_id} : {}), ...(provider_call_id ? {provider_call_id} : {}),
         provider: target.name, model: target.model};
       if (this.durableReservations) {
-        const result = await this.memory.reserveBudgetReservation(persistent, limits);
+        const system_provider_attempt_event = scope === 'system' && attempt_id && provider_call_id && operation
+          ? makeSystemProviderAttemptEvent({attempt_id, provider_call_id, reservation_id: reservation.usageId, provider: target.name, model: target.model, operation}, 'prepared')
+          : undefined;
+        const result = await this.memory.reserveBudgetReservation(persistent, limits, system_provider_attempt_event);
         if (!result?.ok) return {denied: result?.denied || 'budget_reservation_conflict', estimated_cost_usd: estimatedCost ?? undefined};
         reservation.persistent = true;
       }
@@ -195,7 +199,8 @@ export class BudgetLedger {
       if (reservation.record) return reservation.record;
       const record = reservation.pendingRecord || this.buildRecord(reservation, details);
       reservation.pendingRecord = record;
-      const options = reservation.persistent ? {budget_reservation_id: reservation.usageId} : undefined;
+      const options = reservation.persistent ? {budget_reservation_id: reservation.usageId,
+        ...(details.system_provider_attempt_event ? {system_provider_attempt_event: details.system_provider_attempt_event} : {})} : undefined;
       if (reservation.scope === 'mission') await this.memory.recordUsage(details.project_id, details.mission_id, record, options);
       else await this.memory.recordSystemUsage(record, options);
       // Cache and release only after the write succeeds; failed settlement stays reserved and can be retried.
@@ -210,10 +215,11 @@ export class BudgetLedger {
     });
   }
 
-  async markSubmitted(reservation) {
+  async markSubmitted(reservation, system_provider_attempt_event) {
     if (!reservation?.persistent) return;
     const updated = await this.memory.updateBudgetReservation(reservation.usageId, {
-      day: reservation.day, status: 'submitted', updated_at: new Date(this.clock()).toISOString()
+      day: reservation.day, status: 'submitted', updated_at: new Date(this.clock()).toISOString(),
+      ...(system_provider_attempt_event ? {system_provider_attempt_event} : {})
     });
     if (!updated) throw new ToolError('memory_integrity', 'Budget reservation disappeared before provider dispatch', {kind: 'budget_reservation_missing'});
   }

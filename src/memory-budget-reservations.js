@@ -7,6 +7,7 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {readJson} from './fsutil.js';
 import {withUsageTransactions} from './usage-transactions.js';
 import {migrateProject, migrateMission} from './memory-schema.js';
+import {assertSystemProviderAttemptTransition, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
 
 const MAX_BUDGET_RESERVATIONS_PER_DAY = 10_000;
 const MAX_BUDGET_RESERVATIONS_TOTAL = 100_000;
@@ -209,6 +210,88 @@ export async function listFilesystemSystemBudgetReservations(memory, {limit = 10
   });
 }
 
+const SYSTEM_PROVIDER_ATTEMPT_SCHEMA = 1;
+function systemProviderAttemptFile(memory) { return path.join(memory.root, 'usage', 'system-provider-attempts.json'); }
+
+async function readSystemProviderAttemptLedger(memory) {
+  const value = await readJson(systemProviderAttemptFile(memory), {schema: SYSTEM_PROVIDER_ATTEMPT_SCHEMA, events: []}, {root: memory.root});
+  if (!value || value.schema !== SYSTEM_PROVIDER_ATTEMPT_SCHEMA || !Array.isArray(value.events) || value.events.length > SYSTEM_PROVIDER_ATTEMPT_LIMIT) {
+    throw new ToolError('memory_integrity', 'System provider attempt ledger has an invalid schema or size', {kind: 'system_provider_attempt_ledger_invalid'});
+  }
+  validateSystemProviderAttemptHistory(value.events);
+  return value;
+}
+
+/** Persist one metadata-only system attempt transition through the recoverable usage transaction journal. */
+export async function appendFilesystemSystemProviderAttemptEvent(memory, event) {
+  validateSystemProviderAttemptEvent(event);
+  return withUsageTransactions(memory, async transactions => {
+    const prepared = await prepareFilesystemSystemProviderAttemptWrite(memory, event, transactions);
+    if (prepared.duplicate) return prepared.duplicate;
+    await transactions.commit(`system-attempt-${crypto.randomUUID()}`, [prepared.write]);
+    return event;
+  });
+}
+
+export async function prepareFilesystemSystemProviderAttemptWrite(memory, event, transactions, newReservation = null) {
+  validateSystemProviderAttemptEvent(event);
+  const ledger = await readSystemProviderAttemptLedger(memory);
+  const duplicate = ledger.events.find(item => item.attempt_id === event.attempt_id && item.state === event.state);
+  if (duplicate) {
+    if (JSON.stringify(duplicate) !== JSON.stringify(event)) throw new ToolError('system_provider_attempt_conflict', 'System provider attempt state already exists with different data');
+    return {duplicate};
+  }
+  if (ledger.events.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT) {
+    throw new ToolError('system_provider_attempt_ledger_full', 'System provider attempt ledger reached its fixed safety limit');
+  }
+  const previous = [...ledger.events].reverse().find(item => item.attempt_id === event.attempt_id) || null;
+  assertSystemProviderAttemptTransition(previous, event);
+  if (previous && Date.parse(event.at) < Date.parse(previous.at)) {
+    throw new ToolError('invalid_system_provider_attempt_transition', 'System provider attempt timestamp precedes its prior event');
+  }
+  const budgetLedger = newReservation ? null : await readActiveBudgetLedger(memory, transactions);
+  const reservation = newReservation || budgetLedger.reservations[event.reservation_id];
+  if (!reservation || reservation.scope !== 'system' || reservation.id !== event.reservation_id || reservation.attempt_id !== event.attempt_id ||
+      reservation.provider_call_id !== event.provider_call_id || reservation.provider !== event.provider || reservation.model !== event.model) {
+    throw new ToolError('memory_integrity', 'System provider attempt does not match its active budget reservation', {kind: 'system_provider_attempt_reservation_mismatch'});
+  }
+  if (budgetLedger) {
+    const reservationFile = path.join(memory.usageDir(), `${reservation.day}.json`);
+    const daily = await readJson(reservationFile, null, {root: memory.root});
+    assertBucketMatchesLedger(daily, reservation.day, budgetLedger);
+  }
+  const next = {schema: SYSTEM_PROVIDER_ATTEMPT_SCHEMA, events: [...ledger.events, event]};
+  return {write: {path: path.relative(memory.root, systemProviderAttemptFile(memory)), contents: next}};
+}
+
+export async function prepareFilesystemSystemProviderAttemptSettlementWrite(memory, event, receiptDuplicate, transactions) {
+  if (!['succeeded', 'failed_before_effect'].includes(event?.state)) {
+    throw new ToolError('invalid_system_provider_attempt', 'Usage settlement requires a terminal system provider attempt state');
+  }
+  const prepared = await prepareFilesystemSystemProviderAttemptWrite(memory, event, transactions);
+  if (receiptDuplicate && !prepared.duplicate) {
+    throw new ToolError('memory_integrity', 'System usage receipt exists without its terminal provider attempt event', {kind: 'system_provider_attempt_settlement_mismatch'});
+  }
+  return prepared.duplicate ? null : prepared.write;
+}
+
+/** Return a bounded, stable page of system provider attempt events. */
+export async function listFilesystemSystemProviderAttemptEvents(memory, {attempt_id, limit = 100} = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || (attempt_id !== undefined && (typeof attempt_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(attempt_id)))) {
+    throw new ToolError('invalid_system_provider_attempt_page', 'System provider attempt query is outside its supported bounds');
+  }
+  return withUsageTransactions(memory, async () => {
+    const ledger = await readSystemProviderAttemptLedger(memory);
+    const events = attempt_id === undefined ? ledger.events : ledger.events.filter(event => event.attempt_id === attempt_id);
+    return {total: events.length, events: events.slice(-limit)};
+  });
+}
+
+export async function assertFilesystemSystemProviderAttemptsConsistent(memory) {
+  await readSystemProviderAttemptLedger(memory);
+  return true;
+}
+
 function assertBucketMatchesLedger(daily, day, ledger) {
   const bucket = reservationsOf(daily);
   validateReservations(bucket, day);
@@ -237,7 +320,7 @@ export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlem
   return writes;
 }
 
-export async function reserveFilesystemBudgetReservation(memory, reservation, limits) {
+export async function reserveFilesystemBudgetReservation(memory, reservation, limits, system_provider_attempt_event) {
   validateReservations({[reservation?.id]: reservation}, reservation?.day);
   return withUsageTransactions(memory, async transactions => {
     const reserve = async () => {
@@ -277,9 +360,17 @@ export async function reserveFilesystemBudgetReservation(memory, reservation, li
       }
       reservations[reservation.id] = reservation;
       addLedgerReservation(ledger, reservation);
+      let attemptWrite = null;
+      if (system_provider_attempt_event) {
+        if (system_provider_attempt_event.state !== 'prepared' || system_provider_attempt_event.reservation_id !== reservation.id) {
+          throw new ToolError('invalid_system_provider_attempt', 'System reservation requires its matching prepared attempt event');
+        }
+        attemptWrite = await prepareFilesystemSystemProviderAttemptWrite(memory, system_provider_attempt_event, transactions, reservation);
+      }
       await transactions.commit(`budget-reserve-${reservation.id}`, [
         {path: path.relative(memory.root, file), contents: {...(daily || emptyUsage()), _budget_reservations: reservations, schema: SCHEMA_VERSIONS.usage, day: reservation.day}},
-        {path: path.relative(memory.root, ledger.file), contents: ledger}
+        {path: path.relative(memory.root, ledger.file), contents: ledger},
+        ...(attemptWrite && !attemptWrite.duplicate ? [attemptWrite.write] : [])
       ]);
       return {ok: true};
     };
@@ -299,13 +390,21 @@ export async function updateFilesystemBudgetReservation(memory, id, update) {
     assertUsageSchema(daily);
     const reservations = assertBucketMatchesLedger(daily, reservation.day, ledger);
     if (!Object.hasOwn(reservations, id)) throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent', {kind: 'budget_reservation_index_mismatch'});
+    let attemptWrite = null;
+    if (update.system_provider_attempt_event) {
+      if (update.system_provider_attempt_event.state !== 'submitted' || update.system_provider_attempt_event.reservation_id !== id) {
+        throw new ToolError('invalid_system_provider_attempt', 'Reservation submission requires its matching submitted attempt event');
+      }
+      attemptWrite = await prepareFilesystemSystemProviderAttemptWrite(memory, update.system_provider_attempt_event, transactions);
+    }
     if (update.status) reservations[id] = {...reservations[id], status: update.status, updated_at: update.updated_at};
     else delete reservations[id];
     if (update.status) ledger.reservations[id] = reservations[id];
     else removeLedgerReservation(ledger, id);
     await transactions.commit(`budget-update-${id}-${crypto.randomUUID()}`, [
       {path: path.relative(memory.root, file), contents: {...(daily || emptyUsage()), _budget_reservations: reservations}},
-      {path: path.relative(memory.root, ledger.file), contents: ledger}
+      {path: path.relative(memory.root, ledger.file), contents: ledger},
+      ...(attemptWrite && !attemptWrite.duplicate ? [attemptWrite.write] : [])
     ]);
     return true;
   });

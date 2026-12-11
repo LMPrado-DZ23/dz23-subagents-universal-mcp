@@ -63,7 +63,7 @@ test('verification default leaves enough output budget for reasoning models', as
 });
 
 test('successful verification is minimal, persisted and visible in the inventory', async t => {
-  const {dir, handler, calls} = await fixture(t);
+  const {dir, handler, calls, router} = await fixture(t);
   const out = await handler.executeTool('verify_model', {target: 'p1:m1', confirm_billable: true, timeout_ms: 2000, max_output_tokens: 4}, {requestId: 'req-verify-0001'});
   assert.equal(out.ok, true);
   assert.deepEqual([out.value.ok, out.value.inference_verified, out.value.expected_reply, out.value.usage.role, out.value.usage.request_id], [true, true, true, 'verify_model', 'req-verify-0001']);
@@ -76,9 +76,27 @@ test('successful verification is minimal, persisted and visible in the inventory
   const inventory = (await handler.executeTool('provider_inventory', {})).value.find(entry => entry.provider === 'p1');
   assert.deepEqual(inventory.status_flags, {configured: true, credential_present: true, credential_required: true, catalog_discovered: false, inference_verified: true});
   assert.equal(inventory.verification.last_verified_at, out.value.verified_at);
+  const attempts = await new ProjectMemory(dir).listSystemProviderAttemptEvents({limit: 20});
+  assert.deepEqual(attempts.events.map(event => event.state), ['prepared', 'submitted', 'succeeded']);
+  assert.ok(attempts.events.every(event => event.attempt_id === attempts.events[0].attempt_id && event.provider_call_id === attempts.events[0].provider_call_id && event.reservation_id === attempts.events[0].reservation_id));
+  assert.equal((await router.memory.listBudgetReservations(null, {scope: 'system'})).total, 0, 'successful settlement removes its active reservation');
   assert.equal(JSON.stringify(inventory).includes(API_KEY), false);
   const localEntry = (await handler.executeTool('provider_inventory', {})).value.find(entry => entry.provider === 'local');
   assert.deepEqual([localEntry.status_flags.credential_present, localEntry.status_flags.credential_required], [false, false]);
+});
+
+test('verification preserves an unknown submitted reservation and records no automatic retry', async t => {
+  const {router, memory, calls} = await fixture(t, {caller: async target => {
+    throw new ProviderError({kind: 'provider_timeout', provider: target.name, model: target.model, effectOutcome: 'unknown'});
+  }});
+  const result = await router.verifyModel({target: 'p1:m1'});
+  assert.equal(result.kind, 'provider_timeout');
+  assert.equal(calls.length, 1);
+  const attempts = await memory.listSystemProviderAttemptEvents({limit: 20});
+  assert.deepEqual(attempts.events.map(event => event.state), ['prepared', 'submitted', 'unknown']);
+  const reservations = await memory.listBudgetReservations(null, {scope: 'system'});
+  assert.equal(reservations.total, 1);
+  assert.equal(reservations.items[0].status, 'submitted');
 });
 
 test('failed verification keeps the last success and returns only classified facts', async t => {

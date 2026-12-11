@@ -9,7 +9,7 @@ import {readJournalTail, readJournal} from './journal.js';
 import {isPlainObject} from './schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateMission} from './memory-schema.js';
-import {assertFilesystemBudgetLedgerConsistent} from './memory-budget-reservations.js';
+import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent} from './memory-budget-reservations.js';
 
 const CHECKPOINT = /^\d{6,}\.json$/;
 
@@ -49,6 +49,12 @@ export async function inspectFilesystemMemory(memory, {projectId} = {}) {
       if (!(error instanceof ToolError)) throw error;
       issues.push({type: 'corrupt_budget_reservation', file: rel(path.join(memory.usageDir(), 'budget-reservations.json')),
         repairable: false, detail: error.details?.kind || error.message, action: 'manual: reconcile the global ledger against daily mirrors before admitting more usage'});
+    }
+    try { await assertFilesystemSystemProviderAttemptsConsistent(memory); }
+    catch (error) {
+      if (!(error instanceof ToolError)) throw error;
+      issues.push({type: 'corrupt_system_provider_attempt_ledger', file: rel(path.join(memory.root, 'usage', 'system-provider-attempts.json')),
+        repairable: false, detail: error.details?.kind || error.message, action: 'manual: preserve the ledger and reconcile its event history before new system calls'});
     }
   });
   const lockDirs = [memory.usageDir(), memory.providersDir()];
