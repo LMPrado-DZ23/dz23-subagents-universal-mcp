@@ -82,6 +82,8 @@ const TOOL_ERROR_HTTP_STATUS = {
   workspace_denied: 403,
   workspace_not_found: 404,
   workspace_limit: 400,
+  workspace_backend_unavailable: 503,
+  workspace_backend_unsupported: 503,
   regex_timeout: 400,
   git_config_unsafe: 400,
   git_repository_outside_root: 400,

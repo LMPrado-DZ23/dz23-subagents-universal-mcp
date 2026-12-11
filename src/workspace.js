@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {Worker} from 'node:worker_threads';
 import {ToolError} from './errors.js';
 import {maskSecrets} from './privacy.js';
+import {nativeEntries, nativeWorkspaceEnabled, openNativeWorkspace, resolveNativeWorkspace} from './native-workspace.js';
 
 // Names that usually hold credentials or private keys. Checked on every path segment.
 const PROTECTED = new RegExp([
@@ -81,6 +82,25 @@ async function readAuthorizedFile(file, allowedRoot, maxBytes) {
 }
 
 export async function readWorkspace(cfg, {workspace, path: relative = '.'} = {}) {
+  if (nativeWorkspaceEnabled()) {
+    const target = await resolveNativeWorkspace(cfg, workspace, relative);
+    if (isProtectedPath(target.nativePath)) throw new ToolError('workspace_denied', 'path is protected');
+    const handle = openNativeWorkspace(target.root);
+    try {
+      const entries = nativeEntries(handle, target.nativePath, 100_000, name => PROTECTED.test(name));
+      const limited = entries.slice(0, cfg.workspaceMaxEntries).map(({name, type}) => ({name, type}));
+      return {workspace: target.root, path: target.shown, entries: limited,
+        ...(entries.length > limited.length ? {truncated: true, total_entries: entries.length} : {})};
+    } catch {
+      try {
+        const bytes = handle.read(target.nativePath, cfg.workspaceMaxFileBytes);
+        return {workspace: target.root, path: target.shown, content: maskSecrets(bytes.toString('utf8'))};
+      } catch (error) {
+        if (/size limit/i.test(error.message)) throw new ToolError('workspace_limit', 'file size limit exceeded', {max_bytes: cfg.workspaceMaxFileBytes});
+        throw new ToolError('workspace_denied', 'workspace path could not be securely read');
+      }
+    }
+  }
   const target = await resolveChild(cfg, workspace, relative);
   const stat = await fs.stat(target.real);
   const shown = path.relative(target.root, target.real) || '.';
@@ -144,19 +164,33 @@ function regexMatcher(pattern) {
 
 export async function searchWorkspace(cfg, {workspace, query, regex = false, max_results = 50} = {}) {
   if (typeof query !== 'string' || !query.trim()) throw new ToolError('invalid_request', 'query is required');
-  const target = await resolveWorkspace(cfg, workspace);
+  const nativeMode = nativeWorkspaceEnabled();
+  const target = nativeMode ? await resolveNativeWorkspace(cfg, workspace) : await resolveWorkspace(cfg, workspace);
+  if (nativeMode && isProtectedPath(target.nativePath)) throw new ToolError('workspace_denied', 'path is protected');
   const matcher = regex ? regexMatcher(query) : null;
   const needle = query.toLowerCase();
   const results = [];
   const budget = {remaining: cfg.workspaceMaxFiles};
   let scanned = 0;
   try {
-    for await (const file of files(target.real, budget, target.real)) {
+    const iterator = nativeMode
+      ? nativeFiles(target, budget, 100_000)
+      : files(target.real, budget, target.real);
+    for await (const file of iterator) {
       if (results.length >= max_results) break;
       let text;
-      try { ({text} = await readAuthorizedFile(file, target.real, cfg.workspaceMaxFileBytes)); }
+      try {
+        if (nativeMode) {
+          const handle = openNativeWorkspace(target.root);
+          text = handle.read(file, cfg.workspaceMaxFileBytes).toString('utf8');
+        } else ({text} = await readAuthorizedFile(file, target.real, cfg.workspaceMaxFileBytes));
+      }
       catch (error) {
         if (error.code === 'ENOENT' || error.code === 'ENOTDIR') continue;
+        if (nativeMode && /size limit/i.test(error.message)) {
+          throw new ToolError('workspace_limit', 'file size limit exceeded', {max_bytes: cfg.workspaceMaxFileBytes});
+        }
+        if (nativeMode) throw new ToolError('workspace_denied', 'workspace file could not be securely read');
         throw error;
       }
       scanned++;
@@ -169,6 +203,25 @@ export async function searchWorkspace(cfg, {workspace, query, regex = false, max
     await matcher?.close();
   }
   return {workspace: target.root, query, results, files_scanned: scanned, ...(budget.remaining <= 0 ? {file_limit_reached: true} : {})};
+}
+
+async function* nativeFiles(target, budget, maxEntries) {
+  const handle = openNativeWorkspace(target.root);
+  const pending = [target.nativePath];
+  while (pending.length && budget.remaining > 0) {
+    const relative = pending.pop();
+    const entries = nativeEntries(handle, relative, maxEntries, name => PROTECTED.test(name));
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (entry.type === 'directory') {
+        if (!SKIP_DIRS.has(entry.name)) pending.push(path.join(relative, entry.name));
+      } else if (entry.nativeKind === 'file') {
+        budget.remaining--;
+        yield path.join(relative, entry.name);
+        if (budget.remaining <= 0) return;
+      }
+    }
+  }
 }
 
 export function runGit(cfg, cwd, args) {
@@ -190,6 +243,7 @@ export function runGit(cfg, cwd, args) {
 
 /** Resolves a workspace inside the allowed roots whose repository starts inside the root and cannot run programs. */
 export async function safeRepository(cfg, workspace) {
+  if (nativeWorkspaceEnabled()) throw new ToolError('workspace_backend_unsupported', 'git and patch operations are unavailable with the native workspace backend');
   const target = await resolveWorkspace(cfg, workspace);
   const top = await runGit(cfg, target.real, ['rev-parse', '--show-toplevel']);
   if (top.code !== 0) throw new ToolError('git_not_repository', 'workspace is not inside a git repository');

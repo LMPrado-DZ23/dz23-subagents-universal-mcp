@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "50767e037177dcd2fd2b77764db9cbbefb268b892ea4b363368aee40da4e1a80"
+      "sha256": "66efbda7a7a9addc79997547c986b1367b32a6fc20edb7bb3624e313f29981e8"
     },
     {
       "path": ".gitattributes",
@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "031439b771b8c172a115e105a6f5fa0c906c46458f11978bda73935845bbe2fd"
+      "sha256": "a6e8a0ef5ff21577a0fadf6169e3f10d4241d5c8426cd0b7e374182af592fb4a"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -240,7 +240,7 @@
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
-      "sha256": "846e26c22146c8e7dcb36bb3cb754da05592dee21cf623d0a4c05105f4fd4f5f"
+      "sha256": "55b6d3c72d40eb953183fa0099e98b63cd33b78c1ffbb30c3601d8b85220a14e"
     },
     {
       "path": "native/workspace-napi/src/lib.rs",
@@ -372,7 +372,7 @@
     },
     {
       "path": "src/errors.js",
-      "sha256": "cca339649cacd1e025ca5018207b257f72c4f7f95f694abac0b674fa0be8ee02"
+      "sha256": "d7a1ac8fc2dd43d1b3326caab0d02c4273964db6b28af1160f84a14b9ebf1ceb"
     },
     {
       "path": "src/fsutil.js",
@@ -481,6 +481,10 @@
     {
       "path": "src/mission-manager.js",
       "sha256": "2985bbd55725e5ae8f5839b4eb1c4b036539f32d926bcfead025bfd1dc823ca8"
+    },
+    {
+      "path": "src/native-workspace.js",
+      "sha256": "fc1d1235aa03c451653e63ef09ed0657ec816778812f80cbfcf6127ad4743b2f"
     },
     {
       "path": "src/orchestration.js",
@@ -592,7 +596,7 @@
     },
     {
       "path": "src/workspace.js",
-      "sha256": "4c7b12d19c806525ee1db12efc693110df0e4910bad7f1714d8228d9447cce1e"
+      "sha256": "26029809e4989527dad6665d958fcdec8d5ac70c2937c1b79e7f055be134983b"
     },
     {
       "path": "test/account-providers-430.test.js",

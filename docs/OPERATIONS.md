@@ -386,6 +386,8 @@ foi de fato feito).
 | `DZ23_ALLOW_GENERIC_CREDENTIALS` | `false` | — | Aceita `GITHUB_TOKEN`, `HF_TOKEN`, `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_AUTH_TOKEN` sem citar o provider na rotação |
 | `DZ23_ALLOW_UNAUTHENTICATED_LOCAL_HTTP` | `false` | — | Permite `--http` em loopback sem token (apenas teste local) |
 | `DZ23_WORKSPACE_ROOTS` | vazio | — | Pastas (separadas por vírgula) que `workspace_read`, `workspace_search`, `git_readonly` e `context` podem ler; vazio desliga essas ferramentas |
+| `DZ23_WORKSPACE_BACKEND` | `js` | `js`, `native` | `native` habilita o protótipo Node-API para leitura/busca por handles; Git e patch ficam indisponíveis nesse modo |
+| `DZ23_WORKSPACE_NATIVE_ADDON` | vazio | caminho absoluto | Caminho do addon Node-API compilado para o sistema atual; não é incluído nem publicado no pacote npm nesta versão |
 | `DZ23_WORKSPACE_MAX_FILE_BYTES` | `262144` | 1 024–5 242 880 | Tamanho máximo de um arquivo lido ou buscado |
 | `DZ23_WORKSPACE_MAX_ENTRIES` | `500` | 1–5 000 | Itens por listagem de pasta (`truncated: true` acima disso) |
 | `DZ23_WORKSPACE_MAX_FILES` | `2000` | 1–20 000 | Arquivos examinados por busca |
@@ -415,6 +417,9 @@ foi de fato feito).
   nem chaves. Inclua `audit/` no backup do diretório de estado.
 - Com `DZ23_WORKSPACE_ROOTS`, aponte só para pastas de projeto, nunca para a pasta de usuário inteira: arquivos
   de credencial conhecidos são bloqueados, mas dados sensíveis sem padrão reconhecível seriam legíveis.
+- O backend `native` é experimental e precisa do addon compilado localmente. Sem ele, a operação
+  protegida falha; não há fallback automático. Sua distribuição npm, suporte macOS e corridas
+  concorrentes pela API integrada ainda não foram homologados.
 
 ## Provedores de conta e gateways (4.3.0)
 
