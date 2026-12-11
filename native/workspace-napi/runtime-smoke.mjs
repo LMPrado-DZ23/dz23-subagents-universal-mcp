@@ -59,6 +59,7 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
 else if (first === '--worker') {
   const require = createRequire(import.meta.url);
   const {WorkspaceRoot, workspaceAbiVersion} = require(path.resolve(second));
+  const outsideDir = path.join(path.dirname(third), 'outside');
   assert.equal(typeof WorkspaceRoot, 'function', 'N-API exports WorkspaceRoot');
   assert.equal(workspaceAbiVersion(), 2, 'N-API addon advertises the expected identity-checking interface');
   const identity = rootIdentity(third);
