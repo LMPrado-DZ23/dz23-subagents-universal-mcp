@@ -51,3 +51,14 @@ test('project usage erasure aggregates its missions and refuses inconsistent dai
   assert.throws(() => eraseUsageAttribution({...dailyWithRecords(), calls: 0}, {projectId: 'alpha'}),
     error => error.code === 'memory_integrity' && error.details.kind === 'usage_erasure_aggregate_mismatch');
 });
+
+test('usage erasure blocks while a mission has an active budget reservation', () => {
+  const daily = {...dailyWithRecords(), _budget_reservations: {
+    pending: {id: 'pending', day: '2026-12-10', scope: 'mission', project_id: 'alpha', mission_id: 'one', calls: 1, tokens: 12, cost: 0.4}
+  }};
+  assert.throws(() => eraseUsageAttribution(daily, {projectId: 'alpha'}),
+    error => error.code === 'memory_erasure_active_work');
+  assert.throws(() => eraseUsageAttribution(daily, {projectId: 'alpha', missionId: 'one'}),
+    error => error.code === 'memory_erasure_active_work');
+  assert.doesNotThrow(() => eraseUsageAttribution(daily, {projectId: 'beta'}));
+});

@@ -17,7 +17,7 @@ import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
-import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation} from './memory-budget-reservations.js';
+import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
@@ -393,6 +393,7 @@ export class ProjectMemory {
         assertSupportedUsageSchema(daily);
         const receipt = receiptState(daily, usageId, recordHash);
         if (receipt.duplicate) return publicDailyUsage(daily);
+        const reservationWrite = budget_reservation_id ? await prepareFilesystemBudgetSettlementWrite(this, budget_reservation_id, day) : null;
         const dailyTotals = dailyTotalsOnly(daily);
         const nextDaily = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
         const attribution = addUsageAttribution(daily, usageId, projectId, missionId, usageRecord);
@@ -411,6 +412,7 @@ export class ProjectMemory {
           ...(project ? [{path: path.relative(this.root, projectFile), contents: {...project, usage_totals: addUsage(project.usage_totals, usageRecord)}}] : []),
           {path: path.relative(this.root, dailyFile), contents: storedDaily}
         ];
+        if (reservationWrite) writes.push(reservationWrite);
         await transactions.commit(usageId, writes);
         return nextDaily;
       });
@@ -429,13 +431,16 @@ export class ProjectMemory {
       assertSupportedUsageSchema(daily);
       const receipt = receiptState(daily, usageId, recordHash);
       if (receipt.duplicate) return publicDailyUsage(daily);
+      const reservationWrite = budget_reservation_id ? await prepareFilesystemBudgetSettlementWrite(this, budget_reservation_id, day) : null;
       const dailyTotals = dailyTotalsOnly(daily);
       const next = {...addUsage(dailyTotals, usageRecord), schema: SCHEMA_VERSIONS.usage, day};
       const reservations = budgetReservations(daily);
       if (budget_reservation_id) delete reservations[budget_reservation_id];
       const stored = {...next, ...usageAttributionMetadata(daily), _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
         ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
-      await transactions.commit(usageId, [{path: path.relative(this.root, file), contents: stored}]);
+      const writes = [{path: path.relative(this.root, file), contents: stored}];
+      if (reservationWrite) writes.push(reservationWrite);
+      await transactions.commit(usageId, writes);
       return next;
     });
   }

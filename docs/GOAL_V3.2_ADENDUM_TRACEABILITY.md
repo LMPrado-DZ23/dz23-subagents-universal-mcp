@@ -97,3 +97,15 @@ At the time of the preceding local-gate note, remote CI was pending. Final remot
 CI `48848780562` on documentation SHA `d9b039f758e4465e852b5acbd97a6160d999b573` failed only in Ubuntu/Node 24 regression tests: 446 passed, 1 failed, 1 skipped. `test/audit-round2.test.js` assumed a second concurrent delegation would reach the observable queue within 2 seconds; under full-suite load it had not. The assertion now waits up to 15 seconds for the same observable state. Local Node v26.13.1 full suite after the change -> 448/448 pass, 0 skipped. Windows Node 24/26 in the failed run were cancelled by fail-fast and remain unverified on that SHA. The corrected commit's CI is pending. No product behavior was changed by this timing fix; G04 and all other goal requirements remain open.
 
 EVIDENCE: GitHub job `150208267550` logs for run `48848780562`; local `npm test` -> 448/448, exit 0.
+
+### G05/A04 — UTC rollover and erasure safety follow-up — 2026-12-11
+
+Both MemoryStore backends now count active reservations across UTC-day buckets for cumulative project/mission cost, call and token limits while keeping daily cost scoped to the request day. Settlement after midnight removes the reservation from its original day in the same usage transaction. Reservation entries are validated against their stored day and duplicate active IDs fail closed. Erasure refuses to proceed when a matching active mission reservation exists; the operator must cancel/reconcile/release it and create a fresh erasure preview.
+
+Focused budget tests -> 5/5; usage erasure -> 3/3; `test/hardening-runtime.test.js` -> 13/13 on local Node v26.13.1. A full suite after these changes is currently running. Admission scans retained daily buckets and is therefore O(number of usage days); a persistent indexed active-reservation ledger remains required for scale. Stale reservation reconciliation/operator release, independent integrated audit, provider-specific effect proof, and complete G04/G05 acceptance remain open.
+
+CI `48852028626` on SHA `0fcee2beb6ba611b71e314da1b68e15ff57f7de3` passed 12 jobs; Windows/Node 26 was cancelled by its 15-minute regression-step timeout. Its log shows the deadline test double did not handle a signal already aborted before listener registration (438 pass, 0 fail, 1 cancelled, 1 skipped). Both affected test doubles now reject immediately for a pre-aborted signal. Corrected SHA CI is pending.
+
+EVIDENCE: GitHub run `48852028626`, job `150219732219`; local focused tests listed above.
+
+Latest local full suite after cross-day accounting, active-erasure guard, and both pre-aborted test-double fixes: Node v26.13.1 `npm test` -> 451/451, 0 failed, 0 skipped, exit 0, duration 207,182 ms. The corrected changes have not yet been pushed/run remotely. Do not close the CI timing limitation until the corrected SHA passes the full OS/runtime matrix.

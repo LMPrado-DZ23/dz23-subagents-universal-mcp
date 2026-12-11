@@ -10,10 +10,15 @@ import {SQLiteMemory} from '../src/sqlite-memory.js';
 
 const limits = {dailyCostUsd: 1, projectCostUsd: 1, missionCostUsd: 1, missionCalls: 1, missionTokens: 100};
 const DAY = new Date().toISOString().slice(0, 10);
-const reservation = id => ({id, usage_id: id, day: DAY, scope: 'mission', calls: 1, tokens: 10, cost: 0.1,
+const reservation = (id, day = DAY) => ({id, usage_id: id, day, scope: 'mission', calls: 1, tokens: 10, cost: 0.1,
   input_tokens: 2, status: 'reserved', created_at: '2026-12-11T12:00:00.000Z', project_id: 'p', mission_id: 'm',
   attempt_id: `attempt-${id}`, provider_call_id: `call-${id}`, provider: 'fixture', model: 'fixture-model'});
 const workerPath = fileURLToPath(new URL('../test-fixtures/budget-reservation-worker.mjs', import.meta.url));
+const nextDay = day => {
+  const value = new Date(`${day}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString().slice(0, 10);
+};
 
 function reserveInChild(backend, location, id) {
   return new Promise((resolve, reject) => {
@@ -79,6 +84,39 @@ test('SQLite budget reservations are atomic across instances and survive reopeni
   assert.equal(afterSettle.ok, true, 'settlement must atomically remove the completed reservation');
   assert.equal((await reopened.getDailyUsage(DAY)).calls, 1);
   reopened.close();
+});
+
+test('filesystem reservations remain counted across UTC days and settle from their original day', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-budget-cross-day-fs-'));
+  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  const store = new ProjectMemory(dir);
+  await store.startMission('p', 'm');
+  const day = nextDay(DAY);
+  const first = reservation('cross-day-fs-a', DAY);
+  assert.equal((await store.reserveBudgetReservation(first, limits)).ok, true);
+  const tight = {...limits, projectCostUsd: 0.15, missionCostUsd: 0.15, missionCalls: 2};
+  assert.equal((await store.reserveBudgetReservation(reservation('cross-day-fs-b', day), tight)).denied, 'project_cost_limit');
+  await store.recordUsage('p', 'm', {usage_id: first.usage_id, at: `${day}T00:01:00.000Z`, status: 'failed', provider: 'fixture', model: 'fixture-model',
+    input_tokens: 2, output_tokens: 8, total_tokens: 10, estimated_cost_usd: 0.1, cost_source: 'configured_price'}, {budget_reservation_id: first.id});
+  assert.equal((await store.reserveBudgetReservation(reservation('cross-day-fs-c', day), {...limits, missionCalls: 2})).ok, true,
+    'settlement on the next day must release the original-day reservation exactly once');
+});
+
+test('SQLite reservations remain counted across UTC days and settle from their original day', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-budget-cross-day-sqlite-'));
+  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  const store = new SQLiteMemory(path.join(dir, 'memory.sqlite'));
+  await store.startMission('p', 'm');
+  const day = nextDay(DAY);
+  const first = reservation('cross-day-sqlite-a', DAY);
+  assert.equal((await store.reserveBudgetReservation(first, limits)).ok, true);
+  const tight = {...limits, projectCostUsd: 0.15, missionCostUsd: 0.15, missionCalls: 2};
+  assert.equal((await store.reserveBudgetReservation(reservation('cross-day-sqlite-b', day), tight)).denied, 'project_cost_limit');
+  await store.recordUsage('p', 'm', {usage_id: first.usage_id, at: `${day}T00:01:00.000Z`, status: 'failed', provider: 'fixture', model: 'fixture-model',
+    input_tokens: 2, output_tokens: 8, total_tokens: 10, estimated_cost_usd: 0.1, cost_source: 'configured_price'}, {budget_reservation_id: first.id});
+  assert.equal((await store.reserveBudgetReservation(reservation('cross-day-sqlite-c', day), {...limits, missionCalls: 2})).ok, true,
+    'settlement on the next day must release the original-day reservation exactly once');
+  store.close();
 });
 
 test('filesystem and SQLite enforce shared budget limits across independent processes', async t => {

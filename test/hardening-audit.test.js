@@ -35,7 +35,9 @@ function makeRouter(memory, caller, cfg = {}, deps = {}) {
 }
 
 const cancellable = (target, _messages, {signal} = {}) => new Promise((_, reject) => {
-  signal?.addEventListener('abort', () => reject(new ProviderError({kind: 'provider_error', provider: target.name, model: target.model, detail: 'request cancelled'})), {once: true});
+  const cancelled = () => reject(new ProviderError({kind: 'provider_error', provider: target.name, model: target.model, detail: 'request cancelled'}));
+  if (signal?.aborted) return cancelled();
+  signal?.addEventListener('abort', cancelled, {once: true});
 });
 
 // server.close waits for every connection; a keep-alive socket accepted after closeAllConnections would hold

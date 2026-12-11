@@ -134,6 +134,20 @@ export function eraseUsageAttribution(value, {projectId, missionId} = {}) {
     throw new TypeError('A project id and optional mission id are required for usage erasure');
   }
   const current = value || {};
+  const budgetReservations = current._budget_reservations;
+  if (budgetReservations !== undefined && (!budgetReservations || typeof budgetReservations !== 'object' || Array.isArray(budgetReservations))) {
+    throw new ToolError('memory_integrity', 'Budget reservations have an invalid shape', {kind: 'budget_reservations_invalid'});
+  }
+  for (const reservation of Object.values(budgetReservations || {})) {
+    if (!reservation || !['mission', 'system'].includes(reservation.scope)) {
+      throw new ToolError('memory_integrity', 'Budget reservation entry has an invalid shape', {kind: 'budget_reservation_invalid'});
+    }
+    if (reservation.scope === 'system') continue;
+    if (typeof reservation.project_id !== 'string' || typeof reservation.mission_id !== 'string') throw new ToolError('memory_integrity', 'Budget reservation entry has an invalid shape', {kind: 'budget_reservation_invalid'});
+    if (reservation.project_id === projectId && (missionId === undefined || reservation.mission_id === missionId)) {
+      throw new ToolError('memory_erasure_active_work', 'Release active budget reservations manually, then create a new erasure preview');
+    }
+  }
   const metadata = usageAttributionMetadata(current);
   const attribution = Object.assign(Object.create(null), metadata._usage_attribution);
   const projectUsage = Object.assign(Object.create(null), attribution[projectId] || {});

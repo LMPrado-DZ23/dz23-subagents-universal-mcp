@@ -16,7 +16,7 @@ import {inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-int
 import {backupSQLiteDatabase, restoreSQLiteDatabase} from './sqlite-memory-backup.js';
 import {runSQLiteReadTransaction, runSQLiteTransaction} from './sqlite-memory-transactions.js';
 import {migrateSQLiteDatabase} from './sqlite-memory-migration.js';
-import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation} from './sqlite-budget-reservations.js';
+import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation, findSQLiteBudgetReservationDay} from './sqlite-budget-reservations.js';
 import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
@@ -413,6 +413,8 @@ export class SQLiteMemory {
     if (projectId !== null && !missionRaw) throw new ToolError('mission_not_found', 'Mission not found');
     const receipt = receiptState(daily, usageId, recordHash);
     if (receipt.duplicate) return publicDailyUsage(daily);
+    const reservationDay = budget_reservation_id ? findSQLiteBudgetReservationDay(this, budget_reservation_id) : null;
+    if (budget_reservation_id && !reservationDay) throw new ToolError('memory_integrity', 'Budget reservation is missing during settlement', {kind: 'budget_reservation_missing'});
 
     const nextDaily = {...addUsage(dailyTotalsOnly(daily), usageRecord), schema: SCHEMA_VERSIONS.usage, day};
     const attribution = projectId === null ? usageAttributionMetadata(daily) : addUsageAttribution(daily, usageId, projectId, missionId, usageRecord);
@@ -421,6 +423,15 @@ export class SQLiteMemory {
     const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
       ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
     this.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(day, JSON.stringify(storedDaily));
+    if (reservationDay && reservationDay !== day) {
+      const reservationDaily = this.dailyUsageStored(reservationDay);
+      const pending = budgetReservations(reservationDaily);
+      if (!Object.hasOwn(pending, budget_reservation_id)) throw new ToolError('memory_integrity', 'Budget reservation changed during settlement', {kind: 'budget_reservation_missing'});
+      delete pending[budget_reservation_id];
+      const {_budget_reservations: _old, ...reservationBase} = reservationDaily;
+      const storedReservationDaily = {...reservationBase, ...(Object.keys(pending).length ? {_budget_reservations: pending} : {})};
+      this.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(reservationDay, JSON.stringify(storedReservationDaily));
+    }
 
     if (projectId !== null) {
       const mission = migrateMission(missionRaw);
