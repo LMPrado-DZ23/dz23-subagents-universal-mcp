@@ -193,5 +193,7 @@ export function eraseUsageAttribution(value, {projectId, missionId} = {}) {
     _usage_attribution: attribution,
     _usage_receipt_attribution: receiptAttribution,
     _usage_receipts: receipts,
-    _usage_receipt_order: receiptOrder}, removed, unattributed, receipts_removed: removedReceipts.size};
+    _usage_receipt_order: receiptOrder,
+    ...(current?._system_provider_attempt_receipts ? {_system_provider_attempt_receipts: current._system_provider_attempt_receipts} : {})},
+  removed, unattributed, receipts_removed: removedReceipts.size};
 }

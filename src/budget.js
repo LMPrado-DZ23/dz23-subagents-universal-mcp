@@ -131,7 +131,8 @@ export class BudgetLedger {
         const over = checks.find(check => check.limit !== null && check.used.cost_usd + this.reservedFor(check.key).cost + estimatedCost > check.limit);
         if (over) return {denied: `${over.name}_cost_limit`, estimated_cost_usd: estimatedCost};
       }
-      const reservation = {keys: checks.map(check => check.key), calls: 1, tokens: requestedTokens, cost: estimatedCost || 0, inputTokens, scope, released: false, record: null,
+      const reservation = {keys: checks.map(check => check.key), calls: 1, tokens: requestedTokens, cost: estimatedCost || 0, inputTokens, scope, operation,
+        provider: target.name, model: target.model, released: false, submitted: false, record: null,
         usageId: crypto.randomUUID(), pendingRecord: null, day, project_id: scope === 'mission' ? project_id : null,
         mission_id: scope === 'mission' ? mission_id : null, attempt_id, provider_call_id};
       const persistent = {id: reservation.usageId, usage_id: reservation.usageId, day, scope, calls: 1, tokens: requestedTokens,
@@ -157,7 +158,15 @@ export class BudgetLedger {
 
   async release(reservation, {persist = true} = {}) {
     if (!reservation || reservation.released) return;
-    if (persist && reservation.persistent) await this.memory.updateBudgetReservation(reservation.usageId, {day: reservation.day});
+    if (persist && reservation.persistent) {
+      const system_provider_attempt_event = reservation.scope === 'system' && !reservation.submitted && reservation.attempt_id && reservation.provider_call_id && reservation.operation
+        ? makeSystemProviderAttemptEvent({attempt_id: reservation.attempt_id, provider_call_id: reservation.provider_call_id,
+          reservation_id: reservation.usageId, provider: reservation.provider, model: reservation.model, operation: reservation.operation}, 'failed_before_effect')
+        : undefined;
+      const updated = await this.memory.updateBudgetReservation(reservation.usageId, {day: reservation.day,
+        ...(system_provider_attempt_event ? {system_provider_attempt_event} : {})});
+      if (!updated) throw new ToolError('memory_integrity', 'Budget reservation disappeared before it could be released', {kind: 'budget_reservation_missing'});
+    }
     reservation.released = true;
     for (const key of reservation.keys) {
       const current = this.reservedFor(key);
@@ -222,5 +231,6 @@ export class BudgetLedger {
       ...(system_provider_attempt_event ? {system_provider_attempt_event} : {})
     });
     if (!updated) throw new ToolError('memory_integrity', 'Budget reservation disappeared before provider dispatch', {kind: 'budget_reservation_missing'});
+    reservation.submitted = true;
   }
 }

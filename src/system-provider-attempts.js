@@ -59,6 +59,55 @@ export function validateSystemProviderAttemptHistory(events, {integrity = false}
   return latest;
 }
 
+/** Cross-check attempt history against active reservations and retained system usage receipts. */
+export function assertSystemProviderAttemptRelations(events, reservations, systemProviderAttemptReceipts) {
+  const latest = validateSystemProviderAttemptHistory(events, {integrity: true});
+  const active = new Map();
+  for (const reservation of reservations) {
+    if (!reservation || typeof reservation.id !== 'string' || active.has(reservation.id)) {
+      invalid('Active system reservations contain duplicate or invalid ids', 'memory_integrity');
+    }
+    active.set(reservation.id, reservation);
+  }
+  const receipts = systemProviderAttemptReceipts instanceof Map
+    ? systemProviderAttemptReceipts : new Map(Object.entries(systemProviderAttemptReceipts || {}));
+  const submittedAttempts = new Set(events.filter(event => event.state === 'submitted').map(event => event.attempt_id));
+  const latestByReservation = new Map();
+  for (const event of latest.values()) {
+    if (latestByReservation.has(event.reservation_id)) invalid('Multiple attempts reference one system reservation', 'memory_integrity');
+    latestByReservation.set(event.reservation_id, event);
+    const reservation = active.get(event.reservation_id);
+    if (['prepared', 'submitted', 'unknown'].includes(event.state)) {
+      const expectedStatus = event.state === 'prepared' ? 'reserved' : 'submitted';
+      if (!reservation || reservation.status !== expectedStatus || reservation.scope !== 'system' ||
+          reservation.attempt_id !== event.attempt_id || reservation.provider_call_id !== event.provider_call_id ||
+          reservation.provider !== event.provider || reservation.model !== event.model) {
+        invalid('Nonterminal system provider attempt disagrees with its active reservation', 'memory_integrity');
+      }
+      continue;
+    }
+    if (reservation) invalid('Terminal system provider attempt still has an active reservation', 'memory_integrity');
+    const receipt = receipts.get(event.reservation_id);
+    const hasReceipt = receipt !== undefined;
+    const requiresReceipt = event.state === 'succeeded' || submittedAttempts.has(event.attempt_id);
+    if (requiresReceipt && (!hasReceipt || receipt.attempt_id !== event.attempt_id || receipt.provider_call_id !== event.provider_call_id || receipt.state !== event.state) ||
+        !requiresReceipt && hasReceipt) {
+      invalid('Terminal system provider attempt disagrees with available usage settlement receipts', 'memory_integrity');
+    }
+  }
+  for (const reservation of active.values()) {
+    if (!latestByReservation.has(reservation.id)) invalid('Active system reservation has no provider attempt event', 'memory_integrity');
+  }
+  for (const [reservationId, receipt] of receipts) {
+    const event = latestByReservation.get(reservationId);
+    if (!event || !['succeeded', 'failed_before_effect'].includes(event.state) || event.attempt_id !== receipt.attempt_id ||
+        event.provider_call_id !== receipt.provider_call_id || event.state !== receipt.state) {
+      invalid('System provider usage receipt has no matching terminal attempt event', 'memory_integrity');
+    }
+  }
+  return true;
+}
+
 export function makeSystemProviderAttemptEvent(metadata, state, at = new Date().toISOString()) {
   const metadataKeys = ['attempt_id', 'provider_call_id', 'reservation_id', 'provider', 'model', 'operation'];
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata) || Object.getPrototypeOf(metadata) !== Object.prototype ||

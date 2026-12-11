@@ -20,7 +20,7 @@ import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation, listSQLit
 import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
-import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
+import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
 import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, listSQLiteSystemProviderAttemptEvents} from './sqlite-system-provider-attempts.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -425,7 +425,8 @@ export class SQLiteMemory {
     }
     if (budget_reservation_id) delete reservations[budget_reservation_id];
     const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
-      ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
+      ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {}),
+      ...systemProviderAttemptReceiptMetadata(daily, system_provider_attempt_event)};
     this.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(day, JSON.stringify(storedDaily));
     if (reservationDay && reservationDay !== day) {
       const reservationDaily = this.dailyUsageStored(reservationDay);
@@ -473,7 +474,6 @@ export class SQLiteMemory {
   async recordSystemUsage(record, options) {
     return this.transaction(() => this.recordUsageEntry(null, null, record, options));
   }
-
   async recordUsage(projectId, missionId, record, options) {
     return this.withProjectLock(projectId, missionId, () => this.transaction(() => {
       this.assertProjectId(projectId);

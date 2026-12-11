@@ -18,7 +18,7 @@ import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-e
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
 import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, appendFilesystemSystemProviderAttemptEvent, listFilesystemSystemProviderAttemptEvents, prepareFilesystemSystemProviderAttemptWrite, prepareFilesystemSystemProviderAttemptSettlementWrite, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
-import {publicDailyUsage, dailyTotalsOnly, budgetReservations} from './usage-private-metadata.js';
+import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -399,7 +399,8 @@ export class ProjectMemory {
         const reservations = budgetReservations(daily);
         if (budget_reservation_id) delete reservations[budget_reservation_id];
         const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
-          ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
+          ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {}),
+          ...systemProviderAttemptReceiptMetadata(daily)};
         const logFile = path.join(this.missionDir(projectId, missionId), 'usage.jsonl');
         const oldLog = await readTextFile(logFile);
         let nextLog = `${oldLog || ''}${JSON.stringify(usageRecord)}\n`;
@@ -437,7 +438,8 @@ export class ProjectMemory {
       const reservations = budgetReservations(daily);
       if (budget_reservation_id) delete reservations[budget_reservation_id];
       const stored = {...next, ...usageAttributionMetadata(daily), _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
-        ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
+        ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {}),
+        ...systemProviderAttemptReceiptMetadata(daily, system_provider_attempt_event)};
       const writes = [{path: path.relative(this.root, file), contents: stored}];
         writes.push(...reservationWrites);
       if (attemptWrite) writes.push(attemptWrite);
@@ -476,7 +478,6 @@ export class ProjectMemory {
 
   listProjects() { return listIds(path.join(this.root, 'projects')); }
   listMissions(projectId) { return listIds(path.join(this.projectDir(projectId), 'missions')); }
-
   async inspectIntegrity(options) {
     const {inspectFilesystemMemory} = await import('./memory-repair.js');
     return inspectFilesystemMemory(this, options);
@@ -488,7 +489,6 @@ export class ProjectMemory {
   }
 
   exportSnapshot() { return exportFilesystemMemory(this); }
-
   importSnapshot(snapshot) { return importFilesystemMemory(this, snapshot); }
 
   eraseMission(projectId, missionId) { return eraseFilesystemMemory(this, {projectId, missionId}); }

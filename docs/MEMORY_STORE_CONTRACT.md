@@ -54,10 +54,14 @@ operations. `health_check` and `verify_model` correlate prepared events with
 reservations at admission, submitted events with the reservation status transition,
 and terminal success or proven-no-effect events with usage settlement in the same
 storage transaction. A possible external effect without a verified response is
-recorded as `unknown`; its submitted reservation remains active. The ledger is
-portable in snapshots and checked for shape and transition integrity. Explicit
-operator reconciliation, unknown-effect release, and independent review remain
-unimplemented.
+recorded as `unknown`; its submitted reservation remains active. A failure to persist
+the submitted transition is finalized as `failed_before_effect` atomically with
+reservation release before any provider dispatch. Integrity inspection cross-checks
+nonterminal events against active reservations and terminal events against retained
+usage receipts; portable snapshot import runs the same semantic checks. Direct ledger
+append is limited to `unknown`, while terminal events must be coupled to settlement.
+Explicit operator reconciliation, unknown-effect release, and independent review
+remain unimplemented.
 Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.

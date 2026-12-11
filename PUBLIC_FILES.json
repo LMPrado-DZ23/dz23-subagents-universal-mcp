@@ -143,8 +143,12 @@
       "sha256": "aa9ad159e37e7386975acdd4913264d5f21128eb8cc64d4f50162a7a67874c2f"
     },
     {
+      "path": "docs/GOAL_PROGRESS_STATUS.md",
+      "sha256": "6c2dfd8f7127752a99d3f879aeb40d7f1b3bf7b2a69f39a6ee613de0ac9f4fa9"
+    },
+    {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "06d5fb80fe9cbb301a1ac8206de3267960c0450257a649f3c2558b9f64fb37bc"
+      "sha256": "64911b2194d9585f8758282479d3d5d543da318fd1221f3b02c2660de644b38b"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -168,7 +172,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "d4a0efbf343b701763a3fcf4698584a2f93341602bfd0cb6b4f65964cb8d6ee9"
+      "sha256": "b7353192f85597a12005799f3a4cd72c2ca6b2ae479a80fb482076113ae9607b"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -348,7 +352,7 @@
     },
     {
       "path": "src/budget.js",
-      "sha256": "7cf2ab31a3e33788bbcfc4e49b73e50fdc088464c3c371bb9ff5a145a45f5050"
+      "sha256": "d5f6108861d567afa46b4404df5660c34e3e5505418857ddf462ef6b73ad13f7"
     },
     {
       "path": "src/cli-providers.js",
@@ -456,7 +460,7 @@
     },
     {
       "path": "src/memory-budget-reservations.js",
-      "sha256": "a4587b335e54852bdb5b7494f16454b5b9ea022e4cfc1a6545c9441c2e422220"
+      "sha256": "8db5b224f5a10eb9fbbdb6cb46613524c33b990aafe4191d5b10ddf4a8829dbf"
     },
     {
       "path": "src/memory-erase-filesystem.js",
@@ -504,7 +508,7 @@
     },
     {
       "path": "src/memory.js",
-      "sha256": "ee1e37e827bf0273c64dfcedb50f196922e0c149792e3a3d1fea0edd724c1fda"
+      "sha256": "30de307e391e59b33e50996f3ec5503d5452e68fb22a981573046c4e5fa27155"
     },
     {
       "path": "src/metrics.js",
@@ -596,7 +600,7 @@
     },
     {
       "path": "src/sqlite-budget-reservations.js",
-      "sha256": "27ab24da78acd0c5bb3b9aa53ccfc00847062880ce507ccc96fe8b4602d473c1"
+      "sha256": "2004bb3e1b1c9d0c11c16595f7770e19f5d7682c6b06df6a1c0dc128aba433ef"
     },
     {
       "path": "src/sqlite-memory-backup.js",
@@ -608,7 +612,7 @@
     },
     {
       "path": "src/sqlite-memory-integrity.js",
-      "sha256": "1d5506284c6d563c966935e7a1cb5684b046f081f732b1990326643c256285b2"
+      "sha256": "04bb9fb2b89a0ca92119f648ecb6861a4a9521d600d11b057aa478926f120d52"
     },
     {
       "path": "src/sqlite-memory-migration.js",
@@ -628,11 +632,11 @@
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "0f8ce9a273c792f4a8c6642bcaabdadb5abacddbb1a56961f2aa79b8df6f27b3"
+      "sha256": "b58fd9ef3821c3a12ec8613e7a982d8c4765b64627cc311cd5afb1bfeebca7a0"
     },
     {
       "path": "src/sqlite-system-provider-attempts.js",
-      "sha256": "a27002a4e31008cf8cea63724e025e6f4f59d2878c2c5474bbc6fcb202bb8912"
+      "sha256": "851473fb48ba5d6be3c234a68a16209c4e3bef2dcad9ac9d25ab65d72ffbb5f4"
     },
     {
       "path": "src/stdio.js",
@@ -640,7 +644,7 @@
     },
     {
       "path": "src/system-provider-attempts.js",
-      "sha256": "023ebd46066946bffe3ec7ed7fed2b925a053163777eb6b2a726f3cf9fe66177"
+      "sha256": "3e0623d7dedfcb5bbbf3fbaa348863e67bdd0117a9004711661aad92eb3ecb5d"
     },
     {
       "path": "src/targets.js",
@@ -656,7 +660,7 @@
     },
     {
       "path": "src/usage-private-metadata.js",
-      "sha256": "fae20d13c6cffa3ac3f59f675a7b46f1310b8def0a11d1b3d4fffa4bba0c434b"
+      "sha256": "f33986759a880bf48125c02508775ed79a1509a0c80d5ad0d48e96ecef89143a"
     },
     {
       "path": "src/usage-transactions.js",
@@ -664,7 +668,7 @@
     },
     {
       "path": "src/usage.js",
-      "sha256": "dd32e09397f86911215903b6faf970f3ff53da106e412c44c57ab30d704c069b"
+      "sha256": "c38e326ef22a04c7a5f9f2356e27e834b3a71d8777b53fd3e724fb4a81b506bc"
     },
     {
       "path": "src/workspace.js",
@@ -884,7 +888,7 @@
     },
     {
       "path": "test/system-provider-attempts.test.js",
-      "sha256": "8da1d393b971c6a82d534b4efb674b9ff38c4b83d02713cbe6f00b1f49e52f50"
+      "sha256": "a180d412bfdc4186f4f5a7c3b0d855995f25bac99756e5a83e76b0cd929e42b6"
     },
     {
       "path": "test/tooling.test.js",
@@ -900,7 +904,7 @@
     },
     {
       "path": "test/verify.test.js",
-      "sha256": "de720589939b4f28adffd2b12e32a8376a3c643ab3043291bdfd53a496ad659e"
+      "sha256": "d38af801102a05fecd80c7ed3b41add04cd34a52620807beb12dc7c829d95362"
     },
     {
       "path": "test/workspace.test.js",

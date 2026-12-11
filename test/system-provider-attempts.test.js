@@ -13,18 +13,25 @@ const metadata = Object.freeze({attempt_id: 'attempt-system-1', provider_call_id
 async function verifyStore(t, createStore) {
   const store = await createStore(t);
   const day = new Date().toISOString().slice(0, 10);
-  await store.reserveBudgetReservation({id: metadata.reservation_id, usage_id: metadata.reservation_id, day, scope: 'system', calls: 1, tokens: 2, cost: 0.1,
-    input_tokens: 1, status: 'reserved', created_at: new Date().toISOString(), attempt_id: metadata.attempt_id,
-    provider_call_id: metadata.provider_call_id, provider: metadata.provider, model: metadata.model},
-  {dailyCostUsd: 1, projectCostUsd: null, missionCostUsd: null, missionCalls: null, missionTokens: null});
   const prepared = makeSystemProviderAttemptEvent(metadata, 'prepared');
   const submitted = makeSystemProviderAttemptEvent(metadata, 'submitted');
   const succeeded = makeSystemProviderAttemptEvent(metadata, 'succeeded');
-  await store.appendSystemProviderAttemptEvent(prepared);
-  assert.deepEqual(await store.appendSystemProviderAttemptEvent(prepared), prepared, 'identical appends are idempotent');
-  await store.appendSystemProviderAttemptEvent(submitted);
-  await store.appendSystemProviderAttemptEvent(succeeded);
-  await assert.rejects(store.appendSystemProviderAttemptEvent(makeSystemProviderAttemptEvent(metadata, 'unknown')),
+  const reservation = {id: metadata.reservation_id, usage_id: metadata.reservation_id, day, scope: 'system', calls: 1, tokens: 2, cost: 0.1,
+    input_tokens: 1, status: 'reserved', created_at: new Date().toISOString(), attempt_id: metadata.attempt_id,
+    provider_call_id: metadata.provider_call_id, provider: metadata.provider, model: metadata.model};
+  const limits = {dailyCostUsd: 1, projectCostUsd: null, missionCostUsd: null, missionCalls: null, missionTokens: null};
+  assert.deepEqual(await store.reserveBudgetReservation(reservation, limits, prepared), {ok: true});
+  assert.deepEqual(await store.reserveBudgetReservation(reservation, limits, prepared), {ok: true, idempotent: true}, 'identical reservation admission is idempotent');
+  await store.updateBudgetReservation(metadata.reservation_id, {day, status: 'submitted', updated_at: new Date().toISOString(), system_provider_attempt_event: submitted});
+  await store.recordSystemUsage({schema: 1, usage_id: metadata.reservation_id, at: new Date().toISOString(), provider: metadata.provider,
+    model: metadata.model, role: 'verify_model', status: 'success', input_tokens: 1, output_tokens: 1, total_tokens: 2,
+    token_source: 'provider', estimated_cost_usd: 0.1, cost_source: 'configured_price'},
+  {budget_reservation_id: metadata.reservation_id, system_provider_attempt_event: succeeded});
+  await store.startMission('receipt-projection', 'mission', {goal: 'preserve system receipt'});
+  await store.recordUsage('receipt-projection', 'mission', {schema: 1, usage_id: 'mission-after-system-settlement', at: new Date().toISOString(),
+    provider: 'fixture', model: 'fixture-model', role: 'worker', status: 'success', input_tokens: 1, output_tokens: 1, total_tokens: 2, estimated_cost_usd: 0.01});
+  assert.deepEqual((await store.inspectIntegrity()).issues, [], 'mission usage projection preserves settled system attempt integrity');
+  await assert.rejects(store.appendSystemProviderAttemptEvent(makeSystemProviderAttemptEvent(metadata, 'succeeded')),
     {code: 'invalid_system_provider_attempt_transition'});
   assert.deepEqual(await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id}),
     {total: 3, events: [prepared, submitted, succeeded]});
@@ -62,4 +69,88 @@ test('SQLite system provider attempt history validates transitions and survives 
 test('system provider attempt event rejects missing fields and untrusted payload additions', () => {
   assert.throws(() => makeSystemProviderAttemptEvent({...metadata, prompt: 'secret'}, 'prepared'), {code: 'invalid_system_provider_attempt'});
   assert.throws(() => makeSystemProviderAttemptEvent(metadata, 'done'), {code: 'invalid_system_provider_attempt'});
+});
+
+async function createUnknownSystemAttempt(store) {
+  const day = new Date().toISOString().slice(0, 10);
+  const reservation = {id: metadata.reservation_id, usage_id: metadata.reservation_id, day, scope: 'system', calls: 1, tokens: 2, cost: 0.1,
+    input_tokens: 1, status: 'reserved', created_at: new Date().toISOString(), attempt_id: metadata.attempt_id,
+    provider_call_id: metadata.provider_call_id, provider: metadata.provider, model: metadata.model};
+  const limits = {dailyCostUsd: 1, projectCostUsd: null, missionCostUsd: null, missionCalls: null, missionTokens: null};
+  await store.reserveBudgetReservation(reservation, limits, makeSystemProviderAttemptEvent(metadata, 'prepared'));
+  await store.updateBudgetReservation(metadata.reservation_id, {day, status: 'submitted', updated_at: new Date().toISOString(),
+    system_provider_attempt_event: makeSystemProviderAttemptEvent(metadata, 'submitted')});
+  await store.appendSystemProviderAttemptEvent(makeSystemProviderAttemptEvent(metadata, 'unknown'));
+  assert.deepEqual((await store.inspectIntegrity()).issues, []);
+}
+
+test('filesystem integrity flags system attempt history that no longer matches its active reservation', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-attempt-integrity-fs-'));
+  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  const store = new ProjectMemory(dir);
+  await createUnknownSystemAttempt(store);
+  const file = path.join(dir, 'usage', 'system-provider-attempts.json');
+  const ledger = JSON.parse(await fs.readFile(file, 'utf8'));
+  for (const event of ledger.events) event.reservation_id = 'reservation-reassigned';
+  await fs.writeFile(file, JSON.stringify(ledger));
+  const report = await store.inspectIntegrity();
+  assert.ok(report.issues.some(issue => issue.type === 'corrupt_system_provider_attempt_ledger'));
+});
+
+test('SQLite integrity flags system attempt history that no longer matches its active reservation', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-attempt-integrity-sqlite-'));
+  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  const store = new SQLiteMemory(path.join(dir, 'memory.sqlite'));
+  await createUnknownSystemAttempt(store);
+  for (const row of store.db.prepare('SELECT state, data FROM system_provider_attempt_events WHERE attempt_id = ?').all(metadata.attempt_id)) {
+    const event = JSON.parse(row.data);
+    event.reservation_id = 'reservation-reassigned';
+    store.db.prepare('UPDATE system_provider_attempt_events SET data = ? WHERE attempt_id = ? AND state = ?')
+      .run(JSON.stringify(event), metadata.attempt_id, row.state);
+  }
+  const report = await store.inspectIntegrity();
+  assert.ok(report.issues.some(issue => issue.type === 'corrupt_system_provider_attempt_relations'));
+  store.close();
+});
+
+async function addOrphanSystemReceipt(store, day) {
+  const daily = {schema: 3, day, ...{calls: 0, failed_calls: 0, input_tokens: 0, output_tokens: 0, total_tokens: 0, cost_usd: 0, unknown_cost_calls: 0},
+    _usage_receipts: {'orphan-reservation': 'a'.repeat(64)},
+    _system_provider_attempt_receipts: {'orphan-reservation': {schema: 1, attempt_id: 'orphan-attempt', provider_call_id: 'orphan-call', state: 'succeeded'}}};
+  if (store instanceof SQLiteMemory) {
+    store.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(day, JSON.stringify(daily));
+  } else {
+    await fs.mkdir(store.usageDir(), {recursive: true});
+    await fs.writeFile(path.join(store.usageDir(), `${day}.json`), JSON.stringify(daily));
+  }
+}
+
+test('filesystem integrity flags both system reservations without events and system receipts without terminal events', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-attempt-orphans-fs-'));
+  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  const store = new ProjectMemory(dir);
+  const day = new Date().toISOString().slice(0, 10);
+  await store.reserveBudgetReservation({id: 'orphan-reservation', usage_id: 'orphan-reservation', day, scope: 'system', calls: 1, tokens: 2,
+    cost: 0, input_tokens: 1, status: 'reserved', created_at: new Date().toISOString(), provider: 'fixture', model: 'fixture-model'},
+  {dailyCostUsd: 1, projectCostUsd: null, missionCostUsd: null, missionCalls: null, missionTokens: null});
+  assert.ok((await store.inspectIntegrity()).issues.some(issue => issue.type === 'corrupt_system_provider_attempt_ledger'));
+  const receiptStore = new ProjectMemory(path.join(dir, 'receipt-only'));
+  await addOrphanSystemReceipt(receiptStore, day);
+  assert.ok((await receiptStore.inspectIntegrity()).issues.some(issue => issue.type === 'corrupt_system_provider_attempt_ledger'));
+});
+
+test('SQLite integrity flags both system reservations without events and system receipts without terminal events', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-attempt-orphans-sqlite-'));
+  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  const store = new SQLiteMemory(path.join(dir, 'memory.sqlite'));
+  const day = new Date().toISOString().slice(0, 10);
+  await store.reserveBudgetReservation({id: 'orphan-reservation', usage_id: 'orphan-reservation', day, scope: 'system', calls: 1, tokens: 2,
+    cost: 0, input_tokens: 1, status: 'reserved', created_at: new Date().toISOString(), provider: 'fixture', model: 'fixture-model'},
+  {dailyCostUsd: 1, projectCostUsd: null, missionCostUsd: null, missionCalls: null, missionTokens: null});
+  assert.ok((await store.inspectIntegrity()).issues.some(issue => issue.type === 'corrupt_system_provider_attempt_relations'));
+  const receiptStore = new SQLiteMemory(path.join(dir, 'receipt-only.sqlite'));
+  await addOrphanSystemReceipt(receiptStore, day);
+  assert.ok((await receiptStore.inspectIntegrity()).issues.some(issue => issue.type === 'corrupt_system_provider_attempt_relations'));
+  receiptStore.close();
+  store.close();
 });

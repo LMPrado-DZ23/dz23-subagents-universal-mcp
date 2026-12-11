@@ -7,7 +7,8 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {readJson} from './fsutil.js';
 import {withUsageTransactions} from './usage-transactions.js';
 import {migrateProject, migrateMission} from './memory-schema.js';
-import {assertSystemProviderAttemptTransition, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
+import {assertSystemProviderAttemptTransition, assertSystemProviderAttemptRelations, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
+import {systemProviderAttemptReceipts} from './usage-private-metadata.js';
 
 const MAX_BUDGET_RESERVATIONS_PER_DAY = 10_000;
 const MAX_BUDGET_RESERVATIONS_TOTAL = 100_000;
@@ -224,6 +225,7 @@ async function readSystemProviderAttemptLedger(memory) {
 
 /** Persist one metadata-only system attempt transition through the recoverable usage transaction journal. */
 export async function appendFilesystemSystemProviderAttemptEvent(memory, event) {
+  if (event?.state !== 'unknown') throw new ToolError('invalid_system_provider_attempt_transition', 'Standalone system attempt appends are reserved for unknown provider effects');
   validateSystemProviderAttemptEvent(event);
   return withUsageTransactions(memory, async transactions => {
     const prepared = await prepareFilesystemSystemProviderAttemptWrite(memory, event, transactions);
@@ -288,8 +290,25 @@ export async function listFilesystemSystemProviderAttemptEvents(memory, {attempt
 }
 
 export async function assertFilesystemSystemProviderAttemptsConsistent(memory) {
-  await readSystemProviderAttemptLedger(memory);
-  return true;
+  const attemptLedger = await readSystemProviderAttemptLedger(memory);
+  const reservations = await allBudgetReservations(memory);
+  const receipts = new Map();
+  let names;
+  try { names = await fs.readdir(memory.usageDir()); }
+  catch (error) { if (error.code === 'ENOENT') names = []; else throw error; }
+  for (const name of names.filter(item => /^\d{4}-\d{2}-\d{2}\.json$/.test(item))) {
+    const daily = await readJson(path.join(memory.usageDir(), name), null, {root: memory.root});
+    assertUsageSchema(daily);
+    const values = systemProviderAttemptReceipts(daily);
+    const usageReceipts = daily?._usage_receipts;
+    for (const [id, receipt] of Object.entries(values)) {
+      if (!usageReceipts || !Object.hasOwn(usageReceipts, id) || receipts.has(id)) {
+        throw new ToolError('memory_integrity', 'System provider attempt receipt is missing, duplicated or lacks its usage receipt', {kind: 'system_provider_attempt_receipt_invalid'});
+      }
+      receipts.set(id, receipt);
+    }
+  }
+  return assertSystemProviderAttemptRelations(attemptLedger.events, reservations.filter(item => item.scope === 'system'), receipts);
 }
 
 function assertBucketMatchesLedger(daily, day, ledger) {
@@ -392,8 +411,9 @@ export async function updateFilesystemBudgetReservation(memory, id, update) {
     if (!Object.hasOwn(reservations, id)) throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent', {kind: 'budget_reservation_index_mismatch'});
     let attemptWrite = null;
     if (update.system_provider_attempt_event) {
-      if (update.system_provider_attempt_event.state !== 'submitted' || update.system_provider_attempt_event.reservation_id !== id) {
-        throw new ToolError('invalid_system_provider_attempt', 'Reservation submission requires its matching submitted attempt event');
+      if (!['submitted', 'failed_before_effect'].includes(update.system_provider_attempt_event.state) || update.system_provider_attempt_event.reservation_id !== id ||
+          (update.status ? update.system_provider_attempt_event.state !== 'submitted' : update.system_provider_attempt_event.state !== 'failed_before_effect')) {
+        throw new ToolError('invalid_system_provider_attempt', 'Reservation update requires a matching submitted or pre-effect terminal attempt event');
       }
       attemptWrite = await prepareFilesystemSystemProviderAttemptWrite(memory, update.system_provider_attempt_event, transactions);
     }

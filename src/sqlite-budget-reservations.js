@@ -152,8 +152,9 @@ export async function updateSQLiteBudgetReservation(store, id, update) {
     assertDailyBucketComplete(store, day, reservations);
     if (!Object.hasOwn(reservations, id) || JSON.stringify(reservations[id]) !== JSON.stringify(reservation)) throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent', {kind: 'budget_reservation_index_mismatch'});
     if (update.system_provider_attempt_event) {
-      if (update.system_provider_attempt_event.state !== 'submitted' || update.system_provider_attempt_event.reservation_id !== id) {
-        throw new ToolError('invalid_system_provider_attempt', 'Reservation submission requires its matching submitted attempt event');
+      if (!['submitted', 'failed_before_effect'].includes(update.system_provider_attempt_event.state) || update.system_provider_attempt_event.reservation_id !== id ||
+          (update.status ? update.system_provider_attempt_event.state !== 'submitted' : update.system_provider_attempt_event.state !== 'failed_before_effect')) {
+        throw new ToolError('invalid_system_provider_attempt', 'Reservation update requires a matching submitted or pre-effect terminal attempt event');
       }
       appendSQLiteSystemProviderAttemptEventInTransaction(store, update.system_provider_attempt_event);
     }

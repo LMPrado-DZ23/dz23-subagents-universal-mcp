@@ -2,7 +2,8 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateProject, migrateMission, normalizeEvent} from './memory-schema.js';
 import {isPlainObject} from './schema.js';
 import {randomUUID} from 'node:crypto';
-import {validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
+import {assertSystemProviderAttemptRelations, validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
+import {systemProviderAttemptReceipts} from './usage-private-metadata.js';
 
 export function createSQLiteRecoveryArchive(db) {
   db.exec(`
@@ -156,6 +157,27 @@ export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
         return event;
       }).filter(Boolean);
       validateSystemProviderAttemptHistory(parsedEvents);
+      const activeReservations = memory.db.prepare("SELECT data FROM budget_reservations WHERE scope = 'system'").all().map(row => parse(row.data, 'corrupt_budget_reservation', {scope: 'system'})).filter(Boolean);
+      const attemptReceipts = new Map();
+      for (const row of memory.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').iterate()) {
+        const daily = parse(row.data, 'corrupt_usage_daily', {day: row.day});
+        if (!daily) continue;
+        try {
+          const entries = systemProviderAttemptReceipts(daily);
+          for (const [id, receipt] of Object.entries(entries)) {
+            if (!daily._usage_receipts || typeof daily._usage_receipts !== 'object' || Array.isArray(daily._usage_receipts) ||
+                !Object.hasOwn(daily._usage_receipts, id) || attemptReceipts.has(id)) {
+              add('corrupt_system_provider_attempt_receipts', {day: row.day, detail: 'missing_or_duplicate_usage_receipt'});
+              continue;
+            }
+            attemptReceipts.set(id, receipt);
+          }
+        } catch (error) {
+          add('corrupt_system_provider_attempt_receipts', {day: row.day, detail: error.details?.kind || 'invalid_shape'});
+        }
+      }
+      try { assertSystemProviderAttemptRelations(parsedEvents, activeReservations, attemptReceipts); }
+      catch (error) { add('corrupt_system_provider_attempt_relations', {detail: error.details?.kind || error.code || 'relation_mismatch'}); }
     } catch (error) {
       add('corrupt_system_provider_attempt_ledger', {detail: error.details?.kind || error.code || 'invalid_history'});
     }

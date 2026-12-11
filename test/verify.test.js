@@ -8,6 +8,7 @@ import {Router} from '../src/core.js';
 import {createMcpHandler} from '../src/mcp.js';
 import {createRpcProcessor} from '../src/rpc.js';
 import {ProviderError} from '../src/provider-errors.js';
+import {ToolError} from '../src/errors.js';
 import {catalogCapabilities} from '../src/providers.js';
 
 const API_KEY = 'verify-provider-secret-key-0000';
@@ -80,6 +81,7 @@ test('successful verification is minimal, persisted and visible in the inventory
   assert.deepEqual(attempts.events.map(event => event.state), ['prepared', 'submitted', 'succeeded']);
   assert.ok(attempts.events.every(event => event.attempt_id === attempts.events[0].attempt_id && event.provider_call_id === attempts.events[0].provider_call_id && event.reservation_id === attempts.events[0].reservation_id));
   assert.equal((await router.memory.listBudgetReservations(null, {scope: 'system'})).total, 0, 'successful settlement removes its active reservation');
+  assert.deepEqual((await router.memory.inspectIntegrity()).issues, []);
   assert.equal(JSON.stringify(inventory).includes(API_KEY), false);
   const localEntry = (await handler.executeTool('provider_inventory', {})).value.find(entry => entry.provider === 'local');
   assert.deepEqual([localEntry.status_flags.credential_present, localEntry.status_flags.credential_required], [false, false]);
@@ -97,6 +99,20 @@ test('verification preserves an unknown submitted reservation and records no aut
   const reservations = await memory.listBudgetReservations(null, {scope: 'system'});
   assert.equal(reservations.total, 1);
   assert.equal(reservations.items[0].status, 'submitted');
+});
+
+test('failed submitted marker closes the prepared system attempt atomically before provider dispatch', async t => {
+  const {router, memory, calls} = await fixture(t);
+  const update = memory.updateBudgetReservation.bind(memory);
+  memory.updateBudgetReservation = async (id, patch) => {
+    if (patch.status === 'submitted') throw new ToolError('injected_submission_failure', 'injected');
+    return update(id, patch);
+  };
+  await assert.rejects(router.verifyModel({target: 'p1:m1'}), {code: 'injected_submission_failure'});
+  assert.equal(calls.length, 0, 'the provider is not invoked when durable submission marking fails');
+  const events = (await memory.listSystemProviderAttemptEvents({limit: 10})).events;
+  assert.deepEqual(events.map(event => event.state), ['prepared', 'failed_before_effect']);
+  assert.equal((await memory.listBudgetReservations(null, {scope: 'system'})).total, 0);
 });
 
 test('failed verification keeps the last success and returns only classified facts', async t => {

@@ -7,6 +7,7 @@ function identical(left, right) {
 }
 
 export async function appendSQLiteSystemProviderAttemptEvent(memory, event) {
+  if (event?.state !== 'unknown') throw new ToolError('invalid_system_provider_attempt_transition', 'Standalone system attempt appends are reserved for unknown provider effects');
   return memory.transaction(() => appendSQLiteSystemProviderAttemptEventInTransaction(memory, event));
 }
 
