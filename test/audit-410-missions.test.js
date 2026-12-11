@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {stack, waitFor} from './helpers-410.js';
+const execFileAsync = promisify(execFile);
 
 const statusOf = async (s, job) => (await s.tool('mission_status_job', {job_id: job}));
 const settled = state => ['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'paused'].includes(state);
@@ -79,9 +82,15 @@ test('cancelling a paused mission persists the terminal state for status after r
 
   const cancelled = await s.tool('mission_cancel', {job_id: job.job_id});
   assert.equal(cancelled.status, 'cancelled');
-  const restarted = await stack(t);
-  const recovered = await restarted.tool('mission_status_job', {job_id: job.job_id, project_id: 'p', mission_id: 'cancel-paused'});
-  assert.equal(recovered.status, 'cancelled');
+  const memoryUrl = new URL('../src/memory.js', import.meta.url).href;
+  const managerUrl = new URL('../src/mission-manager.js', import.meta.url).href;
+  const script = `import {ProjectMemory} from ${JSON.stringify(memoryUrl)};
+import {missionStatus} from ${JSON.stringify(managerUrl)};
+const memory = new ProjectMemory(${JSON.stringify(s.stateDir)}, {durableWrites: false});
+process.stdout.write(JSON.stringify(await missionStatus(memory, {job_id: ${JSON.stringify(job.job_id)}, project_id: 'p', mission_id: 'cancel-paused'})));
+`;
+  const {stdout} = await execFileAsync(process.execPath, ['--input-type=module', '-e', script], {timeout: 10_000});
+  assert.equal(JSON.parse(stdout).status, 'cancelled', 'a fresh process with an empty jobs map reads the persisted terminal state');
 });
 test('mission jobs are capped, honor the deadline and report orphaned jobs after a restart', async t => {
   const s = await stack(t, {cfg: {maxMissionJobs: 1, delegateDeadlineMs: 300}, caller: (target, messages, {signal} = {}) => new Promise((resolve, reject) => {

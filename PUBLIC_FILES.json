@@ -628,7 +628,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "f76240dbfef5faca5f921b52de332c8dac9fb13c32b6aeeaf2c45aeb9edf54d5"
+      "sha256": "b92aca2f67c0dddb010c3c855d80d5ef5fc3ca7b527c9306c6178b6b53414357"
     },
     {
       "path": "test/audit-410-tools.test.js",
