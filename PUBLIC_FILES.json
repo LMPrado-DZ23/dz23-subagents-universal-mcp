@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "9b29a30935e5439373286a62d3a3345248ff0b783b35ba4e589a2e2be7085e8d"
+      "sha256": "245c0b9b6bb45a4a487f44fa4953063c084f71b723b8bf1bac5f1f37ebba1c22"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "3756d0409d4dbc514f4ead743ab5e7daf3d8e8b47c9b2ebb580f45c9a1053412"
+      "sha256": "e04815ea5666b8c07696e6dad8119eff4602127011f214f9467a2cc7c787fa83"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -224,7 +224,7 @@
     },
     {
       "path": "docs/decisions/2026-12-11-a04-operator-reconciliation.md",
-      "sha256": "6fb65ead30d166dae0f0553b1e91b36f89bac23c78075cc2ab11a6f1afb85075"
+      "sha256": "cd56d2b05a8a24468dd7ba6ac165dea12f8e1c361e34277345bb9d87f1041f98"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
