@@ -100,7 +100,11 @@ async function finishWithEvidence(job, memory) {
 
 /** DAG plan: nodes run through runDag; completion still needs harness test evidence. */
 async function executePlan(job, {router, memory}) {
-  if (!job.dag) job.dag = initialDagState(job.nodes, job.resume_plan ? (await memory.getMission(job.project_id, job.mission_id))?.dag_state : null, job.plan_hash);
+  if (!job.dag) {
+    const mission = await memory.getMission(job.project_id, job.mission_id);
+    job.previousTaskState = job.resume_plan ? mission?.task_state || mission?.dag_state : null;
+    job.dag = initialDagState(job.nodes, job.previousTaskState, job.plan_hash);
+  }
   const result = await runDag(job, {router, memory, parallel: router.cfg?.missionParallelNodes || 3, stopError});
   job.iteration = Object.values(job.dag).filter(n => n.status === 'done').length;
   if (result.status === 'paused') { job.state = 'paused'; await saveLoop(memory, job, {status: 'paused', dag: dagSummary(job.dag)}); return; }

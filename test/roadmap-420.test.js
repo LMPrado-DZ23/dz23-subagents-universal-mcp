@@ -4,7 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {stack, entry, waitFor} from './helpers-410.js';
 import {parseRateLimits, RoutingStats} from '../src/routing-stats.js';
-import {validatePlan} from '../src/mission-dag.js';
+import {validatePlan, planHash, initialDagState, runDag} from '../src/mission-dag.js';
+import {ToolError} from '../src/errors.js';
 
 const registry = {fast: entry('fast'), slow: entry('slow'), paid: entry('paid', 'paid'), local: entry('local', 'local', 'local')};
 const settled = s => ['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'paused'].includes(s);
@@ -80,7 +81,7 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
   let peak = 0;
   let flaky = 0;
   const started = new Set();
-  const s = await stack(t, {caller: async (target, messages) => {
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: async (target, messages) => {
     const text = JSON.stringify(messages);
     const node = /Your task \((\w+)\)/.exec(text)?.[1];
     started.add(node);
@@ -111,10 +112,13 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
   assert.match(testsPrompt, /RESULT-OF-ui/);
   const state = await s.memory.getMission('p', 'dag');
   assert.deepEqual([state.dag_state.nodes.tests.status, state.dag_state.nodes.tests.attempts], ['done', 2]);
+  assert.deepEqual([state.task_state.schema, state.task_state.tasks.tests.state, state.task_state.tasks.tests.attempts], [1, 'succeeded', 2]);
+  assert.equal(state.task_state.job_id, undefined, 'logical task state is not attached to an execution job');
+  assert.equal(state.task_state.plan_hash, state.dag_state.plan_hash);
   assert.equal(state.status, 'active', 'harness status untouched');
 });
 
-test('a failed node skips its dependents, and resume_plan after a restart only reruns what was not done', async t => {
+test('resume_plan preserves failed tasks and dependents instead of silently redriving them', async t => {
   let failB = true;
   const calls = [];
   const caller = async (target, messages) => {
@@ -123,7 +127,7 @@ test('a failed node skips its dependents, and resume_plan after a restart only r
     if (id === 'b' && failB) throw Object.assign(new Error('bad request'), {status: 400});
     return {content: `done ${id}`};
   };
-  const s = await stack(t, {caller});
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller});
   const plan = {nodes: [{id: 'a', prompt: 'A'}, {id: 'b', prompt: 'B', max_attempts: 1}, {id: 'c', prompt: 'C', depends_on: ['a', 'b']}]};
   const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'r', goal: 'g', plan});
   await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
@@ -134,8 +138,112 @@ test('a failed node skips its dependents, and resume_plan after a restart only r
   calls.length = 0;
   const again = await s.tool('mission_start', {project_id: 'p', mission_id: 'r', goal: 'g', plan, resume_plan: true});
   await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: again.job_id})).status));
-  assert.equal((await s.tool('mission_status_job', {job_id: again.job_id})).dag.done, 3);
-  assert.deepEqual(calls.sort(), ['b', 'c'], 'node a was not repeated');
+  assert.equal((await s.tool('mission_status_job', {job_id: again.job_id})).status, 'failed');
+  assert.deepEqual(calls, [], 'a failed or dependent task requires explicit redrive authorization');
+  assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.a.state, 'succeeded');
+  assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.a.generation, 1);
+  assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.b.state, 'failed');
+  assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.b.generation, 1, 'generation changes only through an explicit redrive operation');
+  assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.c.state, 'skipped');
   assert.equal((await s.tool('mission_start', {goal: 'g', plan: {nodes: [{id: 'x', prompt: 'p', depends_on: ['x']}]}})).error.code, 'invalid_plan');
   await fs.access(s.stateDir);
+});
+
+test('legacy DAG snapshots migrate into plan-scoped TaskState on resume', async t => {
+  const calls = [];
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: async (target, messages) => {
+    const text = JSON.stringify(messages);
+    const id = /Your task \((\w+)\)/.exec(text)[1];
+    calls.push(id);
+    return {content: `done ${id}`};
+  }});
+  const plan = {nodes: [{id: 'a', prompt: 'A'}, {id: 'b', prompt: 'B', depends_on: ['a']}]};
+  const normalized = validatePlan(plan);
+  await s.memory.startMission('p', 'legacy-dag', {goal: 'g'});
+  await s.memory.updateMission('p', 'legacy-dag', {dag_state: {job_id: 'legacy-job', plan_hash: planHash(normalized),
+    nodes: {a: {title: 'a', status: 'done', attempts: 1, output: 'legacy result'}}}});
+
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'legacy-dag', goal: 'g', plan, resume_plan: true});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  const state = await s.memory.getMission('p', 'legacy-dag');
+  assert.deepEqual(calls, ['b']);
+  assert.equal(state.task_state.tasks.a.state, 'succeeded');
+  assert.equal(state.task_state.tasks.a.output, 'legacy result');
+  assert.equal(state.task_state.tasks.b.state, 'succeeded');
+  assert.equal(state.task_state.job_id, undefined);
+});
+
+test('legacy running tasks migrate to uncertain and are never redispatched automatically', async t => {
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: async () => { throw new Error('uncertain task must not dispatch'); }});
+  const plan = {nodes: [{id: 'submitted', prompt: 'possibly submitted'}]};
+  const normalized = validatePlan(plan);
+  await s.memory.startMission('p', 'legacy-running', {goal: 'g'});
+  await s.memory.updateMission('p', 'legacy-running', {dag_state: {job_id: 'old-job', plan_hash: planHash(normalized),
+    nodes: {submitted: {title: 'submitted', status: 'running', attempts: 1, started_at: new Date().toISOString()}}}});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'legacy-running', goal: 'g', plan, resume_plan: true});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  const state = await s.memory.getMission('p', 'legacy-running');
+  assert.equal((await s.tool('mission_status_job', {job_id: job.job_id})).status, 'failed');
+  assert.deepEqual(s.calls, []);
+  assert.equal(state.task_state.tasks.submitted.state, 'uncertain');
+  assert.equal(state.task_state.tasks.submitted.error, 'effect_outcome_unknown');
+});
+
+test('a persisted TaskState running task resumes as uncertain without redispatch', async t => {
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: async () => { throw new Error('uncertain task must not dispatch'); }});
+  const plan = {nodes: [{id: 'submitted', prompt: 'possibly submitted'}]};
+  const normalized = validatePlan(plan);
+  await s.memory.startMission('p', 'task-state-running', {goal: 'g'});
+  await s.memory.updateMission('p', 'task-state-running', {task_state: {schema: 1, plan_hash: planHash(normalized),
+    tasks: {submitted: {state: 'running', attempts: 1, generation: 1}}}});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'task-state-running', goal: 'g', plan, resume_plan: true});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  const state = await s.memory.getMission('p', 'task-state-running');
+  assert.equal((await s.tool('mission_status_job', {job_id: job.job_id})).status, 'failed');
+  assert.deepEqual(s.calls, []);
+  assert.equal(state.task_state.tasks.submitted.state, 'uncertain');
+  assert.equal(state.task_state.tasks.submitted.error, 'effect_outcome_unknown');
+  assert.equal(state.task_state.tasks.submitted.generation, 1);
+});
+
+test('cancel does not wait forever for a provider that ignores abort and late output cannot overwrite uncertain state', async t => {
+  let markStarted;
+  let resolveProvider;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const s = await stack(t);
+  await s.memory.startMission('p', 'uncooperative-provider', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'call', prompt: 'unknown outcome'}]});
+  const hash = planHash(nodes);
+  const controller = new AbortController();
+  const job = {id: 'job-never-settles', project_id: 'p', mission_id: 'uncooperative-provider', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller, pauseRequested: false};
+  const execution = runDag(job, {memory: s.memory, router: {delegate: () => {
+    markStarted();
+    return new Promise(resolve => { resolveProvider = resolve; });
+  }}, stopError: () => new ToolError('cancelled', 'cancelled')});
+  await started;
+  controller.abort();
+  await assert.rejects(execution, error => error.code === 'cancelled');
+  assert.equal((await s.memory.getMission('p', 'uncooperative-provider')).task_state.tasks.call.state, 'uncertain');
+  resolveProvider({content: 'late provider result'});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await s.memory.getMission('p', 'uncooperative-provider')).task_state.tasks.call.state, 'uncertain');
+});
+
+test('cancelling an in-flight DAG dispatch records its effect as uncertain', async t => {
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: (target, messages, {signal} = {}) => new Promise((resolve, reject) => {
+    markStarted();
+    signal?.addEventListener('abort', () => reject(new Error('provider request interrupted')), {once: true});
+  })});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'cancel-in-flight', goal: 'g',
+    plan: {nodes: [{id: 'write', prompt: 'possibly effectful dispatch'}]}});
+  await started;
+  await s.tool('mission_cancel', {job_id: job.job_id});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  const state = await s.memory.getMission('p', 'cancel-in-flight');
+  assert.equal((await s.tool('mission_status_job', {job_id: job.job_id})).status, 'cancelled');
+  assert.equal(state.task_state.tasks.write.state, 'uncertain');
+  assert.equal(state.task_state.tasks.write.error, 'effect_outcome_unknown');
 });
