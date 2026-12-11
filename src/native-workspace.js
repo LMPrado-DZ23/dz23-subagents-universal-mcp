@@ -22,12 +22,17 @@ export function openNativeWorkspace(root, identity) {
       throw new ToolError('workspace_backend_unavailable', 'native workspace backend is not installed or configured');
     }
     let WorkspaceRoot;
+    let workspaceAbiVersion;
     try {
-      ({WorkspaceRoot} = require(addonPath));
+      ({WorkspaceRoot, workspace_abi_version: workspaceAbiVersion} = require(addonPath));
     } catch {
       throw new ToolError('workspace_backend_unavailable', 'native workspace backend could not be loaded');
     }
-    if (typeof WorkspaceRoot !== 'function') {
+    let compatible = false;
+    try {
+      compatible = typeof WorkspaceRoot === 'function' && typeof workspaceAbiVersion === 'function' && workspaceAbiVersion() === 2;
+    } catch {}
+    if (!compatible) {
       throw new ToolError('workspace_backend_unavailable', 'native workspace backend has an incompatible interface');
     }
     try {

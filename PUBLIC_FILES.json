@@ -240,11 +240,11 @@
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
-      "sha256": "fe5a6aa4a88cebe2cccb3acd60c55879915a6e8287be9b689495966fd23dc448"
+      "sha256": "89b81f2b56cd082bcc1ee8610f9666023701d3b735d8ada18b3447a8f6304ae7"
     },
     {
       "path": "native/workspace-napi/src/lib.rs",
-      "sha256": "163e08015c6c66e0c2dfa6247615e137c6e545646c35be1810097306b527aeb8"
+      "sha256": "75ac0e8a27bc0c65957fb097559aed89965fbd68df2ed0c508279bfe5eeca1e9"
     },
     {
       "path": "native/workspace-napi/src/nt_open.rs",
@@ -484,7 +484,7 @@
     },
     {
       "path": "src/native-workspace.js",
-      "sha256": "7c46abecb7c6a7ddcaf12a42ea357e788e9335f20b86ff57a375fd18724a80e4"
+      "sha256": "b6c83562861f0ba4a5be37e2a28e5bcbaab6b6f3fd9ff1927ce85f223c2d4006"
     },
     {
       "path": "src/orchestration.js",

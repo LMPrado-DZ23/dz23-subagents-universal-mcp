@@ -577,6 +577,11 @@ mod platform {
 compile_error!("native workspace backend is supported only on Windows and Linux");
 
 #[napi]
+pub fn workspace_abi_version() -> u32 {
+    2
+}
+
+#[napi]
 pub struct WorkspaceRoot {
     inner: platform::SecureRoot,
 }

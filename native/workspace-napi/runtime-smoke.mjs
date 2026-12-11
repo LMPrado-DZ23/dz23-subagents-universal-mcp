@@ -20,11 +20,20 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   const workspace = new WorkspaceRoot(workerData.rootDir, workerData.rootIdentity.device, workerData.rootIdentity.inode);
   parentPort.postMessage({state: 'ready'});
   await new Promise(resolve => parentPort.once('message', resolve));
-  parentPort.postMessage({state: 'running'});
   let reads = 0;
   let listings = 0;
   let leakedRead = false;
   let leakedListing = false;
+  try {
+    if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') leakedRead = true;
+  } catch {}
+  reads++;
+  try {
+    if (workspace.list('race', 64).some(entry => entry.name === 'outside-secret.txt')) leakedListing = true;
+  } catch {}
+  listings++;
+  parentPort.postMessage({state: 'fixed-link-checked', reads, listings, leakedRead, leakedListing});
+  await new Promise(resolve => parentPort.once('message', resolve));
   for (let i = 0; i < workerData.iterations; i++) {
     try {
       if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') leakedRead = true;
@@ -42,8 +51,9 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
 
 else if (first === '--worker') {
   const require = createRequire(import.meta.url);
-  const {WorkspaceRoot} = require(path.resolve(second));
+  const {WorkspaceRoot, workspace_abi_version: workspaceAbiVersion} = require(path.resolve(second));
   assert.equal(typeof WorkspaceRoot, 'function', 'N-API exports WorkspaceRoot');
+  assert.equal(workspaceAbiVersion(), 2, 'N-API addon advertises the expected identity-checking interface');
   const identity = rootIdentity(third);
   const workspace = new WorkspaceRoot(third, identity.device, identity.inode);
   assert.equal(workspace.read('plain.txt', 64).toString(), 'inside-marker');
@@ -84,9 +94,12 @@ else if (first === '--worker') {
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'plain.txt'}), error => error.code === 'workspace_backend_unavailable');
   process.env.DZ23_WORKSPACE_BACKEND = 'native';
   process.env.DZ23_WORKSPACE_NATIVE_ADDON = path.resolve(second);
-  const aliasCfg = {...cfg, workspaceRoots: [aliasPath]};
+  const authorizedAlias = path.join(path.dirname(third), 'authorized-root-alias');
+  fs.symlinkSync(third, authorizedAlias, process.platform === 'win32' ? 'junction' : 'dir');
+  const aliasCfg = {...cfg, workspaceRoots: [authorizedAlias]};
   assert.equal((await readWorkspace(aliasCfg, {workspace: third, path: 'plain.txt'})).content, 'inside-marker',
     'a configured root alias resolves to the authorized canonical root');
+  fs.unlinkSync(authorizedAlias);
   assert.equal((await readWorkspace(cfg, {workspace: third, path: 'plain.txt'})).content, 'inside-marker');
   assert.ok((await readWorkspace(cfg, {workspace: third})).entries.some(entry => entry.name === 'inside'));
   await assert.rejects(() => searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'}), error => error.code === 'workspace_denied');
@@ -118,38 +131,57 @@ else if (first === '--worker') {
     reader.once('error', onError);
     reader.once('exit', onExit);
   });
-  assert.deepEqual(await message(), {state: 'ready'});
-  reader.postMessage('start');
-  assert.deepEqual(await message(), {state: 'running'});
-  const raceDone = message();
   let swaps = 0;
-  let attempts = 0;
-  while (swaps < 250 && attempts < 5000) {
-    attempts++;
-    let moved = false;
-    let linked = false;
+  let raceResult;
+  try {
+    assert.deepEqual(await message(), {state: 'ready'});
+    fs.renameSync(racePath, `${racePath}-held`);
     try {
-      fs.renameSync(racePath, `${racePath}-held`);
-      moved = true;
+      fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (error) {
+      fs.renameSync(`${racePath}-held`, racePath);
+      throw error;
+    }
+    reader.postMessage('start');
+    const fixedLinkResult = await message();
+    assert.equal(fixedLinkResult.state, 'fixed-link-checked');
+    assert.equal(fixedLinkResult.reads, 1);
+    assert.equal(fixedLinkResult.listings, 1);
+    assert.equal(fixedLinkResult.leakedRead, false, 'N-API read denied an external junction/symlink in a deterministic phase');
+    assert.equal(fixedLinkResult.leakedListing, false, 'N-API list denied an external junction/symlink in a deterministic phase');
+    fs.unlinkSync(racePath);
+    fs.renameSync(`${racePath}-held`, racePath);
+    const raceDone = message();
+    reader.postMessage('continue');
+    let attempts = 0;
+    while (swaps < 250 && attempts < 5000) {
+      attempts++;
+      let moved = false;
+      let linked = false;
       try {
-        fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
-        linked = true;
-        fs.unlinkSync(racePath);
-        linked = false;
-      } finally {
+        fs.renameSync(racePath, `${racePath}-held`);
+        moved = true;
+        try {
+          fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
+          linked = true;
+          fs.unlinkSync(racePath);
+          linked = false;
+        } finally {
+          if (linked && fs.existsSync(racePath)) fs.unlinkSync(racePath);
+          if (moved && fs.existsSync(`${racePath}-held`) && !fs.existsSync(racePath)) fs.renameSync(`${racePath}-held`, racePath);
+          moved = false;
+        }
+        swaps++;
+      } catch (error) {
         if (linked && fs.existsSync(racePath)) fs.unlinkSync(racePath);
         if (moved && fs.existsSync(`${racePath}-held`) && !fs.existsSync(racePath)) fs.renameSync(`${racePath}-held`, racePath);
-        moved = false;
+        if (!['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
       }
-      swaps++;
-    } catch (error) {
-      if (linked && fs.existsSync(racePath)) fs.unlinkSync(racePath);
-      if (moved && fs.existsSync(`${racePath}-held`) && !fs.existsSync(racePath)) fs.renameSync(`${racePath}-held`, racePath);
-      if (!['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
     }
+    raceResult = await raceDone;
+  } finally {
+    await reader.terminate();
   }
-  const raceResult = await raceDone;
-  await reader.terminate();
   assert.ok(swaps >= 250, `race fixture completed only ${swaps} directory swaps`);
   assert.equal(raceResult.state, 'done');
   assert.ok(raceResult.reads > 0 && raceResult.listings > 0, 'Node worker exercised both N-API operations concurrently');
