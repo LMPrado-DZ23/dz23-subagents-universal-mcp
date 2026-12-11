@@ -132,7 +132,7 @@
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "sha256": "934dc2281e8118ffad789d99b488c220d10222a1704f8c5d3576411d50ce9775"
+      "sha256": "957f03a99e40bac12322f6bfb0b234c9b4d0b62fbe9087400f1d9b4adc31c769"
     },
     {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "36202aa002a6541dd20a2a8b91018987c125d662f0e2dbc3efd6c0d744d2fa92"
+      "sha256": "9473ea0fbc011e4a4e27723e5d71b22c19502d99ba4278217e14aadb855d75c7"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -168,7 +168,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "4dd4a26b54cbe6b3094ffe33908730d3207812d36b0ff5fec5d962ec154882aa"
+      "sha256": "5fce775ce3329442faaca6a773b0ca829e95f706ce5ddb7eb9c7c610fdac7e8d"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -343,6 +343,10 @@
       "sha256": "00219363e0720391d63fabb6daf5fb92f1cdf775ac3ce7ed04158810c3e9c1e2"
     },
     {
+      "path": "src/budget-operations.js",
+      "sha256": "3c0ff5d3cc42561d444e91cb72faadaa3fab58180840ea49fbd2100c89994bc6"
+    },
+    {
       "path": "src/budget.js",
       "sha256": "1cdd6dc61600df1d90136b417fb52fb9572f02e825bbc2a32561006e32fe846c"
     },
@@ -420,7 +424,7 @@
     },
     {
       "path": "src/insight-tools.js",
-      "sha256": "33c21b6618a87a0885c7f2212f4f430f464996a26c354563a6b2bf50a3263975"
+      "sha256": "6ead9c8c328f8dd81e4241adfcee8cde41695bf3c6e0dd9ebe0c2a40876b1d88"
     },
     {
       "path": "src/journal.js",
@@ -440,7 +444,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "7bac5e91a555d1121a4a59f5bbc324732e1181998fdcd3075db7555a26f841ae"
+      "sha256": "c03266cbe6c2dd0af0dd80365a62c12f47e9e1d3aa186837626658d404afc6e9"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -452,7 +456,7 @@
     },
     {
       "path": "src/memory-budget-reservations.js",
-      "sha256": "bf528a00b466efea6c8a6c313528e984ee5955b7bc3afaf937952caa43fe16f4"
+      "sha256": "ff623957c13098786f2d11e4cbc05e56225673854f3643412396a78811c7d1a1"
     },
     {
       "path": "src/memory-erase-filesystem.js",
@@ -496,11 +500,11 @@
     },
     {
       "path": "src/memory-store.js",
-      "sha256": "f8a67609ea43205cd8eefe02e77188d11a975f11442ea238e3397f18a273633e"
+      "sha256": "54a1c31b46cc46a2877d15932b4bae66387e5bfb7614326732447e119a754390"
     },
     {
       "path": "src/memory.js",
-      "sha256": "93ed9b7b95b6449593619f09cdd1b48f2bf216f8c204644f7ed387d2e0be7deb"
+      "sha256": "d68e9a4142df84509d3a70f9d089c2721c61a4bc915097d22f415ce725664f74"
     },
     {
       "path": "src/metrics.js",
@@ -592,7 +596,7 @@
     },
     {
       "path": "src/sqlite-budget-reservations.js",
-      "sha256": "24fcad5be3dca3d7c5992272c41cb0f40517f9cfc64e8f1d04fe8e0789fb282d"
+      "sha256": "b7f4e87537e73f2486baf86de34a6cd273ab2c36176c25b6ad6f3c3008941fd8"
     },
     {
       "path": "src/sqlite-memory-backup.js",
@@ -624,7 +628,7 @@
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "55c2bc5be57ab6d44eee1011c0ddbab07e628669a74abc3ec52dac22c340f5aa"
+      "sha256": "4002c6896d8786e36425bf97a973c160e5ee2f7a9d688531f6720e7b664f945f"
     },
     {
       "path": "src/stdio.js",
@@ -640,7 +644,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "d80946a8426ab8dc638832dce345980d6d51bad4f53169c99ed05a6070d3ff23"
+      "sha256": "3a851890b6b91d9c3aa0dd8058427bbb774443accd6879eca97923a9c86208da"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -712,7 +716,7 @@
     },
     {
       "path": "test/budget-reservation.test.js",
-      "sha256": "297432d5d1abf1ae09e74846883cb7fa7dad45a33b2edbc8441846e339460095"
+      "sha256": "db8d36175c188087cfbe304b71af63fcec9812caa0d43f6077a27a503060c4cb"
     },
     {
       "path": "test/budget.test.js",
@@ -768,7 +772,7 @@
     },
     {
       "path": "test/mcp.test.js",
-      "sha256": "0df1fe52512563e6d51471c54bbceb7baea2e29a5d1028b95816f776cfc16902"
+      "sha256": "7e73fd7216e59fff6c4af9fdb63bc5832ff1f4a6e26d1067cd3551e881ce62d8"
     },
     {
       "path": "test/memory-backup-scheduler.test.js",

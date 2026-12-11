@@ -3,6 +3,7 @@ import {targetKey, targetReport, effectiveTier} from './targets.js';
 import {taskTypeOf} from './routing-stats.js';
 import {getPrompt, listPrompts} from './mcp-resources.js';
 import {CLI_SPECS, cliAccountStatus, selectedAccountProviders} from './cli-providers.js';
+export {listProjectBudgetReservations} from './budget-operations.js';
 
 const CHARS_PER_TOKEN = 4;
 const CONTEXT_OVERHEAD_TOKENS = 1500;

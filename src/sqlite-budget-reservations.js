@@ -154,3 +154,10 @@ export async function updateSQLiteBudgetReservation(store, id, update) {
     return true;
   });
 }
+
+export async function listSQLiteBudgetReservations(store, projectId, {limit = 100, offset = 0} = {}) {
+  const items = queryReservations(store, 'project_id = ?', [projectId]);
+  assertReservationMirrors(store, items);
+  items.sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
+  return {total: items.length, items: items.slice(offset, offset + limit)};
+}

@@ -85,7 +85,9 @@ dado não confiável e pode ser truncado; não há recuperação semântica ou v
   durável do MemoryStore: filesystem coordena pelo lock transacional de uso e SQLite usa transação
   com índices no schema v5. Isso coordena processos que compartilham o mesmo armazenamento local;
   não demonstra coordenação segura entre hosts em sistemas de arquivos de rede nem substitui a
-  reconciliação de efeitos após crash. Cooldowns transitórios de provider (rate limit, quota,
+  reconciliação de efeitos após crash. A ferramenta `budget_reservations_list` permite inspeção
+  por projeto e correlação estrita com o ledger de tentativa; ela não libera nem liquida reservas.
+  Cooldowns transitórios de provider (rate limit, quota,
   indisponibilidade, timeout) são compartilhados pelo diretório de estado quando
   `DZ23_SHARED_COOLDOWNS=true` (padrão).
 - A memória não é transacional entre arquivos: um crash entre `state.json`, journal e totais pode

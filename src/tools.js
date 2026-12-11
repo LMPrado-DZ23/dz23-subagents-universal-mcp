@@ -47,6 +47,7 @@ const BASE_TOOL_POLICIES = {
   memory_erase_confirm: {scopes: ['memory:erase'], costClass: 'light', billable: false},
   handoff_export: {scopes: ['memory:read'], costClass: 'light', billable: false},
   mission_list: {scopes: ['memory:read'], costClass: 'light', billable: false},
+  budget_reservations_list: {scopes: ['memory:read'], costClass: 'light', billable: false},
   playbook_get: {scopes: ['memory:read'], costClass: 'light', billable: false},
   routing_explain: {scopes: ['provider:discover'], costClass: 'light', billable: false},
   cost_estimate: {scopes: ['provider:discover'], costClass: 'light', billable: false},
@@ -135,6 +136,13 @@ const OUTPUT_SCHEMAS = {
     recent_events: outArrayOf({type: 'object'}),
     journal_integrity: outObject({invalid_lines: {type: 'integer'}, last_seq: {type: 'integer'}})
   }, ['state', 'recent_events', 'journal_integrity']),
+  budgetReservations: outObject({project_id: {type: 'string'}, total: {type: 'integer'}, offset: {type: 'integer'}, limit: {type: 'integer'},
+    reservations: outArrayOf(outObject({usage_id: {type: 'string'}, mission_id: {type: ['string', 'null']}, provider: {type: 'string'}, model: {type: 'string'},
+      status: {type: 'string'}, calls: {type: 'integer'}, tokens: {type: 'integer'}, reserved_cost_usd: {type: 'number'},
+      created_at: {type: 'string'}, updated_at: {type: ['string', 'null']}, attempt_id: {type: ['string', 'null']},
+      provider_attempt_state: {type: ['string', 'null']}, provider_attempt_at: {type: ['string', 'null']},
+      provider_attempt_correlation: {type: 'string', enum: ['matched', 'missing', 'mismatch', 'not_applicable']}}))
+  }, ['project_id', 'total', 'offset', 'limit', 'reservations']),
   routingExplain: outObject({
     task_type: {type: 'string'}, policy: {type: 'string'}, adaptive: {type: 'boolean'},
     order: outArrayOf({type: 'string'}), targets: outArrayOf({type: 'object'}),
@@ -319,6 +327,11 @@ export function buildTools(limits = toolLimits()) {
     {name: 'mission_list', title: 'List missions', description: 'Missions with status, goal, next action, loop/graph progress and resource URI. Same data as MCP resources, for harnesses without resources support.',
       inputSchema: object({project_id: idField('Only this project (optional).'), limit: {type: 'integer', minimum: 1, maximum: 200, default: 50}, cursor: {type: 'string', maxLength: 16, pattern: '^[0-9]+$'}}),
       annotations: annotations('List missions', {readOnly: true, idempotent: true})},
+    {name: 'budget_reservations_list', title: 'List active budget reservations',
+      description: 'Read-only, project-scoped list of unsettled provider-call reservations with their latest persisted provider-attempt state. Use it to identify calls requiring operator reconciliation after a restart. Does not release or settle reservations.',
+      inputSchema: object({project_id: idField('Project to inspect.'), limit: {type: 'integer', minimum: 1, maximum: 200, default: 100}, offset: {type: 'integer', minimum: 0, maximum: 99999, default: 0}}, ['project_id']),
+      outputSchema: OUTPUT_SCHEMAS.budgetReservations,
+      annotations: annotations('List active budget reservations', {readOnly: true, idempotent: true})},
     {name: 'playbook_get', title: 'Get playbook', description: 'Without name: list the playbooks (the MCP prompts). With name and arguments: the rendered instructions. For harnesses without MCP prompts support.',
       inputSchema: object({name: {type: 'string', maxLength: 64}, arguments: {type: 'object', additionalProperties: {type: 'string', maxLength: 8000}}}),
       annotations: annotations('Get playbook', {readOnly: true, idempotent: true})},

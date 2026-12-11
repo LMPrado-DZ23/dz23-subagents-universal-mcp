@@ -7,6 +7,8 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {ProjectMemory} from '../src/memory.js';
 import {SQLiteMemory} from '../src/sqlite-memory.js';
+import {appendProviderAttemptEvent} from '../src/provider-attempt-ledger.js';
+import {listProjectBudgetReservations} from '../src/budget-operations.js';
 
 const limits = {dailyCostUsd: 1, projectCostUsd: 1, missionCostUsd: 1, missionCalls: 1, missionTokens: 100};
 const DAY = new Date().toISOString().slice(0, 10);
@@ -90,6 +92,32 @@ test('SQLite budget reservations are atomic across instances and survive reopeni
   assert.equal(afterSettle.ok, true, 'settlement must atomically remove the completed reservation');
   assert.equal((await reopened.getDailyUsage(DAY)).calls, 1);
   reopened.close();
+});
+
+test('both MemoryStores list only verified active project reservations and correlate latest provider attempt', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-budget-reservation-list-'));
+  const stores = [new ProjectMemory(path.join(dir, 'fs')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
+  for (const store of stores) {
+    await store.startMission('p', 'm');
+    const active = reservation(`${store.storeType}-active`);
+    assert.equal((await store.reserveBudgetReservation(active, limits)).ok, true);
+    const metadata = {attempt_id: active.attempt_id, job_id: 'job-1', task_id: 'task-1', provider_call_id: active.provider_call_id,
+      provider: active.provider, model: active.model, role: 'worker'};
+    await appendProviderAttemptEvent(store, 'p', 'm', metadata, 'prepared');
+    await appendProviderAttemptEvent(store, 'p', 'm', metadata, 'submitted');
+    const result = await listProjectBudgetReservations(store, {project_id: 'p'});
+    assert.equal(result.total, 1);
+    assert.equal(result.reservations[0].usage_id, active.id);
+    assert.equal(result.reservations[0].provider_attempt_state, 'submitted');
+    assert.equal(result.reservations[0].provider_attempt_correlation, 'matched');
+    assert.equal(Object.hasOwn(result.reservations[0], 'owner'), false);
+    assert.equal((await store.listBudgetReservations('other')).total, 0);
+    await store.mutateMission('p', 'm', mission => ({...mission, provider_attempt_events: mission.provider_attempt_events.map(event =>
+      event.attempt_id === active.attempt_id ? {...event, provider_call_id: 'different-call'} : event)}));
+    const mismatch = await listProjectBudgetReservations(store, {project_id: 'p'});
+    assert.equal(mismatch.reservations[0].provider_attempt_correlation, 'mismatch', 'attempt IDs alone must not correlate different provider calls');
+  }
 });
 
 test('filesystem reservations remain counted across UTC days and settle from their original day', async t => {

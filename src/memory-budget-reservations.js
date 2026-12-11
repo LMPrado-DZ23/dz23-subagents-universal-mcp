@@ -166,6 +166,21 @@ export async function assertFilesystemBudgetLedgerConsistent(memory) {
   }
 }
 
+/** List project reservations for operator inspection; verify the index against daily mirrors first. */
+export async function listFilesystemBudgetReservations(memory, projectId, {limit = 100, offset = 0} = {}) {
+  return withUsageTransactions(memory, async transactions => {
+    const ledger = await readActiveBudgetLedger(memory, transactions);
+    const items = indexedReservations(ledger, 'by_project', projectId, item => item.scope === 'mission' && item.project_id === projectId);
+    for (const day of new Set(items.map(item => item.day))) {
+      const daily = await readJson(path.join(memory.usageDir(), `${day}.json`), null, {root: memory.root});
+      assertUsageSchema(daily);
+      assertBucketMatchesLedger(daily, day, ledger);
+    }
+    items.sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
+    return {total: items.length, items: items.slice(offset, offset + limit)};
+  });
+}
+
 function assertBucketMatchesLedger(daily, day, ledger) {
   const bucket = reservationsOf(daily);
   validateReservations(bucket, day);

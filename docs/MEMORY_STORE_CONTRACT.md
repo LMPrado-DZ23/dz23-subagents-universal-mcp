@@ -34,8 +34,13 @@ schema v5 stores active reservations in a dedicated table with day, project and
 mission indexes. The filesystem adapter keeps a global JSON index and daily mirrors;
 it validates index consistency but still reads and rewrites the global JSON document,
 so it does not provide constant-cost admission at large ledger sizes.
-Stale-reservation reconciliation and operator release remain
-separate G04 work. Confirmed memory erasure is blocked while a matching mission
+Budget capability v2 adds project-scoped, read-only active-reservation listing.
+Both adapters validate the selected index entries against their daily mirrors
+before returning them. `budget_reservations_list` also correlates each mission
+reservation with the latest persisted attempt only when attempt ID, call ID,
+project, mission, provider and model agree; missing or mismatched events remain
+visible as distinct states. This supports operator discovery but does not mutate,
+settle, release, or automatically reconcile a reservation. Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
