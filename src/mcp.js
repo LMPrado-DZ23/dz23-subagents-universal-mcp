@@ -274,7 +274,7 @@ function toolRunner(router, memory) {
         return missionResume({router, memory}, job_id);
       });
     },
-    mission_cancel: ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionCancel(job_id); },
+    mission_cancel: async ({job_id}, ctx) => { authorizeMissionJob(ctx, job_id); return missionCancel(memory, job_id); },
     mission_claim: args => claimMission(router.cfg, args),
     mission_release: args => releaseMission(router.cfg, args),
     memory_erase_preview: async ({project_id, mission_id}) => {

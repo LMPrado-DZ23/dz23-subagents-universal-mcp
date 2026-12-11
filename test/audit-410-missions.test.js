@@ -68,6 +68,21 @@ test('resume keeps the original goal, roles and remaining iterations; cancel nev
   assert.ok((await statusOf(s, resumed.job_id)).iteration <= 3);
 });
 
+test('cancelling a paused mission persists the terminal state for status after restart', async t => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const s = await stack(t, {caller: async () => { await gate; return {content: 'iteration result'}; }});
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'cancel-paused', goal: 'g', roles: ['qa'], max_iterations: 2});
+  await s.tool('mission_pause', {job_id: job.job_id});
+  release();
+  await waitFor(async () => (await statusOf(s, job.job_id)).status === 'paused');
+
+  const cancelled = await s.tool('mission_cancel', {job_id: job.job_id});
+  assert.equal(cancelled.status, 'cancelled');
+  const restarted = await stack(t);
+  const recovered = await restarted.tool('mission_status_job', {job_id: job.job_id, project_id: 'p', mission_id: 'cancel-paused'});
+  assert.equal(recovered.status, 'cancelled');
+});
 test('mission jobs are capped, honor the deadline and report orphaned jobs after a restart', async t => {
   const s = await stack(t, {cfg: {maxMissionJobs: 1, delegateDeadlineMs: 300}, caller: (target, messages, {signal} = {}) => new Promise((resolve, reject) => {
     signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), {name: 'AbortError'})), {once: true});

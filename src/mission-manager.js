@@ -174,10 +174,14 @@ export function missionPause(id) {
   return {job_id: id, status: job.state, pause_requested: job.pauseRequested};
 }
 
-export function missionCancel(id) {
+export async function missionCancel(memory, id) {
   const job = get(id);
   if (ACTIVE.has(job.state)) job.controller.abort(new DOMException('Cancelled', 'AbortError'));
-  else if (job.state === 'paused') job.state = 'cancelled';
+  else if (job.state === 'paused') {
+    await saveLoop(memory, job, {status: 'cancelled', reason: 'cancelled', finished_at: now()});
+    job.state = 'cancelled';
+    job.reason = 'cancelled';
+  }
   return {job_id: id, status: ACTIVE.has(job.state) ? 'cancelling' : job.state};
 }
 

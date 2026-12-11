@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "815e2b2b533fd81851cbdd73897cd0ed22ed86f7f5daa62e47f6ea6086d70bce"
+      "sha256": "f5148dc0097f40a0702002197ccc00fabf3316a2628517af6af9b19ac278a5da"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -428,7 +428,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "6aab94ed75610644c7f5547915766e56db42a365e0b4a7b23e73ef82f02fecfe"
+      "sha256": "8c871f97bef9945400692445a69ef09e043f948e037e267f80f540292f4972e7"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -496,7 +496,7 @@
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "2985bbd55725e5ae8f5839b4eb1c4b036539f32d926bcfead025bfd1dc823ca8"
+      "sha256": "11ba0ea305d125c3983d7e5a67f87394514f1199111e30d77813f84ad89ca70f"
     },
     {
       "path": "src/native-workspace.js",
@@ -628,7 +628,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "42ff1a2f3167aab4d9d517406d136164b216dd26153c5b434f555000fe8b83db"
+      "sha256": "f76240dbfef5faca5f921b52de332c8dac9fb13c32b6aeeaf2c45aeb9edf54d5"
     },
     {
       "path": "test/audit-410-tools.test.js",
