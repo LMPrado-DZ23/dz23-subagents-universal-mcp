@@ -9,6 +9,8 @@ import {withUsageTransactions} from './usage-transactions.js';
 import {migrateProject, migrateMission} from './memory-schema.js';
 
 const MAX_BUDGET_RESERVATIONS_PER_DAY = 10_000;
+const MAX_BUDGET_RESERVATIONS_TOTAL = 100_000;
+const BUDGET_LEDGER_SCHEMA = 1;
 
 function reservationsOf(value) {
   const reservations = value?._budget_reservations;
@@ -54,23 +56,142 @@ async function allBudgetReservations(memory) {
   return output;
 }
 
-export async function findFilesystemBudgetReservationDay(memory, id) {
-  const pending = await allBudgetReservations(memory);
-  return pending.find(item => item.id === id)?.day || null;
+function ledgerFile(memory) {
+  return path.join(memory.usageDir(), 'budget-reservations.json');
 }
 
-export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlementDay) {
-  const reservationDay = await findFilesystemBudgetReservationDay(memory, id);
-  if (!reservationDay) throw new ToolError('memory_integrity', 'Budget reservation is missing during settlement', {kind: 'budget_reservation_missing'});
-  if (reservationDay === settlementDay) return null;
-  const file = path.join(memory.usageDir(), `${reservationDay}.json`);
-  const daily = await readJson(file, null, {root: memory.root});
-  const reservations = reservationsOf(daily);
-  validateReservations(reservations, reservationDay);
-  if (!Object.hasOwn(reservations, id)) throw new ToolError('memory_integrity', 'Budget reservation changed during settlement', {kind: 'budget_reservation_missing'});
-  delete reservations[id];
-  const {_budget_reservations: _old, ...base} = daily;
-  return {path: path.relative(memory.root, file), contents: {...base, ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})}};
+function validateLedger(value) {
+  if (!value || value.schema !== BUDGET_LEDGER_SCHEMA || !Number.isInteger(value.count) || value.count < 0 || value.count > MAX_BUDGET_RESERVATIONS_TOTAL ||
+      !value.reservations || typeof value.reservations !== 'object' || Array.isArray(value.reservations) ||
+      !value.by_day || typeof value.by_day !== 'object' || Array.isArray(value.by_day) ||
+      !value.by_project || typeof value.by_project !== 'object' || Array.isArray(value.by_project) ||
+      !value.by_mission || typeof value.by_mission !== 'object' || Array.isArray(value.by_mission)) {
+    throw new ToolError('memory_integrity', 'Active budget ledger has an invalid shape', {kind: 'budget_ledger_invalid'});
+  }
+  for (const index of [value.by_day, value.by_project, value.by_mission]) {
+    if (Object.values(index).some(ids => !Array.isArray(ids) || ids.some(id => typeof id !== 'string'))) {
+      throw new ToolError('memory_integrity', 'Active budget ledger index has an invalid shape', {kind: 'budget_ledger_invalid'});
+    }
+  }
+  const reservations = Object.assign(Object.create(null), value.reservations);
+  const expected = {by_day: Object.create(null), by_project: Object.create(null), by_mission: Object.create(null)};
+  for (const [id, item] of Object.entries(reservations)) {
+    validateReservations({[id]: item}, item?.day);
+    (expected.by_day[item.day] ||= []).push(id);
+    if (item.scope === 'mission') {
+      (expected.by_project[item.project_id] ||= []).push(id);
+      (expected.by_mission[missionIndexKey(item)] ||= []).push(id);
+    }
+  }
+  for (const name of ['by_day', 'by_project', 'by_mission']) {
+    const actual = value[name];
+    if (Object.keys(actual).length !== Object.keys(expected[name]).length ||
+        Object.entries(expected[name]).some(([key, ids]) => !Array.isArray(actual[key]) || actual[key].length !== ids.length || ids.some(id => !actual[key].includes(id)))) {
+      throw new ToolError('memory_integrity', 'Active budget ledger index disagrees with its records', {kind: 'budget_ledger_mismatch'});
+    }
+  }
+  if (value.count !== Object.keys(reservations).length) throw new ToolError('memory_integrity', 'Active budget ledger count disagrees with its records', {kind: 'budget_ledger_mismatch'});
+  return {...value, reservations,
+    by_day: Object.assign(Object.create(null), value.by_day), by_project: Object.assign(Object.create(null), value.by_project),
+    by_mission: Object.assign(Object.create(null), value.by_mission)};
+}
+
+function missionIndexKey(item) { return `${item.project_id}\0${item.mission_id}`; }
+
+function updateIndex(index, key, id, add) {
+  const ids = [...(index[key] || [])];
+  const existing = ids.indexOf(id);
+  if (add && existing < 0) ids.push(id);
+  else if (add && existing >= 0) throw new ToolError('memory_integrity', 'Active budget ledger contains a duplicate index entry', {kind: 'budget_ledger_mismatch'});
+  else if (!add && existing < 0) throw new ToolError('memory_integrity', 'Active budget ledger index is missing a reservation', {kind: 'budget_ledger_mismatch'});
+  else if (!add) ids.splice(existing, 1);
+  if (ids.length) index[key] = ids;
+  else delete index[key];
+}
+
+function addLedgerReservation(ledger, reservation) {
+  if (Object.hasOwn(ledger.reservations, reservation.id)) throw new ToolError('memory_integrity', 'Active budget reservation id already exists', {kind: 'budget_reservation_duplicate'});
+  ledger.reservations[reservation.id] = reservation;
+  updateIndex(ledger.by_day, reservation.day, reservation.id, true);
+  if (reservation.scope === 'mission') {
+    updateIndex(ledger.by_project, reservation.project_id, reservation.id, true);
+    updateIndex(ledger.by_mission, missionIndexKey(reservation), reservation.id, true);
+  }
+  ledger.count++;
+}
+
+function removeLedgerReservation(ledger, id) {
+  const reservation = ledger.reservations[id];
+  if (!reservation) throw new ToolError('memory_integrity', 'Active budget reservation is missing', {kind: 'budget_reservation_missing'});
+  updateIndex(ledger.by_day, reservation.day, id, false);
+  if (reservation.scope === 'mission') {
+    updateIndex(ledger.by_project, reservation.project_id, id, false);
+    updateIndex(ledger.by_mission, missionIndexKey(reservation), id, false);
+  }
+  delete ledger.reservations[id];
+  ledger.count--;
+  return reservation;
+}
+
+function indexedReservations(ledger, indexName, key, predicate) {
+  const ids = ledger[indexName][key] || [];
+  const seen = new Set();
+  return ids.map(id => {
+    const item = ledger.reservations[id];
+    if (seen.has(id) || !item || !predicate(item)) throw new ToolError('memory_integrity', 'Active budget ledger index disagrees with its records', {kind: 'budget_ledger_mismatch'});
+    seen.add(id);
+    return item;
+  });
+}
+
+async function readActiveBudgetLedger(memory, transactions) {
+  const file = ledgerFile(memory);
+  const stored = await readJson(file, null, {root: memory.root});
+  if (stored !== null) return {file, ...validateLedger(stored)};
+  const ledger = {schema: BUDGET_LEDGER_SCHEMA, count: 0, reservations: Object.create(null), by_day: Object.create(null),
+    by_project: Object.create(null), by_mission: Object.create(null)};
+  for (const item of await allBudgetReservations(memory)) addLedgerReservation(ledger, item);
+  await transactions.commit(`budget-ledger-migrate-${crypto.randomUUID()}`,
+    [{path: path.relative(memory.root, file), contents: ledger}]);
+  return {file, ...ledger};
+}
+
+export async function assertFilesystemBudgetLedgerConsistent(memory) {
+  const stored = await readJson(ledgerFile(memory), null, {root: memory.root});
+  if (stored === null) return;
+  const ledger = validateLedger(stored);
+  const mirrors = await allBudgetReservations(memory);
+  if (mirrors.length !== ledger.count || mirrors.some(item => JSON.stringify(ledger.reservations[item.id]) !== JSON.stringify(item))) {
+    throw new ToolError('memory_integrity', 'Filesystem budget ledger disagrees with daily mirrors', {kind: 'budget_ledger_mismatch'});
+  }
+}
+
+function assertBucketMatchesLedger(daily, day, ledger) {
+  const bucket = reservationsOf(daily);
+  validateReservations(bucket, day);
+  for (const [id, item] of Object.entries(bucket)) {
+    if (JSON.stringify(ledger.reservations[id]) !== JSON.stringify(item)) throw new ToolError('memory_integrity', 'Daily reservation bucket disagrees with the active ledger', {kind: 'budget_ledger_mismatch'});
+  }
+  for (const item of indexedReservations(ledger, 'by_day', day, entry => entry.day === day)) {
+    if (JSON.stringify(bucket[item.id]) !== JSON.stringify(item)) throw new ToolError('memory_integrity', 'Daily reservation bucket disagrees with the active ledger', {kind: 'budget_ledger_mismatch'});
+  }
+  return bucket;
+}
+
+export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlementDay, transactions) {
+  const ledger = await readActiveBudgetLedger(memory, transactions);
+  const reservation = ledger.reservations[id];
+  if (!reservation) throw new ToolError('memory_integrity', 'Budget reservation is missing during settlement', {kind: 'budget_reservation_missing'});
+  const dailyFile = path.join(memory.usageDir(), `${reservation.day}.json`);
+  const daily = await readJson(dailyFile, null, {root: memory.root});
+  const bucket = assertBucketMatchesLedger(daily, reservation.day, ledger);
+  if (!Object.hasOwn(bucket, id)) throw new ToolError('memory_integrity', 'Budget reservation is missing from its daily bucket', {kind: 'budget_reservation_missing'});
+  removeLedgerReservation(ledger, id);
+  const writes = [{path: path.relative(memory.root, ledger.file), contents: ledger}];
+  delete bucket[id];
+  const {_budget_reservations: _old, ...base} = daily || emptyUsage();
+  if (reservation.day !== settlementDay) writes.push({path: path.relative(memory.root, dailyFile), contents: {...base, ...(Object.keys(bucket).length ? {_budget_reservations: bucket} : {})}});
+  return writes;
 }
 
 export async function reserveFilesystemBudgetReservation(memory, reservation, limits) {
@@ -79,30 +200,30 @@ export async function reserveFilesystemBudgetReservation(memory, reservation, li
       const file = path.join(memory.usageDir(), `${reservation.day}.json`);
       const daily = await readJson(file, null, {root: memory.root});
       assertUsageSchema(daily);
-      const reservations = reservationsOf(daily);
-      validateReservations(reservations, reservation.day);
-      const allPending = await allBudgetReservations(memory);
-      const existing = allPending.find(item => item.id === reservation.id);
+      const ledger = await readActiveBudgetLedger(memory, transactions);
+      const reservations = assertBucketMatchesLedger(daily, reservation.day, ledger);
+      const existing = ledger.reservations[reservation.id];
       if (existing) {
         if (JSON.stringify(existing) !== JSON.stringify(reservation)) throw new ToolError('idempotency_conflict', 'Budget reservation id was reused with different data');
         return {ok: true, idempotent: true};
       }
       if (Object.keys(reservations).length >= MAX_BUDGET_RESERVATIONS_PER_DAY) throw new ToolError('budget_reservations_full', 'Daily budget reservation ledger reached its fixed safety limit');
-      const pending = allPending;
+      if (ledger.count >= MAX_BUDGET_RESERVATIONS_TOTAL) throw new ToolError('budget_reservations_full', 'Active budget ledger reached its fixed safety limit');
+      const pendingToday = indexedReservations(ledger, 'by_day', reservation.day, item => item.day === reservation.day);
       const project = reservation.scope === 'mission' ? await memory.readRecord(memory.projectFile(reservation.project_id), migrateProject) : null;
       const mission = reservation.scope === 'mission' ? await memory.readRecord(memory.missionFile(reservation.project_id, reservation.mission_id), migrateMission) : null;
       if (reservation.scope === 'mission' && !mission) throw new ToolError('mission_not_found', 'Mission not found');
-      const reservedFor = (predicate, field) => pending.filter(predicate).reduce((sum, item) => sum + (item[field] || 0), 0);
+      const reservedFor = (items, field) => items.reduce((sum, item) => sum + (item[field] || 0), 0);
       const checks = [
-        ['daily_cost', limits.dailyCostUsd, daily?.cost_usd || 0, reservedFor(item => item.day === reservation.day, 'cost')],
+        ['daily_cost', limits.dailyCostUsd, daily?.cost_usd || 0, reservedFor(pendingToday, 'cost')],
         ...(reservation.scope === 'mission' ? [
-          ['project_cost', limits.projectCostUsd, project?.usage_totals?.cost_usd || 0, reservedFor(item => item.project_id === reservation.project_id, 'cost')],
-          ['mission_cost', limits.missionCostUsd, mission?.usage?.cost_usd || 0, reservedFor(item => item.project_id === reservation.project_id && item.mission_id === reservation.mission_id, 'cost')]
+          ['project_cost', limits.projectCostUsd, project?.usage_totals?.cost_usd || 0, reservedFor(indexedReservations(ledger, 'by_project', reservation.project_id, item => item.project_id === reservation.project_id), 'cost')],
+          ['mission_cost', limits.missionCostUsd, mission?.usage?.cost_usd || 0, reservedFor(indexedReservations(ledger, 'by_mission', missionIndexKey(reservation), item => item.project_id === reservation.project_id && item.mission_id === reservation.mission_id), 'cost')]
         ] : [])
       ];
       for (const [name, limit, used, reserved] of checks) if (limit != null && used + reserved + reservation.cost > limit) return {ok: false, denied: `${name}_limit`, used, reserved, requested: reservation.cost, max: limit};
       if (reservation.scope === 'mission') {
-        const missionPending = pending.filter(item => item.project_id === reservation.project_id && item.mission_id === reservation.mission_id);
+        const missionPending = indexedReservations(ledger, 'by_mission', missionIndexKey(reservation), item => item.project_id === reservation.project_id && item.mission_id === reservation.mission_id);
         const calls = mission.usage?.calls || 0;
         const tokens = mission.usage?.total_tokens || 0;
         const reservedCalls = missionPending.reduce((sum, item) => sum + (item.calls || 0), 0);
@@ -111,7 +232,11 @@ export async function reserveFilesystemBudgetReservation(memory, reservation, li
         if (limits.missionTokens != null && tokens + reservedTokens + reservation.tokens > limits.missionTokens) return {ok: false, denied: 'mission_tokens', used: tokens, reserved: reservedTokens, requested: reservation.tokens, max: limits.missionTokens};
       }
       reservations[reservation.id] = reservation;
-      await transactions.commit(`budget-reserve-${reservation.id}`, [{path: path.relative(memory.root, file), contents: {...(daily || emptyUsage()), _budget_reservations: reservations, schema: SCHEMA_VERSIONS.usage, day: reservation.day}}]);
+      addLedgerReservation(ledger, reservation);
+      await transactions.commit(`budget-reserve-${reservation.id}`, [
+        {path: path.relative(memory.root, file), contents: {...(daily || emptyUsage()), _budget_reservations: reservations, schema: SCHEMA_VERSIONS.usage, day: reservation.day}},
+        {path: path.relative(memory.root, ledger.file), contents: ledger}
+      ]);
       return {ok: true};
     };
     if (reservation.scope === 'mission') return memory.lockAt(memory.projectDir(reservation.project_id), reserve);
@@ -122,18 +247,22 @@ export async function reserveFilesystemBudgetReservation(memory, reservation, li
 export async function updateFilesystemBudgetReservation(memory, id, update) {
   return withUsageTransactions(memory, async transactions => {
     if (!update?.day) return false;
-    const allPending = await allBudgetReservations(memory);
-    const reservation = allPending.find(item => item.id === id);
+    const ledger = await readActiveBudgetLedger(memory, transactions);
+    const reservation = ledger.reservations[id];
     if (!reservation) return false;
     const file = path.join(memory.usageDir(), `${reservation.day}.json`);
     const daily = await readJson(file, null, {root: memory.root});
     assertUsageSchema(daily);
-    const reservations = reservationsOf(daily);
-    validateReservations(reservations, reservation.day);
+    const reservations = assertBucketMatchesLedger(daily, reservation.day, ledger);
     if (!Object.hasOwn(reservations, id)) throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent', {kind: 'budget_reservation_index_mismatch'});
     if (update.status) reservations[id] = {...reservations[id], status: update.status, updated_at: update.updated_at};
     else delete reservations[id];
-    await transactions.commit(`budget-update-${id}-${crypto.randomUUID()}`, [{path: path.relative(memory.root, file), contents: {...(daily || emptyUsage()), _budget_reservations: reservations}}]);
+    if (update.status) ledger.reservations[id] = reservations[id];
+    else removeLedgerReservation(ledger, id);
+    await transactions.commit(`budget-update-${id}-${crypto.randomUUID()}`, [
+      {path: path.relative(memory.root, file), contents: {...(daily || emptyUsage()), _budget_reservations: reservations}},
+      {path: path.relative(memory.root, ledger.file), contents: ledger}
+    ]);
     return true;
   });
 }

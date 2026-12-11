@@ -149,6 +149,13 @@ async function importIndexedSQLiteMemory(memory, snapshot, indexed, parent) {
         }
       }
       for (const [day, data] of indexed.daily) imported.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?)').run(day, data);
+      const addReservation = imported.db.prepare(`INSERT INTO budget_reservations
+        (reservation_id, day, scope, project_id, mission_id, calls, tokens, cost, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      for (const [day, text] of indexed.daily) {
+        const bucket = JSON.parse(text)?._budget_reservations || {};
+        for (const [id, item] of Object.entries(bucket)) addReservation.run(id, day, item.scope,
+          item.project_id ?? null, item.mission_id ?? null, item.calls, item.tokens, item.cost, JSON.stringify(item));
+      }
       if (!isPlainObject(indexed.providerStatus) || !isPlainObject(indexed.providerStatus.providers)) throw new TypeError('Portable provider status is invalid');
       for (const [provider, data] of Object.entries(indexed.providerStatus.providers)) imported.db.prepare('INSERT INTO provider_status(provider, data) VALUES (?, ?)').run(provider, JSON.stringify(data));
       for (const archive of archiveMetadata(indexed.files, indexed.archives, snapshot.created_at)) {
@@ -167,7 +174,7 @@ async function importIndexedSQLiteMemory(memory, snapshot, indexed, parent) {
     memory.db.prepare('ATTACH DATABASE ? AS snapshot_import').run(stage);
     try {
       memory.transaction(() => {
-        const tables = ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive'];
+        const tables = ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations'];
         for (const table of tables) {
           const count = memory.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get().count;
           if (count) throw new Error('SQLite snapshot import requires an empty destination store');

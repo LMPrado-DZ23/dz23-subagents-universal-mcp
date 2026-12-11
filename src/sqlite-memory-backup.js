@@ -4,12 +4,13 @@ import {createHash, randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 
-const CURRENT_SCHEMA = 4;
+const CURRENT_SCHEMA = 5;
 const REQUIRED_TABLES = {
   1: ['projects', 'missions', 'events'],
   2: ['projects', 'missions', 'events', 'usage_daily', 'usage_records'],
   3: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status'],
-  4: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive']
+  4: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive'],
+  5: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations']
 };
 
 async function hashFile(file) {

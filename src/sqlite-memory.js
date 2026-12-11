@@ -16,7 +16,7 @@ import {inspectSQLiteIntegrity, repairSQLiteIntegrity} from './sqlite-memory-int
 import {backupSQLiteDatabase, restoreSQLiteDatabase} from './sqlite-memory-backup.js';
 import {runSQLiteReadTransaction, runSQLiteTransaction} from './sqlite-memory-transactions.js';
 import {migrateSQLiteDatabase} from './sqlite-memory-migration.js';
-import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation, findSQLiteBudgetReservationDay} from './sqlite-budget-reservations.js';
+import {reserveSQLiteBudgetReservation, updateSQLiteBudgetReservation, findSQLiteBudgetReservationDay, assertSQLiteBudgetReservationMatch} from './sqlite-budget-reservations.js';
 import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
@@ -72,7 +72,7 @@ export class SQLiteMemory {
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.budgetApiVersion = MEMORY_STORE_BUDGET_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
-    this.storeSchemaVersion = 4;
+    this.storeSchemaVersion = 5;
     this.file = path.resolve(file);
     this.root = path.dirname(this.file);
     this.lockTimeoutMs = 20_000;
@@ -415,10 +415,13 @@ export class SQLiteMemory {
     if (receipt.duplicate) return publicDailyUsage(daily);
     const reservationDay = budget_reservation_id ? findSQLiteBudgetReservationDay(this, budget_reservation_id) : null;
     if (budget_reservation_id && !reservationDay) throw new ToolError('memory_integrity', 'Budget reservation is missing during settlement', {kind: 'budget_reservation_missing'});
-
     const nextDaily = {...addUsage(dailyTotalsOnly(daily), usageRecord), schema: SCHEMA_VERSIONS.usage, day};
     const attribution = projectId === null ? usageAttributionMetadata(daily) : addUsageAttribution(daily, usageId, projectId, missionId, usageRecord);
     const reservations = budgetReservations(daily);
+    if (budget_reservation_id) {
+      assertSQLiteBudgetReservationMatch(this, budget_reservation_id, reservationDay === day ? null : reservationDay, reservations);
+      this.db.prepare('DELETE FROM budget_reservations WHERE reservation_id = ?').run(budget_reservation_id);
+    }
     if (budget_reservation_id) delete reservations[budget_reservation_id];
     const storedDaily = {...nextDaily, ...attribution, _usage_receipts: receipt.receipts, _usage_receipt_order: receipt.order,
       ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};

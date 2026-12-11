@@ -81,9 +81,11 @@ dado não confiável e pode ser truncado; não há recuperação semântica ou v
 
 - Uma instância é um domínio de confiança. Modo `scoped` restringe ferramentas por token, mas não
   isola projetos entre clientes: não há multitenancy.
-- Rate limit, reservas de orçamento e métricas são **por processo**. Vários processos
-  ou réplicas não compartilham contadores; o orçamento pode ser excedido pelas chamadas em voo de
-  outros processos que usam o mesmo diretório. Cooldowns transitórios de provider (rate limit, quota,
+- Rate limit e métricas são **por processo**. A admissão de reservas de orçamento usa o ledger
+  durável do MemoryStore: filesystem coordena pelo lock transacional de uso e SQLite usa transação
+  com índices no schema v5. Isso coordena processos que compartilham o mesmo armazenamento local;
+  não demonstra coordenação segura entre hosts em sistemas de arquivos de rede nem substitui a
+  reconciliação de efeitos após crash. Cooldowns transitórios de provider (rate limit, quota,
   indisponibilidade, timeout) são compartilhados pelo diretório de estado quando
   `DZ23_SHARED_COOLDOWNS=true` (padrão).
 - A memória não é transacional entre arquivos: um crash entre `state.json`, journal e totais pode

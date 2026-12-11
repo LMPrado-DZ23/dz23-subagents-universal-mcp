@@ -43,6 +43,8 @@ async function exercise(t, makeStore) {
   assert.equal(results.filter(result => result.ok).length, 1, 'only one concurrent admission may consume the mission call limit');
   assert.equal(results.filter(result => !result.ok && result.denied === 'mission_calls').length, 1);
   const winner = results[0].ok ? first : second;
+  const durableLedger = JSON.parse(await fs.readFile(path.join(store.root, 'usage', 'daily', 'budget-reservations.json'), 'utf8'));
+  assert.equal(durableLedger.reservations[winner.id].id, winner.id);
   const daily = await store.getDailyUsage(winner.day);
   assert.equal(Object.hasOwn(daily, '_budget_reservations'), false, 'private reservations must not leak through the public daily summary');
   return {store, winner};
@@ -58,6 +60,8 @@ test('filesystem budget reservations are atomic across instances and survive reo
   const record = {usage_id: winner.usage_id, at: '2026-12-11T12:01:00.000Z', status: 'failed', provider: 'fixture', model: 'fixture-model',
     input_tokens: 2, output_tokens: 8, total_tokens: 10, estimated_cost_usd: 0.1, cost_source: 'configured_price'};
   await reopened.recordUsage('p', 'm', record, {budget_reservation_id: winner.id});
+  const settledLedger = JSON.parse(await fs.readFile(path.join(dir, 'usage', 'daily', 'budget-reservations.json'), 'utf8'));
+  assert.equal(Object.hasOwn(settledLedger.reservations, winner.id), false);
   const afterSettle = await reopened.reserveBudgetReservation(reservation('reservation-d'), {...limits, missionCalls: 2});
   assert.equal(afterSettle.ok, true, 'settlement must atomically remove the completed reservation');
   assert.equal((await reopened.getDailyUsage(winner.day)).calls, 1);
@@ -74,12 +78,14 @@ test('SQLite budget reservations are atomic across instances and survive reopeni
   assert.equal(results.filter(result => result.ok).length, 1, 'only one concurrent admission may consume the mission call limit');
   assert.equal(results.filter(result => result.denied === 'mission_calls').length, 1);
   const winnerId = results[0].ok ? 'reservation-a' : 'reservation-b';
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS count FROM budget_reservations WHERE reservation_id = ?').get(winnerId).count, 1);
   store.close(); left.close();
   const reopened = new SQLiteMemory(file);
   const afterRestart = await reopened.reserveBudgetReservation(reservation('reservation-c'), limits);
   assert.equal(afterRestart.denied, 'mission_calls');
   await reopened.recordUsage('p', 'm', {usage_id: winnerId, at: '2026-12-11T12:01:00.000Z', status: 'failed', provider: 'fixture', model: 'fixture-model',
     input_tokens: 2, output_tokens: 8, total_tokens: 10, estimated_cost_usd: 0.1, cost_source: 'configured_price'}, {budget_reservation_id: winnerId});
+  assert.equal(reopened.db.prepare('SELECT COUNT(*) AS count FROM budget_reservations WHERE reservation_id = ?').get(winnerId).count, 0);
   const afterSettle = await reopened.reserveBudgetReservation(reservation('reservation-d'), {...limits, missionCalls: 2});
   assert.equal(afterSettle.ok, true, 'settlement must atomically remove the completed reservation');
   assert.equal((await reopened.getDailyUsage(DAY)).calls, 1);

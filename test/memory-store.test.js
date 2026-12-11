@@ -42,8 +42,8 @@ test('incomplete or incompatible adapters fail closed with explicit details', ()
 test('store metadata rejects unregistered adapters and unsupported schema versions', () => {
   const methods = Object.fromEntries(MEMORY_STORE_METHODS.map(name => [name, () => {}]));
   const unknownAdapter = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'unregistered', storeSchemaVersion: 999});
-  const futureSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 5});
-  const supportedSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 4});
+  const futureSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 6});
+  const supportedSqlite = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'sqlite-wal-prototype', storeSchemaVersion: 5});
   const futureFilesystem = inspectMemoryStore({...methods, storeApiVersion: MEMORY_STORE_API_VERSION, storeType: 'filesystem', storeSchemaVersion: {...new ProjectMemory('').storeSchemaVersion, project: 999}});
   assert.deepEqual([unknownAdapter.metadata_valid, futureSqlite.metadata_valid, futureFilesystem.metadata_valid], [false, false, false]);
   assert.equal(supportedSqlite.metadata_valid, true);

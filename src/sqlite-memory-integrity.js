@@ -111,11 +111,30 @@ export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
         add('corrupt_checkpoint', {project: row.project_id, mission: row.mission_id, sequence: row.sequence, detail: error.details?.kind || error.message || 'invalid_shape'});
       }
     }
+    const reservationMirrors = new Map();
     for (const row of memory.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').iterate()) {
       const value = parse(row.data, 'corrupt_usage', {day: row.day});
       if (value === undefined) continue;
       try { memory.assertUsageSchema(value); if (!isPlainObject(value)) throw new Error('invalid_shape'); }
       catch (error) { add('corrupt_usage', {day: row.day, detail: error.details?.kind || error.message || 'invalid_shape'}); }
+      const pending = value?._budget_reservations;
+      if (pending !== undefined && (!isPlainObject(pending))) add('corrupt_budget_reservation', {day: row.day, detail: 'invalid_mirror_shape'});
+      else for (const [id, item] of Object.entries(pending || {})) reservationMirrors.set(id, {day: row.day, item});
+    }
+    const indexedReservations = new Map();
+    for (const row of memory.db.prepare('SELECT reservation_id, day, scope, project_id, mission_id, calls, tokens, cost, data FROM budget_reservations ORDER BY reservation_id').iterate()) {
+      const item = parse(row.data, 'corrupt_budget_reservation', {id: row.reservation_id, day: row.day});
+      if (item === undefined) continue;
+      indexedReservations.set(row.reservation_id, {day: row.day, item});
+      const mirror = reservationMirrors.get(row.reservation_id);
+      if (!mirror || mirror.day !== row.day || JSON.stringify(mirror.item) !== JSON.stringify(item) || item.id !== row.reservation_id ||
+          item.day !== row.day || item.scope !== row.scope || (item.project_id ?? null) !== row.project_id || (item.mission_id ?? null) !== row.mission_id ||
+          item.calls !== row.calls || item.tokens !== row.tokens || item.cost !== row.cost) {
+        add('corrupt_budget_reservation', {id: row.reservation_id, day: row.day, detail: 'index_mirror_mismatch'});
+      }
+    }
+    for (const [id, mirror] of reservationMirrors) {
+      if (!indexedReservations.has(id)) add('corrupt_budget_reservation', {id, day: mirror.day, detail: 'missing_index_entry'});
     }
     for (const row of memory.db.prepare('SELECT project_id, mission_id, sequence, data FROM usage_records ORDER BY project_id, mission_id, sequence').iterate()) {
       if (projectId !== undefined && row.project_id !== projectId) continue;

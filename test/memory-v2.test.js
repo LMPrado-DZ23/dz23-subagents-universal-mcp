@@ -166,6 +166,23 @@ test('memory repair inspects, dry-runs, then restores without deleting data', as
   assert.deepEqual(after.issues.map(i => i.type), ['journal_invalid_lines']);
 });
 
+test('memory integrity reports a corrupt indexed budget ledger without rewriting it', async t => {
+  const {memory} = await temp(t);
+  await memory.startMission('p', 'm');
+  const day = new Date().toISOString().slice(0, 10);
+  const reservation = {id: 'ledger-integrity-case', usage_id: 'usage-ledger-integrity', day, scope: 'mission',
+    project_id: 'p', mission_id: 'm', calls: 1, tokens: 2, cost: 0.01, status: 'reserved'};
+  await memory.reserveBudgetReservation(reservation, {});
+  const ledgerFile = path.join(memory.usageDir(), 'budget-reservations.json');
+  const original = fs.readFileSync(ledgerFile, 'utf8');
+  const broken = {...JSON.parse(original), count: 0};
+  fs.writeFileSync(ledgerFile, JSON.stringify(broken));
+  const report = await inspectMemory(memory);
+  assert.equal(report.issues.find(issue => issue.type === 'corrupt_budget_reservation')?.detail, 'budget_ledger_mismatch');
+  await assert.rejects(memory.reserveBudgetReservation({...reservation, id: 'ledger-integrity-second'}, {}), error => error.code === 'memory_integrity');
+  assert.equal(fs.readFileSync(ledgerFile, 'utf8'), JSON.stringify(broken), 'inspection and refused admission do not rewrite corrupted data');
+});
+
 test('memory repair does not restore an old checkpoint after state is fixed since inspection', async t => {
   const {memory} = await temp(t);
   await memory.recordCheckpoint('p', 'm', {goal: 'old checkpoint', status: 'active'});

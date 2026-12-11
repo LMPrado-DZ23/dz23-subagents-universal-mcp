@@ -4,6 +4,7 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateProject, migrateMission} from './memory-schema.js';
 
 const MAX_BUDGET_RESERVATIONS_PER_DAY = 10_000;
+const MAX_BUDGET_RESERVATIONS_TOTAL = 100_000;
 
 function reservationsOf(value) {
   const reservations = value?._budget_reservations;
@@ -25,21 +26,56 @@ function validateReservations(reservations, day) {
   return Object.values(reservations);
 }
 
-function allSQLiteBudgetReservations(store) {
-  const output = [];
-  const seen = new Set();
-  for (const row of store.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').iterate()) {
-    for (const item of validateReservations(reservationsOf(JSON.parse(row.data)), row.day)) {
-      if (seen.has(item.id)) throw new ToolError('memory_integrity', 'Budget reservation id appears in multiple daily buckets', {kind: 'budget_reservation_duplicate'});
-      seen.add(item.id);
-      output.push(item);
+function queryReservations(store, where, params = []) {
+  return store.db.prepare(`SELECT reservation_id, day, scope, project_id, mission_id, calls, tokens, cost, data FROM budget_reservations WHERE ${where}`).all(...params).map(row => {
+    const item = JSON.parse(row.data);
+    if (item.id !== row.reservation_id || item.day !== row.day || item.scope !== row.scope ||
+        (item.project_id ?? null) !== row.project_id || (item.mission_id ?? null) !== row.mission_id ||
+        item.calls !== row.calls || item.tokens !== row.tokens || item.cost !== row.cost) {
+      throw new ToolError('memory_integrity', 'Budget reservation SQL indexes disagree with the stored record', {kind: 'budget_reservation_index_mismatch'});
+    }
+    return item;
+  });
+}
+
+function assertReservationMirrors(store, items) {
+  const days = new Map();
+  for (const item of items) {
+    validateReservations({[item.id]: item}, item.day);
+    if (!days.has(item.day)) days.set(item.day, reservationsOf(store.dailyUsageStored(item.day)));
+    const bucket = days.get(item.day);
+    if (!Object.hasOwn(bucket, item.id) || JSON.stringify(bucket[item.id]) !== JSON.stringify(item)) {
+      throw new ToolError('memory_integrity', 'Budget reservation index disagrees with its daily mirror', {kind: 'budget_reservation_index_mismatch'});
     }
   }
-  return output;
+}
+
+function assertDailyBucketComplete(store, day, mirror) {
+  const rows = queryReservations(store, 'day = ?', [day]);
+  const fromIndex = Object.fromEntries(rows.map(item => [item.id, item]));
+  if (Object.keys(fromIndex).length !== Object.keys(mirror).length || Object.entries(mirror).some(([id, item]) => JSON.stringify(fromIndex[id]) !== JSON.stringify(item))) {
+    throw new ToolError('memory_integrity', 'Budget reservation daily mirror disagrees with its index', {kind: 'budget_reservation_index_mismatch'});
+  }
+}
+
+function insertReservation(store, item) {
+  store.db.prepare(`INSERT INTO budget_reservations
+    (reservation_id, day, scope, project_id, mission_id, calls, tokens, cost, data)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(item.id, item.day, item.scope,
+    item.project_id ?? null, item.mission_id ?? null, item.calls, item.tokens, item.cost, JSON.stringify(item));
 }
 
 export function findSQLiteBudgetReservationDay(store, id) {
-  return allSQLiteBudgetReservations(store).find(item => item.id === id)?.day || null;
+  return store.db.prepare('SELECT day FROM budget_reservations WHERE reservation_id = ?').get(id)?.day || null;
+}
+
+export function assertSQLiteBudgetReservationMatch(store, id, day, dailyReservations) {
+  const row = store.db.prepare('SELECT day FROM budget_reservations WHERE reservation_id = ?').get(id);
+  const item = row && queryReservations(store, 'reservation_id = ?', [id])[0];
+  const mirror = day ? reservationsOf(store.dailyUsageStored(day)) : dailyReservations;
+  if (!row || row.day !== item.day || !Object.hasOwn(mirror, id) || JSON.stringify(item) !== JSON.stringify(mirror[id])) {
+    throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent during settlement', {kind: 'budget_reservation_index_mismatch'});
+  }
 }
 
 export async function reserveSQLiteBudgetReservation(store, reservation, limits) {
@@ -47,23 +83,25 @@ export async function reserveSQLiteBudgetReservation(store, reservation, limits)
     const daily = store.dailyUsageStored(reservation.day);
     const reservations = reservationsOf(daily);
     validateReservations(reservations, reservation.day);
-    const allPending = allSQLiteBudgetReservations(store);
-    const existing = allPending.find(item => item.id === reservation.id);
+    assertDailyBucketComplete(store, reservation.day, reservations);
+    const existing = queryReservations(store, 'reservation_id = ?', [reservation.id])[0];
     if (existing) {
       if (JSON.stringify(existing) !== JSON.stringify(reservation)) throw new ToolError('idempotency_conflict', 'Budget reservation id was reused with different data');
       return {ok: true, idempotent: true};
     }
     if (Object.keys(reservations).length >= MAX_BUDGET_RESERVATIONS_PER_DAY) throw new ToolError('budget_reservations_full', 'Daily budget reservation ledger reached its fixed safety limit');
-    const pending = allPending;
-    const pendingToday = pending.filter(item => item.day === reservation.day);
+    if (store.db.prepare('SELECT count(*) AS count FROM budget_reservations').get().count >= MAX_BUDGET_RESERVATIONS_TOTAL) throw new ToolError('budget_reservations_full', 'Active budget ledger reached its fixed safety limit');
+    const pendingToday = queryReservations(store, 'day = ?', [reservation.day]);
+    assertReservationMirrors(store, pendingToday);
     const missionRaw = reservation.scope === 'mission' ? store.read('missions', 'project_id = ? AND mission_id = ?', [reservation.project_id, reservation.mission_id]) : null;
     if (reservation.scope === 'mission' && !missionRaw) throw new ToolError('mission_not_found', 'Mission not found');
     const mission = missionRaw && migrateMission(missionRaw);
     const projectRaw = reservation.scope === 'mission' ? store.read('projects', 'project_id = ?', [reservation.project_id]) : null;
     const project = projectRaw && migrateProject(projectRaw);
     const sum = (items, field) => items.reduce((total, item) => total + (item[field] || 0), 0);
-    const projectPending = pending.filter(item => item.project_id === reservation.project_id);
-    const missionPending = projectPending.filter(item => item.mission_id === reservation.mission_id);
+    const projectPending = reservation.scope === 'mission' ? queryReservations(store, 'project_id = ?', [reservation.project_id]) : [];
+    const missionPending = reservation.scope === 'mission' ? queryReservations(store, 'project_id = ? AND mission_id = ?', [reservation.project_id, reservation.mission_id]) : [];
+    assertReservationMirrors(store, reservation.scope === 'mission' ? projectPending : []);
     const checks = [
       ['daily_cost', limits.dailyCostUsd, daily?.cost_usd || 0, sum(pendingToday, 'cost')],
       ...(reservation.scope === 'mission' ? [
@@ -83,6 +121,7 @@ export async function reserveSQLiteBudgetReservation(store, reservation, limits)
     reservations[reservation.id] = reservation;
     const stored = {...(daily || emptyUsage()), _budget_reservations: reservations, schema: SCHEMA_VERSIONS.usage, day: reservation.day};
     store.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(reservation.day, JSON.stringify(stored));
+    insertReservation(store, reservation);
     return {ok: true};
   });
   if (reservation.scope !== 'mission') return reserve();
@@ -94,17 +133,24 @@ export async function reserveSQLiteBudgetReservation(store, reservation, limits)
 export async function updateSQLiteBudgetReservation(store, id, update) {
   if (!update?.day) return false;
   return store.transaction(() => {
-    const reservation = allSQLiteBudgetReservations(store).find(item => item.id === id);
-    const found = reservation ? {day: reservation.day, data: store.dailyUsageStored(reservation.day)} : null;
-    if (!found) return false;
-    const daily = found.data;
+    const reservation = queryReservations(store, 'reservation_id = ?', [id])[0];
+    if (!reservation) return false;
+    const day = reservation.day;
+    const daily = store.dailyUsageStored(day);
     const reservations = reservationsOf(daily);
-    validateReservations(reservations, found.day);
-    if (!Object.hasOwn(reservations, id)) throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent', {kind: 'budget_reservation_index_mismatch'});
-    if (update.status) reservations[id] = {...reservations[id], status: update.status, updated_at: update.updated_at};
-    else delete reservations[id];
-    const stored = {...(daily || emptyUsage()), _budget_reservations: reservations};
-    store.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(found.day, JSON.stringify(stored));
+    validateReservations(reservations, day);
+    assertDailyBucketComplete(store, day, reservations);
+    if (!Object.hasOwn(reservations, id) || JSON.stringify(reservations[id]) !== JSON.stringify(reservation)) throw new ToolError('memory_integrity', 'Budget reservation index is inconsistent', {kind: 'budget_reservation_index_mismatch'});
+    if (update.status) {
+      reservations[id] = {...reservation, status: update.status, updated_at: update.updated_at};
+      store.db.prepare('UPDATE budget_reservations SET data = ? WHERE reservation_id = ?').run(JSON.stringify(reservations[id]), id);
+    } else {
+      delete reservations[id];
+      store.db.prepare('DELETE FROM budget_reservations WHERE reservation_id = ?').run(id);
+    }
+    const stored = {...(daily || emptyUsage()), ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
+    if (!Object.keys(reservations).length) delete stored._budget_reservations;
+    store.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(day, JSON.stringify(stored));
     return true;
   });
 }

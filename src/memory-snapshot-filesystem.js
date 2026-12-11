@@ -6,6 +6,7 @@ import {migrateMission, migrateProject, normalizeEvent} from './memory-schema.js
 import {SCHEMA_VERSIONS} from './constants.js';
 import {validateUsageAttribution} from './usage.js';
 import {isPlainObject} from './schema.js';
+import {assertFilesystemBudgetLedgerConsistent} from './memory-budget-reservations.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -36,6 +37,7 @@ async function collectFiles(dir, prefix = '', budget = {bytes: 0}) {
     const relative = prefix ? `${prefix}/${child.name}` : child.name;
     const stat = await fs.lstat(filename);
     if (stat.isSymbolicLink()) throw new Error(`Snapshot refused a symbolic link: ${relative}`);
+    if (relative === 'usage/daily/budget-reservations.json') continue;
     if (!prefix && ['audit', 'leases', 'erasures'].includes(child.name)) {
       if (!stat.isDirectory()) throw new Error(`Snapshot refused an unexpected operational path: ${relative}`);
       continue;
@@ -76,6 +78,7 @@ export async function exportFilesystemMemory(memory) {
       if (erasures.some(name => /^pending-[A-Za-z0-9_-]{36}\.json$/.test(name))) {
         throw Object.assign(new Error('Snapshot refused while a confirmed memory erasure requires recovery'), {code: 'memory_erasure_partial'});
       }
+      await assertFilesystemBudgetLedgerConsistent(memory);
       const rootStat = await fs.lstat(memory.root).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
       if (rootStat?.isSymbolicLink() || (rootStat && !rootStat.isDirectory())) throw new Error('Snapshot root must be a regular directory');
       const entries = await collectFiles(memory.root);

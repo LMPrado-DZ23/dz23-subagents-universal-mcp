@@ -4,7 +4,7 @@ import {createSQLiteRecoveryArchive} from './sqlite-memory-integrity.js';
 export function migrateSQLiteDatabase(memory, {afterVersionApplied} = {}) {
   return memory.transaction(() => {
     const version = memory.db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 4) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
+    if (version > 5) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
     if (version === 0) memory.db.exec(`
       CREATE TABLE projects (
         project_id TEXT PRIMARY KEY,
@@ -70,6 +70,48 @@ export function migrateSQLiteDatabase(memory, {afterVersionApplied} = {}) {
     if (version < 4) {
       memory.db.exec('PRAGMA user_version = 4');
       afterVersionApplied?.(4);
+    }
+    if (version < 5) {
+      memory.db.exec(`
+        CREATE TABLE budget_reservations (
+          reservation_id TEXT PRIMARY KEY,
+          day TEXT NOT NULL,
+          scope TEXT NOT NULL CHECK (scope IN ('mission', 'system')),
+          project_id TEXT,
+          mission_id TEXT,
+          calls INTEGER NOT NULL CHECK (calls >= 0),
+          tokens INTEGER NOT NULL CHECK (tokens >= 0),
+          cost REAL NOT NULL CHECK (cost >= 0),
+          data TEXT NOT NULL CHECK (json_valid(data)),
+          CHECK ((scope = 'mission' AND project_id IS NOT NULL AND mission_id IS NOT NULL) OR
+                 (scope = 'system' AND project_id IS NULL AND mission_id IS NULL))
+        ) STRICT;
+        CREATE INDEX budget_reservations_day ON budget_reservations(day);
+        CREATE INDEX budget_reservations_project ON budget_reservations(project_id);
+        CREATE INDEX budget_reservations_mission ON budget_reservations(project_id, mission_id);
+      `);
+      const insert = memory.db.prepare(`INSERT INTO budget_reservations
+        (reservation_id, day, scope, project_id, mission_id, calls, tokens, cost, data)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      const seen = new Set();
+      for (const row of memory.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').iterate()) {
+        const daily = JSON.parse(row.data);
+        const pending = daily?._budget_reservations;
+        if (pending === undefined) continue;
+        if (!pending || typeof pending !== 'object' || Array.isArray(pending)) throw new Error(`Invalid budget reservation bucket for ${row.day}`);
+        for (const [id, item] of Object.entries(pending)) {
+          if (seen.has(id) || !item || item.id !== id || item.day !== row.day || !['mission', 'system'].includes(item.scope) ||
+              !Number.isInteger(item.calls) || item.calls < 0 || !Number.isInteger(item.tokens) || item.tokens < 0 ||
+              !Number.isFinite(item.cost) || item.cost < 0 ||
+              (item.scope === 'mission' && (typeof item.project_id !== 'string' || typeof item.mission_id !== 'string'))) {
+            throw new Error(`Invalid or duplicate budget reservation ${id}`);
+          }
+          seen.add(id);
+          insert.run(id, row.day, item.scope, item.project_id ?? null, item.mission_id ?? null, item.calls, item.tokens, item.cost, JSON.stringify(item));
+        }
+      }
+      memory.db.exec('PRAGMA user_version = 5');
+      afterVersionApplied?.(5);
     }
   });
 }

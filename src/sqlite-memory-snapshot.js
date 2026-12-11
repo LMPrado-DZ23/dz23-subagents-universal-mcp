@@ -26,6 +26,24 @@ function addJsonLines(memory, entries, pathname, query, params, budget) {
 /** Read every SQLite table in one transaction and map it to the portable filesystem record layout. */
 export function exportSQLiteMemory(memory) {
   return memory.readTransaction(() => {
+    const reservationMirrors = new Map();
+    for (const row of memory.db.prepare('SELECT day, data FROM usage_daily').iterate()) {
+      const pending = JSON.parse(row.data)?._budget_reservations ?? {};
+      if (!pending || typeof pending !== 'object' || Array.isArray(pending)) throw new Error('SQLite snapshot refused an invalid budget reservation mirror');
+      for (const [id, item] of Object.entries(pending)) reservationMirrors.set(id, {day: row.day, item});
+    }
+    const indexed = new Set();
+    for (const row of memory.db.prepare('SELECT reservation_id, day, scope, project_id, mission_id, calls, tokens, cost, data FROM budget_reservations').iterate()) {
+      const item = JSON.parse(row.data);
+      const mirror = reservationMirrors.get(row.reservation_id);
+      if (!mirror || mirror.day !== row.day || JSON.stringify(mirror.item) !== JSON.stringify(item) || item.id !== row.reservation_id ||
+          item.day !== row.day || item.scope !== row.scope || (item.project_id ?? null) !== row.project_id || (item.mission_id ?? null) !== row.mission_id ||
+          item.calls !== row.calls || item.tokens !== row.tokens || item.cost !== row.cost) throw new Error('SQLite snapshot refused inconsistent budget reservation metadata');
+      indexed.add(row.reservation_id);
+    }
+    if (indexed.size !== reservationMirrors.size || [...reservationMirrors.keys()].some(id => !indexed.has(id))) {
+      throw new Error('SQLite snapshot refused an incomplete budget reservation index');
+    }
     const entries = [];
     const budget = {bytes: 0};
     const projects = new Set();

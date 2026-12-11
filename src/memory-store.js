@@ -16,7 +16,7 @@ export const MEMORY_STORE_METHODS = Object.freeze([
 ]);
 
 function supportedSchemaVersion(store) {
-  if (store?.storeType === 'sqlite-wal-prototype') return store.storeSchemaVersion === 4;
+  if (store?.storeType === 'sqlite-wal-prototype') return store.storeSchemaVersion === 5;
   if (store?.storeType !== 'filesystem') return false;
   const expected = SCHEMA_VERSIONS;
   const actual = store.storeSchemaVersion;

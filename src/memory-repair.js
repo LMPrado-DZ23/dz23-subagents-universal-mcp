@@ -9,6 +9,7 @@ import {readJournalTail, readJournal} from './journal.js';
 import {isPlainObject} from './schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateMission} from './memory-schema.js';
+import {assertFilesystemBudgetLedgerConsistent} from './memory-budget-reservations.js';
 
 const CHECKPOINT = /^\d{6,}\.json$/;
 
@@ -42,6 +43,14 @@ async function temporaryFiles(dir) {
 export async function inspectFilesystemMemory(memory, {projectId} = {}) {
   const issues = [];
   const rel = file => relativePath(memory.root, file);
+  await memory.lockAt(path.join(memory.root, 'usage', 'transactions'), async () => {
+    try { await assertFilesystemBudgetLedgerConsistent(memory); }
+    catch (error) {
+      if (!(error instanceof ToolError)) throw error;
+      issues.push({type: 'corrupt_budget_reservation', file: rel(path.join(memory.usageDir(), 'budget-reservations.json')),
+        repairable: false, detail: error.details?.kind || error.message, action: 'manual: reconcile the global ledger against daily mirrors before admitting more usage'});
+    }
+  });
   const lockDirs = [memory.usageDir(), memory.providersDir()];
   const projects = projectId ? [projectId] : await memory.listProjects();
   let missionsScanned = 0;

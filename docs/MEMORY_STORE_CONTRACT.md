@@ -29,15 +29,17 @@ usage. The capability currently keeps reservations durable across process restar
 active reservations from earlier UTC days continue to count against project and
 mission exposure, and settlement on a later day removes the reservation from its
 original bucket atomically with usage. The per-day ledger is capped at 10,000
-reservations and fails closed at the cap. The current implementation scans retained
-daily buckets to find active reservations, so admission cost grows with the number of
-usage days; an indexed global active-reservation ledger is still required before
-scaling this profile. Stale-reservation reconciliation and operator release remain
+reservations and the active ledger at 100,000; both fail closed at their caps. SQLite
+schema v5 stores active reservations in a dedicated table with day, project and
+mission indexes. The filesystem adapter keeps a global JSON index and daily mirrors;
+it validates index consistency but still reads and rewrites the global JSON document,
+so it does not provide constant-cost admission at large ledger sizes.
+Stale-reservation reconciliation and operator release remain
 separate G04 work. Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
-prototype implements the listed domain API and advertises storage schema v4,
+prototype implements the listed domain API and advertises storage schema v5,
 and is selectable as an explicit local profile. It remains experimental. It provides
 adapter-specific `backupTo(destination)` and
 `SQLiteMemory.restoreBackupTo(source, destination, options)`. Backup uses
@@ -236,7 +238,7 @@ runtime, or an inconclusive restore is a release blocker.
   still uses its own path and lock helpers.
 - Baseline measurements and exact environments are recorded in the G03 handoff
   in the shared vault; they are synthetic Windows x64 measurements only.
-- `DZ23_MEMORY_STORE=sqlite-wal` selects the SQLite v4 adapter in server and CLI
+- `DZ23_MEMORY_STORE=sqlite-wal` selects the SQLite v5 adapter in server and CLI
   store construction. Existing filesystem project/daily-usage entries cause a
   configuration error; automatic migration is not implemented. Benchmark,
   cross-process/crash, measured RPO/RTO and rollback gates remain open.

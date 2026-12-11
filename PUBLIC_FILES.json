@@ -132,7 +132,7 @@
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "sha256": "d7676a3fb8ee9822da61587f4e99fb4fead8b1437a49642e2547b903052f91c2"
+      "sha256": "934dc2281e8118ffad789d99b488c220d10222a1704f8c5d3576411d50ce9775"
     },
     {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "fa8a5129d6ffe912de854554db6fdaa4aafc3c0b1effe96437a422fb543338ae"
+      "sha256": "c7337dc6d1118012f067e0735fbaac333785fee6121c68be67e32b43771df54a"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
-      "sha256": "8a65dd7cb6317ed470d089e1294850a8b8d933c149a78bb90c03d45ce665440c"
+      "sha256": "54f400313e74b5cc37c51fc3827cae2d593f758a70dcc6c6d45894c3602cf9f5"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -168,7 +168,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "ddb96bb7272bb1405f42c0860abbfe1afdcc59b214b93abd3cc137104b9cb667"
+      "sha256": "4dd4a26b54cbe6b3094ffe33908730d3207812d36b0ff5fec5d962ec154882aa"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -452,7 +452,7 @@
     },
     {
       "path": "src/memory-budget-reservations.js",
-      "sha256": "e1e2ba86f806fa21c03a6c2d490d9850bed02d8d003a564caf57b818f416d44e"
+      "sha256": "bf528a00b466efea6c8a6c313528e984ee5955b7bc3afaf937952caa43fe16f4"
     },
     {
       "path": "src/memory-erase-filesystem.js",
@@ -476,7 +476,7 @@
     },
     {
       "path": "src/memory-repair.js",
-      "sha256": "d3c41ab7e13706b0ad3a08fd14a30b5ece25a26322d38fa72185a0d080f6a716"
+      "sha256": "59a4890ffd814f809768a2ad1154a4d4ce248a70e2e4d902dbfbb0f8d4ba7160"
     },
     {
       "path": "src/memory-schema.js",
@@ -484,7 +484,7 @@
     },
     {
       "path": "src/memory-snapshot-filesystem.js",
-      "sha256": "eed46b7c4f39be80fa204298d15e008ae30655e49204f6a529a1c6607a7db985"
+      "sha256": "4f10562e77ae02962e06b73d6cf7ed16771d57b906b565c0cdfcc52c0fca26ab"
     },
     {
       "path": "src/memory-snapshot.js",
@@ -496,11 +496,11 @@
     },
     {
       "path": "src/memory-store.js",
-      "sha256": "ddaf56ab7a7d415087915f432f9a7ea9597bfd9da446fef8019dd480d3f2a676"
+      "sha256": "f8a67609ea43205cd8eefe02e77188d11a975f11442ea238e3397f18a273633e"
     },
     {
       "path": "src/memory.js",
-      "sha256": "477ea892069e0aa2b606b1bb573229789f7670d367748b9f671c2f2403509f92"
+      "sha256": "93ed9b7b95b6449593619f09cdd1b48f2bf216f8c204644f7ed387d2e0be7deb"
     },
     {
       "path": "src/metrics.js",
@@ -592,11 +592,11 @@
     },
     {
       "path": "src/sqlite-budget-reservations.js",
-      "sha256": "050d1e95a02a93b63a5414290722d1b848d9371cadaeadcab330ea440e1d73a1"
+      "sha256": "24fcad5be3dca3d7c5992272c41cb0f40517f9cfc64e8f1d04fe8e0789fb282d"
     },
     {
       "path": "src/sqlite-memory-backup.js",
-      "sha256": "e563d1d9617e44444c90aaba5cd5a6a663e69c7b43de49b50defb68c2947ff1e"
+      "sha256": "fa1405a587912bee84e672ddc7094c38285e8891dbe492a978c3e472fbd47b88"
     },
     {
       "path": "src/sqlite-memory-erasure.js",
@@ -604,19 +604,19 @@
     },
     {
       "path": "src/sqlite-memory-integrity.js",
-      "sha256": "7c6fe51796dcb828d396cae049791860c93329addd13b4137adbad11022ce398"
+      "sha256": "a0a29ce85fc2826cb5d8fc4c94e4d73d89713d2bcc507d55f0dc30ae94a70859"
     },
     {
       "path": "src/sqlite-memory-migration.js",
-      "sha256": "057d35b9c004f48c09d43578aa0dcf55711241880172310ca59488be342756a5"
+      "sha256": "54af8b7626b3ce4b850e19d565cf1b6dd6c45a76855c2ac62374dd7101156abd"
     },
     {
       "path": "src/sqlite-memory-snapshot-import.js",
-      "sha256": "8585326330df9f1dfbf59fbbdc33774aa105810009bd210cced73d9012395431"
+      "sha256": "27f492f3a402c905757ebbda66f757d94d6e0c92897961f18645dc9cf08b6b26"
     },
     {
       "path": "src/sqlite-memory-snapshot.js",
-      "sha256": "739559a842a1dad707d98af8983cf75393e2d878aef8c519884d02b38d19f475"
+      "sha256": "b1db906fc16d2a77fb8286eafdb09ff35efb23860ca81ae22c219ae678774c2f"
     },
     {
       "path": "src/sqlite-memory-transactions.js",
@@ -624,7 +624,7 @@
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "30c9407b6954659b9f5c15e4c40531acd186665568748b8c45a4015f74900467"
+      "sha256": "55c2bc5be57ab6d44eee1011c0ddbab07e628669a74abc3ec52dac22c340f5aa"
     },
     {
       "path": "src/stdio.js",
@@ -712,7 +712,7 @@
     },
     {
       "path": "test/budget-reservation.test.js",
-      "sha256": "1fb748d5ebb48f1f586e90b36c84377921fd55b6ef9cdc6d6de24908be7fa26b"
+      "sha256": "297432d5d1abf1ae09e74846883cb7fa7dad45a33b2edbc8441846e339460095"
     },
     {
       "path": "test/budget.test.js",
@@ -808,11 +808,11 @@
     },
     {
       "path": "test/memory-store.test.js",
-      "sha256": "cc2f4c2f6b385c320b9a147f02982acd798b3abd86850f305c8a47e7dac01226"
+      "sha256": "c835b47d7c3d535a0699813494ccc1d8662873ad020400c8a7ff8ed0a6009266"
     },
     {
       "path": "test/memory-v2.test.js",
-      "sha256": "69427968594ef748e746cef5fc99b3c8e2a93ae702b5774aa29a0c04fdb65e64"
+      "sha256": "6d0c48cc1c49f6427b05b5369771cd1793c71b368ce2ceae006c03fe8233089d"
     },
     {
       "path": "test/mission-fencing.test.js",
@@ -864,11 +864,11 @@
     },
     {
       "path": "test/sqlite-memory-snapshot.test.js",
-      "sha256": "4739c6d87c041ef23e640798a72b8147a819425c9268b89a472d50832c2e9a47"
+      "sha256": "6d293366c5b2dd14540548ed3c53d10458886166029cd3f38f417e62db4d263f"
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "7dc3b1915f77f0dc191858cb1396bb8239e7d521a259a2dcf0a750591e61047c"
+      "sha256": "15373ea0a5c6fd1ce24253f43057b71ef81d0021a097a950541b5a3db0ed0f2c"
     },
     {
       "path": "test/tooling.test.js",
