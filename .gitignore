@@ -14,6 +14,7 @@ secrets/
 state/
 config/generated/
 node_modules/
+target/
 coverage/
 *.log
 *.tmp

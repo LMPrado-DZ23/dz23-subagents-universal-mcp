@@ -353,9 +353,9 @@ export class Router {
         return {ok: false, attempts, startedAt, denied: {target: targetKey(target), reason: admission.denied, ...(admission.estimated_cost_usd != null ? {estimated_cost_usd: admission.estimated_cost_usd} : {})}};
       }
       try {
-        const callStarted = this.clock();
         await this.memory.appendEvent(project_id, mission_id, 'agent_attempt', {role, provider: target.name, model: target.model, attempt, request_id});
         log.debug('provider_call_started', {provider: target.name, model: target.model, attempt});
+        const callStarted = this.clock();
         let output;
         try {
           output = await this.callTarget(target, messages, {timeoutMs: this.cfg.timeoutMs, maxTokens, maxResponseBytes: this.cfg.maxResponseBytes || 2 * 1024 * 1024, signal});

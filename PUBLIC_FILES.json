@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "5312e14570a07c559d0b8fc872cce3faee376cbb4e07dfa8582610ff2d6aea99"
+      "sha256": "4e254ea1dbf940769f14f192ae60f8e5907a2e3ca82ce86414237393f920323d"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -36,7 +36,7 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "ea4caadd01ace48142382f0aeb9b7c18136c4930a93310c9e8dd372b6edb93b4"
+      "sha256": "38dc68aaf62896badcc991f2ac5456f3b07c7a9bc2b00b4ce4b39a1b3acd7ee9"
     },
     {
       "path": "CHANGELOG.md",
@@ -207,6 +207,46 @@
       "sha256": "0409c463a4ac7c2de646053df79f6fdb2aa09bd3b6a1756f153e26ae3e5bb366"
     },
     {
+      "path": "native/workspace-napi-probe/Cargo.lock",
+      "sha256": "86fbd542beea4fde04dd994c968f29fe41ace9cd5e17aada713d37093742b893"
+    },
+    {
+      "path": "native/workspace-napi-probe/Cargo.toml",
+      "sha256": "d30de540a508839fd20f98f355f895c17727254a8a958b73af007e4724daa737"
+    },
+    {
+      "path": "native/workspace-napi-probe/README.md",
+      "sha256": "27e694d14f8718263b458a0306ba2b7b47f01a1375d913d671bbb27512b7c80f"
+    },
+    {
+      "path": "native/workspace-napi-probe/run-proof.ps1",
+      "sha256": "b64499f9af711958931214e5c396ccee7bbb03331a728cd5fcb3feecf80b0161"
+    },
+    {
+      "path": "native/workspace-napi-probe/src/main.rs",
+      "sha256": "759308a29591ca5e48436ca0d622dd560fb02bc2684154697ab3c7856ea0047c"
+    },
+    {
+      "path": "native/workspace-napi/Cargo.lock",
+      "sha256": "4ab5f74c2e283b2998c205c7afe8e3073218ea705a08e78ece39fe3326213394"
+    },
+    {
+      "path": "native/workspace-napi/Cargo.toml",
+      "sha256": "404f066803d5f135434e677f57452fd9839055e6a3f5375f386b5d19d303a738"
+    },
+    {
+      "path": "native/workspace-napi/build.rs",
+      "sha256": "fcbd1ff3f627a7553fa1704dc6f558998daff8bc256015c37aace62cc49ce584"
+    },
+    {
+      "path": "native/workspace-napi/src/lib.rs",
+      "sha256": "03db32752d19a7aaee6c0f1d1b27b7dde0f7d6c2885b5c9e4c3dc581fd620631"
+    },
+    {
+      "path": "native/workspace-napi/src/nt_open.rs",
+      "sha256": "f69047042a14b302b528b2a498cb2792c33966e38e7cb184716f0432608f2e71"
+    },
+    {
       "path": "package-lock.json",
       "sha256": "c2899084902dad4597b314746f5a5021103a18c9ba28483f559ef7cc134d0bd6"
     },
@@ -260,7 +300,7 @@
     },
     {
       "path": "scripts/update-manifest.mjs",
-      "sha256": "031dc1344691b523fae1cb91b8cfbd637cfae192e9e6e29b01c5a5e6c908714c"
+      "sha256": "f241de2bd26582ba0033831bdb5f09a445b7aa93af47a00c87370c0a3b9c3dd7"
     },
     {
       "path": "src/audit-log.js",
@@ -312,7 +352,7 @@
     },
     {
       "path": "src/core.js",
-      "sha256": "8f20a40abd1a80d772e4580714fa21a343c9d45a9eda977f2813fe582b7e5192"
+      "sha256": "b4a876f23c2b02efb74f9e38565a91d635af78de008a3b11adbb713490944e98"
     },
     {
       "path": "src/dashboard.js",

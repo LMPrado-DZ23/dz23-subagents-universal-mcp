@@ -5,6 +5,29 @@ on:
 permissions:
   contents: read
 jobs:
+  native-workspace-windows:
+    name: Native workspace Windows proof and addon build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, verified 2026-09-12
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+          components: rustfmt
+      - name: Check native Rust formatting
+        shell: pwsh
+        run: |
+          cargo fmt --manifest-path native/workspace-napi/Cargo.toml -- --check
+          cargo fmt --manifest-path native/workspace-napi-probe/Cargo.toml -- --check
+      - name: Build the Windows N-API addon with MSVC
+        run: cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-pc-windows-msvc
+      - name: Run the Windows handle and race proof
+        shell: pwsh
+        run: ./native/workspace-napi-probe/run-proof.ps1
+
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
     strategy:
