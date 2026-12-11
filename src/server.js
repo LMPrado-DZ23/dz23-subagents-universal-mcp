@@ -15,6 +15,7 @@ import {startMemoryBackupScheduler} from './memory-backup-scheduler.js';
 import {recoverAutomaticMemoryBackupErasures} from './memory-erasure-backups.js';
 import {clearRecoveredMemoryErasureGuards} from './memory-erasure-guard.js';
 import {recoverConfirmedMemoryErasures} from './memory-erasure-recovery.js';
+import {startMissionQueueWorker} from './mission-manager.js';
 
 const EX_CONFIG = 78;
 
@@ -83,6 +84,7 @@ export async function serve(argv = []) {
     stdio = startStdio({processMessage: createRpcProcessor(handler, {logger}), maxFrameBytes: cfg.maxStdioFrameBytes, maxInflight: cfg.stdioMaxInflight, logger});
     logger.info('server_started', {transport: 'stdio', version: SERVER_VERSION, protocol_versions: SUPPORTED_PROTOCOL_VERSIONS});
   }
+  const missionQueueWorker = startMissionQueueWorker({router, memory}, {logger});
   const backupScheduler = startMemoryBackupScheduler({memory, directory: cfg.memoryBackupDir,
     intervalMs: cfg.memoryBackupIntervalMs, logger});
 
@@ -95,6 +97,7 @@ export async function serve(argv = []) {
     const hardStop = setTimeout(() => process.exit(1), cfg.shutdownGraceMs + 7000);
     hardStop.unref();
     try {
+      await missionQueueWorker.stop();
       if (server) await server.shutdown(cfg.shutdownGraceMs);
       else if (stdio) {
         // Stop paid work first; cancelled calls settle their usage records while idle() waits within the grace period.

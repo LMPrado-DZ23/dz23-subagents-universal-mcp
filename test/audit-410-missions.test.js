@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {stack, waitFor} from './helpers-410.js';
-import {JOB_TRANSITION_LIMIT, missionResume, missionStatus} from '../src/mission-manager.js';
+import {JOB_TRANSITION_LIMIT, missionRecoverQueued, missionResume, missionStatus, startMissionQueueWorker} from '../src/mission-manager.js';
 const execFileAsync = promisify(execFile);
 
 const statusOf = async (s, job) => (await s.tool('mission_status_job', {job_id: job}));
@@ -309,4 +309,60 @@ test('an in-progress mission is reported orphaned after restart', async t => {
   assert.equal(persisted.loop_state.job_id, 'job-lost', 'legacy active snapshot remains intact');
   assert.equal(persisted.job_state, undefined, 'refused admission does not write a replacement JobState');
   assert.deepEqual(restarted.calls, [], 'refused legacy orphan does not reach any provider');
+});
+
+test('startup queue recovery dispatches a durably admitted but unclaimed mission once', async t => {
+  let calls = 0;
+  const s = await stack(t, {caller: async () => { calls++; return {content: 'recovered result'}; }});
+  const queuedAt = new Date().toISOString();
+  const spec = {schema: 1, goal: 'resume admitted work', roles: ['qa'], routing_strategy: 'first', max_iterations: 1};
+  await s.memory.startMission('p', 'queued-recovery', {goal: spec.goal});
+  await s.memory.updateMission('p', 'queued-recovery', {
+    job_state: {schema: 1, job_id: 'job-queued-recovery', state: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    loop_state: {job_id: 'job-queued-recovery', status: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    job_queue: {schema: 1, job_id: 'job-queued-recovery', state: 'queued', queued_at: queuedAt, recoverable: true, spec}
+  });
+  const recovered = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.deepEqual(recovered, {scanned: 1, started: 1, busy: 0, blocked: 0});
+  await waitFor(async () => settled((await missionStatus(s.memory, {job_id: 'job-queued-recovery', project_id: 'p', mission_id: 'queued-recovery'})).status));
+  const final = await s.memory.getMission('p', 'queued-recovery');
+  assert.ok(calls > 0, 'recovered job dispatches its provider work');
+  assert.equal(final.job_queue.job_id, 'job-queued-recovery');
+  assert.equal(final.job_queue.state, 'awaiting_acceptance');
+  assert.equal(final.job_queue.spec, undefined, 'recovery payload is removed after the worker claims and executes');
+  const callsAfterCompletion = calls;
+  const repeated = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.deepEqual(repeated, {scanned: 0, started: 0, busy: 0, blocked: 0});
+  assert.equal(calls, callsAfterCompletion, 'terminal jobs are never replayed');
+});
+
+test('startup recovery leaves running jobs untouched because their effects may be uncertain', async t => {
+  let calls = 0;
+  const s = await stack(t, {caller: async () => { calls++; return {content: 'must not run'}; }});
+  await s.memory.startMission('p', 'running-orphan', {goal: 'g'});
+  await s.memory.updateMission('p', 'running-orphan', {
+    job_state: {schema: 1, job_id: 'job-running-orphan', state: 'running', iteration: 1, max_iterations: 1},
+    job_queue: {schema: 1, job_id: 'job-running-orphan', state: 'running', recoverable: true,
+      spec: {schema: 1, goal: 'g', roles: ['qa'], routing_strategy: 'first', max_iterations: 1}}
+  });
+  const result = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.deepEqual(result, {scanned: 0, started: 0, busy: 0, blocked: 0});
+  assert.equal(calls, 0);
+  assert.equal((await s.memory.getMission('p', 'running-orphan')).job_state.state, 'running');
+});
+
+test('queue worker shutdown waits for an active recovery scan', async () => {
+  let finishScan;
+  let scanStarted;
+  const started = new Promise(resolve => { scanStarted = resolve; });
+  const memory = {listProjects: () => { scanStarted(); return new Promise(resolve => { finishScan = resolve; }); }};
+  const worker = startMissionQueueWorker({memory});
+  await started;
+  let stopped = false;
+  const stopping = worker.stop().then(() => { stopped = true; });
+  await Promise.resolve();
+  assert.equal(stopped, false, 'stop stays pending while recovery uses the memory store');
+  finishScan([]);
+  await stopping;
+  assert.equal(stopped, true);
 });

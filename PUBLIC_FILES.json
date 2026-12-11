@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "3bb3597bb73a3cd3fcd366efc9f741e36386a5a3e61e947316f93a1fcb499970"
+          "sha256": "0c6d1139981022e191b861719bdf97b19b450fd9ac84590166f120bb37120f3b"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "d4c8019911eb5eab9726353985dd6aea84c4264de443604c2d485902ddea06d8"
+        "sha256": "69ef34183512de5eaf70de2c8a1e540de65bc549319f81558a3e91dfe35543be"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -508,7 +508,7 @@
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "0a0fe943873bf8e3d6792b197297f9ee4a552f5bbd00e5484ed5c0ba45379aed"
+        "sha256": "2383135b2e1ba7017cddc9a070f526c316678ade228c46f37ff6543e076a2376"
     },
     {
       "path": "src/mission-task-state.js",
@@ -568,7 +568,7 @@
     },
     {
       "path": "src/server.js",
-      "sha256": "9b63163cfa9e3406f9a645e45ce831f2a9dcc23ca3c7b2e95deaf9a359225de6"
+        "sha256": "23f871090005ad3dc4dc1c9af376a8d99499f2863670fb4233e7238441f481e8"
     },
     {
       "path": "src/sqlite-memory-backup.js",
@@ -644,7 +644,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "21c6709210a9388a195ffad6494d83043a8c50df3ca6294f731569bd60c6f9e8"
+        "sha256": "0fe1798bb527402c28c44d4bdbc794a002297137d6c3861c927b948a62930265"
     },
     {
       "path": "test/audit-410-tools.test.js",

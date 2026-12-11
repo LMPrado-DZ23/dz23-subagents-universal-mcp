@@ -14,8 +14,23 @@ const TERMINAL = new Set(['completed', 'awaiting_acceptance', 'failed', 'failed_
 const MAX_FINISHED_JOBS = 200;
 const JOB_HISTORY_LIMIT = 5000;
 export const JOB_TRANSITION_LIMIT = 10_000;
+export const MISSION_QUEUE_SPEC_LIMIT_BYTES = 512 * 1024;
 const SIMILAR = 0.85;
 const now = () => new Date().toISOString();
+const recovering = new Set();
+
+function missionQueueSpec(job) {
+  if (job.externalFence) return null;
+  const spec = {schema: 1, goal: job.goal, ...(job.nodes ? {nodes: job.nodes, plan_hash: job.plan_hash, resume_plan: job.resume_plan === true} : {}),
+    roles: job.roles, routing_strategy: job.routing_strategy, acceptance_criteria: job.acceptance_criteria,
+    max_iterations: job.max_iterations};
+  const bytes = Buffer.byteLength(JSON.stringify(spec));
+  if (bytes > MISSION_QUEUE_SPEC_LIMIT_BYTES) {
+    throw new ToolError('mission_queue_payload_too_large', 'Mission job cannot be admitted because its recovery payload exceeds the persistent queue limit',
+      {bytes, max_bytes: MISSION_QUEUE_SPEC_LIMIT_BYTES});
+  }
+  return spec;
+}
 
 const words = text => new Set(String(text || '').toLowerCase().replace(/\d+/g, '#').split(/[^\p{L}\p{N}#]+/u).filter(Boolean));
 function similarity(a, b) {
@@ -92,7 +107,18 @@ const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
     };
     if (persistedState !== state) addTransition(job.id, persistedState, state, fields.reason || fields.status);
     if (archived?.state === 'superseded') addTransition(archived.job_id, previous.state, 'superseded', 'resume');
-    const patch = {loop_state: loop, job_state: jobState,
+    const priorQueue = current.job_queue?.job_id === job.id ? current.job_queue : null;
+    let queue = priorQueue;
+    if (state === 'queued') {
+      queue = {schema: 1, job_id: job.id, state: job.claimingQueued ? 'claimed' : 'queued',
+        queued_at: job.queued_at || fields.queued_at || job.started_at, recoverable: !job.externalFence,
+        ...(!job.externalFence ? {spec: job.queueSpec} : {}), ...(job.externalFence ? {reason: 'external_fence_requires_owner'} : {}),
+        updated_at: updatedAt};
+    } else if (priorQueue) {
+      queue = {...priorQueue, state: state === 'running' ? 'running' : state, updated_at: updatedAt};
+      if (state !== 'queued') delete queue.spec;
+    }
+    const patch = {loop_state: loop, job_state: jobState, ...(queue ? {job_queue: queue} : {}),
       ...(archived ? {job_history: [...history, archived]} : history.length ? {job_history: history} : {}),
       ...(transitions.length || newTransitions.length ? {job_transitions: [...transitions, ...newTransitions]} : {})};
     const next = {...current, ...patch, sequence: (current.sequence || 0) + 1, updated_at: updatedAt};
@@ -182,6 +208,7 @@ async function executePlan(job, {router, memory}) {
 
 async function launch(deps, job) {
   const cfg = deps.router?.cfg || {};
+  job.queueSpec = missionQueueSpec(job);
   const active = [...jobs.values()].filter(x => ACTIVE.has(x.state)).length;
   if (active >= (cfg.maxMissionJobs || 2)) throw new ToolError('mission_jobs_busy', 'Too many mission jobs are running; wait or cancel one', {max_jobs: cfg.maxMissionJobs || 2});
   jobs.set(job.id, job);
@@ -207,7 +234,17 @@ async function launch(deps, job) {
       if (!current?.goal && job.goal) await updateMissionFenced(deps.memory, job.project_id, job.mission_id,
         {goal: job.goal, ...(job.acceptance_criteria?.length ? {acceptance_criteria: job.acceptance_criteria} : {})}, job.fence);
     }
-    await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
+    if (job.claimingQueued) {
+      await deps.memory.mutateMission(job.project_id, job.mission_id, current => {
+        if (job.fence) assertMissionFence(current, job.fence);
+        if (current.job_queue?.job_id !== job.id || !['queued', 'claimed'].includes(current.job_queue.state) ||
+            current.job_state?.job_id !== job.id || current.job_state.state !== 'queued') {
+          throw new ToolError('mission_queue_changed', 'Queued mission changed before recovery could claim it');
+        }
+        return {...current, job_queue: {...current.job_queue, state: 'claimed', updated_at: now()},
+          sequence: (current.sequence || 0) + 1, updated_at: now()};
+      });
+    } else await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
   } catch (error) {
     jobs.delete(job.id);
     if (job.fenceToken && !job.externalFence) await releaseMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken).catch(() => undefined);
@@ -240,6 +277,71 @@ async function launch(deps, job) {
     if (!job.externalFence) await releaseMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken).catch(() => undefined);
   });
   return {job_id: job.id, project_id: job.project_id, mission_id: job.mission_id, status: job.state, max_iterations: job.max_iterations, lease_token: job.fenceToken};
+}
+
+/** Recover only jobs whose durable queue record proves provider dispatch has not started. */
+export async function missionRecoverQueued(deps) {
+  const memory = deps.memory;
+  const result = {scanned: 0, started: 0, busy: 0, blocked: 0};
+  for (const project_id of await memory.listProjects()) {
+    for (const mission_id of await memory.listMissions(project_id)) {
+      if ([...jobs.values()].filter(job => ACTIVE.has(job.state)).length >= ((deps.router?.cfg?.maxMissionJobs) || 2)) return result;
+      const mission = await memory.getMission(project_id, mission_id);
+      const queue = mission?.job_queue;
+      if (!queue || !['queued', 'claimed'].includes(queue.state) || mission.job_state?.job_id !== queue.job_id ||
+          mission.job_state?.state !== 'queued') continue;
+      result.scanned++;
+      if (queue.recoverable !== true || !queue.spec || jobs.has(queue.job_id)) continue;
+      const key = `${project_id}\0${mission_id}\0${queue.job_id}`;
+      if (recovering.has(key)) continue;
+      recovering.add(key);
+      try {
+        const spec = queue.spec;
+        const nodes = Array.isArray(spec.nodes) ? validatePlan({nodes: spec.nodes}) : null;
+        if (nodes && planHash(nodes) !== spec.plan_hash) {
+          await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
+            {...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason: 'plan_hash_mismatch', updated_at: now()}, sequence: (current.sequence || 0) + 1, updated_at: now()});
+          result.blocked++;
+          continue;
+        }
+        await launch(deps, {...(nodes ? {nodes, plan_hash: spec.plan_hash, resume_plan: spec.resume_plan === true} : {}),
+          id: queue.job_id, project_id, mission_id, goal: spec.goal, roles: spec.roles, routing_strategy: spec.routing_strategy,
+          acceptance_criteria: spec.acceptance_criteria, max_iterations: spec.max_iterations, iteration: 0, repeats: 0,
+          state: 'queued', started_at: queue.queued_at, queued_at: queue.queued_at, persistedJobState: 'queued',
+          claimingQueued: true, controller: new AbortController(), pauseRequested: false});
+        result.started++;
+      } catch (error) {
+        if (['mission_busy', 'mission_jobs_busy'].includes(error?.code)) result.busy++;
+        else {
+          result.blocked++;
+          await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
+            {...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason: error instanceof ToolError ? error.code : 'recovery_error', updated_at: now()}, sequence: (current.sequence || 0) + 1, updated_at: now()}).catch(() => undefined);
+        }
+      } finally { recovering.delete(key); }
+    }
+  }
+  return result;
+}
+
+export function startMissionQueueWorker(deps, {logger = {warn() {}, info() {}}, intervalMs = 15_000} = {}) {
+  let stopped = false;
+  let inFlight = null;
+  const tick = () => {
+    if (inFlight || stopped) return inFlight;
+    inFlight = (async () => {
+      try {
+        const result = await missionRecoverQueued(deps);
+        if (result.started || result.blocked) logger.info('mission_queue_recovery', result);
+      } catch (error) {
+        logger.warn('mission_queue_scan_failed', {error_name: error?.name});
+      }
+    })().finally(() => { inFlight = null; });
+    return inFlight;
+  };
+  void tick();
+  const timer = setInterval(() => { void tick(); }, Math.max(1000, intervalMs));
+  timer.unref?.();
+  return {stop: async () => { stopped = true; clearInterval(timer); await inFlight; }};
 }
 
 export function missionStart(deps, args = {}) {
