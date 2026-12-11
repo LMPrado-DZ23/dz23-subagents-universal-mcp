@@ -43,7 +43,7 @@ if (first === '--worker') {
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'jump'}));
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'linked.txt'}));
   fs.unlinkSync(path.join(third, 'linked.txt'));
-  assert.ok((await searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'})).results.some(hit => hit.path === 'inside/inside-marker.txt'));
+  assert.ok((await searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'})).results.some(hit => hit.path === path.join('inside', 'inside-marker.txt')));
   assert.equal((await searchWorkspace(cfg, {workspace: third, query: 'outside-marker'})).results.length, 0);
   assert.equal((await searchWorkspace(cfg, {workspace: third, query: 'outside-public-marker'})).results.length, 0);
   await assert.rejects(() => gitReadonly(cfg, {workspace: third}), error => error.code === 'workspace_backend_unsupported');
