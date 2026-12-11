@@ -66,7 +66,9 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
       Atomics.notify(activity, 3);
     }
     if (leakedRead || leakedListing) break;
-    Atomics.wait(betweenCalls, 0, 0, 1);
+    // Leave a short scheduling window for Windows to close directory handles
+    // between calls so the parent can exercise the rename/reparse-point swaps.
+    Atomics.wait(betweenCalls, 0, 0, 10);
   }
   parentPort.postMessage({state: 'done', reads, listings, activeReads, activeListings, leakedRead, leakedListing});
   parentPort.close();
