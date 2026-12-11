@@ -4,16 +4,48 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import {isMainThread, parentPort, workerData, Worker} from 'node:worker_threads';
 import {fileURLToPath} from 'node:url';
 
 const script = fileURLToPath(import.meta.url);
 const [first, second, third] = process.argv.slice(2);
+const rootIdentity = root => {
+  const info = fs.statSync(root, {bigint: true});
+  return {device: String(info.dev), inode: String(info.ino)};
+};
 
-if (first === '--worker') {
+if (!isMainThread && workerData?.mode === 'race-reader') {
+  const require = createRequire(import.meta.url);
+  const {WorkspaceRoot} = require(path.resolve(workerData.addonPath));
+  const workspace = new WorkspaceRoot(workerData.rootDir, workerData.rootIdentity.device, workerData.rootIdentity.inode);
+  parentPort.postMessage({state: 'ready'});
+  await new Promise(resolve => parentPort.once('message', resolve));
+  parentPort.postMessage({state: 'running'});
+  let reads = 0;
+  let listings = 0;
+  let leakedRead = false;
+  let leakedListing = false;
+  for (let i = 0; i < workerData.iterations; i++) {
+    try {
+      if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') leakedRead = true;
+    } catch {}
+    reads++;
+    try {
+      if (workspace.list('race', 64).some(entry => entry.name === 'outside-secret.txt')) leakedListing = true;
+    } catch {}
+    listings++;
+    if (leakedRead || leakedListing) break;
+  }
+  parentPort.postMessage({state: 'done', reads, listings, leakedRead, leakedListing});
+  parentPort.close();
+}
+
+else if (first === '--worker') {
   const require = createRequire(import.meta.url);
   const {WorkspaceRoot} = require(path.resolve(second));
   assert.equal(typeof WorkspaceRoot, 'function', 'N-API exports WorkspaceRoot');
-  const workspace = new WorkspaceRoot(third);
+  const identity = rootIdentity(third);
+  const workspace = new WorkspaceRoot(third, identity.device, identity.inode);
   assert.equal(workspace.read('plain.txt', 64).toString(), 'inside-marker');
   assert.ok(workspace.list('', 32).some(entry => entry.name === 'plain.txt'));
   assert.ok(workspace.list('inside', 32).some(entry => entry.name === 'inside-marker.txt'));
@@ -23,7 +55,23 @@ if (first === '--worker') {
   assert.throws(() => workspace.list('jump', 32), 'directory symlink or junction cannot be listed');
   assert.throws(() => workspace.read('plain.txt', 1), 'read byte limit is enforced');
   assert.throws(() => workspace.read('linked.txt', 4096), 'file with an outside hardlink is rejected');
-  assert.throws(() => new WorkspaceRoot(path.join(path.dirname(third), 'root-alias')), 'symlinked workspace root is rejected');
+  const aliasPath = path.join(path.dirname(third), 'root-alias');
+  const aliasIdentity = rootIdentity(aliasPath);
+  assert.throws(() => new WorkspaceRoot(aliasPath, aliasIdentity.device, aliasIdentity.inode), 'symlinked workspace root is rejected');
+  const swappedRoot = path.join(path.dirname(third), 'root-identity-race');
+  const heldRoot = `${swappedRoot}-held`;
+  fs.mkdirSync(swappedRoot);
+  const staleIdentity = rootIdentity(swappedRoot);
+  fs.renameSync(swappedRoot, heldRoot);
+  try {
+    fs.mkdirSync(swappedRoot);
+    assert.throws(() => new WorkspaceRoot(swappedRoot, staleIdentity.device, staleIdentity.inode), /changed during authorization/,
+      'root replacement between identity capture and handle open is rejected');
+  } finally {
+    fs.rmSync(swappedRoot, {recursive: true, force: true});
+    fs.renameSync(heldRoot, swappedRoot);
+    fs.rmSync(swappedRoot, {recursive: true, force: true});
+  }
   process.env.DZ23_WORKSPACE_BACKEND = 'native';
   process.env.DZ23_WORKSPACE_NATIVE_ADDON = path.resolve(second);
   const {readWorkspace, searchWorkspace, gitReadonly} = await import('../../src/workspace.js');
@@ -36,6 +84,9 @@ if (first === '--worker') {
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'plain.txt'}), error => error.code === 'workspace_backend_unavailable');
   process.env.DZ23_WORKSPACE_BACKEND = 'native';
   process.env.DZ23_WORKSPACE_NATIVE_ADDON = path.resolve(second);
+  const aliasCfg = {...cfg, workspaceRoots: [aliasPath]};
+  assert.equal((await readWorkspace(aliasCfg, {workspace: third, path: 'plain.txt'})).content, 'inside-marker',
+    'a configured root alias resolves to the authorized canonical root');
   assert.equal((await readWorkspace(cfg, {workspace: third, path: 'plain.txt'})).content, 'inside-marker');
   assert.ok((await readWorkspace(cfg, {workspace: third})).entries.some(entry => entry.name === 'inside'));
   await assert.rejects(() => searchWorkspace(cfg, {workspace: third, query: 'nested-inside-marker'}), error => error.code === 'workspace_denied');
@@ -47,6 +98,64 @@ if (first === '--worker') {
   assert.equal((await searchWorkspace(cfg, {workspace: third, query: 'outside-marker'})).results.length, 0);
   assert.equal((await searchWorkspace(cfg, {workspace: third, query: 'outside-public-marker'})).results.length, 0);
   await assert.rejects(() => gitReadonly(cfg, {workspace: third}), error => error.code === 'workspace_backend_unsupported');
+  const racePath = path.join(third, 'race');
+  fs.mkdirSync(racePath);
+  fs.writeFileSync(path.join(racePath, 'inside.txt'), 'inside-race-marker');
+  const reader = new Worker(script, {workerData: {mode: 'race-reader', addonPath: path.resolve(second), rootDir: third,
+    rootIdentity: identity, iterations: 30_000}});
+  const message = () => new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      reader.off('message', onMessage);
+      reader.off('error', onError);
+      reader.off('exit', onExit);
+    };
+    const onMessage = value => { cleanup(); resolve(value); };
+    const onError = error => { cleanup(); reject(error); };
+    const onExit = code => { cleanup(); reject(new Error(`race reader exited before replying (${code})`)); };
+    const timer = setTimeout(() => { cleanup(); reject(new Error('race reader timed out')); }, 120_000);
+    reader.once('message', onMessage);
+    reader.once('error', onError);
+    reader.once('exit', onExit);
+  });
+  assert.deepEqual(await message(), {state: 'ready'});
+  reader.postMessage('start');
+  assert.deepEqual(await message(), {state: 'running'});
+  const raceDone = message();
+  let swaps = 0;
+  let attempts = 0;
+  while (swaps < 250 && attempts < 5000) {
+    attempts++;
+    let moved = false;
+    let linked = false;
+    try {
+      fs.renameSync(racePath, `${racePath}-held`);
+      moved = true;
+      try {
+        fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
+        linked = true;
+        fs.unlinkSync(racePath);
+        linked = false;
+      } finally {
+        if (linked && fs.existsSync(racePath)) fs.unlinkSync(racePath);
+        if (moved && fs.existsSync(`${racePath}-held`) && !fs.existsSync(racePath)) fs.renameSync(`${racePath}-held`, racePath);
+        moved = false;
+      }
+      swaps++;
+    } catch (error) {
+      if (linked && fs.existsSync(racePath)) fs.unlinkSync(racePath);
+      if (moved && fs.existsSync(`${racePath}-held`) && !fs.existsSync(racePath)) fs.renameSync(`${racePath}-held`, racePath);
+      if (!['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error;
+    }
+  }
+  const raceResult = await raceDone;
+  await reader.terminate();
+  assert.ok(swaps >= 250, `race fixture completed only ${swaps} directory swaps`);
+  assert.equal(raceResult.state, 'done');
+  assert.ok(raceResult.reads > 0 && raceResult.listings > 0, 'Node worker exercised both N-API operations concurrently');
+  assert.equal(raceResult.leakedRead, false, 'N-API read never returned outside workspace contents');
+  assert.equal(raceResult.leakedListing, false, 'N-API list never returned outside workspace entries');
+  console.log(`NAPI_WORKSPACE_RACE=PASS swaps=${swaps} reads=${raceResult.reads} listings=${raceResult.listings} outside_leaks=0`);
   console.log('NAPI_WORKSPACE_SMOKE=PASS read=list traversal=deny symlink=deny hardlink=deny size_limit=deny root_symlink=deny');
 } else {
   const addonPath = first;

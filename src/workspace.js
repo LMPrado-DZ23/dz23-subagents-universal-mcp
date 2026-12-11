@@ -85,7 +85,7 @@ export async function readWorkspace(cfg, {workspace, path: relative = '.'} = {})
   if (nativeWorkspaceEnabled()) {
     const target = await resolveNativeWorkspace(cfg, workspace, relative);
     if (isProtectedPath(target.nativePath)) throw new ToolError('workspace_denied', 'path is protected');
-    const handle = openNativeWorkspace(target.root);
+    const handle = openNativeWorkspace(target.root, target.rootIdentity);
     try {
       const entries = nativeEntries(handle, target.nativePath, 100_000, name => PROTECTED.test(name));
       const limited = entries.slice(0, cfg.workspaceMaxEntries).map(({name, type}) => ({name, type}));
@@ -181,7 +181,7 @@ export async function searchWorkspace(cfg, {workspace, query, regex = false, max
       let text;
       try {
         if (nativeMode) {
-          const handle = openNativeWorkspace(target.root);
+          const handle = openNativeWorkspace(target.root, target.rootIdentity);
           text = handle.read(file, cfg.workspaceMaxFileBytes).toString('utf8');
         } else ({text} = await readAuthorizedFile(file, target.real, cfg.workspaceMaxFileBytes));
       }
@@ -206,7 +206,7 @@ export async function searchWorkspace(cfg, {workspace, query, regex = false, max
 }
 
 async function* nativeFiles(target, budget, maxEntries) {
-  const handle = openNativeWorkspace(target.root);
+  const handle = openNativeWorkspace(target.root, target.rootIdentity);
   const pending = [target.nativePath];
   while (pending.length && budget.remaining > 0) {
     const relative = pending.pop();

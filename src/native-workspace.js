@@ -13,8 +13,9 @@ export function nativeWorkspaceEnabled() {
   throw new ToolError('workspace_backend_unavailable', 'DZ23_WORKSPACE_BACKEND must be js or native');
 }
 
-export function openNativeWorkspace(root) {
-  let handle = roots.get(root);
+export function openNativeWorkspace(root, identity) {
+  const cacheKey = `${root}\0${identity.device}:${identity.inode}`;
+  let handle = roots.get(cacheKey);
   if (!handle) {
     const addonPath = process.env.DZ23_WORKSPACE_NATIVE_ADDON;
     if (!addonPath || !path.isAbsolute(addonPath)) {
@@ -30,11 +31,11 @@ export function openNativeWorkspace(root) {
       throw new ToolError('workspace_backend_unavailable', 'native workspace backend has an incompatible interface');
     }
     try {
-      handle = new WorkspaceRoot(root);
+      handle = new WorkspaceRoot(root, identity.device, identity.inode);
     } catch {
       throw new ToolError('workspace_denied', 'workspace root could not be securely opened');
     }
-    roots.set(root, handle);
+    roots.set(cacheKey, handle);
   }
   return handle;
 }
@@ -52,18 +53,23 @@ export async function resolveNativeWorkspace(cfg, workspace, relative = '.') {
   const fold = value => process.platform === 'win32' ? value.toLowerCase() : value;
   const candidates = await Promise.all(cfg.workspaceRoots.map(async configured => {
     const lexicalRoot = path.resolve(configured);
+    const before = await fs.stat(lexicalRoot, {bigint: true}).catch(() => null);
     const root = await fs.realpath(lexicalRoot).catch(() => null);
-    if (!root) return null;
-    const prefix = fold(lexicalRoot).replace(/[\\/]+$/, '') + path.sep;
-    const inside = fold(requested) === fold(lexicalRoot) || fold(requested).startsWith(prefix);
+    if (!root || !before) return null;
+    const after = await fs.stat(root, {bigint: true}).catch(() => null);
+    if (!after || before.dev !== after.dev || before.ino !== after.ino) return null;
+    const requestedReal = await fs.realpath(requested).catch(() => null);
+    if (!requestedReal) return null;
+    const prefix = fold(root).replace(/[\\/]+$/, '') + path.sep;
+    const inside = fold(requestedReal) === fold(root) || fold(requestedReal).startsWith(prefix);
     if (!inside) return null;
-    const workspacePath = path.relative(lexicalRoot, requested);
-    return {root, workspacePath, lexicalLength: lexicalRoot.length};
+    const rootPath = path.relative(root, requestedReal);
+    return {root, rootIdentity: {device: String(before.dev), inode: String(before.ino)}, workspacePath: rootPath, lexicalLength: root.length};
   }));
   const selected = candidates.filter(Boolean).sort((a, b) => b.lexicalLength - a.lexicalLength)[0];
   if (!selected) throw new ToolError('workspace_denied', 'path is outside configured workspace roots');
   const nativePath = selected.workspacePath ? path.join(selected.workspacePath, relative) : relative;
-  return {root: selected.root, workspacePath: selected.workspacePath, nativePath, shown: nativePath || '.'};
+  return {root: selected.root, rootIdentity: selected.rootIdentity, workspacePath: selected.workspacePath, nativePath, shown: nativePath || '.'};
 }
 
 export function nativeEntries(handle, relative, maxEntries, protectedName) {

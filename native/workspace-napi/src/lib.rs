@@ -20,11 +20,12 @@ mod platform {
         Storage::FileSystem::{
             CreateFileW, FileAttributeTagInfo, FileIdExtdDirectoryInfo,
             FileIdExtdDirectoryRestartInfo, FileIdInfo, FileStandardInfo,
-            GetFileInformationByHandleEx, ReadFile, FILE_ATTRIBUTE_DIRECTORY,
-            FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
-            FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_128, FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO,
-            FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
-            FILE_STANDARD_INFO, OPEN_EXISTING,
+            GetFileInformationByHandle, GetFileInformationByHandleEx, ReadFile,
+            BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+            FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+            FILE_ID_128, FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO, FILE_LIST_DIRECTORY,
+            FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STANDARD_INFO,
+            OPEN_EXISTING,
         },
     };
 
@@ -154,7 +155,7 @@ mod platform {
     }
 
     impl SecureRoot {
-        pub fn open(root_path: &str) -> Result<Self> {
+        pub fn open(root_path: &str, expected_device: u64, expected_inode: u64) -> Result<Self> {
             let path = std::path::Path::new(root_path);
             let mut parts = path.components();
             let drive = parts
@@ -207,6 +208,16 @@ mod platform {
             }
             let _root_id: FILE_ID_INFO = info(root_handle.raw(), FileIdInfo)
                 .map_err(|_| err("workspace filesystem lacks required file ID support"))?;
+            let mut legacy_id = BY_HANDLE_FILE_INFORMATION::default();
+            if unsafe { GetFileInformationByHandle(root_handle.raw(), &mut legacy_id) } == 0 {
+                return Err(win_error("read workspace root identity"));
+            }
+            let actual_device = u64::from(legacy_id.dwVolumeSerialNumber);
+            let actual_inode =
+                (u64::from(legacy_id.nFileIndexHigh) << 32) | u64::from(legacy_id.nFileIndexLow);
+            if actual_device != expected_device || actual_inode != expected_inode {
+                return Err(err("workspace root changed during authorization"));
+            }
             let standard: FILE_STANDARD_INFO = info(root_handle.raw(), FileStandardInfo)?;
             if !standard.Directory {
                 return Err(err("workspace root must be a directory"));
@@ -313,7 +324,7 @@ mod platform {
     }
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 mod platform {
     use super::*;
     use std::{
@@ -405,7 +416,7 @@ mod platform {
     }
 
     impl SecureRoot {
-        pub fn open(root: &str) -> Result<Self> {
+        pub fn open(root: &str, expected_device: u64, expected_inode: u64) -> Result<Self> {
             let slash = CString::new("/").unwrap();
             let base = unsafe {
                 libc::open(
@@ -428,6 +439,13 @@ mod platform {
                 libc::O_PATH | libc::O_DIRECTORY,
                 RESOLVE_IN_ROOT | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS,
             )?;
+            let mut identity: libc::stat = unsafe { std::mem::zeroed() };
+            if unsafe { libc::fstat(fd.as_raw_fd(), &mut identity) } != 0 {
+                return Err(err("cannot read workspace root identity"));
+            }
+            if identity.st_dev as u64 != expected_device || identity.st_ino != expected_inode {
+                return Err(err("workspace root changed during authorization"));
+            }
             Ok(Self {
                 inner: Inner {
                     root: fd,
@@ -555,6 +573,9 @@ mod platform {
     }
 }
 
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+compile_error!("native workspace backend is supported only on Windows and Linux");
+
 #[napi]
 pub struct WorkspaceRoot {
     inner: platform::SecureRoot,
@@ -563,9 +584,15 @@ pub struct WorkspaceRoot {
 #[napi]
 impl WorkspaceRoot {
     #[napi(constructor)]
-    pub fn new(root: String) -> Result<Self> {
+    pub fn new(root: String, expected_device: String, expected_inode: String) -> Result<Self> {
+        let expected_device = expected_device
+            .parse::<u64>()
+            .map_err(|_| Error::from_reason("invalid workspace device identity"))?;
+        let expected_inode = expected_inode
+            .parse::<u64>()
+            .map_err(|_| Error::from_reason("invalid workspace file identity"))?;
         Ok(Self {
-            inner: platform::SecureRoot::open(&root)?,
+            inner: platform::SecureRoot::open(&root, expected_device, expected_inode)?,
         })
     }
 
