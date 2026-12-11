@@ -240,7 +240,7 @@
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
-      "sha256": "10f297f55b4f6f5bb3e6f02d5d6ac90a86f544e3b754f6d2e6fca5e355d3af12"
+      "sha256": "8cf627f0123318389ba2e457a7cddfbe56c6805a4fc10edda4761398ec763436"
     },
     {
       "path": "native/workspace-napi/src/lib.rs",

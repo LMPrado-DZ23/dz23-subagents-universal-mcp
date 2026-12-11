@@ -41,16 +41,30 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   for (let i = 0; i < workerData.maxIterations && Atomics.load(activity, 0) === 1; i++) {
     const readDuringRace = Atomics.load(activity, 1) === 1;
     try {
-      if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') leakedRead = true;
+      if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') {
+        leakedRead = true;
+        Atomics.store(activity, 4, 1);
+      }
     } catch {}
     reads++;
-    if (readDuringRace && Atomics.load(activity, 1) === 1) activeReads++;
+    if (readDuringRace && Atomics.load(activity, 1) === 1) {
+      activeReads++;
+      Atomics.add(activity, 2, 1);
+      Atomics.notify(activity, 2);
+    }
     const listDuringRace = Atomics.load(activity, 1) === 1;
     try {
-      if (workspace.list('race', 64).some(entry => entry.name === 'outside-secret.txt')) leakedListing = true;
+      if (workspace.list('race', 64).some(entry => entry.name === 'outside-secret.txt')) {
+        leakedListing = true;
+        Atomics.store(activity, 4, 1);
+      }
     } catch {}
     listings++;
-    if (listDuringRace && Atomics.load(activity, 1) === 1) activeListings++;
+    if (listDuringRace && Atomics.load(activity, 1) === 1) {
+      activeListings++;
+      Atomics.add(activity, 3, 1);
+      Atomics.notify(activity, 3);
+    }
     if (leakedRead || leakedListing) break;
     Atomics.wait(betweenCalls, 0, 0, 1);
   }
@@ -124,7 +138,7 @@ else if (first === '--worker') {
   const racePath = path.join(third, 'race');
   fs.mkdirSync(racePath);
   fs.writeFileSync(path.join(racePath, 'inside.txt'), 'inside-race-marker');
-  const activityBuffer = new SharedArrayBuffer(8);
+  const activityBuffer = new SharedArrayBuffer(20);
   const activity = new Int32Array(activityBuffer);
   const reader = new Worker(script, {workerData: {mode: 'race-reader', addonPath: path.resolve(second), rootDir: third,
     rootIdentity: identity, activityBuffer, maxIterations: 1_000_000}});
@@ -145,6 +159,15 @@ else if (first === '--worker') {
   });
   let swaps = 0;
   let raceResult;
+  const waitForCounter = (index, target) => {
+    const deadline = Date.now() + 5000;
+    while (Atomics.load(activity, index) <= target) {
+      if (Atomics.load(activity, 4) !== 0) throw new Error('outside workspace content observed during concurrent N-API access');
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error(`N-API operation ${index} did not run during a directory swap`);
+      Atomics.wait(activity, index, Atomics.load(activity, index), remaining);
+    }
+  };
   try {
     assert.deepEqual(await message(), {state: 'ready'});
     fs.renameSync(racePath, `${racePath}-held`);
@@ -174,10 +197,14 @@ else if (first === '--worker') {
       try {
         fs.renameSync(racePath, `${racePath}-held`);
         moved = true;
-        Atomics.store(activity, 1, 1);
         try {
           fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
           linked = true;
+          const readsBefore = Atomics.load(activity, 2);
+          const listingsBefore = Atomics.load(activity, 3);
+          Atomics.store(activity, 1, 1);
+          waitForCounter(2, readsBefore);
+          waitForCounter(3, listingsBefore);
           fs.unlinkSync(racePath);
           linked = false;
         } finally {
