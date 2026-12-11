@@ -15,7 +15,7 @@ const settled = s => ['completed', 'awaiting_acceptance', 'failed', 'failed_safe
 test('adaptive routing learns the best free model per task type without crossing cost tiers', async t => {
   // Both free-tier models answer; slow takes much longer. The local model refuses (no cooldown for that kind).
   const s = await stack(t, {registry, cfg: {rotation: ['slow:m', 'fast:m', 'local:m'], allowPaid: false}, caller: async target => {
-    if (target.name === 'local') throw Object.assign(new Error('prompt is too long'), {status: 413});
+    if (target.name === 'local') throw Object.assign(new Error('prompt is too long'), {status: 413, effectOutcome: 'failed_before_effect'});
     await new Promise(resolve => setTimeout(resolve, target.name === 'slow' ? 250 : 5));
     return {content: `ok ${target.name}`};
   }});
@@ -166,7 +166,7 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     active--;
-    if (text.includes('Your task (tests)') && flaky++ < 2) throw Object.assign(new Error('prompt is too long'), {status: 413});
+    if (text.includes('Your task (tests)') && flaky++ < 2) throw Object.assign(new Error('prompt is too long'), {status: 413, effectOutcome: 'failed_before_effect'});
     const id = /Your task \((\w+)\)/.exec(text)[1];
     return {content: `RESULT-OF-${id}`};
   }});
@@ -213,7 +213,7 @@ test('resume_plan preserves failed tasks and dependents instead of silently redr
   const caller = async (target, messages) => {
     const id = /Your task \((\w+)\)/.exec(JSON.stringify(messages))[1];
     calls.push(id);
-    if (id === 'b' && failB) throw Object.assign(new Error('bad request'), {status: 400});
+    if (id === 'b' && failB) throw Object.assign(new Error('bad request'), {status: 400, effectOutcome: 'failed_before_effect'});
     return {content: `done ${id}`};
   };
   const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller});
@@ -352,4 +352,5 @@ test('cancelling an in-flight DAG dispatch records its effect as uncertain', asy
   assert.equal((await s.tool('mission_status_job', {job_id: job.job_id})).status, 'cancelled');
   assert.equal(state.task_state.tasks.write.state, 'uncertain');
   assert.equal(state.task_state.tasks.write.error, 'effect_outcome_unknown');
+  assert.deepEqual(state.provider_attempt_events.map(item => item.state), ['prepared', 'submitted', 'unknown']);
 });

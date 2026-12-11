@@ -45,7 +45,7 @@ test('available budget: provider usage is recorded and priced from the configure
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'usage', 'daily', `${day}.json`), 'utf8')).cost_usd, 0.002);
   const records = await memory.usageRecords('proj', 'm1');
   assert.equal(records.length, 1);
-  assert.deepEqual(Object.keys(records[0]).sort(), ['at', 'cost_source', 'estimated_cost_usd', 'input_tokens', 'model', 'output_tokens', 'provider', 'request_id', 'role', 'schema', 'status', 'token_source', 'total_tokens']);
+  assert.deepEqual(Object.keys(records[0]).sort(), ['at', 'attempt_id', 'cost_source', 'estimated_cost_usd', 'input_tokens', 'model', 'output_tokens', 'provider', 'provider_call_id', 'request_id', 'role', 'schema', 'status', 'token_source', 'total_tokens']);
 });
 
 test('provider-reported cost wins; missing usage is estimated; unknown price stays null', async t => {
@@ -103,7 +103,7 @@ test('daily cost limit is shared across projects', async t => {
 test('retry attempts count as calls while only successful usage adds tokens', async t => {
   let failures = 1;
   const {router, memory, calls} = await budgetRouter(t, {cfg: {maxRetries: 1}, budget: {prices: PRICES}, caller: async target => {
-    if (failures-- > 0) throw new ProviderError({kind: 'provider_unavailable', provider: target.name, model: target.model, status: 503});
+    if (failures-- > 0) throw new ProviderError({kind: 'provider_unavailable', provider: target.name, model: target.model, status: 503, effectOutcome: 'failed_before_effect'});
     return {content: 'ok', usage: USAGE};
   }});
   await delegate(router);
@@ -111,6 +111,19 @@ test('retry attempts count as calls while only successful usage adds tokens', as
   const usage = (await memory.getMission('proj', 'm1')).usage;
   assert.deepEqual([usage.calls, usage.failed_calls, usage.total_tokens, usage.cost_usd, usage.unknown_cost_calls], [2, 1, 1500, 0.002, 0]);
   assert.deepEqual((await memory.usageRecords('proj', 'm1')).map(r => [r.status, r.kind, r.cost_source]), [['failed', 'provider_unavailable', 'unknown'], ['success', undefined, 'configured_price']]);
+});
+
+test('ambiguous provider failures consume the reserved usage and cost estimate', async t => {
+  const {router, memory, calls} = await budgetRouter(t, {budget: {missionCostUsd: 1, prices: PRICES}, caller: async target => {
+    throw new ProviderError({kind: 'provider_unavailable', provider: target.name, model: target.model});
+  }});
+  await assert.rejects(delegate(router, {request_id: 'req-ambiguous-0001'}), {code: 'provider_effect_unknown'});
+  const records = await memory.usageRecords('proj', 'm1');
+  assert.equal(records.length, 1);
+  assert.deepEqual([records[0].kind, records[0].token_source, records[0].cost_source], ['provider_effect_unknown', 'reserved_estimate', 'configured_price']);
+  assert.ok(records[0].estimated_cost_usd > 0);
+  assert.equal((await memory.getMission('proj', 'm1')).usage.cost_usd, records[0].estimated_cost_usd);
+  assert.equal(calls.length, 1);
 });
 
 test('concurrent swarm workers cannot overrun the mission call budget', async t => {

@@ -57,10 +57,11 @@ test('consensus propagates one fencing epoch to reviewers and model synthesis', 
     availableTargets: () => [{name: 'provider-a', model: 'model-a'}, {name: 'provider-b', model: 'model-b'}, {name: 'provider-c', model: 'model-c'}],
     routingHelpers: () => ({}),
     async ensureMission() {},
-    async delegate(args) { seen.push(args.fence); return {provider: args.target, model: 'model', content: 'review', attempts: []}; }
+    async delegate(args) { seen.push(args); return {provider: args.target, model: 'model', content: 'review', attempts: []}; }
   };
   const fence = {epoch: 8, token: 'owner-token'};
   await runConsensus(router, {project_id: 'p', mission_id: 'm', prompt: 'review', models: 2, synthesis: 'model', fence});
   assert.equal(seen.length, 3);
-  assert.ok(seen.every(value => value === fence));
+  assert.ok(seen.every(value => value.fence === fence));
+  assert.deepEqual(seen.map(value => value.task_id), ['consensus-reviewer-1', 'consensus-reviewer-2', 'consensus-synthesis']);
 });

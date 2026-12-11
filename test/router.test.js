@@ -19,7 +19,7 @@ test('quota failover preserves mission context and continues on next provider', 
   const seen=[];
   const caller=async(t,messages)=>{
     seen.push({provider:t.name,text:messages.map(m=>m.content).join('\n')});
-    if(t.name==='p1'){const e=new Error('quota exhausted');e.kind='quota_or_rate_limit';e.status=429;throw e;}
+    if(t.name==='p1'){const e=new Error('quota exhausted');e.kind='quota_or_rate_limit';e.status=429;e.effectOutcome='failed_before_effect';throw e;}
     return {content:'continued successfully'};
   };
   const r=new Router(baseCfg,memory,{caller,registry});

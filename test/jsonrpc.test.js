@@ -108,7 +108,7 @@ test('tool failures are isError results; unexpected failures hide internals', as
   const {process, router} = await fixture(t, {caller: async () => { throw Object.assign(new Error(`HTTP 500 ${SECRET}`), {kind: 'provider_unavailable'}); }});
   const failed = (await process(call(1, 'delegate', {project_id: 'p', mission_id: 'm', prompt: 'x'}), {requestId: 'req-fail-0001'})).response;
   assert.equal(failed.result.isError, true);
-  assert.equal(failed.result.structuredContent.error.code, 'all_providers_failed');
+  assert.equal(failed.result.structuredContent.error.code, 'provider_effect_unknown');
   assert.equal(JSON.stringify(failed).includes(SECRET), false, 'adapter messages must not be echoed');
   router.listModels = () => { throw new TypeError(`boom ${SECRET}`); };
   const internal = (await process(call(2, 'list_models', {}), {requestId: 'req-internal-1'})).response;

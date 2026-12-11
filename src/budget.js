@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 
 const PRICE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}:(?:\*|\S{1,200})$/;
 // Failures after which the provider may still have generated (and billed) the answer.
-const CHARGED_FAILURES = new Set(['cancelled', 'provider_timeout']);
+const CHARGED_FAILURES = new Set(['cancelled', 'provider_timeout', 'provider_effect_unknown']);
 const DEFAULT_BUDGET = Object.freeze({
   missionCostUsd: null, projectCostUsd: null, dailyCostUsd: null, callCostUsd: null,
   missionTokens: null, missionCalls: null, inputTokens: null, policy: 'allow_unknown_cost', prices: {}
@@ -145,8 +145,9 @@ export class BudgetLedger {
     }
   }
 
-  buildRecord(reservation, {status, output, kind, target, role, request_id}) {
-    const base = {schema: 1, usage_id: reservation.usageId, at: new Date(this.clock()).toISOString(), provider: target.name, model: target.model, role, status, ...(request_id ? {request_id} : {}), ...(kind ? {kind} : {})};
+  buildRecord(reservation, {status, output, kind, target, role, request_id, attempt_id, provider_call_id}) {
+    const base = {schema: 1, usage_id: reservation.usageId, at: new Date(this.clock()).toISOString(), provider: target.name, model: target.model, role, status,
+      ...(request_id ? {request_id} : {}), ...(attempt_id ? {attempt_id} : {}), ...(provider_call_id ? {provider_call_id} : {}), ...(kind ? {kind} : {})};
     if (status !== 'success' && CHARGED_FAILURES.has(kind)) {
       // The request was sent and may have been generated and billed: charge the reservation so cancelling or
       // timing out a call can never bypass token or cost limits.
@@ -177,14 +178,11 @@ export class BudgetLedger {
       if (reservation.record) return reservation.record;
       const record = reservation.pendingRecord || this.buildRecord(reservation, details);
       reservation.pendingRecord = record;
-      try {
-        if (reservation.scope === 'mission') await this.memory.recordUsage(details.project_id, details.mission_id, record);
-        else await this.memory.recordSystemUsage(record);
-        // Cache only after the write succeeded, so a failed write can be retried instead of silently lost.
-        reservation.record = record;
-      } finally {
-        this.release(reservation);
-      }
+      if (reservation.scope === 'mission') await this.memory.recordUsage(details.project_id, details.mission_id, record);
+      else await this.memory.recordSystemUsage(record);
+      // Cache and release only after the write succeeds; failed settlement stays reserved and can be retried.
+      reservation.record = record;
+      this.release(reservation);
       this.metrics?.increment('usage_records_total', {status: record.status, cost_source: record.cost_source});
       this.metrics?.increment('tokens_total', {direction: 'input'}, record.input_tokens);
       this.metrics?.increment('tokens_total', {direction: 'output'}, record.output_tokens);

@@ -50,7 +50,7 @@ export function parseRetryAfter(value, now = Date.now()) {
  * (provider, model, kind, status and a fixed detail) so raw bodies can never leak.
  */
 export class ProviderError extends Error {
-  constructor({kind, provider = 'provider', model = '', status, retryAfterMs = 0, detail}) {
+  constructor({kind, provider = 'provider', model = '', status, retryAfterMs = 0, detail, effectOutcome}) {
     const safeKind = PROVIDER_ERROR_KINDS.includes(kind) ? kind : 'provider_error';
     super(`${provider}:${model} ${safeKind}${status ? ` HTTP ${status}` : ''}${detail ? `: ${detail}` : ''}`);
     this.name = 'ProviderError';
@@ -59,6 +59,8 @@ export class ProviderError extends Error {
     this.retryAfterMs = Math.min(MAX_RETRY_AFTER_MS, Math.max(0, retryAfterMs || 0));
     this.provider = provider;
     this.model = model;
+    // Only a trusted adapter may assert that dispatch had no external effect; HTTP status alone is insufficient.
+    this.effectOutcome = effectOutcome === 'failed_before_effect' ? 'failed_before_effect' : 'unknown';
     if (status) this.status = status;
   }
 
@@ -75,9 +77,9 @@ export function toProviderError(error, target = {}) {
   const model = target.model || error?.model || '';
   const status = Number.isInteger(error?.status) ? error.status : undefined;
   const retryAfterMs = error?.retryAfterMs || 0;
-  if (PROVIDER_ERROR_KINDS.includes(error?.kind)) return new ProviderError({kind: error.kind, provider, model, status, retryAfterMs});
+  if (PROVIDER_ERROR_KINDS.includes(error?.kind)) return new ProviderError({kind: error.kind, provider, model, status, retryAfterMs, effectOutcome: error?.effectOutcome});
   if (error?.kind === 'configuration') return new ProviderError({kind: 'configuration_error', provider, model});
   const legacyStatus = status ?? LEGACY_KINDS[error?.kind];
-  if (legacyStatus) return new ProviderError({kind: classifyHttpFailure(legacyStatus, error?.message), provider, model, status, retryAfterMs});
+  if (legacyStatus) return new ProviderError({kind: classifyHttpFailure(legacyStatus, error?.message), provider, model, status, retryAfterMs, effectOutcome: error?.effectOutcome});
   return new ProviderError({kind: 'provider_error', provider, model});
 }

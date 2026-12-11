@@ -50,7 +50,7 @@ test('context_length_exceeded fails over immediately, without retry or cooldown'
   const calls = [];
   const router = makeRouter(memory, async target => {
     calls.push(target.name);
-    if (target.name === 'p1') throw new ProviderError({kind: 'context_length_exceeded', provider: 'p1', model: 'm1', status: 413});
+    if (target.name === 'p1') throw new ProviderError({kind: 'context_length_exceeded', provider: 'p1', model: 'm1', status: 413, effectOutcome: 'failed_before_effect'});
     return {content: 'p2 ok'};
   });
   const out = await router.delegate({project_id: 'p', mission_id: 'm', prompt: 'x'});
@@ -110,7 +110,7 @@ test('billable tools stop at DZ23_DELEGATE_DEADLINE_MS with deadline_exceeded', 
 test('shared cooldowns let another process skip a target that just failed', async t => {
   const dir = await tempDir(t);
   const first = makeRouter(new ProjectMemory(dir, {durableWrites: false}), async target => {
-    if (target.name === 'p1') throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429});
+    if (target.name === 'p1') throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429, effectOutcome: 'failed_before_effect'});
     return {content: 'ok'};
   }, {sharedCooldowns: true, maxRetries: 0});
   assert.equal((await first.delegate({project_id: 'p', mission_id: 'a', prompt: 'x'})).provider, 'p2');

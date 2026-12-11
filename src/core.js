@@ -4,6 +4,7 @@ import {providerRegistry, parseTarget, callProvider, discoverModels, catalogCapa
 import {toProviderError, MAX_RETRY_AFTER_MS} from './provider-errors.js';
 import {ToolError, safeText, abortError, throwIfAborted} from './errors.js';
 import {assertMissionFence} from './mission-fencing.js';
+import {attemptProviderTarget} from './provider-call-attempt.js';
 import {COOLDOWN_MS, NO_FAILOVER_KINDS, ROLES, SHARED_COOLDOWN_KINDS, SWARM_ROLES} from './constants.js';
 import {eligibleTargets, isEligible, ineligibleReason, modelAllowed, targetKey, withRotationOptIn} from './targets.js';
 import {buildMessages} from './prompts.js';
@@ -14,6 +15,11 @@ import {createRoutingStats, taskTypeOf} from './routing-stats.js';
 
 const HEALTH_CHECK_MAX_OUTPUT_TOKENS = 128;
 const VERIFY_MODEL_MAX_OUTPUT_TOKENS = 128;
+const hashTaskPart = value => crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 24);
+function logicalTaskId(requestId, taskId) {
+  const run = typeof requestId === 'string' || typeof requestId === 'number' ? hashTaskPart(requestId) : crypto.randomUUID();
+  return `run-${run}-${hashTaskPart(taskId ?? 'delegate')}`;
+}
 
 /** Per-target maps accept caller-chosen model names, so they are bounded (oldest entry evicted). */
 const boundedSet = (map, key, value) => { if (!map.has(key) && map.size >= 512) map.delete(map.keys().next().value); map.set(key, value); };
@@ -77,6 +83,7 @@ export class Router {
   async callTarget(target, messages, options = {}) {
     return this.limiter.run(targetKey(target), async () => {
       const started = this.clock();
+      await options.beforeDispatch?.();
       const output = await this.caller(target, messages, options);
       this.recordLatency(target, this.clock() - started);
       return output;
@@ -240,7 +247,7 @@ export class Router {
         log.warn('health_check_target', {...base, status: 'failed', kind: error.kind, http_status: error.status, duration_ms: latency});
         return {...base, ok: false, latency_ms: latency, kind: error.kind, retryable: error.retryable, ...(error.status ? {http_status: error.status} : {}), error: safeText(error.message, 300)};
       } finally {
-        this.budget.release(admission.reservation);
+        if (!admission.reservation.pendingRecord || admission.reservation.record) this.budget.release(admission.reservation);
       }
     }));
   }
@@ -296,7 +303,7 @@ export class Router {
       result = {provider: resolved.name, model: resolved.model, verified_at: verifiedAt, ok: false, inference_verified: false, latency_ms: this.clock() - started,
         kind: error.kind, retryable: error.retryable, ...(error.status ? {http_status: error.status} : {})};
     } finally {
-      this.budget.release(admission.reservation);
+      if (!admission.reservation.pendingRecord || admission.reservation.record) this.budget.release(admission.reservation);
     }
     this.logger.child({request_id}).info('model_verification', {provider: resolved.name, model: resolved.model, status: result.ok ? 'success' : 'failed', kind: result.kind, duration_ms: result.latency_ms});
     await this.recordProviderStatus(resolved.name, entry => {
@@ -341,76 +348,15 @@ export class Router {
    * (no provider call when denied) and settled afterwards, retries included. A cancelled call is neither a
    * provider failure (no retry, cooldown or failover) nor free: it is settled as failed and rethrown.
    */
-  async attemptTarget(target, messages, {project_id, mission_id, role, request_id, log, signal, task_type = taskTypeOf(role), fence}) {
-    const attempts = [];
-    const startedAt = this.clock();
-    const maxTokens = this.cfg.maxOutputTokens || 4096;
-    const settleDetails = {target, project_id, mission_id, role, request_id};
-    for (let attempt = 1; ; attempt++) {
-      throwIfAborted(signal);
-      const admission = await this.budget.admit({project_id, mission_id, target, messages, maxOutputTokens: maxTokens});
-      if (admission.denied) {
-        log.warn('budget_denied', {provider: target.name, model: target.model, reason: admission.denied, estimated_cost_usd: admission.estimated_cost_usd ?? undefined});
-        return {ok: false, attempts, startedAt, denied: {target: targetKey(target), reason: admission.denied, ...(admission.estimated_cost_usd != null ? {estimated_cost_usd: admission.estimated_cost_usd} : {})}};
-      }
-      try {
-        await this.memory.appendEvent(project_id, mission_id, 'agent_attempt', {role, provider: target.name, model: target.model, attempt, request_id}, {fence});
-        log.debug('provider_call_started', {provider: target.name, model: target.model, attempt});
-        const callStarted = this.clock();
-        let output;
-        try {
-          output = await this.callTarget(target, messages, {timeoutMs: this.cfg.timeoutMs, maxTokens, maxResponseBytes: this.cfg.maxResponseBytes || 2 * 1024 * 1024, signal});
-        } catch (raw) {
-          if (raw instanceof ToolError) throw raw; // local admission (queue_full, cancelled while queued): no retry, cooldown or failover
-          if (signal?.aborted) {
-            await this.budget.settle(admission.reservation, {...settleDetails, status: 'failed', kind: 'cancelled'}).catch(() => undefined);
-            log.warn('provider_call_cancelled', {provider: target.name, model: target.model, attempt, duration_ms: this.clock() - callStarted});
-            throw abortError(signal);
-          }
-          const error = toProviderError(raw, target);
-          await this.budget.settle(admission.reservation, {...settleDetails, status: 'failed', kind: error.kind});
-          attempts.push(attemptRecord(error, attempt));
-          this.stats?.record(target, task_type, {ok: false, kind: error.kind});
-          this.metrics?.increment('provider_failures_total', {kind: error.kind});
-          log.warn('provider_call_failed', {provider: target.name, model: target.model, attempt, duration_ms: this.clock() - callStarted, status: 'failed',
-            kind: error.kind, retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || undefined});
-          await this.memory.appendEvent(project_id, mission_id, 'provider_failed', {role, provider: target.name, model: target.model, attempt, kind: error.kind,
-            retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || 0, request_id, error: safeText(error.message, 300)}, {fence});
-          const delay = this.retryDelay(error, attempt);
-          if (delay === null) return {ok: false, error, attempts, startedAt};
-          this.metrics?.increment('provider_retries_total', {kind: error.kind});
-          await this.sleep(delay, signal);
-          continue;
-        }
-        const latencyMs = this.clock() - callStarted;
-        this.stats?.record(target, task_type, {ok: true, latencyMs, rateLimits: output?.rate_limits});
-        const memoryWarnings = [];
-        let usage = null;
-        // The provider already answered (and may have billed): bookkeeping failures never discard the answer.
-        // Settlement is retried once (it is idempotent), because a lost record under-enforces budgets.
-        for (let settleAttempt = 1; settleAttempt <= 2 && !usage; settleAttempt++) {
-          try {
-            usage = await this.budget.settle(admission.reservation, {...settleDetails, status: 'success', output});
-          } catch (failure) {
-            if (settleAttempt < 2) continue;
-            memoryWarnings.push(`usage:${errorCode(failure)}`);
-            this.metrics?.increment('usage_record_failures_total');
-            log.warn('usage_record_failed', {provider: target.name, model: target.model, code: errorCode(failure), error_name: failure?.name});
-          }
-        }
-        log.info('provider_call_completed', {provider: target.name, model: target.model, attempt, duration_ms: latencyMs, status: 'success',
-          input_tokens: usage?.input_tokens, output_tokens: usage?.output_tokens, token_source: usage?.token_source, estimated_cost_usd: usage?.estimated_cost_usd, cost_source: usage?.cost_source});
-        return {ok: true, output, usage, attempts, startedAt, latencyMs, memoryWarnings};
-      } finally {
-        this.budget.release(admission.reservation);
-      }
-    }
+  async attemptTarget(target, messages, args) {
+    return attemptProviderTarget(this, target, messages, args);
   }
 
-  async delegate({project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, independent = false, signal, task_type, fence} = {}) {
+  async delegate({project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, task_id, independent = false, signal, task_type, fence} = {}) {
     if (!goal && !prompt) throw new ToolError('invalid_request', 'goal or prompt is required');
     assertRole(role);
     throwIfAborted(signal);
+    const logical_task_id = logicalTaskId(request_id, task_id);
     const preferred = this.resolvePreferred(target);
     const log = this.logger.child({request_id, project_id, mission_id, role});
     await this.ensureMission(project_id, mission_id, goal || ''); // explicit goal only; prompts never overwrite harness fields
@@ -438,7 +384,7 @@ export class Router {
         log.info('provider_failover', {provider: candidate.name, model: candidate.model, candidate_index: index});
       }
       const messages = buildMessages(role, context, assignment, {previousTargetFailed: attempts.length > 0});
-      const outcome = await this.attemptTarget(candidate, messages, {project_id, mission_id, role, request_id, log, signal, task_type: taskType, fence});
+      const outcome = await this.attemptTarget(candidate, messages, {project_id, mission_id, role, request_id, task_id: logical_task_id, log, signal, task_type: taskType, fence});
       attempts.push(...outcome.attempts);
       if (outcome.denied) {
         denials.push(outcome.denied);
@@ -446,6 +392,10 @@ export class Router {
         continue;
       }
       if (outcome.ok) return this.completeDelegation({project_id, mission_id, role, candidate, outcome, attempts, denials, request_id, log, fence});
+      if (outcome.error.code === 'provider_effect_unknown') {
+        await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'provider_effect_unknown', request_id}, {fence});
+        throw outcome.error;
+      }
       await this.markFailure(candidate, outcome.error);
       if (NO_FAILOVER_KINDS.has(outcome.error.kind)) {
         await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: outcome.error.kind, request_id}, {fence});

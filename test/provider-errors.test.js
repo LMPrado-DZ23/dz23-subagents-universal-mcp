@@ -113,7 +113,8 @@ async function routerFixture(t, script) {
   return {router, calls, sleeps, metrics, run: () => router.delegate({project_id: 'p', mission_id: 'm', prompt: 'x', request_id: 'req-retry-0001'})};
 }
 
-const fail = (kind, extra = {}) => new ProviderError({kind, provider: 'p1', model: 'm1', ...extra});
+// These fixture errors model adapters that have positively determined no provider effect occurred.
+const fail = (kind, extra = {}) => new ProviderError({kind, provider: 'p1', model: 'm1', effectOutcome: 'failed_before_effect', ...extra});
 
 test('retryable failure is retried on the same target with exponential backoff', async t => {
   const {calls, sleeps, run} = await routerFixture(t, {p1: [fail('provider_unavailable', {status: 503})]});
@@ -156,7 +157,7 @@ test('invalid requests are neither retried nor sent to other providers', async t
 });
 
 test('all providers failing returns every classified attempt', async t => {
-  const {calls, run} = await routerFixture(t, {p1: fail('permission_denied', {status: 403}), p2: new ProviderError({kind: 'model_not_found', provider: 'p2', model: 'm2', status: 404})});
+  const {calls, run} = await routerFixture(t, {p1: fail('permission_denied', {status: 403}), p2: new ProviderError({kind: 'model_not_found', provider: 'p2', model: 'm2', status: 404, effectOutcome: 'failed_before_effect'})});
   await assert.rejects(run(), error => error.code === 'all_providers_failed' && error.details.attempts.map(a => a.kind).join() === 'permission_denied,model_not_found');
   assert.deepEqual(calls, ['p1', 'p2']);
 });

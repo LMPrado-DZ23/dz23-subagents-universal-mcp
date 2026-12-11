@@ -59,7 +59,7 @@ Claude / Codex / Hermes / cliente MCP
 | Operação 4.2.0 | Painel local somente leitura (`dashboard`); validação de patch em cópia isolada (`patch_validate`, desligada por padrão) |
 | Transporte | stdio; HTTP JSON opcional (desligado por padrão), sem SSE/sessões/OAuth. HTTP é token-based; OAuth 2.1/OIDC (spec 2026-07-28) não está implementado — para enterprise, use um gateway autenticado na frente do servidor |
 | Segurança HTTP | Token por variável ou arquivo, escopos por token, Host/Origin, rate limit e limites por processo |
-| Delegação | OpenAI-compatible e Anthropic Messages; retry limitado; failover; cooldown por tipo de erro |
+| Delegação | OpenAI-compatible e Anthropic Messages; ledger por chamada; efeitos ambíguos bloqueiam retry/failover; retry exige prova explícita do adapter |
 | Roteamento | `first`, `round_robin`, diversidade de provider/modelo, custo e latência, com diversidade observada |
 | Consenso | Revisores em alvos distintos e síntese heurística rotulada como não verificada |
 | Custos | Limites de tokens, chamadas e custo por chamada/missão/projeto/dia; preços só por tabela explícita |

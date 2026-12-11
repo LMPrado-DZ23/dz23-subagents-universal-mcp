@@ -162,7 +162,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
     const attempt = entry.attempts;
     const work = (async () => {
       try {
-        const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, signal, fence: job.fence,
+        const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, task_id: node.id, signal, fence: job.fence,
           prompt: nodePrompt(job.goal, node, nodes, state)});
         if (signal.aborted || entry.status !== 'running' || entry.attempts !== attempt) return;
         entry.attempt_status = 'returned';
@@ -177,6 +177,13 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
           throw stopError(signal);
         }
         if (entry.status !== 'running' || entry.attempts !== attempt) return;
+        if (error instanceof ToolError && error.code === 'provider_effect_unknown') {
+          entry.attempt_status = 'outcome_unknown';
+          entry.error = 'effect_outcome_unknown';
+          setDagStatus(entry, 'uncertain', {error: 'effect_outcome_unknown', finished_at: new Date().toISOString()});
+          await persist();
+          return;
+        }
         entry.attempt_status = 'error_returned';
         entry.error = error instanceof ToolError ? error.code : 'internal_error';
         setDagStatus(entry, entry.attempts < node.max_attempts ? 'pending' : 'failed');

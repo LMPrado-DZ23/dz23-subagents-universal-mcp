@@ -173,7 +173,7 @@ async function execute(job, {router, memory}) {
     if (signal.aborted) throw stopError(signal);
     job.iteration++;
     const result = await router.swarmRun({project_id: job.project_id, mission_id: job.mission_id, goal: withDiagnosis(job.goal, job.previous_diagnosis), roles: job.roles, fence: job.fence,
-      routing_strategy: job.routing_strategy, max_agents: job.roles?.length || 3, request_id: job.id, signal});
+      routing_strategy: job.routing_strategy, max_agents: job.roles?.length || 3, request_id: job.id, task_scope: `iteration-${job.iteration}`, signal});
     if (result.stopped || signal.aborted) throw stopError(signal);
     const failures = (result.workers || []).filter(w => !w.ok).map(w => w.code || 'failed').sort().join(',');
     const text = result.integration?.content || `no integration; worker failures: ${failures || 'none'}`;

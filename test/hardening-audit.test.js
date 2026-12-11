@@ -59,7 +59,7 @@ async function waitFor(check, attempts = 400) {
 test('only transient failures are shared with other processes', async t => {
   const dir = await tempDir(t);
   const first = makeRouter(new ProjectMemory(dir, {durableWrites: false}), async target => {
-    if (target.name === 'p1') throw new ProviderError({kind: 'authentication_failed', provider: 'p1', model: 'm1', status: 401});
+    if (target.name === 'p1') throw new ProviderError({kind: 'authentication_failed', provider: 'p1', model: 'm1', status: 401, effectOutcome: 'failed_before_effect'});
     return {content: 'ok'};
   }, {sharedCooldowns: true, maxRetries: 0});
   await first.delegate({project_id: 'p', mission_id: 'a', prompt: 'x'});
@@ -96,14 +96,14 @@ test('context-size classification needs context or token wording; request errors
 
 test('every target rejecting the input as too large reports context_too_large', async t => {
   const memory = new ProjectMemory(await tempDir(t), {durableWrites: false});
-  const router = makeRouter(memory, async target => { throw new ProviderError({kind: 'context_length_exceeded', provider: target.name, model: target.model, status: 413}); });
+  const router = makeRouter(memory, async target => { throw new ProviderError({kind: 'context_length_exceeded', provider: target.name, model: target.model, status: 413, effectOutcome: 'failed_before_effect'}); });
   await assert.rejects(router.delegate({project_id: 'p', mission_id: 'm', prompt: 'x'}), error => error instanceof ToolError && error.code === 'context_too_large' && error.details.attempts.length === 2);
 });
 
 test('an abort during retry backoff stops the call immediately', async t => {
   const memory = new ProjectMemory(await tempDir(t), {durableWrites: false});
   const router = new Router({rotation: ['p1:m1'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 2, retryAfterCapMs: 30_000},
-    memory, {registry, caller: async () => { throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429, retryAfterMs: 20_000}); }});
+    memory, {registry, caller: async () => { throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429, retryAfterMs: 20_000, effectOutcome: 'failed_before_effect'}); }});
   const controller = new AbortController();
   const started = Date.now();
   const work = router.delegate({project_id: 'p', mission_id: 'm', prompt: 'x', signal: controller.signal});

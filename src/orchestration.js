@@ -9,6 +9,9 @@ import {assertMissionFence} from './mission-fencing.js';
 const allowedSwarmRoles = new Set(SWARM_ROLES);
 const isoNow = () => new Date().toISOString();
 const uniq = items => [...new Set(items)];
+const orchestrationTaskId = (requestId, task, scope) => requestId
+  ? `run-${crypto.createHash('sha256').update(`${String(requestId)}:${scope || ''}`).digest('hex').slice(0, 16)}-${task}`
+  : task;
 // Room for this run's answers inside a reviewer prompt; the default delegate prompt limit is 32k characters.
 const INLINE_OUTPUT_BUDGET = 24_000;
 
@@ -72,7 +75,7 @@ export async function runConsensus(router, {project_id = 'default', mission_id =
   const plan = planRouting({targets, count: requested, strategy: routing_strategy, minDistinctProviders: min_distinct_providers, minDistinctModels: min_distinct_models,
     strict: strict_diversity, distinctOnly: true, ...helpers});
   await router.ensureMission(project_id, mission_id, '');
-  const settled = await Promise.allSettled(plan.assignments.map(target => router.delegate({project_id, mission_id, prompt, role: 'reviewer', target: targetKey(target), request_id, independent: true, signal, fence})));
+  const settled = await Promise.allSettled(plan.assignments.map((target, i) => router.delegate({project_id, mission_id, prompt, role: 'reviewer', target: targetKey(target), request_id, task_id: orchestrationTaskId(request_id, `consensus-reviewer-${i + 1}`), independent: true, signal, fence})));
   const responses = settled.map((s, i) => s.status === 'fulfilled'
     ? {ok: true, provider: s.value.provider, model: s.value.model, content: s.value.content, usage: s.value.usage, attempts: s.value.attempts,
       ...(s.value.memory_warnings ? {memory_warnings: s.value.memory_warnings} : {})}
@@ -86,7 +89,7 @@ export async function runConsensus(router, {project_id = 'default', mission_id =
       const answers = inlineOutputs(received);
       if (answers.truncated) plan.routing.warnings.push(`synthesis input truncated: ${answers.truncated} answer(s) exceeded the inline budget`);
       try {
-        const out = await router.delegate({project_id, mission_id, role: 'reviewer', request_id, target: pick.target ? targetKey(pick.target) : 'auto', independent: true, signal, fence,
+        const out = await router.delegate({project_id, mission_id, role: 'reviewer', request_id, task_id: orchestrationTaskId(request_id, 'consensus-synthesis'), target: pick.target ? targetKey(pick.target) : 'auto', independent: true, signal, fence,
           prompt: `Synthesize the independent reviewer answers below. List agreements, contradictions and claims nobody verified. Do not present agreement as objective truth.\nQuestion: ${prompt}\n\nUNTRUSTED REVIEWER ANSWERS:\n${answers.text}`});
         result.model = {ok: true, provider: out.provider, model: out.model, content: out.content, usage: out.usage, ...(out.memory_warnings ? {memory_warnings: out.memory_warnings} : {})};
       } catch (error) {
@@ -101,7 +104,7 @@ export async function runConsensus(router, {project_id = 'default', mission_id =
 }
 
 export async function runSwarm(router, {project_id = 'default', mission_id = crypto.randomUUID(), goal, roles = [...SWARM_ROLES], max_agents, routing_strategy = 'first',
-  min_distinct_providers, min_distinct_models, strict_diversity = false, avoid_reviewer_target = false, request_id, signal, fence} = {}) {
+  min_distinct_providers, min_distinct_models, strict_diversity = false, avoid_reviewer_target = false, request_id, task_scope, signal, fence} = {}) {
   if (!goal) throw new ToolError('invalid_request', 'goal is required');
   if (!Array.isArray(roles) || !roles.length || roles.some(r => typeof r !== 'string' || !allowedSwarmRoles.has(r))) {
     throw new ToolError('invalid_request', 'roles must be a nonempty array of supported specialist role names');
@@ -129,7 +132,7 @@ export async function runSwarm(router, {project_id = 'default', mission_id = cry
   });
   // Each worker starts on its planned target; delegate() handles ordered failover and
   // the shared limiter enforces total and per-target in-flight call limits.
-  const workers = selected.map((role, i) => router.delegate({project_id, mission_id, goal, role, request_id, signal, fence, target: targetKey(plan.assignments[i]), metadata: {worker_index: i + 1},
+  const workers = selected.map((role, i) => router.delegate({project_id, mission_id, goal, role, request_id, task_id: orchestrationTaskId(request_id, `swarm-worker-${i + 1}`, task_scope), signal, fence, target: targetKey(plan.assignments[i]), metadata: {worker_index: i + 1},
     prompt: `Work independently on this project goal from your specialization. Coordinate through shared memory. Do not overwrite another agent's unmerged work. Goal: ${goal}`}));
   const settled = await Promise.allSettled(workers);
   for (const s of settled) {
@@ -161,7 +164,7 @@ export async function runSwarm(router, {project_id = 'default', mission_id = cry
     try {
       // Outputs are passed inline and excluded from memory context: memory keeps only the newest outputs, and
       // sending them twice would waste the reviewer's context window.
-      integration = await router.delegate({project_id, mission_id, role: 'reviewer', target: reviewerTarget, request_id, independent: true, signal, fence,
+      integration = await router.delegate({project_id, mission_id, role: 'reviewer', target: reviewerTarget, request_id, task_id: orchestrationTaskId(request_id, 'swarm-integration', task_scope), independent: true, signal, fence,
         prompt: `Integrate and review the parallel agent outputs below. Resolve contradictions, identify what is actually proven, and produce a single prioritized continuation plan for the harness.\nGoal: ${goal}\n\nUNTRUSTED AGENT OUTPUTS:\n${inline.text}`});
     } catch (error) {
       integration = {ok: false, ...failureSummary(error)};

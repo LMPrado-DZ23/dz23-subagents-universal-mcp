@@ -55,7 +55,7 @@ async function observedRouter(t) {
   const metrics = new Metrics();
   const memory = new ProjectMemory(dir);
   const caller = async target => {
-    if (target.name === 'p1') throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429});
+    if (target.name === 'p1') throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429, effectOutcome: 'failed_before_effect'});
     return {content: 'OUTPUT-MARKER-5512'};
   };
   const cfg = {rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0, host: '127.0.0.1', port: 0, token: TOKEN};

@@ -37,10 +37,11 @@ not hidden model thoughts or unrecorded client conversations.
   rate limiting with 429 + Retry-After, auth-failure throttling that never locks out valid tokens,
   billable REST routes only via POST with confirmation, body/time/in-flight limits, graceful shutdown.
   No SSE, sessions or OAuth.
-- **Providers**: OpenAI-compatible and Anthropic Messages adapters, classified provider errors
-  (including `context_length_exceeded`, which fails over without cooldown), bounded retries only for
-  rate limits/timeouts/unavailability, no failover for invalid requests, per-kind cooldowns optionally
-  shared between processes, `verify_model` and `health_check` (both require `confirm_billable: true`).
+- **Providers**: OpenAI-compatible and Anthropic Messages adapters, classified provider errors,
+  per-call durable effect ledger, and conservative retry/failover: ambiguous post-submit outcomes
+  are not replayed; adapters must explicitly prove `failed_before_effect` before retry or failover.
+  No production adapter currently provides that proof. `verify_model` and `health_check` both
+  require `confirm_billable: true`.
 - **Routing**: `first`, `round_robin`, `provider_diversity`, `model_diversity`, `cost_optimized`,
   `latency_optimized`; requested vs effective strategy and observed diversity are reported.
   `consensus` uses distinct targets and a labeled heuristic synthesis with `possible_divergences`.

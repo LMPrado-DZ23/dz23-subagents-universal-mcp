@@ -23,14 +23,16 @@ resultados, logs, memória ou erros.
    Host/Origin/cross-site e rate limit (HTTP; falhas de autenticação limitadas por endereço).
 2. `mcp.js` valida os argumentos com o schema publicado e confere escopos.
 3. `core.js` resolve alvos elegíveis (`DZ23_ROTATION`, custo, cooldown) e planeja o roteamento.
-4. Para cada tentativa: o orçamento admite ou nega; o limiter controla concorrência por
-   `provider:model`; o adapter chama o provider com timeout e limite de resposta.
-5. Falhas viram `ProviderError`. Só `rate_limited`, `provider_timeout` e `provider_unavailable`
-   repetem no mesmo alvo, com backoff e `Retry-After` limitado. `invalid_request` encerra sem
-   failover; `context_length_exceeded` faz failover sem cooldown (e vira `context_too_large` quando
-   todos os alvos falham assim); os demais tipos fazem failover e aplicam cooldown por tipo, com
-   `Retry-After` limitado a 1 hora. Cancelamento do cliente e `DZ23_DELEGATE_DEADLINE_MS` abortam a
-   chamada, que entra no orçamento pela reserva.
+4. Para cada tentativa: o orçamento admite ou nega; eventos de ledger `prepared` e `submitted` são
+   persistidos antes da chamada externa; o limiter controla concorrência por `provider:model`; o
+   adapter chama o provider com timeout e limite de resposta.
+5. `ProviderError.effectOutcome` só pode declarar `failed_before_effect` quando o adapter possui
+   evidência confiável; HTTP status ou classificação do erro sozinhos não provam ausência de efeito.
+   Falhas ambíguas após `submitted` ficam `unknown`, bloqueiam retry/failover e, no DAG, deixam a
+   tarefa `uncertain`. O comportamento retry/failover classificado existente só é permitido após
+   declaração explícita do adapter. Nenhum provider adapter atualmente habilita essa declaração.
+   Cancelamento após `submitted` persiste `unknown`, liquida a reserva como cancelada e retorna
+   cancelamento. Falhas antes do callback de dispatch podem ser `failed_before_effect`.
 6. O uso é liquidado (tokens reportados ou estimados, custo por preço configurado ou reportado),
    a resposta é gravada na memória e um checkpoint registra `last_tool_handoff`, sem alterar
    `status`, `next_action` ou `goal`, que pertencem ao harness. Se a gravação falhar depois da

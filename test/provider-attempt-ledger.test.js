@@ -1,0 +1,255 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {ProjectMemory} from '../src/memory.js';
+import {createMemoryStore} from '../src/memory-store-factory.js';
+import {claimMissionFence, releaseMissionFence} from '../src/mission-fencing.js';
+import {appendProviderAttemptEvent, PROVIDER_ATTEMPT_EVENT_LIMIT} from '../src/provider-attempt-ledger.js';
+import {stack, waitFor} from './helpers-410.js';
+
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const sqliteAvailable = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
+
+async function fixture(t) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-provider-attempt-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(root);
+  await memory.initProject('project');
+  await memory.startMission('project', 'mission');
+  const token = 'lease-token';
+  const lease = await claimMissionFence(memory, 'project', 'mission', token, new Date(Date.now() + 60_000).toISOString());
+  const fence = {...lease, token};
+  return {memory, fence};
+}
+
+function metadata(overrides = {}) {
+  return {attempt_id: 'attempt-1', job_id: 'job-1', task_id: 'task-1', provider_call_id: 'call-1',
+    provider: 'test-provider', model: 'test-model', role: 'worker', ...overrides};
+}
+
+const append = (f, state, data = metadata(), fence = f.fence) =>
+  appendProviderAttemptEvent(f.memory, 'project', 'mission', data, state, {fence});
+
+test('appends lifecycle events in order with schema v1 and metadata only', async t => {
+  const f = await fixture(t);
+  const prepared = await append(f, 'prepared');
+  const submitted = await append(f, 'submitted');
+  const succeeded = await append(f, 'succeeded');
+  assert.deepEqual([prepared.schema, submitted.state, succeeded.state], [1, 'submitted', 'succeeded']);
+  assert.deepEqual(Object.keys(succeeded).sort(), [
+    'schema', 'attempt_id', 'project_id', 'mission_id', 'job_id', 'task_id', 'provider_call_id',
+    'provider', 'model', 'role', 'state', 'at'
+  ].sort());
+  const serialized = JSON.stringify((await f.memory.getMission('project', 'mission')).provider_attempt_events);
+  for (const forbidden of ['prompt-secret', 'result-secret', 'credential-secret', 'raw-error-secret']) assert.equal(serialized.includes(forbidden), false);
+});
+
+test('direct-call appends are atomic without a fence while supplied stale fences are rejected', async t => {
+  const f = await fixture(t);
+  await appendProviderAttemptEvent(f.memory, 'project', 'mission', metadata({attempt_id: 'unfenced-attempt'}), 'prepared');
+  await releaseMissionFence(f.memory, 'project', 'mission', f.fence.token);
+  const newToken = 'new-owner';
+  const lease = await claimMissionFence(f.memory, 'project', 'mission', newToken, new Date(Date.now() + 60_000).toISOString());
+  const staleFence = {...lease, token: newToken};
+  await assert.rejects(append(f, 'prepared', metadata(), f.fence), {code: 'mission_lease_lost'});
+  const stored = (await f.memory.getMission('project', 'mission')).provider_attempt_events;
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].attempt_id, 'unfenced-attempt');
+  assert.ok(staleFence.epoch > f.fence.epoch);
+});
+
+test('rejects invalid transitions and keeps terminal states immutable', async t => {
+  const f = await fixture(t);
+  await assert.rejects(append(f, 'submitted'), {code: 'invalid_provider_attempt_transition'});
+  await append(f, 'prepared');
+  await assert.rejects(append(f, 'succeeded'), {code: 'invalid_provider_attempt_transition'});
+  await append(f, 'failed_before_effect');
+  await assert.rejects(append(f, 'submitted'), {code: 'invalid_provider_attempt_transition'});
+  assert.equal((await f.memory.getMission('project', 'mission')).provider_attempt_events.length, 2);
+});
+
+test('same attempt/state is idempotent only when metadata matches', async t => {
+  const f = await fixture(t);
+  const first = await append(f, 'prepared');
+  const duplicate = await append(f, 'prepared');
+  assert.deepEqual(duplicate, first);
+  await assert.rejects(append(f, 'prepared', metadata({model: 'different-model'})), {code: 'provider_attempt_conflict'});
+  assert.equal((await f.memory.getMission('project', 'mission')).provider_attempt_events.length, 1);
+});
+
+test('task admission is atomic across concurrent calls and a completed task cannot be replayed', async t => {
+  const f = await fixture(t);
+  const contenders = await Promise.allSettled([
+    append(f, 'prepared', metadata({attempt_id: 'attempt-race-a'})),
+    append(f, 'prepared', metadata({attempt_id: 'attempt-race-b', provider_call_id: 'call-race-b'}))
+  ]);
+  assert.equal(contenders.filter(item => item.status === 'fulfilled').length, 1);
+  assert.equal(contenders.filter(item => item.status === 'rejected' && item.reason.code === 'provider_effect_unresolved').length, 1);
+  const admitted = contenders.find(item => item.status === 'fulfilled').value;
+  const winner = admitted.attempt_id === 'attempt-race-a'
+    ? metadata({attempt_id: 'attempt-race-a'})
+    : metadata({attempt_id: 'attempt-race-b', provider_call_id: 'call-race-b'});
+  await append(f, 'submitted', winner);
+  await append(f, 'succeeded', winner);
+  await assert.rejects(append(f, 'prepared', metadata({attempt_id: 'attempt-replay', provider_call_id: 'call-replay'})),
+    {code: 'provider_effect_unresolved'});
+});
+
+test('fails closed at the fixed event cap without dropping prior history', async t => {
+  const f = await fixture(t);
+  const base = metadata();
+  const events = Array.from({length: PROVIDER_ATTEMPT_EVENT_LIMIT}, (_, index) => ({
+    schema: 1, ...base, attempt_id: `attempt-${index}`, task_id: `task-${index}`, project_id: 'project', mission_id: 'mission',
+    state: 'prepared', at: new Date(0).toISOString()
+  }));
+  await f.memory.updateMission('project', 'mission', {provider_attempt_events: events});
+  await assert.rejects(append(f, 'prepared', metadata({attempt_id: 'attempt-over-cap', task_id: 'task-over-cap'})), {code: 'provider_attempt_ledger_full'});
+  const stored = (await f.memory.getMission('project', 'mission')).provider_attempt_events;
+  assert.equal(stored.length, PROVIDER_ATTEMPT_EVENT_LIMIT);
+  assert.equal(stored[0].attempt_id, 'attempt-0');
+});
+
+test('strict runtime validation rejects sensitive or unknown metadata fields', async t => {
+  const f = await fixture(t);
+  await assert.rejects(append(f, 'prepared', metadata({prompt: 'prompt-secret'})), {code: 'invalid_provider_attempt'});
+  await assert.rejects(append(f, 'prepared', metadata({credential: 'credential-secret'})), {code: 'invalid_provider_attempt'});
+  await assert.rejects(append(f, 'prepared', metadata({role: 'unknown-role'})), {code: 'invalid_provider_attempt'});
+  assert.equal((await f.memory.getMission('project', 'mission')).provider_attempt_events, undefined);
+});
+
+test('router records the real dispatch lifecycle and blocks retry/failover after an ambiguous provider error', async t => {
+  const f = await stack(t, {caller: async () => { throw new Error('socket closed'); }});
+  await f.memory.startMission('project', 'mission');
+  const token = 'router-lease';
+  const lease = await claimMissionFence(f.memory, 'project', 'mission', token, new Date(Date.now() + 60_000).toISOString());
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'mission', prompt: 'do work', target: 'p1:m', request_id: 'job-1', fence: {...lease, token}}),
+    {code: 'provider_effect_unknown'});
+  assert.equal(f.calls.length, 1);
+  const events = (await f.memory.getMission('project', 'mission')).provider_attempt_events;
+  assert.deepEqual(events.map(item => item.state), ['prepared', 'submitted', 'unknown']);
+  const usage = await f.memory.usageRecords('project', 'mission');
+  assert.equal(usage.length, 1);
+  assert.deepEqual([usage[0].attempt_id, usage[0].provider_call_id], [events[0].attempt_id, events[0].provider_call_id]);
+});
+
+test('unfenced direct calls are ledgered and HTTP status alone never proves no effect', async t => {
+  const f = await stack(t, {caller: async () => { throw Object.assign(new Error('request rejected'), {status: 422, kind: 'invalid_request'}); }});
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'direct-unknown', prompt: 'do work', target: 'p1:m', request_id: 'req-direct-unknown'}),
+    {code: 'provider_effect_unknown'});
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual((await f.memory.getMission('project', 'direct-unknown')).provider_attempt_events.map(item => item.state),
+    ['prepared', 'submitted', 'unknown']);
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'direct-unknown', prompt: 'retry same task', target: 'p1:m', request_id: 'req-direct-unknown'}),
+    {code: 'provider_effect_unresolved'});
+  assert.equal(f.calls.length, 1, 'a later direct call cannot replay an unresolved mission task');
+});
+
+test('failed unknown-event persistence keeps the durable submitted marker and never retries', async t => {
+  const f = await stack(t, {caller: async () => { throw new Error('connection reset'); }});
+  const mutateMission = f.memory.mutateMission.bind(f.memory);
+  f.memory.mutateMission = (projectId, missionId, mutate) => mutateMission(projectId, missionId, current => {
+    const next = mutate(current);
+    if (next.provider_attempt_events?.at(-1)?.state === 'unknown') throw new Error('injected unknown-event write failure');
+    return next;
+  });
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'unknown-write-failure', prompt: 'do work', target: 'p1:m'}),
+    {code: 'provider_effect_unknown'});
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual((await f.memory.getMission('project', 'unknown-write-failure')).provider_attempt_events.map(item => item.state),
+    ['prepared', 'submitted']);
+});
+
+test('a lost submitted-write acknowledgement cannot cross the adapter dispatch boundary', async t => {
+  const f = await stack(t, {cfg: {maxRetries: 0, rotation: ['p1:m']}});
+  const mutateMission = f.memory.mutateMission.bind(f.memory);
+  let loseAcknowledgement = true;
+  f.memory.mutateMission = async (projectId, missionId, mutate) => {
+    const result = await mutateMission(projectId, missionId, mutate);
+    const stored = await f.memory.getMission(projectId, missionId);
+    if (loseAcknowledgement && stored.provider_attempt_events?.at(-1)?.state === 'submitted') {
+      loseAcknowledgement = false;
+      throw new Error('injected lost storage acknowledgement');
+    }
+    return result;
+  };
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'submitted-ack-loss', prompt: 'do work', target: 'p1:m', request_id: 'req-ack-loss'}),
+    {code: 'all_providers_failed'});
+  assert.equal(f.calls.length, 0, 'callTarget awaits the submitted marker before invoking the adapter');
+  const events = (await f.memory.getMission('project', 'submitted-ack-loss')).provider_attempt_events;
+  assert.deepEqual(events.map(item => item.state), ['prepared', 'submitted', 'failed_before_effect']);
+});
+
+test('unsettled unknown-call usage remains reserved and is surfaced to the caller', async t => {
+  const f = await stack(t, {caller: async () => { throw new Error('connection reset'); }});
+  f.memory.recordUsage = async () => { throw new Error('injected usage persistence failure'); };
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'unknown-usage-failure', prompt: 'do work', target: 'p1:m'}), error =>
+    error.code === 'provider_effect_unknown' && error.details.usage_record_failed === true);
+  assert.ok(f.router.budget.reservedFor('mission:project/unknown-usage-failure').tokens > 0,
+    'unsettled provider usage remains reserved to block further budget admission');
+});
+
+test('router records succeeded only after a real provider response', async t => {
+  const f = await stack(t);
+  await f.memory.startMission('project', 'mission');
+  const token = 'router-lease-success';
+  const lease = await claimMissionFence(f.memory, 'project', 'mission', token, new Date(Date.now() + 60_000).toISOString());
+  const result = await f.router.delegate({project_id: 'project', mission_id: 'mission', prompt: 'say hello', target: 'p1:m', request_id: 'job-2', task_id: 'task-1', fence: {...lease, token}});
+  assert.equal(result.content, 'answer from p1');
+  const events = (await f.memory.getMission('project', 'mission')).provider_attempt_events;
+  assert.deepEqual(events.map(item => item.state), ['prepared', 'submitted', 'succeeded']);
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'mission', prompt: 'replayed task', target: 'p1:m', request_id: 'job-2', task_id: 'task-1', fence: {...lease, token}}),
+    {code: 'provider_effect_unresolved'});
+  assert.equal(f.calls.length, 1, 'a duplicate successful execution identity never reaches the provider twice');
+});
+
+test('a failed terminal ledger append preserves the answer and reports a memory warning', async t => {
+  const f = await stack(t);
+  await f.memory.startMission('project', 'mission');
+  const token = 'terminal-write-lease';
+  const lease = await claimMissionFence(f.memory, 'project', 'mission', token, new Date(Date.now() + 60_000).toISOString());
+  const mutateMission = f.memory.mutateMission.bind(f.memory);
+  f.memory.mutateMission = (projectId, missionId, mutate) => mutateMission(projectId, missionId, current => {
+    const next = mutate(current);
+    if (next.provider_attempt_events?.at(-1)?.state === 'succeeded') throw new Error('injected terminal ledger write failure');
+    return next;
+  });
+  const result = await f.router.delegate({project_id: 'project', mission_id: 'mission', prompt: 'say hello', target: 'p1:m',
+    request_id: 'job-terminal-warning', fence: {...lease, token}});
+  assert.equal(result.content, 'answer from p1');
+  assert.ok(result.memory_warnings.includes('provider_attempt:memory_write_failed'));
+  assert.deepEqual((await f.memory.getMission('project', 'mission')).provider_attempt_events.map(item => item.state), ['prepared', 'submitted']);
+});
+
+test('mission DAG persists ambiguous provider effects as uncertain instead of scheduling another attempt', async t => {
+  const f = await stack(t, {caller: async () => { throw new Error('connection reset'); }});
+  const started = await f.tool('mission_start', {project_id: 'project', mission_id: 'dag-unknown', goal: 'execute once',
+    plan: {nodes: [{id: 'effect', prompt: 'possibly effectful', max_attempts: 3}]}});
+  await waitFor(async () => ['failed', 'cancelled'].includes((await f.tool('mission_status_job', {job_id: started.job_id})).status));
+  const state = await f.memory.getMission('project', 'dag-unknown');
+  assert.equal(state.task_state.tasks.effect.state, 'uncertain');
+  assert.equal(state.task_state.tasks.effect.attempts, 1);
+  assert.deepEqual(state.provider_attempt_events.map(item => item.state), ['prepared', 'submitted', 'unknown']);
+  assert.equal(f.calls.length, 1);
+});
+
+test('SQLite MemoryStore atomically persists provider attempt lifecycle under a mission fence', {skip: !sqliteAvailable && 'node:sqlite requires Node 22.13+ or 24+'}, async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-provider-attempt-sqlite-'));
+  const memory = await createMemoryStore({stateDir: root, memoryStore: 'sqlite-wal'});
+  t.after(async () => {
+    memory.close();
+    await fs.rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50});
+  });
+  await memory.initProject('project');
+  await memory.startMission('project', 'mission');
+  const token = 'sqlite-lease';
+  const lease = await claimMissionFence(memory, 'project', 'mission', token, new Date(Date.now() + 60_000).toISOString());
+  const fence = {...lease, token};
+  const data = metadata();
+  await appendProviderAttemptEvent(memory, 'project', 'mission', data, 'prepared', {fence});
+  await appendProviderAttemptEvent(memory, 'project', 'mission', data, 'submitted', {fence});
+  await appendProviderAttemptEvent(memory, 'project', 'mission', data, 'unknown', {fence});
+  assert.deepEqual((await memory.getMission('project', 'mission')).provider_attempt_events.map(item => item.state),
+    ['prepared', 'submitted', 'unknown']);
+});

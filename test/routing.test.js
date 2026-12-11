@@ -93,7 +93,7 @@ test('strict diversity fails before any provider call', async t => {
 
 test('failover that collapses diversity is reported, not hidden', async t => {
   const {router} = await fixture(t, {rotation: ['p1:m1', 'p2:m2'], caller: async target => {
-    if (target.name === 'p2') throw new ProviderError({kind: 'authentication_failed', provider: 'p2', model: 'm2', status: 401});
+    if (target.name === 'p2') throw new ProviderError({kind: 'authentication_failed', provider: 'p2', model: 'm2', status: 401, effectOutcome: 'failed_before_effect'});
     return {content: 'ok'};
   }});
   const out = await router.swarmRun({project_id: 'p', mission_id: 'm', goal: 'build', roles: ['architect', 'qa'], max_agents: 2, routing_strategy: 'round_robin'});
@@ -128,7 +128,7 @@ test('consensus synthesis modes and partial failures', async t => {
   assert.equal((await none.router.consensus({project_id: 'p', mission_id: 'm', prompt: 'x', synthesis: 'none'})).synthesis, null);
   const model = await fixture(t, {rotation: ['p1:m1', 'p2:m2', 'p3:m3'], caller: async (target, messages) => {
     const text = messages.map(m => m.content).join('\n');
-    if (target.name === 'p3' && !text.includes('Synthesize')) throw new ProviderError({kind: 'invalid_request', provider: 'p3', model: 'm3', status: 400});
+    if (target.name === 'p3' && !text.includes('Synthesize')) throw new ProviderError({kind: 'invalid_request', provider: 'p3', model: 'm3', status: 400, effectOutcome: 'failed_before_effect'});
     return {content: ANSWERS[target.name] || 'synthesis'};
   }});
   const out = await model.router.consensus({project_id: 'p', mission_id: 'm', prompt: 'x', models: 3, synthesis: 'model'});

@@ -80,7 +80,7 @@ test('successful verification is minimal, persisted and visible in the inventory
 test('failed verification keeps the last success and returns only classified facts', async t => {
   let fail = false;
   const {router, memory} = await fixture(t, {caller: async target => {
-    if (fail) throw new ProviderError({kind: 'authentication_failed', provider: target.name, model: target.model, status: 401});
+    if (fail) throw new ProviderError({kind: 'authentication_failed', provider: target.name, model: target.model, status: 401, effectOutcome: 'failed_before_effect'});
     return {content: 'OK'};
   }});
   const first = await router.verifyModel({target: 'p1:m1'});
