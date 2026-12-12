@@ -65,6 +65,19 @@ Os IDs a seguir são cenários de verificação obrigatórios das propriedades a
 - **H07** cobre jornada de background/status/result/pause/resume/cancel/restart/orphan reconciliation. É um cenário end-to-end de homologação ligado aos critérios G04/U11 e à seção 10; não colapsar seus subpassos num requisito novo por cada verbo.
 - **H09 — texto da fonte:** fallback por quota/timeout/indisponibilidade sem duplicar efeitos. **Proposta de evidência:** fault injection dessas três classes, verificação da rota selecionada e ausência de dispatch duplicado. O crosswalk V3.2 registra providers, efeitos e fault matrix como desconhecidos. Chamada real de provider e sua aplicabilidade ao perfil anunciado são decisão de homologação separada; não são acrescentadas aqui como texto normativo H09.
 
+## Relações analíticas com Plano V3.1 §10
+
+O crosswalk §10 declara que os 18 critérios são fontes de aceite já ligadas a G/U/H e não devem ser adicionados outra vez ao denominador. Para este recorte:
+
+| Critério §10 | Relação candidata a G04/U11 | Limite da relação |
+|---|---|---|
+| §10.05 — isolamento entre projetos em memória/logs/cache/jobs | G04:01/03/05/17; U11:06/10/12 | Testar isolamento de job/estado por projeto não absorve os critérios gerais de G02/G03/U10/U20. |
+| §10.06 — concorrência e restart em estado/job | G04:03/05/06/07/12/17/18–24; U11:05/06/07/10–14/16–20/23 | Agrega cenários e propriedades; não é mais um requisito atômico por cada palavra do cenário. A matriz de crashes permanece incompleta. |
+| §10.08 — retry/review/fallback/escalation contabilizados | G04:08/09/16/17; U11:07/10/11/14/21/22 | Revisor/escalada e custo pertencem também a G05/G07/U08/U17; esta ligação não prova contabilização ou fallback real. |
+| §10.10 — limites de custo/tempo/tentativas para escalation | G04:08/11/13/14; U11:03/11/21 | Critério transversal, não duplicar por provider/recurso; limites concretos devem vir do perfil aprovado e do ledger normativo. |
+
+As ligações acima são propostas de rastreabilidade ao [crosswalk §10](GOAL_V3.1_18_CRITERIA_CROSSWALK.md), não uma decisão de equivalência/merge. Critérios §10 relacionados mas fora do recorte também continuam pendentes e devem ser reconciliados no freeze completo.
+
 ## Estado após reconciliação proposta
 
 - 48 candidatos fonte G04/U11 identificados (G04:01–25 e U11:01–23). A separação em requisitos, constraints, condições e casos de teste proposta acima **não é aprovada**; nenhuma linha muda de `UNASSESSED`/`NOT_VERIFIED` por estar neste documento.
