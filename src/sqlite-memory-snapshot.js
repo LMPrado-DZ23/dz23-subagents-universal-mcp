@@ -1,6 +1,8 @@
+import path from 'node:path';
 import {sealMemorySnapshot, MAX_MEMORY_SNAPSHOT_BYTES} from './memory-snapshot.js';
 import {decodePortableFilesystemSnapshot} from './memory-snapshot-filesystem.js';
 import {SCHEMA_VERSIONS} from './constants.js';
+import {readJson} from './fsutil.js';
 
 function add(entries, pathname, content, budget, reserved = false) {
   if (!reserved) {
@@ -24,8 +26,10 @@ function addJsonLines(memory, entries, pathname, query, params, budget) {
 }
 
 /** Read every SQLite table in one transaction and map it to the portable filesystem record layout. */
-export function exportSQLiteMemory(memory) {
-  return memory.readTransaction(() => {
+export async function exportSQLiteMemory(memory) {
+  return memory.withMissionAdmissionLock(async admissionDir => {
+    const policy = await readJson(path.join(admissionDir, 'policy.json'), null, {root: memory.root});
+    return memory.readTransaction(() => {
     const integrity = memory.inspectIntegrity({inTransaction: true});
     if (integrity.issues.length) throw new Error(`SQLite snapshot refused semantic integrity issues (${integrity.issues.length})`);
     const reservationMirrors = new Map();
@@ -48,6 +52,7 @@ export function exportSQLiteMemory(memory) {
     }
     const entries = [];
     const budget = {bytes: 0};
+    if (policy) add(entries, 'mission-admission/policy.json', JSON.stringify(policy), budget);
     const projects = new Set();
     for (const row of memory.db.prepare('SELECT project_id, data, length(CAST(data AS BLOB)) AS bytes FROM projects ORDER BY project_id').iterate()) {
       budget.bytes += row.bytes;
@@ -112,5 +117,6 @@ export function exportSQLiteMemory(memory) {
       domain_schema_versions: SCHEMA_VERSIONS});
     decodePortableFilesystemSnapshot(snapshot);
     return snapshot;
+    });
   });
 }

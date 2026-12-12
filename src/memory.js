@@ -17,6 +17,7 @@ import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
+import {withMemoryMissionAdmissionLock} from './mission-admission-lock.js';
 import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, appendFilesystemSystemProviderAttemptEvent, listFilesystemSystemProviderAttemptEvents, appendFilesystemSystemProviderReconciliation, appendFilesystemSystemProviderTerminalReconciliation, listFilesystemSystemProviderReconciliations, prepareFilesystemSystemProviderAppliedReconciliationWrite, prepareFilesystemSystemProviderAttemptWrite, prepareFilesystemSystemProviderAttemptSettlementWrite, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
 
@@ -138,13 +139,12 @@ export class ProjectMemory {
   checkpointDir(projectId, missionId) { return path.join(this.missionDir(projectId, missionId), 'checkpoints'); }
   usageDir() { return path.join(this.root, 'usage', 'daily'); }
   providersDir() { return path.join(this.root, 'providers'); }
-
-  /** Process-local serialization plus the cross-process directory lock. */
   lockAt(dir, fn) {
     return this.local.run(dir, () => withDirLock(dir, fn, {timeoutMs: this.lockTimeoutMs, staleMs: this.lockStaleMs,
       onRecovered: inspection => this.logger.warn('memory_lock_recovered', {lock: path.basename(dir), reason: inspection.reason, owner_pid: inspection.owner?.pid, age_ms: inspection.age_ms})}));
   }
 
+  withMissionAdmissionLock(callback) { return withMemoryMissionAdmissionLock(this, callback); }
   async withLock(projectId, fn, missionId) {
     await recoverUsageTransactionsIfNeeded(this);
     return this.lockAt(this.projectDir(projectId), async () => {

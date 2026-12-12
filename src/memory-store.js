@@ -1,6 +1,6 @@
 import {SCHEMA_VERSIONS} from './constants.js';
 
-export const MEMORY_STORE_API_VERSION = 1;
+export const MEMORY_STORE_API_VERSION = 2;
 export const MEMORY_STORE_MAINTENANCE_API_VERSION = 2;
 export const MEMORY_STORE_BUDGET_API_VERSION = 6;
 export const MEMORY_STORE_BUDGET_METHODS = Object.freeze(['reserveBudgetReservation', 'updateBudgetReservation', 'listBudgetReservations',
@@ -10,6 +10,7 @@ export const MEMORY_STORE_BUDGET_METHODS = Object.freeze(['reserveBudgetReservat
 export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity', 'repairIntegrity', 'exportSnapshot', 'importSnapshot', 'eraseMission', 'eraseProject']);
 
 export const MEMORY_STORE_METHODS = Object.freeze([
+  'withMissionAdmissionLock',
   'initProject', 'getProject', 'startMission', 'getMission', 'mutateMission', 'updateMission',
   'recordAgentResult', 'appendEvent', 'checkpoint', 'recordCheckpoint', 'recordHandoff',
   'assertHeadroom', 'readJournal', 'recentEvents', 'contextBundleDetailed', 'contextBundle',

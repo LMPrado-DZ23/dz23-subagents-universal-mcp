@@ -6,6 +6,7 @@ export {missionLifecycleForDag, JOB_TRANSITION_LIMIT} from './mission-recovery.j
 import {assertMissionFence, claimMissionFence, missionFenceForToken, releaseMissionFence, updateMissionFenced} from './mission-fencing.js';
 import {assertLease, claimMission} from './coordination.js';
 import {assertJobTransition, jobStateForLoopStatus} from './mission-job-state.js';
+import {withMissionAdmission} from './mission-admission.js';
 import {ROUTING_STRATEGIES, SWARM_ROLES} from './constants.js';
 
 // Asynchronous mission jobs. Jobs live in this process; their progress is persisted in the mission's
@@ -241,8 +242,6 @@ async function launch(deps, job) {
   const cfg = deps.router?.cfg || {};
   job.deadline_at ||= new Date(Date.now() + (cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000)).toISOString();
   job.queueSpec = job.recoveryQueueSpec || missionQueueSpec(job);
-  const active = [...jobs.values()].filter(x => ACTIVE.has(x.state)).length;
-  if (active >= (cfg.maxMissionJobs || 2)) throw new ToolError('mission_jobs_busy', 'Too many mission jobs are running; wait or cancel one', {max_jobs: cfg.maxMissionJobs || 2});
   jobs.set(job.id, job);
   prune();
   try {
@@ -251,34 +250,36 @@ async function launch(deps, job) {
       job.initializeMission = !existing || !existing.goal;
       job.tests_baseline = JSON.stringify(existing?.tests || {});
     }
-    const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
-    job.fenceToken ||= crypto.randomUUID();
-    if (job.recoveryClaimed) {
-      // The scanner acquired the fresh fence and persisted the claim in its CAS.
-    } else if (job.externalFence) {
-      const lease = await claimMission(cfg, {project_id: job.project_id, mission_id: job.mission_id, identity: 'mission-job', lease_ms: leaseMs, lease_token: job.fenceToken}, deps.memory);
-      job.fenceToken = lease.token;
-      job.fence = {epoch: lease.epoch, token: lease.token};
-    } else {
-      const fence = await claimMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken, new Date(Date.now() + leaseMs).toISOString());
-      job.fence = {epoch: fence.epoch, token: job.fenceToken};
-    }
-    if (job.initializeMission) {
-      const current = await deps.memory.getMission(job.project_id, job.mission_id);
-      if (!current?.goal && job.goal) await updateMissionFenced(deps.memory, job.project_id, job.mission_id,
-        {goal: job.goal, ...(job.acceptance_criteria?.length ? {acceptance_criteria: job.acceptance_criteria} : {})}, job.fence);
-    }
-    if (job.claimingQueued) {
-      await deps.memory.mutateMission(job.project_id, job.mission_id, current => {
-        if (job.fence) assertMissionFence(current, job.fence);
-        if (current.job_queue?.job_id !== job.id || !['queued', 'claimed'].includes(current.job_queue.state) ||
-            current.job_state?.job_id !== job.id || current.job_state.state !== 'queued') {
-          throw new ToolError('mission_queue_changed', 'Queued mission changed before recovery could claim it');
-        }
-        return {...current, job_queue: {...current.job_queue, state: 'claimed', updated_at: now()},
-          sequence: (current.sequence || 0) + 1, updated_at: now()};
-      });
-    } else if (!job.recoveryClaimed) await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
+    await withMissionAdmission(deps.memory, job, cfg, async () => {
+      const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
+      job.fenceToken ||= crypto.randomUUID();
+      if (job.recoveryClaimed) {
+        // The scanner acquired the fresh fence and persisted the claim in its CAS.
+      } else if (job.externalFence) {
+        const lease = await claimMission(cfg, {project_id: job.project_id, mission_id: job.mission_id, identity: 'mission-job', lease_ms: leaseMs, lease_token: job.fenceToken}, deps.memory);
+        job.fenceToken = lease.token;
+        job.fence = {epoch: lease.epoch, token: lease.token};
+      } else {
+        const fence = await claimMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken, new Date(Date.now() + leaseMs).toISOString());
+        job.fence = {epoch: fence.epoch, token: job.fenceToken};
+      }
+      if (job.initializeMission) {
+        const current = await deps.memory.getMission(job.project_id, job.mission_id);
+        if (!current?.goal && job.goal) await updateMissionFenced(deps.memory, job.project_id, job.mission_id,
+          {goal: job.goal, ...(job.acceptance_criteria?.length ? {acceptance_criteria: job.acceptance_criteria} : {})}, job.fence);
+      }
+      if (job.claimingQueued) {
+        await deps.memory.mutateMission(job.project_id, job.mission_id, current => {
+          if (job.fence) assertMissionFence(current, job.fence);
+          if (current.job_queue?.job_id !== job.id || !['queued', 'claimed'].includes(current.job_queue.state) ||
+              current.job_state?.job_id !== job.id || current.job_state.state !== 'queued') {
+            throw new ToolError('mission_queue_changed', 'Queued mission changed before recovery could claim it');
+          }
+          return {...current, job_queue: {...current.job_queue, state: 'claimed', updated_at: now()},
+            sequence: (current.sequence || 0) + 1, updated_at: now()};
+        });
+      } else if (!job.recoveryClaimed) await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
+    });
   } catch (error) {
     jobs.delete(job.id);
     if (job.fenceToken && !job.externalFence) await releaseMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken).catch(() => undefined);

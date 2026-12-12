@@ -9,6 +9,7 @@ import {isPlainObject} from './schema.js';
 import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent} from './memory-budget-reservations.js';
 import {validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
 import {validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
+import {readJson} from './fsutil.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -18,6 +19,7 @@ function validSnapshotPath(value) {
   if (typeof value !== 'string' || value.includes('\\') || value.startsWith('/') || value.includes('\0')) return false;
   const parts = value.split('/');
   if (parts.some(part => !part || part === '.' || part === '..')) return false;
+  if (value === 'mission-admission/policy.json') return true;
   if (parts[0] === 'projects' && parts.length >= 3 && validId(parts[1])) {
     if (parts.length === 3) return parts[2] === 'project.json';
     if (parts[2] !== 'missions' || parts.length < 5 || !validId(parts[3])) return false;
@@ -69,7 +71,7 @@ async function collectFiles(dir, prefix = '', budget = {bytes: 0}) {
 export async function exportFilesystemMemory(memory) {
   const transactionDir = path.join(memory.root, 'usage', 'transactions');
   const providerDir = memory.providersDir();
-  return memory.lockAt(transactionDir, () => memory.lockAt(providerDir, async () => {
+  return memory.withMissionAdmissionLock(admissionDir => memory.lockAt(transactionDir, () => memory.lockAt(providerDir, async () => {
     const projects = await memory.listProjects();
     const lockProjects = async (index) => {
       if (index < projects.length) return memory.lockAt(memory.projectDir(projects[index]), () => lockProjects(index + 1));
@@ -86,6 +88,8 @@ export async function exportFilesystemMemory(memory) {
       const rootStat = await fs.lstat(memory.root).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
       if (rootStat?.isSymbolicLink() || (rootStat && !rootStat.isDirectory())) throw new Error('Snapshot root must be a regular directory');
       const entries = await collectFiles(memory.root);
+      const policy = await readJson(path.join(admissionDir, 'policy.json'), null, {root: memory.root});
+      if (policy) entries.push({path: 'mission-admission/policy.json', content: JSON.stringify(policy)});
       const unsupported = entries.find(entry => !validSnapshotPath(entry.path));
       if (unsupported) throw new Error(`Snapshot refused an unsupported filesystem entry: ${unsupported.path}`);
       const snapshot = sealMemorySnapshot({entries}, {adapter: 'filesystem', schema_version: memory.storeSchemaVersion});
@@ -93,7 +97,7 @@ export async function exportFilesystemMemory(memory) {
       return snapshot;
     };
     return lockProjects(0);
-  }));
+  })));
 }
 
 function validateEntries(payload) {
@@ -130,7 +134,13 @@ function validateEntryContent(entries) {
     if (/\/state\.json\.corrupt-/.test(entry.path)) continue;
     if (entry.path.endsWith('.json')) {
       const value = parseJson(entry.content, entry.path);
-      if (parts.at(-1) === 'project.json') {
+      if (entry.path === 'mission-admission/policy.json') {
+        if (!isPlainObject(value) || Object.keys(value).length !== 3 || value.schema !== 1 ||
+            !Number.isInteger(value.global_limit) || value.global_limit < 1 || value.global_limit > 16 ||
+            !Number.isInteger(value.project_limit) || value.project_limit < 1 || value.project_limit > 16) {
+          throw new TypeError(`Mission admission policy is invalid: ${entry.path}`);
+        }
+      } else if (parts.at(-1) === 'project.json') {
         const record = migrateProject(value);
         if (record.project_id !== parts[1]) throw new TypeError(`Project id does not match snapshot path: ${entry.path}`);
       } else if (parts.at(-1) === 'state.json' || parts.at(-2) === 'checkpoints') {
@@ -207,7 +217,8 @@ export async function importFilesystemMemory(memory, snapshot) {
   try {
     await fs.mkdir(staging, {mode: 0o700});
     for (const entry of entries) {
-      const target = path.join(staging, ...entry.path.split('/'));
+      const relative = entry.path === 'mission-admission/policy.json' ? 'leases/mission-admission/policy.json' : entry.path;
+      const target = path.join(staging, ...relative.split('/'));
       await fs.mkdir(path.dirname(target), {recursive: true, mode: 0o700});
       await fs.writeFile(target, entry.content, {flag: 'wx', mode: 0o600});
     }

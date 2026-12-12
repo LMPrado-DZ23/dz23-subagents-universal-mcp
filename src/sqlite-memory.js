@@ -23,6 +23,7 @@ import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
 import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, appendSQLiteSystemProviderAppliedReconciliationInTransaction,
   listSQLiteSystemProviderAttemptEvents, appendSQLiteSystemProviderReconciliation, appendSQLiteSystemProviderTerminalReconciliation, listSQLiteSystemProviderReconciliations} from './sqlite-system-provider-attempts.js';
+import {withMemoryMissionAdmissionLock} from './mission-admission-lock.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -142,11 +143,10 @@ export class SQLiteMemory {
     const key = crypto.createHash('sha256').update(projectId).digest('hex');
     return path.join(this.root, 'memory-project-locks', key);
   }
-
   lockAt(directory, fn) {
     return withDirLock(directory, fn, {timeoutMs: this.lockTimeoutMs, staleMs: this.lockStaleMs});
   }
-
+  withMissionAdmissionLock(callback) { return withMemoryMissionAdmissionLock(this, callback); }
   withProjectLock(projectId, missionId, fn) {
     return this.lockAt(this.projectDir(projectId), async () => {
       await assertNoErasureGuardAt(this.root, projectId, missionId);

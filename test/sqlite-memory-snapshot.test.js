@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {ProjectMemory} from '../src/memory.js';
+import {atomicJson, readJson} from '../src/fsutil.js';
 
 test('SQLite exports a portable snapshot that filesystem memory imports without losing receipts or recovery metadata', async t => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-sqlite-snapshot-'));
@@ -25,10 +26,14 @@ test('SQLite exports a portable snapshot that filesystem memory imports without 
   source.db.prepare('INSERT INTO recovery_archive(archive_id, project_id, mission_id, created_at, reason, checkpoint_sequence, original_data) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(archive.archive_id, archive.project_id, archive.mission_id, archive.created_at, archive.reason, archive.checkpoint_sequence, archive.original_data);
 
-  const snapshot = source.exportSnapshot();
+  const admissionPolicy = {schema: 1, global_limit: 4, project_limit: 3};
+  await source.withMissionAdmissionLock(directory => atomicJson(path.join(directory, 'policy.json'), admissionPolicy));
+  const snapshot = await source.exportSnapshot();
   assert.equal(snapshot.source.adapter, 'sqlite-wal-prototype');
+  assert.deepEqual(JSON.parse(snapshot.payload.entries.find(entry => entry.path === 'mission-admission/policy.json').content), admissionPolicy);
   const destination = new ProjectMemory(path.join(base, 'restored'));
   await destination.importSnapshot(snapshot);
+  assert.deepEqual(await destination.withMissionAdmissionLock(directory => readJson(path.join(directory, 'policy.json'), null)), admissionPolicy);
   await destination.reserveBudgetReservation(portableReservation, {});
   assert.equal((await destination.getMission('portable', 'mission-1')).goal, 'sqlite to filesystem');
   assert.equal((await destination.readJournal('portable', 'mission-1')).events[0].type, 'snapshot_test');
@@ -58,10 +63,14 @@ test('filesystem exports a portable snapshot that SQLite imports atomically into
     scope: 'mission', project_id: 'portable', mission_id: 'mission-2', calls: 1, tokens: 9, cost: 0.01, status: 'reserved', created_at: new Date().toISOString()}, {});
   await source.updateProviderStatus('test', () => ({status: 'healthy'}));
 
+  const admissionPolicy = {schema: 1, global_limit: 5, project_limit: 2};
+  await source.withMissionAdmissionLock(directory => atomicJson(path.join(directory, 'policy.json'), admissionPolicy));
   const snapshot = await source.exportSnapshot();
+  assert.deepEqual(JSON.parse(snapshot.payload.entries.find(entry => entry.path === 'mission-admission/policy.json').content), admissionPolicy);
   restored = new SQLiteMemory(databasePath);
   const result = await restored.importSnapshot(snapshot);
   assert.equal(result.imported, true);
+  assert.deepEqual(await restored.withMissionAdmissionLock(directory => readJson(path.join(directory, 'policy.json'), null)), admissionPolicy);
   assert.equal((await restored.getMission('portable', 'mission-2')).goal, 'filesystem to SQLite');
   assert.equal((await restored.readJournal('portable', 'mission-2')).events[0].seq, 1);
   assert.equal(restored.db.prepare('SELECT COUNT(*) AS count FROM checkpoints WHERE project_id = ? AND mission_id = ? AND sequence = ?').get('portable', 'mission-2', 1_000_000).count, 1);

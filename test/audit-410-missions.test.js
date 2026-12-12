@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
-import {execFile} from 'node:child_process';
+import {execFile, spawn} from 'node:child_process';
 import {promisify} from 'node:util';
-import {stack, waitFor} from './helpers-410.js';
+import {fileURLToPath} from 'node:url';
+import {stack, tempDir, waitFor} from './helpers-410.js';
 import {JOB_TRANSITION_LIMIT, MISSION_QUEUE_SPEC_LIMIT_BYTES, missionLifecycleForDag, missionRecoverQueued, missionResume, missionStart, missionStatus, startMissionQueueWorker} from '../src/mission-manager.js';
 import {planHash, validatePlan} from '../src/mission-dag.js';
 import {claimMissionFence, releaseMissionFence} from '../src/mission-fencing.js';
@@ -588,24 +590,92 @@ test('the current lease owner can cancel a paused job after an authorized handof
   assert.equal(result.status, 'cancelled', JSON.stringify(result));
   assert.equal((await s.memory.getMission('p', 'handoff-cancel')).loop_state.status, 'cancelled');
 });
-test('mission job cap rejects another start while a provider call is active', async t => {
+test('mission admission enforces global and per-project capacity while provider calls are active', async t => {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
+  let startedCount = 0;
   let markStarted;
   const started = new Promise(resolve => { markStarted = resolve; });
-  const s = await stack(t, {cfg: {maxMissionJobs: 1, delegateDeadlineMs: 30_000}, caller: async () => {
-    markStarted();
+  const s = await stack(t, {cfg: {maxMissionJobs: 2, maxMissionJobsPerProject: 1, delegateDeadlineMs: 30_000}, caller: async () => {
+    if (++startedCount === 2) markStarted();
     await gate;
     return {content: 'done'};
   }});
   const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'a', goal: 'g', roles: ['qa'], max_iterations: 1});
+  let second;
   try {
+    const sameProject = await s.tool('mission_start', {project_id: 'p', mission_id: 'b', goal: 'g', roles: ['qa']});
+    assert.equal(sameProject.error?.code, 'mission_jobs_busy');
+    assert.equal(sameProject.error?.details?.project_active, 1);
+    assert.equal((await s.memory.getMission('p', 'b'))?.job_state, undefined, 'a rejected admission must not persist a partial job');
+    second = await s.tool('mission_start', {project_id: 'q', mission_id: 'c', goal: 'g', roles: ['qa'], max_iterations: 1});
+    assert.ok(second.job_id, JSON.stringify(second));
     await started;
-    assert.equal((await s.tool('mission_start', {project_id: 'p', mission_id: 'b', goal: 'g', roles: ['qa']})).error?.code, 'mission_jobs_busy');
+    const globalLimit = await s.tool('mission_start', {project_id: 'r', mission_id: 'd', goal: 'g', roles: ['qa']});
+    assert.equal(globalLimit.error?.code, 'mission_jobs_busy');
+    assert.equal(globalLimit.error?.details?.global_active, 2);
+    assert.equal((await s.memory.getMission('r', 'd'))?.job_state, undefined, 'a global rejection must not persist a partial job');
   } finally {
     release();
   }
   await waitFor(async () => settled((await statusOf(s, first.job_id)).status));
+  await waitFor(async () => settled((await statusOf(s, second.job_id)).status));
+});
+
+test('separate processes cannot over-admit the last shared mission slot in filesystem and SQLite stores', {timeout: 30_000}, async t => {
+  const root = await tempDir(t, 'dz23-admission-race-');
+  const {ProjectMemory} = await import('../src/memory.js');
+  const {SQLiteMemory} = await import('../src/sqlite-memory.js');
+  const workerPath = fileURLToPath(new URL('../test-fixtures/mission-admission-worker.mjs', import.meta.url));
+  const readResult = child => new Promise((resolve, reject) => {
+    let buffer = '';
+    let stderr = '';
+    const timeout = setTimeout(() => reject(new Error('Admission worker did not report its result')), 20_000);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.stdout.on('data', chunk => {
+      buffer += chunk;
+      const newline = buffer.indexOf('\n');
+      if (newline < 0) return;
+      clearTimeout(timeout);
+      try { resolve(JSON.parse(buffer.slice(0, newline))); } catch (error) { reject(error); }
+    });
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    child.once('close', (code, signal) => {
+      if (buffer.includes('\n')) return;
+      clearTimeout(timeout);
+      reject(new Error(`Admission worker exited without a result (code=${code}, signal=${signal}): ${stderr}`));
+    });
+  });
+  for (const storeType of ['filesystem', 'sqlite-wal']) {
+    const stateDir = `${root}/${storeType}`;
+    await fs.mkdir(stateDir, {recursive: true});
+    const memory = storeType === 'sqlite-wal'
+      ? new SQLiteMemory(`${stateDir}/memory.sqlite`)
+      : new ProjectMemory(stateDir, {durableWrites: false});
+    await memory.startMission('p', 'one', {goal: 'g'});
+    await memory.startMission('p', 'two', {goal: 'g'});
+    const launchWorker = (missionId, globalLimit = 1) => spawn(process.execPath,
+      [workerPath, stateDir, missionId, storeType, String(globalLimit), '1'], {stdio: ['ignore', 'pipe', 'pipe']});
+    const workers = [launchWorker('one'), launchWorker('two')];
+    try {
+      const results = await Promise.all(workers.map(readResult));
+      assert.deepEqual(results.map(result => result.status).sort(), ['accepted', 'busy'], storeType);
+      assert.equal(results.find(result => result.status === 'busy').code, 'mission_jobs_busy', storeType);
+      for (const child of workers) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      const afterCrash = launchWorker('three');
+      const crashResult = await readResult(afterCrash);
+      assert.equal(crashResult.code, 'mission_jobs_busy', `${storeType}: process death must not free a nonterminal job slot`);
+      const mismatched = launchWorker('three', 2);
+      const mismatchResult = await readResult(mismatched);
+      assert.equal(mismatchResult.code, 'mission_admission_config_mismatch', storeType);
+      if (mismatched.exitCode === null && mismatched.signalCode === null) mismatched.kill('SIGKILL');
+    } finally {
+      for (const child of workers) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      await memory.close?.();
+    }
+  }
 });
 
 test('mission deadline aborts a stalled provider and persists deadline_exceeded', {timeout: 30_000}, async t => {

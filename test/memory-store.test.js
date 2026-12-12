@@ -32,11 +32,11 @@ test('MemoryStore maintenance API is reported and validated independently of the
 });
 
 test('incomplete or incompatible adapters fail closed with explicit details', () => {
-  const adapter = {storeApiVersion: 2, storeType: 'sqlite-prototype', storeSchemaVersion: 1, getMission() {}};
+  const adapter = {storeApiVersion: MEMORY_STORE_API_VERSION - 1, storeType: 'sqlite-prototype', storeSchemaVersion: 1, getMission() {}};
   const report = inspectMemoryStore(adapter);
   assert.equal(report.ok, false);
   assert.ok(report.missing_methods.includes('recordUsage'));
-  assert.throws(() => assertMemoryStore(adapter), /API version 2 is unsupported/);
+  assert.throws(() => assertMemoryStore(adapter), new RegExp(`API version ${MEMORY_STORE_API_VERSION - 1} is unsupported`));
 });
 
 test('store metadata rejects unregistered adapters and unsupported schema versions', () => {

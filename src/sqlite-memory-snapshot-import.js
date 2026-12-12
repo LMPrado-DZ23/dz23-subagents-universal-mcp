@@ -5,6 +5,7 @@ import {decodePortableFilesystemSnapshot} from './memory-snapshot-filesystem.js'
 import {normalizeEvent, migrateMission, migrateProject} from './memory-schema.js';
 import {isPlainObject} from './schema.js';
 import {withDirLock} from './locks.js';
+import {atomicJson} from './fsutil.js';
 
 const parse = (text, filename) => {
   try { return JSON.parse(text); }
@@ -22,13 +23,15 @@ function indexSnapshot(entries) {
   const byMission = new Map();
   const daily = new Map();
   let providerStatus = {schema: 1, providers: {}};
+  let missionAdmissionPolicy = null;
   let systemProviderAttempts = [];
   let systemProviderReconciliations = [];
   const archives = [];
   const files = new Map(entries.map(entry => [entry.path, entry.content]));
   for (const [filename, content] of files) {
     const parts = filename.split('/');
-    if (parts[0] === 'projects' && parts.length === 3 && parts[2] === 'project.json') {
+    if (filename === 'mission-admission/policy.json') missionAdmissionPolicy = parse(content, filename);
+    else if (parts[0] === 'projects' && parts.length === 3 && parts[2] === 'project.json') {
       const record = migrateProject(parse(content, filename));
       if (record.project_id !== parts[1]) throw new TypeError(`Project identity mismatch: ${filename}`);
       projects.set(parts[1], content);
@@ -75,7 +78,7 @@ function indexSnapshot(entries) {
   }
   for (const [key, record] of byMission) if (!missions.has(key)) throw new TypeError(`Portable snapshot has mission data without state: ${record.project}/${record.mission}`);
   for (const project of missions.keys()) if (!projects.has(project.split('\0')[0])) throw new TypeError('Portable snapshot has missions without project records');
-  return {projects, missions, byMission, daily, providerStatus, systemProviderAttempts, systemProviderReconciliations, archives, files};
+  return {projects, missions, byMission, daily, providerStatus, systemProviderAttempts, systemProviderReconciliations, archives, files, missionAdmissionPolicy};
 }
 
 function receiptIndex(daily) {
@@ -111,7 +114,10 @@ export async function importSQLiteMemory(memory, snapshot) {
   const indexed = indexSnapshot(entries);
   const parent = path.dirname(path.resolve(memory.file));
   await fs.mkdir(parent, {recursive: true});
-  return withDirLock(parent, () => importIndexedSQLiteMemory(memory, snapshot, indexed, parent));
+  return memory.withMissionAdmissionLock(async admissionDir => {
+    if (indexed.missionAdmissionPolicy) await atomicJson(path.join(admissionDir, 'policy.json'), indexed.missionAdmissionPolicy);
+    return withDirLock(parent, () => importIndexedSQLiteMemory(memory, snapshot, indexed, parent));
+  });
 }
 
 async function importIndexedSQLiteMemory(memory, snapshot, indexed, parent) {

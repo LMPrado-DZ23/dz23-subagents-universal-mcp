@@ -395,7 +395,8 @@ foi de fato feito).
 | `DZ23_WORKSPACE_MAX_OUTPUT_CHARS` | `262144` | 1 024–2 097 152 | Saída máxima de `git_readonly` |
 | `DZ23_WORKSPACE_COMMAND_TIMEOUT_MS` | `10000` | 1 000–120 000 | Tempo máximo de cada comando Git |
 | `DZ23_RESPONSE_CACHE_TTL_MS` | `0` | 0–86 400 000 | Validade do cache de `delegate` com `cache: true`; 0 desliga |
-| `DZ23_MAX_MISSION_JOBS` | `2` | 1–16 | Jobs de `mission_start` rodando ao mesmo tempo |
+| `DZ23_MAX_MISSION_JOBS` | `2` | 1–16 | Jobs `mission_start` não terminais aceitos no armazenamento |
+| `DZ23_MAX_MISSION_JOBS_PER_PROJECT` | `2` | 1–16 | Jobs não terminais aceitos por projeto; coordenado entre processos no mesmo armazenamento |
 | `DZ23_MISSION_DEADLINE_MS` | `3600000` | 10 000–86 400 000 | Prazo total de um job de missão (`deadline_exceeded`) |
 | `DZ23_MISSION_PARALLEL_NODES` | `3` | 1–8 | Nós de um plano (`mission_start` com `plan`) executados ao mesmo tempo |
 | `DZ23_ADAPTIVE_ROUTING` | `true` | — | Reordena modelos dentro da mesma faixa de custo pelo histórico de sucesso, latência e cota (só com `free-first`) |

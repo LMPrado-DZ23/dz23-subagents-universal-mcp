@@ -15,7 +15,11 @@ must expose `storeType` and `storeSchemaVersion` metadata and pass the shared
 contract suite before they can be selected.
 
 The structural port is versioned in `src/memory-store.js` by
-`MEMORY_STORE_API_VERSION` and `MEMORY_STORE_METHODS`. The server validates the
+`MEMORY_STORE_API_VERSION` and `MEMORY_STORE_METHODS`. API v2 adds
+`withMissionAdmissionLock(callback)`, which serializes mission admission across
+cooperating processes that share the same state root/directory.
+The callback receives the store's operational admission directory for its
+policy record. The server validates the
 selected adapter and maintenance API before constructing the router.
 Maintenance operations use a separate versioned port so the domain API and
 operational lifecycle can be audited independently.
@@ -68,7 +72,7 @@ review remain unimplemented.
 Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.
-`ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
+`ProjectMemory` advertises API v2 plus its record-schema versions. The SQLite
 prototype implements the listed domain API and advertises storage schema v7,
 and is selectable as an explicit local profile. It remains experimental. It provides
 adapter-specific `backupTo(destination)` and

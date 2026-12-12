@@ -72,7 +72,7 @@ test('portable SQLite snapshots scrub mission data and remain importable by SQLi
   await source.recordUsage('alpha', 'one', {usage_id: 'erase-sqlite', at: '2026-12-10T12:00:00.000Z', status: 'success',
     provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
   await source.appendEvent('alpha', 'two', 'keep', {safe: true});
-  const snapshot = source.exportSnapshot();
+  const snapshot = await source.exportSnapshot();
   const result = eraseFromPortableMemorySnapshot(snapshot, {projectId: 'alpha', missionId: 'one'});
   source.close();
   source = null;

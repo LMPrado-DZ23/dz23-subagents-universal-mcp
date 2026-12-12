@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
+import {atomicJson, readJson} from '../src/fsutil.js';
 import {sealMemorySnapshot, validateMemorySnapshot, MEMORY_SNAPSHOT_FORMAT, MAX_MEMORY_SNAPSHOT_BYTES, MAX_MEMORY_SNAPSHOT_FILE_BYTES} from '../src/memory-snapshot.js';
 
 test('snapshot file byte limit includes the SHA-256 envelope field and trailing newline', () => {
@@ -61,13 +62,17 @@ test('filesystem snapshot round-trip preserves mission, events, usage, checkpoin
   await source.recordUsage('portable', 'mission-1', {at: new Date().toISOString(), status: 'success', provider: 'test', model: 'test', input_tokens: 1, output_tokens: 2, total_tokens: 3, estimated_cost_usd: 0});
   await source.recordSystemUsage({at: new Date().toISOString(), status: 'success', provider: 'test', model: 'system', input_tokens: 2, output_tokens: 1, total_tokens: 3, estimated_cost_usd: 0});
   await source.updateProviderStatus('test', current => ({...current, status: 'healthy'}));
+  const admissionPolicy = {schema: 1, global_limit: 3, project_limit: 2};
+  await source.withMissionAdmissionLock(directory => atomicJson(path.join(directory, 'policy.json'), admissionPolicy));
   const archive = path.join(source.missionDir('portable', 'mission-1'), 'state.json.corrupt-2026-12-10T120000000Z-01234567-89ab-cdef-0123-456789abcdef');
   await fs.writeFile(archive, '{previous corrupt state}', 'utf8');
 
   const snapshot = await source.exportSnapshot();
+  assert.deepEqual(JSON.parse(snapshot.payload.entries.find(entry => entry.path === 'mission-admission/policy.json').content), admissionPolicy);
   const destination = new ProjectMemory(path.join(base, 'restored'));
   const result = await destination.importSnapshot(snapshot);
   assert.equal(result.imported, true);
+  assert.deepEqual(await destination.withMissionAdmissionLock(directory => readJson(path.join(directory, 'policy.json'), null)), admissionPolicy);
   assert.equal((await destination.getProject('portable')).summary, 'project state');
   assert.equal((await destination.getMission('portable', 'mission-1')).goal, 'round-trip');
   assert.equal((await destination.readJournal('portable', 'mission-1')).events.length, 2);
