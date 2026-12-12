@@ -7,7 +7,7 @@ Status: **todas as 87 continuam NOT_VERIFIED; nenhum merge foi aprovado ou aplic
 - Foram lidos os quatro relatórios JSON locais referenciados na proveniência; seleção por `recommended_disposition`/`decision = MERGE_DUPLICATE` e comparação com IDs do inventário.
 - Resultado: 87 registros (0 no lote 1; 9 no lote 2; 74 no lote 3; 4 no lote 4).
 - Link candidato exato explícito: 1 registro (`V31:P:U16:22` → `V31:P:U18:19` e `V31:P:U18:20`). Mesmo nesse caso, os dois destinos são subchecks possivelmente separáveis; equivalência não demonstrada.
-- Os demais 86 têm links em texto livre, wildcard, referência a grupo/cláusula, mapa com intervalos, ou nenhum link. Esses podem servir para investigação de crosswalk, mas não são alvos canônicos confirmados.
+- Dos outros 86, 11 têm links shorthand normalizáveis por contexto/prefixo e presença no draft; 75 seguem sem alvo candidato exato/normalizável sem interpretação semântica. Os 11 normalizados continuam sem equivalência aprovada.
 - Decisão atual para cada linha: `NOT_VERIFIED`; não remover, fundir, descontar do inventário nem alterar requisito pai até validação lado a lado de obrigação, ator/objeto, comportamento, condição/perfil, aceite e teste.
 - A avaliação de risco/aceite aqui é de atomização: risco principal é subcontagem por fundir obrigações com resultados ou aplicabilidade distintos. Esforço: revisão semântica individual com fonte normativa; dependência: matriz canônica V3.1/V3.2 e critérios observáveis.
 
@@ -23,10 +23,11 @@ No lote G03–G05/U07–U12, nove recomendações trazem links shorthand que pod
 | V31:P:U11:11 | “reconciliação antes de retry” | V31:P:U11:10 | descrição coincide com o candidato de reconciliação U11:10; conferir texto fonte/aceite | NOT_VERIFIED |
 | V31:P:U12:10–11 | `U12:01, inventário antes de fixar interface` | V31:P:U12:01 | ID abreviado no mesmo grupo U12 | NOT_VERIFIED |
 | V31:P:U12:15–16 | `U12:13-14, requisitos de execução MCP/log` | V31:P:U12:13; V31:P:U12:14 | intervalo abreviado expandido em IDs presentes no draft | NOT_VERIFIED |
+| V31:P:G09:20–21 | `U19:05,12–13` | V31:P:U19:05; V31:P:U19:12; V31:P:U19:13 | IDs shorthand explícitos no mesmo lote normativo U19; todos existem no draft | NOT_VERIFIED |
 
-EVIDENCE: JSON do segundo lote (`duplicate_links`) -> nove origens em quatro grupos; parse do draft -> todos os IDs-alvo normalizados existem; nenhuma comparação de identidade de obrigação foi considerada concluída.
+EVIDENCE: JSON do segundo lote (`duplicate_links`) -> onze origens em cinco grupos; parse do draft -> todos os IDs-alvo normalizados existem; nenhuma comparação de identidade de obrigação foi considerada concluída.
 
-**Recontagem dos links:** 1 origem já tinha IDs `V31:P:*` exatos no JSON (U16:22, dois alvos); 9 origens agora têm IDs candidatos normalizados por contexto interno; 77/87 ainda não têm alvo candidato exato nem normalizável sem interpretação semântica (73 referências a wildcard/grupo/cláusula e quatro sem links). As 10 origens endereçáveis continuam NOT_VERIFIED quanto a equivalência.
+**Recontagem dos links:** 1 origem já tinha IDs `V31:P:*` exatos no JSON (U16:22, dois alvos); 11 origens agora têm IDs candidatos normalizados por contexto/prefixo, incluindo G09:20–21→U19:05/12/13; 75/87 ainda não têm alvo candidato exato nem normalizável sem interpretação semântica (71 referências a wildcard/grupo/cláusula e quatro sem links). As 12 origens endereçáveis continuam NOT_VERIFIED quanto a equivalência.
 
 ## Ledger por candidato
 
