@@ -280,3 +280,10 @@ EVIDENCE: script local comparou sets e recomendações nos quatro drafts aos res
 `G00_G03_U08_RECONCILIATION_DRAFT.md` percorre 29 IDs G03 e 32 U08. Propõe separar contrato/backend/recuperação no MemoryStore e filtros/limites/resiliência no roteamento; mantém RPO/RTO como `NOT_MEASURED`, distingue backup de restore e não aceita fixtures como prova operacional. Relaciona A04, H07/H10/H12 e §10.05/.06/.14 como cobertura analítica, sem deduplicar nem alterar o estado canônico.
 
 EVIDENCE: inventário bruto `G00_ATOMS_G03_G05_U07_U12_DRAFT.md` -> 29 IDs G03 e 32 U08 referenciados; `src/budget.js` documenta mutex local e política de custo desconhecido; `test/memory-backup-scheduler.test.js` cobre snapshots/restore em diretório temporário; crosswalk §10.14 permanece PARTIAL. Nenhum requisito é promovido; o roll-up 0/54 fechado, 22 parcial e 32 pendente permanece provisório.
+
+
+### V3.2 §03 — contratos e envelope de resultados
+
+Criado [G00_V32_CLAUSE03_CONTRACT_CROSSWALK_DRAFT.md](./G00_V32_CLAUSE03_CONTRACT_CROSSWALK_DRAFT.md), que liga os 11 componentes nomeados e os campos/categorias do envelope V3.2 §03 a IDs V3.1 candidatos. Inclui aceites/testes propostos, gaps de binding e categorias de erro; todos permanecem propostas `NOT_VERIFIED`, sem aprovação de equivalência ou mudança de denominador. Validação local expandiu referências/ranges dos quatro inventários e confirmou 238 IDs candidatos distintos presentes.
+
+EVIDENCE: Plano V3.1 §2/U01–U11 linhas 12–62; Adendo V3.2 §03 linha 12; parse Python do crosswalk + quatro drafts -> 238 IDs candidatos distintos referenciados, todos presentes. Nenhum teste de produto usado para declarar cobertura.
