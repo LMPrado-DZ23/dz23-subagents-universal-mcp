@@ -5,7 +5,7 @@ export const TASK_TRANSITION_LIMIT = 10_000;
 const TASK_TRANSITIONS = Object.freeze({
   blocked: new Set(['blocked', 'ready', 'skipped', 'cancelled']),
   ready: new Set(['ready', 'running', 'skipped', 'cancelled']),
-  running: new Set(['running', 'ready', 'retry_wait', 'succeeded', 'failed', 'uncertain', 'cancelled']),
+  running: new Set(['running', 'ready', 'retry_wait', 'succeeded', 'failed', 'uncertain', 'dead_letter', 'cancelled']),
   retry_wait: new Set(['retry_wait', 'ready', 'cancelled']),
   succeeded: new Set(['succeeded']),
   failed: new Set(['failed']),
@@ -27,6 +27,6 @@ export function taskTransitionReason(from, to) {
   return ({
     blocked: 'dependencies_pending', running: 'dispatch_admitted', retry_wait: 'safe_failure_backoff', succeeded: 'provider_returned',
     failed: 'attempts_exhausted', skipped: 'dependency_failed', uncertain: 'effect_outcome_unknown',
-    dead_letter: 'dead_lettered', cancelled: 'cancelled',
+    dead_letter: from === 'running' ? 'safe_retry_attempts_exhausted' : 'dead_lettered', cancelled: 'cancelled',
   })[to] || 'state_update';
 }

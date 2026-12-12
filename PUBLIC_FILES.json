@@ -180,7 +180,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "32d1314cd1ce155d1f2e16b13eec08d2870585f1f1457abbd977dd9cb0710be7"
+      "sha256": "1e1c3953808cfbac180f124bf34c70bc8aa90c4b5f8cbc54cfa86d11c7572a36"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -188,11 +188,11 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "9eaae36b9f65f46d4b1b3e8c1f9e0ad444f8790bb30d882f1cf7dde3ab0d6ecf"
+      "sha256": "90622e18d9c3224f5c820768fa26a5168f7ef1ee6a1c87550a0bdb49aeb9be96"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
-      "sha256": "26451cee5b7ba16f76f6a9267eec5624fbcd93ca53478e4301b44172a3de6362"
+      "sha256": "577dd994486a15739e3b8c2895a1a0978048e751e7bff033b8a0cd2f5d9eeeda"
     },
     {
       "path": "docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md",
@@ -576,7 +576,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "705af212a6f1fc8f96f2b484d67e824ae289a99d077063351ee705e9af2ab457"
+      "sha256": "5d405e7fb1b5b2ec20e1cf32a05b077bd7984b7ae4cfb9891558be3947a1409a"
     },
     {
       "path": "src/mission-fencing.js",
@@ -596,7 +596,7 @@
     },
     {
       "path": "src/mission-task-state.js",
-      "sha256": "cc00221aba5cb1f971be589183c39478cc733ea9e183367fd2a4ed80956ac256"
+      "sha256": "22a2815537aec1598022549abd29bb8265ad51e9c22e4ff6e53d2ced593a8de8"
     },
     {
       "path": "src/native-workspace.js",
@@ -936,7 +936,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "1cc6eb7a6e1b379a278f43c99539cddbb97feba4bcc9abd850bcbaba9e134245"
+      "sha256": "d9b93bb604736c0ebe9b76a175c53aded8e0688801ae893133ba5b0d39adb33c"
     },
     {
       "path": "test/router.test.js",

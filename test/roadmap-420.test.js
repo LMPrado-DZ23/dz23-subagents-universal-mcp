@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {stack, entry, waitFor} from './helpers-410.js';
 import {parseRateLimits, RoutingStats} from '../src/routing-stats.js';
-import {validatePlan, planHash, fullPlanHash, initialDagState, runDag, assertDagTransition, TASK_ATTEMPT_LIMIT} from '../src/mission-dag.js';
-import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT} from '../src/mission-task-state.js';
+import {validatePlan, planHash, fullPlanHash, initialDagState, runDag, assertDagTransition, dagSummary, TASK_ATTEMPT_LIMIT} from '../src/mission-dag.js';
+import {assertMissionTaskTransition, taskTransitionReason, TASK_TRANSITION_LIMIT} from '../src/mission-task-state.js';
 import {assertJobTransition, jobStateForLoopStatus} from '../src/mission-job-state.js';
 import {ToolError} from '../src/errors.js';
 
@@ -80,11 +80,11 @@ test('plans are validated: unique ids, existing dependencies and no cycles', () 
 
 test('DAG task state machine accepts runner transitions and rejects terminal reopens', () => {
   for (const [from, to] of [['pending', 'running'], ['pending', 'skipped'], ['running', 'pending'],
-    ['running', 'done'], ['running', 'failed'], ['running', 'uncertain'], ['uncertain', 'uncertain'], ['done', 'done']]) {
+    ['running', 'done'], ['running', 'failed'], ['running', 'uncertain'], ['running', 'dead_letter'], ['uncertain', 'uncertain'], ['done', 'done']]) {
     assertDagTransition(from, to);
   }
   for (const [from, to] of [['unknown', 'running'], ['pending', 'done'], ['done', 'running'],
-    ['failed', 'pending'], ['skipped', 'running'], ['uncertain', 'running']]) {
+    ['failed', 'pending'], ['skipped', 'running'], ['uncertain', 'running'], ['dead_letter', 'running']]) {
     assert.throws(() => assertDagTransition(from, to), error => error.code === 'invalid_task_transition', `${from} -> ${to}`);
   }
 });
@@ -103,12 +103,14 @@ test('persisted JobState maps loop progress and rejects illegal transitions', ()
 
 test('persisted TaskState transition contract rejects terminal reopens', () => {
   for (const [from, to] of [[undefined, 'blocked'], ['blocked', 'ready'], ['ready', 'running'],
-    ['running', 'succeeded'], ['running', 'ready'], ['running', 'uncertain'], ['failed', 'failed']]) {
+    ['running', 'succeeded'], ['running', 'ready'], ['running', 'uncertain'], ['running', 'dead_letter'], ['failed', 'failed']]) {
     assertMissionTaskTransition(from, to);
   }
   for (const [from, to] of [['succeeded', 'running'], ['failed', 'ready'], ['uncertain', 'succeeded'], ['blocked', 'succeeded']]) {
     assert.throws(() => assertMissionTaskTransition(from, to), error => error.code === 'invalid_task_state_transition');
   }
+  assertMissionTaskTransition('running', 'dead_letter');
+  assert.equal(taskTransitionReason('running', 'dead_letter'), 'safe_retry_attempts_exhausted');
 });
 
 test('TaskState transition history capacity refuses admission before any provider dispatch', async t => {
@@ -220,6 +222,64 @@ test('DAG retries only classified transient errors with trusted no-effect proof'
   assert.equal(result.status, 'failed');
   assert.equal(calls, 1, 'budget and policy failures are never retried');
   assert.equal((await s.memory.getMission('p', 'non-retryable-dag')).task_state.tasks.task.state, 'failed');
+});
+
+test('DAG dead-letters safe transient exhaustion without another provider dispatch', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'safe-exhausted-dag', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'retry safely to exhaustion', max_attempts: 2},
+    {id: 'dependent', prompt: 'wait for task', depends_on: ['task']}]});
+  const hash = planHash(nodes);
+  const job = {id: 'safe-exhausted-job', project_id: 'p', mission_id: 'safe-exhausted-dag', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller: new AbortController(), pauseRequested: false};
+  let calls = 0;
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 50, retryAfterCapMs: 500},
+    delegate: async () => {
+      calls++;
+      throw new ToolError('all_providers_failed', 'transient failure', {attempts: [
+        {provider: 'p1', model: 'm', kind: 'provider_unavailable', retryable: true, effect_outcome: 'failed_before_effect'}
+      ]});
+    }}, stopError: () => new ToolError('cancelled', 'cancelled')});
+  const state = await s.memory.getMission('p', 'safe-exhausted-dag');
+  assert.equal(result.status, 'failed');
+  assert.deepEqual(result.failed_nodes.map(item => [item.id, item.status]), [['task', 'dead_letter'], ['dependent', 'skipped']]);
+  assert.equal(calls, 2, 'safe transient failure is retried only to the configured attempt limit');
+  assert.equal(state.dag_state.nodes.task.status, 'dead_letter');
+  assert.equal(state.task_state.tasks.task.state, 'dead_letter');
+  assert.equal(state.task_state.tasks.dependent.state, 'skipped');
+  assert.equal(state.task_transitions.find(item => item.task_id === 'task' && item.to_state === 'dead_letter').reason,
+    'safe_retry_attempts_exhausted');
+  assert.equal(state.task_attempts.find(item => item.task_id === 'task' && item.status === 'error_returned').effect_outcome,
+    'failed_before_effect');
+  assert.equal(dagSummary(job.dag).dead_letter, 1);
+  assert.ok(!Object.hasOwn(state.task_state.tasks.task, 'prompt'));
+});
+
+test('DAG refuses DLQ for budget-denied or unproven provider failures at the attempt limit', async t => {
+  const cases = [
+    ['budget-denial', new ToolError('all_providers_failed', 'budget denied', {budget_denials: [{provider: 'p1'}], attempts: [
+      {retryable: true, effect_outcome: 'failed_before_effect'}
+    ]})],
+    ['missing-no-effect-proof', new ToolError('all_providers_failed', 'provider outcome lacks proof', {attempts: [
+      {retryable: true}
+    ]})]
+  ];
+  for (const [caseId, failure] of cases) await t.test(caseId, async t => {
+    const s = await stack(t);
+    await s.memory.startMission('p', `unsafe-dlq-${caseId}`, {goal: 'g'});
+    const nodes = validatePlan({nodes: [{id: 'task', prompt: 'do not DLQ without proof', max_attempts: 1}]});
+    const hash = planHash(nodes);
+    const job = {id: `unsafe-dlq-job-${caseId}`, project_id: 'p', mission_id: `unsafe-dlq-${caseId}`, goal: 'g', nodes,
+      plan_hash: hash, dag: initialDagState(nodes, null, hash), controller: new AbortController(), pauseRequested: false};
+    let calls = 0;
+    const result = await runDag(job, {memory: s.memory, router: {cfg: {}, delegate: async () => { calls++; throw failure; }},
+      stopError: () => new ToolError('cancelled', 'cancelled')});
+    const persisted = await s.memory.getMission('p', `unsafe-dlq-${caseId}`);
+    assert.equal(result.status, 'failed');
+    assert.equal(calls, 1);
+    assert.equal(persisted.task_state.tasks.task.state, 'failed');
+    assert.notEqual(persisted.task_state.tasks.task.state, 'dead_letter');
+  });
 });
 
 test('DAG atomically persists retry lifecycle after draining and before retry dispatch', async t => {

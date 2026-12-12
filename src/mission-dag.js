@@ -14,7 +14,7 @@ const OUTPUT_CHARS = 4000;
 export const TASK_ATTEMPT_LIMIT = 10_000;
 const DAG_TRANSITIONS = Object.freeze({
   pending: new Set(['pending', 'running', 'skipped']),
-  running: new Set(['running', 'pending', 'retry_wait', 'done', 'failed', 'uncertain']),
+  running: new Set(['running', 'pending', 'retry_wait', 'done', 'failed', 'uncertain', 'dead_letter']),
   retry_wait: new Set(['retry_wait', 'pending', 'cancelled']),
   done: new Set(['done']),
   failed: new Set(['failed']),
@@ -80,10 +80,8 @@ function nodePrompt(goal, node, nodes, state) {
 }
 
 function safeDagRetryDelay(error, attempt, router) {
-  if (error?.code !== 'all_providers_failed' || error.details?.budget_denials?.length) return null;
-  const failures = error.details?.attempts;
-  if (!Array.isArray(failures) || !failures.length || failures.some(item =>
-    item?.effect_outcome !== 'failed_before_effect' || item?.retryable !== true)) return null;
+  if (!safeDagRetryFailure(error)) return null;
+  const failures = error.details.attempts;
   const cap = Number(router.cfg?.retryAfterCapMs ?? 30_000);
   const base = Number(router.cfg?.retryBaseDelayMs ?? 500);
   if (!Number.isSafeInteger(cap) || cap < 1 || cap > 300_000 ||
@@ -94,6 +92,13 @@ function safeDagRetryDelay(error, attempt, router) {
   if (!Number.isFinite(sample) || sample < 0 || sample >= 1) return null;
   const delay = Math.min(cap, Math.max(retryAfter, base * 2 ** Math.max(0, attempt - 1) + Math.floor(sample * base * 0.25)));
   return Number.isSafeInteger(delay) && delay > 0 ? delay : null;
+}
+
+function safeDagRetryFailure(error) {
+  if (error?.code !== 'all_providers_failed' || error.details?.budget_denials?.length) return false;
+  const failures = error.details?.attempts;
+  return Array.isArray(failures) && failures.length > 0 && failures.every(item =>
+    item?.effect_outcome === 'failed_before_effect' && item?.retryable === true);
 }
 
 function waitForDagRetry(signal, ms) {
@@ -235,10 +240,14 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         }
         entry.attempt_status = 'error_returned';
         entry.error = error instanceof ToolError ? error.code : 'internal_error';
+        const retryableFailure = safeDagRetryFailure(error);
         const retryDelay = entry.attempts < node.max_attempts ? safeDagRetryDelay(error, entry.attempts, router) : null;
         if (retryDelay !== null) {
           entry.attempt_effect_outcome = 'failed_before_effect';
           setDagStatus(entry, 'retry_wait', {next_attempt_at: new Date(Date.now() + retryDelay).toISOString()});
+        } else if (entry.attempts >= node.max_attempts && retryableFailure) {
+          entry.attempt_effect_outcome = 'failed_before_effect';
+          setDagStatus(entry, 'dead_letter', {finished_at: new Date().toISOString()});
         } else {
           setDagStatus(entry, 'failed', {finished_at: new Date().toISOString()});
         }
@@ -287,7 +296,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
     }
     for (const node of nodes) {
       const entry = state[node.id];
-      if (entry.status === 'pending' && node.depends_on.some(id => ['failed', 'skipped'].includes(state[id].status))) {
+      if (entry.status === 'pending' && node.depends_on.some(id => ['failed', 'skipped', 'dead_letter'].includes(state[id].status))) {
         setDagStatus(entry, 'skipped', {error: 'dependency_failed'});
       }
     }
@@ -376,6 +385,7 @@ export function initialDagState(nodes, persisted, hash) {
 export function dagSummary(state) {
   const nodes = Object.values(state || {});
   const count = status => nodes.filter(n => n.status === status).length;
-  return {nodes: nodes.length, done: count('done'), running: count('running'), pending: count('pending'), failed: count('failed'), skipped: count('skipped'),
+  return {nodes: nodes.length, done: count('done'), running: count('running'), pending: count('pending'), failed: count('failed'),
+    ...(count('dead_letter') ? {dead_letter: count('dead_letter')} : {}), skipped: count('skipped'),
     ...(count('uncertain') ? {uncertain: count('uncertain')} : {})};
 }
