@@ -46,6 +46,25 @@ test('unresolved system reconciliation is authenticated metadata, CAS guarded, i
     const record = makeUnresolvedSystemProviderReconciliation({action_id: `operator.action.${'x'.repeat(100)}.${index}`,
       attempt_id: metadata.attempt_id, provider_call_id: metadata.provider_call_id, reservation_id: metadata.reservation_id,
       expected_event_digest: systemProviderAttemptDigest(unknown), evidence_kind: 'provider_console', evidence_digest: 'a'.repeat(64)}, 'token:operator');
+    if (index === 0) {
+      const rename = fs.rename;
+      let failLedgerWrite = true;
+      fs.rename = async (source, destination, ...args) => {
+        if (failLedgerWrite && path.basename(destination) === 'system-provider-reconciliations.json' && source.endsWith('.tmp')) {
+          failLedgerWrite = false;
+          throw Object.assign(new Error('injected reconciliation ledger write failure'), {code: 'EIO'});
+        }
+        return rename(source, destination, ...args);
+      };
+      try {
+        await assert.rejects(store.appendSystemProviderReconciliation(record), error => error.code === 'memory_write_failed');
+      } finally {
+        fs.rename = rename;
+      }
+      const restarted = new ProjectMemory(path.join(dir, 'fs'));
+      assert.deepEqual((await restarted.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [record],
+        'restart recovers the pending reconciliation ledger transaction');
+    }
     assert.deepEqual(await store.appendSystemProviderReconciliation(record), record);
     assert.deepEqual(await store.appendSystemProviderReconciliation({...record, at: new Date(Date.now() + 1000).toISOString()}), record,
       'replay of the same action and payload returns its original record');
