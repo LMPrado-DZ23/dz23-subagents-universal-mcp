@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "c0e9ba883e0bf34871bc9cb613be9a09754451fa4aa0da9740224281ea2d38d6"
+      "sha256": "9857d4c96fbdee219bddbf04fc6b7d663e89b1f4ce3bf68bf03fa9d3f8577838"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -160,15 +160,19 @@
     },
     {
       "path": "docs/G00_ATOMS_G06_G08_U13_U18_DRAFT.md",
-      "sha256": "fa615aeb11e973aeeb36df9e4c20a18178eee8a2778f0e6402d8d90498a67339"
+      "sha256": "e587bddab0d204f0b3798ffb69e9e23617f0028b456c6572fa1a78f3b8719405"
     },
     {
       "path": "docs/G00_ATOMS_G09_G11_U19_U24_DRAFT.md",
-      "sha256": "d8505ddd32fcac8d19efc984a63a670bf6476a589f676190095fcfb55bbb49e7"
+      "sha256": "83727da57ea2640abf382cd0f4208928368553aa58f0ec7d3220890c8e38ba6e"
     },
     {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
       "sha256": "465b3a82acc89c44657c32b5a9f1798571103c0b48992191859bd66c2b96815d"
+    },
+    {
+      "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
+      "sha256": "1af58fa5ef63fc514d93aa67f9397dba048d6c5bf16b507b87bb9f31d8063e82"
     },
     {
       "path": "docs/G00_DATA_DESTINATIONS_DRAFT.md",
@@ -204,7 +208,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "9c541586e5fa08fb5ad3c66a2531fb6fc821040471768fbacf923222fca01843"
+      "sha256": "2b39ead4106d3b7ddfa1b38ac14e34f51a805a44098487dd431e40ed48101b58"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",

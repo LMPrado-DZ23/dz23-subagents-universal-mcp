@@ -261,6 +261,16 @@ As dez lacunas narradas no JSON foram confrontadas com o Plano V3.1 e o adendo v
 
 EVIDENCE: inspeção direta do Plano master linhas 13–14, 20, 23–28, 32–65, 87, 89 e do adendo versionado linhas 12–39; JSON auditoria, `missing_normative_clauses` -> 10 entradas; a reconciliação as preserva em 10 linhas de tabela e marca gaps de aceite/mapeamento como `NOT_VERIFIED`.
 
+### Conferência de todos os quatro lotes e revisão consultiva externa
+
+Os 428 IDs G06–G11/U13–U24 tiveram a recomendação independente integrada em campo separado (`independent_audit_recommendation`); a classe original e os estados foram preservados. Verificação consolidada dos quatro drafts e quatro JSONs: 124/124, 271/271, 249/249 e 179/179 IDs e recomendações correspondem; total 823 IDs únicos sem colisão entre lotes. As 75 menções adicionais são quatro referências a subchecks U06:12 e 71 referências de ledger (62 overlap + 9 merge), não registros candidatos adicionais.
+
+A revisão externa solicitou DeepSeek e Gemini com diversidade estrita, mas o resultado observado foi apenas Gemini 3.1 Flash-Lite (duas respostas) e uma falha DeepSeek Flash `response_invalid: No assistant content`; diversidade de provider/modelo não foi atingida. As respostas recomendaram não congelar G00 e resolver overlaps/testes V3.2. Houve afirmações imprecisas: “823 denominador inflado” conflita com a definição explícita do documento (“inventário, não denominador”); e a classe original `CANDIDATE_NEEDS_REVIEW` nos lotes finais não mascara a recomendação, que agora está em coluna separada. Tais opiniões não foram adotadas como fato.
+
+Auditoria direta do conjunto de 87 disposições advisory `MERGE_DUPLICATE`: lotes 2/3/4 têm 9/74/4 registros, respectivamente. Apenas um registro contém IDs candidatos exatos (U16:22 aponta para U18:19 e U18:20; 2 alvos); 86 registros não declaram alvo candidato canônico (inclui 9 links em texto livre/atalhos, 73 entradas parent/clause/generalizadas, e 4 entradas sem links no JSON). Nenhum merge foi executado. Em U16:22 a relação com dois subchecks de naturezas separáveis requer classificar como possível agregação/referência, não assumir equivalência. O resultado externo não demonstrou completude normativa, classificação correta, implementação, evidência runtime nem aprovação independente com provider diverso.
+
+EVIDENCE: script local comparou sets e recomendações nos quatro drafts aos respectivos JSONs -> `124/124`, `271/271`, `249/249`, `179/179`, union 823, cross-batch duplicates 0; estados das 823 linhas UNASSESSED/UNKNOWN/NOT_VERIFIED preservados; parse dos registros MERGE -> 87, com 1 registro contendo dois IDs-alvo exatos e 86 sem alvos exatos; telemetria da consensus -> requested/planned 2 providers/2 models, observed 1 provider/1 model, uma falha DeepSeek sem conteúdo.
+
 ### Reconciliação candidata G03/U08 — 2026-12-12
 
 `G00_G03_U08_RECONCILIATION_DRAFT.md` percorre 29 IDs G03 e 32 U08. Propõe separar contrato/backend/recuperação no MemoryStore e filtros/limites/resiliência no roteamento; mantém RPO/RTO como `NOT_MEASURED`, distingue backup de restore e não aceita fixtures como prova operacional. Relaciona A04, H07/H10/H12 e §10.05/.06/.14 como cobertura analítica, sem deduplicar nem alterar o estado canônico.
