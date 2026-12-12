@@ -11,10 +11,12 @@ import {ToolError} from '../src/errors.js';
 
 const registry = {fast: entry('fast'), slow: entry('slow'), paid: entry('paid', 'paid'), local: entry('local', 'local', 'local')};
 const settled = s => ['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'paused'].includes(s);
-async function waitForSettledJob(s, jobId, timeoutMs = 30_000) {
+async function waitForSettledJob(s, jobId, projectId, missionId, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (settled((await s.tool('mission_status_job', {job_id: jobId})).status)) return;
+    const mission = await s.memory.getMission(projectId, missionId);
+    if (mission?.job_state?.job_id === jobId && settled(mission.job_state.state) &&
+        mission.job_queue?.job_id === jobId && settled(mission.job_queue.state) && mission.lease_fence?.released === true) return;
     await new Promise(resolve => setTimeout(resolve, Math.min(10, Math.max(0, deadline - Date.now()))));
   }
   throw new Error(`Mission job ${jobId} did not settle within ${timeoutMs}ms`);
@@ -308,7 +310,7 @@ test('DAG atomically persists retry lifecycle after draining and before retry di
     lifecycleWrites.push(record);
     return {lifecycle_checkpoint: record};
   };
-  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 30, retryAfterCapMs: 100, maxRetries: 0}, random: () => 0,
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 1_000, retryAfterCapMs: 1_000, maxRetries: 0}, random: () => 0,
     delegate: async () => {
       calls++;
       if (calls === 1) throw new ToolError('all_providers_failed', 'safe failure', {attempts: [
@@ -610,7 +612,7 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) for (const resume_plan o
     caller: async () => { calls++; throw new Error('connection reset after dispatch'); }});
   const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1}]};
   const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-plan-change', goal: 'g', plan});
-  await waitForSettledJob(s, first.job_id);
+  await waitForSettledJob(s, first.job_id, 'p', 'uncertain-plan-change');
   const before = await s.memory.getMission('p', 'uncertain-plan-change');
   assert.equal(before.task_state.tasks.effect.state, 'uncertain');
   assert.equal(calls, 1);
@@ -619,7 +621,7 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) for (const resume_plan o
   const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-plan-change', goal: 'g', plan: changedPlan, resume_plan});
   let secondStatus;
   if (second.job_id) {
-    await waitForSettledJob(s, second.job_id);
+    await waitForSettledJob(s, second.job_id, 'p', 'uncertain-plan-change');
     secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
   } else {
     assert.equal(second.error?.code, 'mission_reconciliation_required', JSON.stringify(second));
