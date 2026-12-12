@@ -329,6 +329,12 @@ Added `G00_V32_CLAUSE08_DURABLE_JOBS_RECOVERY_CROSSWALK_DRAFT.md` and linked it 
 
 EVIDENCE: candidate parser -> 24 expressions, zero missing IDs; local `npm run check:release`/`check:public` after manifest regeneration -> PASS; §06 commit CI `49012151552` -> SUCCESS 13/13; normalization repair commit `f9df9e3e5a13ad828ae7d67009e11335d80ef892` CI `49013692339` -> SUCCESS 13/13. Roll-up stays provisional 0/54 closed, 23 partial, 31 pending; `NOT_RELEASE_READY`.
 
+## V3.2 §09 sessions/handoff crosswalk — 2026-12-12
+
+Added `G00_V32_CLAUSE09_SESSIONS_HANDOFF_CROSSWALK_DRAFT.md` and linked it in the V3.2 reconciliation. It separates canonical portable memory/checkpoints from opaque native sessions, covers consented official import/export, `HANDOFF_CONTEXT_ONLY`, cross-host evidence and untrusted transcript/agent context. Candidate IDs are structural links only; native session continuity remains explicitly without a direct V3.1 candidate.
+
+EVIDENCE: parser -> 15 reference expressions, zero absent candidate IDs; comparison against V3.2 §09 line 29 and V3.1 U04/U05/U20/U21. Independent review pending; local gates/CI for this new draft pending.
+
 Independent review of §08 found two medium weak-link findings: U15:09–15 could be read as support for task/job state transitions, and G06/U15/U20 did not directly establish pagination, size/volume limits or job-specific retention. Corrected the state row to scope U15 to audit/event metadata only, and labeled those logging/retention relations thematic with no direct V3.1 candidate. The G00 reconciliation now preserves that gap. A focused independent follow-up was requested.
 
 EVIDENCE: reviewer `Erdos` compared §08/source lines and all ranges; no missing IDs and no test/acceptance stated as fact. Local candidate parser found 24 reference expressions, zero absent IDs. At that point follow-up and gates were pending; see follow-up entry below.
