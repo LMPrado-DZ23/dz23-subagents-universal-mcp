@@ -512,7 +512,8 @@ test('resume_plan preserves failed tasks and dependents instead of silently redr
   const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller});
   const plan = {nodes: [{id: 'a', prompt: 'A'}, {id: 'b', prompt: 'B', max_attempts: 1}, {id: 'c', prompt: 'C', depends_on: ['a', 'b']}]};
   const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'r', goal: 'g', plan});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  assert.ok(job.job_id, 'initial plan must be admitted before polling its status');
+  await waitForSettledJob(s, job.job_id, 'p', 'r');
   const failed = await s.tool('mission_status_job', {job_id: job.job_id});
   assert.equal(failed.status, 'failed');
   assert.deepEqual(failed.failed_nodes.map(n => [n.id, n.status]), [['b', 'failed'], ['c', 'skipped']]);
