@@ -4,7 +4,7 @@ import {planHash, fullPlanHash} from './mission-dag.js';
 import {assertMissionFence, claimMissionFence, releaseMissionFence} from './mission-fencing.js';
 import {assertJobTransition} from './mission-job-state.js';
 import {validateQueuedMissionTaskRedrive} from './mission-task-reconciliation.js';
-import {validatePreDispatchMissionTaskRedriveRecovery} from './mission-task-redrive-recovery.js';
+import {assertNoActiveMissionReservations, closePreparedRedriveProviderAttempts, validatePreDispatchMissionTaskRedriveRecovery} from './mission-task-redrive-recovery.js';
 
 export const JOB_TRANSITION_LIMIT = 10_000;
 const RECOVERY_BLOCKING_ERRORS = new Set(['invalid_plan', 'invalid_job_transition', 'memory_integrity',
@@ -158,17 +158,23 @@ export async function recoverQueuedMissions(deps, {jobs, ACTIVE, launch, validat
           const spec = queue.spec;
           const nodes = validateMissionQueueSpec(spec);
           validatePreDispatchMissionTaskRedriveRecovery(mission, spec.redrive, queue.job_id, nodes);
+          await assertNoActiveMissionReservations(memory, project_id, mission_id);
           const cfg = deps.router?.cfg || {};
           const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
           const fenceToken = crypto.randomUUID();
           claimedFence = await claimMissionFence(memory, project_id, mission_id, fenceToken, new Date(Date.now() + leaseMs).toISOString());
+          const recoveryFence = {epoch: claimedFence.epoch, token: fenceToken};
+          const fencedMission = await memory.getMission(project_id, mission_id);
+          validatePreDispatchMissionTaskRedriveRecovery(fencedMission, spec.redrive, queue.job_id, nodes, {expectedFence: recoveryFence});
+          await assertNoActiveMissionReservations(memory, project_id, mission_id);
+          await closePreparedRedriveProviderAttempts(memory, fencedMission, queue.job_id, recoveryFence);
           await launch(deps, {nodes, plan_hash: spec.plan_hash, resume_plan: true, redrive: spec.redrive, redriveRecovered: true,
             redriveRecoveryAttemptId: mission.task_state.tasks[spec.redrive.task_id].attempt_id,
             id: queue.job_id, project_id, mission_id, goal: spec.goal, roles: spec.roles, routing_strategy: spec.routing_strategy,
             acceptance_criteria: spec.acceptance_criteria, max_iterations: spec.max_iterations, deadline_at: spec.deadline_at,
             iteration: 0, repeats: 0, state: 'running', started_at: queue.queued_at, queued_at: queue.queued_at,
             persistedJobState: 'running', recoveryQueueSpec: spec, recoveryClaimed: true, fenceToken,
-            fence: {epoch: claimedFence.epoch, token: fenceToken},
+            fence: recoveryFence,
             controller: new AbortController(), pauseRequested: false});
           result.started++;
         } catch (error) {

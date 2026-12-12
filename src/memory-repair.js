@@ -9,7 +9,7 @@ import {readJournalTail, readJournal} from './journal.js';
 import {isPlainObject} from './schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateMission} from './memory-schema.js';
-import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent, listFilesystemBudgetReservationIds} from './memory-budget-reservations.js';
+import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent, listFilesystemBudgetReservationIds, listFilesystemBudgetReservations} from './memory-budget-reservations.js';
 import {validateMissionTaskRedriveState} from './mission-task-reconciliation.js';
 
 const CHECKPOINT = /^\d{6,}\.json$/;
@@ -61,11 +61,30 @@ export async function inspectFilesystemMemory(memory, {projectId} = {}) {
   const lockDirs = [memory.usageDir(), memory.providersDir()];
   const projects = projectId ? [projectId] : await memory.listProjects();
   let activeReservationIds = new Set();
+  let activeProviderAttemptIds = new Set();
   try { activeReservationIds = new Set(await listFilesystemBudgetReservationIds(memory)); }
   catch (error) {
     if (!(error instanceof ToolError)) throw error;
     issues.push({type: 'corrupt_budget_reservation', repairable: false, detail: error.details?.kind || error.code,
       action: 'manual: reconcile budget reservation indexes before trusting task reconciliation history'});
+  }
+  try {
+    for (const project of projects) {
+      let offset = 0;
+      let total = 0;
+      do {
+        const page = await listFilesystemBudgetReservations(memory, project, {limit: 200, offset});
+        for (const item of page.items) if (['reserved', 'submitted'].includes(item.status) && item.attempt_id) activeProviderAttemptIds.add(item.attempt_id);
+        total = page.total;
+        offset += page.items.length;
+        if (!page.items.length && offset < total) throw new ToolError('memory_integrity', 'Budget reservation pagination did not advance');
+      } while (offset < total);
+    }
+  } catch (error) {
+    if (!(error instanceof ToolError)) throw error;
+    issues.push({type: 'budget_reservation_inventory_unavailable', file: rel(path.join(memory.root, 'usage', 'budget-reservations.json')),
+      repairable: false, detail: error.details?.kind || error.code,
+      action: 'manual: repair and verify the active reservation index before trusting provider-attempt integrity'});
   }
   let missionsScanned = 0;
   for (const project of projects) {
@@ -78,7 +97,7 @@ export async function inspectFilesystemMemory(memory, {projectId} = {}) {
     if (tmpProject) issues.push({type: 'temporary_files', project, count: tmpProject, repairable: false, action: 'manual: inspect and remove *.tmp after confirming no writer is active'});
     for (const mission of await memory.listMissions(project)) {
       missionsScanned++;
-      try { validateMissionTaskRedriveState(await memory.getMission(project, mission), {integrity: true, activeReservationIds}); } catch (error) {
+      try { validateMissionTaskRedriveState(await memory.getMission(project, mission), {integrity: true, activeReservationIds, activeProviderAttemptIds}); } catch (error) {
         if (!(error instanceof ToolError)) throw error;
         // Only unreadable records are restorable; a newer schema is valid data from a newer version.
         const restorable = ['corrupt_json', 'corrupt_shape'].includes(error.details?.kind);

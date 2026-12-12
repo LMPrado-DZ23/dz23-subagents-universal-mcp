@@ -73,6 +73,11 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
     }
     let missionsScanned = 0;
     const activeMissionReservationIds = new Set(memory.db.prepare('SELECT reservation_id FROM budget_reservations').all().map(item => item.reservation_id));
+    const activeProviderAttemptIds = new Set();
+    for (const reservation of memory.db.prepare('SELECT reservation_id, data FROM budget_reservations').all()) {
+      const item = parse(reservation.data, 'corrupt_budget_reservation', {reservation_id: reservation.reservation_id});
+      if (item?.scope === 'mission' && ['reserved', 'submitted'].includes(item.status) && item.attempt_id) activeProviderAttemptIds.add(item.attempt_id);
+    }
     for (const row of memory.db.prepare('SELECT project_id, mission_id, data FROM missions ORDER BY project_id, mission_id').iterate()) {
       if (projectId !== undefined && row.project_id !== projectId) continue;
       missionsScanned++;
@@ -88,7 +93,7 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
       try {
         const mission = migrateMission(value);
         if (mission.project_id !== row.project_id || mission.mission_id !== row.mission_id) throw new Error('identity_mismatch');
-        validateMissionTaskRedriveState(mission, {integrity: true, activeReservationIds: activeMissionReservationIds});
+        validateMissionTaskRedriveState(mission, {integrity: true, activeReservationIds: activeMissionReservationIds, activeProviderAttemptIds});
       } catch (error) {
         const futureSchema = error.details?.kind === 'unsupported_schema';
         const checkpoint = futureSchema ? null : latestValidSQLiteCheckpoint(memory, row.project_id, row.mission_id);

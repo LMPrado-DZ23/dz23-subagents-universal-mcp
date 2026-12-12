@@ -42,9 +42,23 @@ export async function attemptProviderTarget(router, target, messages,
       task_id: typeof task_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(task_id) ? task_id : mission_id,
       provider_call_id: crypto.randomUUID(), provider: target.name, model: target.model, role,
       ...(task_attempt_id !== undefined ? {task_attempt_id, task_generation, plan_hash, dag_task_id} : {})};
-    const admission = await router.budget.admit({project_id, mission_id, target, messages, maxOutputTokens: maxTokens,
-      attempt_id: providerAttempt.attempt_id, provider_call_id: providerAttempt.provider_call_id});
+    // Persist the no-dispatch marker before creating a durable budget reservation.
+    // A crash can therefore leave either a prepared event without a reservation,
+    // or both records, but never an unlinked reservation that recovery could miss.
+    await appendProviderAttemptEvent(router.memory, project_id, mission_id, providerAttempt, 'prepared', {fence});
+    let admission;
+    try {
+      admission = await router.budget.admit({project_id, mission_id, target, messages, maxOutputTokens: maxTokens,
+        attempt_id: providerAttempt.attempt_id, provider_call_id: providerAttempt.provider_call_id});
+    } catch (error) {
+      await appendProviderAttemptEvent(router.memory, project_id, mission_id, providerAttempt, 'failed_before_effect', {fence}).catch(failure => {
+        log.error('provider_attempt_ledger_failed', {provider: target.name, model: target.model,
+          code: failure instanceof ToolError ? failure.code : 'memory_write_failed'});
+      });
+      throw error;
+    }
     if (admission.denied) {
+      await appendProviderAttemptEvent(router.memory, project_id, mission_id, providerAttempt, 'failed_before_effect', {fence});
       log.warn('budget_denied', {provider: target.name, model: target.model, reason: admission.denied, estimated_cost_usd: admission.estimated_cost_usd ?? undefined});
       return {ok: false, attempts, startedAt, denied: {target: targetKey(target), reason: admission.denied,
         ...(admission.estimated_cost_usd != null ? {estimated_cost_usd: admission.estimated_cost_usd} : {})}};
@@ -59,7 +73,6 @@ export async function attemptProviderTarget(router, target, messages,
       let output;
       const memoryWarnings = [];
       try {
-        if (providerAttempt) await appendProviderAttemptEvent(router.memory, project_id, mission_id, providerAttempt, 'prepared', {fence});
         output = await router.callTarget(target, messages, {timeoutMs: router.cfg.timeoutMs, maxTokens,
           maxResponseBytes: router.cfg.maxResponseBytes || 2 * 1024 * 1024, signal,
           beforeDispatch: async () => {

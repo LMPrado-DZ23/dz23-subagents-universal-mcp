@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "5f0ab2684ab362e14e52cbb507c09b51fdd8615772f4e438086f36610ebea0f1"
+      "sha256": "2d70dc071a2133171cbe603155f59364c11f9bcca665e18c8e88251f3d5d9291"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -192,7 +192,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "84bfe1d02f75ec3d0b15f62447a662eb457248b259bb0c20dd62d1ac8128a561"
+      "sha256": "1063950ddfa0f24081b0bc0eb105d644644988eb77b9f7d2b58ab33a72dabcf5"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -520,7 +520,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "be3ebf34df4c83a80411f0e5c2a19f063abcd662a6f127055d50e923400a2e8b"
+      "sha256": "391c56b3a87b87a988cc72a41acceb15c9072fe1230a72acf528c207a77fb5dc"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -556,7 +556,7 @@
     },
     {
       "path": "src/memory-repair.js",
-      "sha256": "eb9f7fb42b1895628f6a50557d2ec74fe1da5a3532e9e3a11e42242cd3e68684"
+      "sha256": "a7710442d2e3d101bb6c4f9141b7de79023c15279e7425684ce9812eb8b0732a"
     },
     {
       "path": "src/memory-schema.js",
@@ -596,7 +596,11 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "581f0f60d2f1cc50cda4611928b2931d96eeb8aabf197d90c7b1dd786a45f7ab"
+      "sha256": "c2f74cd662e50a0df715292cccffc3acd0d8c4c3f8d49817f69c21829211eb43"
+    },
+    {
+      "path": "src/mission-dlq-redrive.js",
+      "sha256": "8d2cb7d7984534018428400c450810546c0dcf03c71729592ccc1d9e6d85f780"
     },
     {
       "path": "src/mission-fencing.js",
@@ -616,15 +620,15 @@
     },
     {
       "path": "src/mission-recovery.js",
-      "sha256": "e28f13d2238a4c48b23e7060470bfec073e0b47a5e2b2bf5e8ad8d6e72ad069f"
+      "sha256": "aa4657a84c97c9cc5e800a758466200c4a1e9b355bbf5b21f7b82a06cc9f9646"
     },
     {
       "path": "src/mission-task-reconciliation.js",
-      "sha256": "faa3e7df7b010b957e19116ad40c2e7fff5e0871405511e4a08131e9e7b60940"
+      "sha256": "eadad9fdf68f8a714773348d37d73d81a28b8cfae3b379a5cac3f2d3eb7f5604"
     },
     {
       "path": "src/mission-task-redrive-recovery.js",
-      "sha256": "8102dd00e8656b35a5066993e3f3c62660667df12d8ebafa825b2013403b8807"
+      "sha256": "2bd1f3d5676ee2544f301c504b155aa3c4d75f2341d57cc49e5aff0e68ceaa91"
     },
     {
       "path": "src/mission-task-state.js",
@@ -652,7 +656,7 @@
     },
     {
       "path": "src/provider-call-attempt.js",
-      "sha256": "f5327911e9b0b25ee52aeb52679ffbf3b7153631e797cccd1b0b3e88fd5f2a20"
+      "sha256": "f6822c222e056bad5e7949e16a3a4eaea466b9707a34b476b152e2db43b7cd7d"
     },
     {
       "path": "src/provider-errors.js",
@@ -708,7 +712,7 @@
     },
     {
       "path": "src/sqlite-memory-integrity.js",
-      "sha256": "376e87fefef2406c16e2332ff452c4281e525e639d5b863b670b7a3dc840a173"
+      "sha256": "50290a1b1fe4116e94517e32e5cc1c3f0a96af2aa0fef2121c6aae767e87ba74"
     },
     {
       "path": "src/sqlite-memory-migration.js",
@@ -760,7 +764,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "bd587176d0edd461c26d4e646fe88fb0df0e0d106f25f24229885d387bc1a37a"
+      "sha256": "d999e32416dffeb9dd860a083015a893afe8c92aa704403178e99c7a48ca72d4"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -961,6 +965,10 @@
     {
       "path": "test/memory-v2.test.js",
       "sha256": "b6177d2c7ca6b85fa248fec6da1ccda4c112a00d413fb7b6658252a3caba0159"
+    },
+    {
+      "path": "test/mission-dlq-redrive.test.js",
+      "sha256": "44553ec2e2907c4348ef08b2a07a232b81dbbee28f0745cca8819fa92067621e"
     },
     {
       "path": "test/mission-fencing.test.js",

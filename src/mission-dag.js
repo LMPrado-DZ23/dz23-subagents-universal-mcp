@@ -136,7 +136,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       const taskStatus = entry.status === 'done' ? 'succeeded' : entry.status === 'pending'
         ? (node.depends_on.every(id => state[id].status === 'done') ? 'ready' : 'blocked') : entry.status;
       return [node.id, {state: taskStatus, generation: entry.generation || previous[node.id]?.generation || 1,
-        attempts: entry.attempts || 0, depends_on: [...node.depends_on], title: node.title,
+        attempts: entry.attempts || 0, max_attempts: node.max_attempts, depends_on: [...node.depends_on], title: node.title,
         ...(entry.attempt_id ? {attempt_id: entry.attempt_id} : {}),
         ...(entry.attempt_status ? {attempt_status: entry.attempt_status} : {}),
         ...(entry.attempt_effect_outcome ? {attempt_effect_outcome: entry.attempt_effect_outcome} : {}),
@@ -184,7 +184,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       for (const node of nodes) {
         const fromState = previousTasks[node.id]?.state;
         const toState = patch.task_state.tasks[node.id].state;
-        const redriveTarget = Boolean(job.redrive && node.id === job.redrive.task_id && fromState === 'uncertain' && toState === 'running' &&
+        const redriveTarget = Boolean(job.redrive && node.id === job.redrive.task_id && fromState === (job.redrive.source_state || 'uncertain') && toState === 'running' &&
           patch.task_state.tasks[node.id].generation === job.redrive.next_generation &&
           patch.task_state.tasks[node.id].attempt_id !== job.redrive.task_attempt_id);
         const reopenedDependent = Boolean(job.redrive && node.id !== job.redrive.task_id && redriveAffected.has(node.id) &&

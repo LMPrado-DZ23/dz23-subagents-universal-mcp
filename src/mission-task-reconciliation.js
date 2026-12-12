@@ -2,6 +2,8 @@ import {createHash} from 'node:crypto';
 import {ForbiddenError, ToolError} from './errors.js';
 import {maskSecrets} from './privacy.js';
 import {fullPlanHash, validatePlan} from './mission-dag.js';
+import {authorizeMissionDlqRedrive, dlqRedrivePayload, previewMissionDlqRedrive, redriveMissionDlqTask, validMissionDlqRedriveRecord,
+  validateDlqRedriveProviderLedger} from './mission-dlq-redrive.js';
 
 const ACTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const TASK_ATTEMPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -10,11 +12,12 @@ const RECORD_KEYS = ['schema', 'action_id', 'project_id', 'mission_id', 'task_id
   'expected_sequence', 'call_set_digest', 'provider_call_ids', 'decision', 'actor', 'reason', 'evidence_kind', 'evidence_digest', 'at'];
 const TERMINAL_RECORD_KEYS = [...RECORD_KEYS, 'resolves_action_id', 'expected_open_digest', 'provider_attempt_id', 'provider_call_id', 'reservation_id', 'provider', 'model'];
 const REDRIVE_RECORD_KEYS = [...TERMINAL_RECORD_KEYS, 'resolves_terminal_action_id', 'expected_terminal_digest', 'redrive_job_id', 'next_generation'];
+const DLQ_REDRIVE_RECORD_KEYS = ['schema', 'action_id', 'project_id', 'mission_id', 'task_id', 'task_attempt_id', 'task_generation',
+  'plan_hash', 'expected_sequence', 'call_set_digest', 'provider_call_ids', 'provider_attempt_ids', 'decision', 'actor', 'reason', 'evidence_kind',
+  'evidence_digest', 'at', 'source_state', 'source_task_digest', 'redrive_job_id', 'next_generation'];
 export const MISSION_TASK_RECONCILIATION_LIMIT = 10_000;
 
-function invalid(message) {
-  throw new ToolError('invalid_mission_task_reconciliation', message);
-}
+function invalid(message) { throw new ToolError('invalid_mission_task_reconciliation', message); }
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -22,9 +25,7 @@ function canonical(value) {
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
 }
 
-function digest(value) {
-  return createHash('sha256').update(JSON.stringify(canonical(value)), 'utf8').digest('hex');
-}
+function digest(value) { return createHash('sha256').update(JSON.stringify(canonical(value)), 'utf8').digest('hex'); }
 
 function requireOperator(ctx, scope) {
   if (ctx.authenticated !== true || typeof ctx.identity !== 'string' || !ctx.identity.startsWith('token:')) {
@@ -33,7 +34,7 @@ function requireOperator(ctx, scope) {
   if (!(ctx.scopes instanceof Set) || !ctx.scopes.has(scope)) throw new ForbiddenError([scope]);
 }
 
-export function validateMissionTaskReconciliationHistory(records, {integrity = false, activeReservationIds} = {}) {
+export function validateMissionTaskReconciliationHistory(records, {integrity = false, activeReservationIds, activeProviderAttemptIds} = {}) {
   const fail = () => { throw new ToolError(integrity ? 'memory_integrity' : 'mission_reconciliation_unavailable',
     'Mission task reconciliation history has an invalid shape'); };
   if (records === undefined) return [];
@@ -41,9 +42,10 @@ export function validateMissionTaskReconciliationHistory(records, {integrity = f
   const actions = new Set();
   const attempts = new Map();
   for (const record of records) {
-    const expectedKeys = record?.schema === 1 ? RECORD_KEYS : record?.schema === 2 ? TERMINAL_RECORD_KEYS : record?.schema === 3 ? REDRIVE_RECORD_KEYS : [];
+    const expectedKeys = record?.schema === 1 ? RECORD_KEYS : record?.schema === 2 ? TERMINAL_RECORD_KEYS : record?.schema === 3 ? REDRIVE_RECORD_KEYS : record?.schema === 4 ? DLQ_REDRIVE_RECORD_KEYS : [];
     if (!record || Object.getPrototypeOf(record) !== Object.prototype || Object.keys(record).length !== expectedKeys.length ||
-        expectedKeys.some(key => !Object.hasOwn(record, key)) || ![1, 2, 3].includes(record.schema) ||
+        expectedKeys.some(key => !Object.hasOwn(record, key)) || ![1, 2, 3, 4].includes(record.schema) ||
+        (record.schema === 4 && !validMissionDlqRedriveRecord(record)) ||
         (record.schema === 1 ? record.decision !== 'unresolved' : record.schema === 2 ? record.decision !== 'confirmed_not_applied' : record.decision !== 'redrive_authorized') ||
         !ACTION_ID.test(record.action_id || '') || !ACTION_ID.test(record.project_id || '') || !ACTION_ID.test(record.mission_id || '') ||
         !ACTION_ID.test(record.task_id || '') || !TASK_ATTEMPT_ID.test(record.task_attempt_id || '') ||
@@ -55,13 +57,14 @@ export function validateMissionTaskReconciliationHistory(records, {integrity = f
         typeof record.reason !== 'string' || !record.reason.trim() || record.reason.length > 1000 || /[\u0000-\u001f\u007f]/.test(record.reason) ||
         typeof record.evidence_kind !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(record.evidence_kind) ||
         !SHA256.test(record.evidence_digest || '') || !Number.isFinite(Date.parse(record.at)) || new Date(record.at).toISOString() !== record.at ||
-        actions.has(record.action_id) || (record.schema >= 2 && (!ACTION_ID.test(record.resolves_action_id || '') ||
+        actions.has(record.action_id) || (record.schema >= 2 && record.schema <= 3 && (!ACTION_ID.test(record.resolves_action_id || '') ||
           !SHA256.test(record.expected_open_digest || '') || !ACTION_ID.test(record.provider_attempt_id || '') ||
           !ACTION_ID.test(record.provider_call_id || '') || !ACTION_ID.test(record.reservation_id || '') ||
           typeof record.provider !== 'string' || !record.provider.trim() || typeof record.model !== 'string' || !record.model.trim())) ||
         (record.schema === 3 && (!ACTION_ID.test(record.resolves_terminal_action_id || '') || !SHA256.test(record.expected_terminal_digest || '') ||
           !ACTION_ID.test(record.redrive_job_id || '') || !Number.isSafeInteger(record.next_generation) || record.next_generation !== record.task_generation + 1))) fail();
     const history = attempts.get(record.task_attempt_id) || [];
+    if (record.schema === 4 && (history.length !== 0 || record.expected_sequence < 0)) fail();
     if ((record.schema === 1 && history.length !== 0) || (record.schema === 2 && (history.length !== 1 ||
         history[0].schema !== 1 || history[0].action_id !== record.resolves_action_id ||
         digest(history[0]) !== record.expected_open_digest || history[0].actor === record.actor ||
@@ -84,11 +87,13 @@ export function validateMissionTaskReconciliationHistory(records, {integrity = f
     history.push(record);
     attempts.set(record.task_attempt_id, history);
   }
-  if (activeReservationIds && records.some(record => record.schema >= 2 && activeReservationIds.has(record.reservation_id))) fail();
+  if (activeReservationIds && records.some(record => record.schema >= 2 && record.schema <= 3 && activeReservationIds.has(record.reservation_id))) fail();
+  if (activeProviderAttemptIds && records.some(record => record.schema === 4 && record.provider_attempt_ids.some(id => activeProviderAttemptIds.has(id)))) fail();
   return records;
 }
 
 function redrivePayload(record) {
+  if (record.schema === 4) return dlqRedrivePayload(record);
   return {project_id: record.project_id, mission_id: record.mission_id, action_id: record.action_id, resolves_terminal_action_id: record.resolves_terminal_action_id,
     expected_terminal_digest: record.expected_terminal_digest, task_id: record.task_id, task_attempt_id: record.task_attempt_id,
     task_generation: record.task_generation, next_generation: record.next_generation, plan_hash: record.plan_hash,
@@ -97,6 +102,17 @@ function redrivePayload(record) {
 }
 
 export function validateMissionTaskRedriveSpec(redrive) {
+  if (redrive?.source_state === 'dead_letter') {
+    const expected = ['project_id', 'mission_id', 'action_id', 'source_state', 'expected_task_digest', 'task_id', 'task_attempt_id',
+      'task_generation', 'next_generation', 'plan_hash', 'expected_sequence', 'expected_call_set_digest', 'actor', 'reason', 'evidence_kind', 'evidence_digest'];
+    if (Object.getPrototypeOf(redrive) !== Object.prototype || Object.keys(redrive).length !== expected.length ||
+        expected.some(key => !Object.hasOwn(redrive, key)) || !/^[a-f0-9]{64}$/.test(redrive.expected_task_digest || '') ||
+        !/^[a-f0-9]{64}$/.test(redrive.expected_call_set_digest || '') || redrive.next_generation !== redrive.task_generation + 1) invalid('Persisted dead-letter redrive specification is invalid');
+    const {expected_task_digest, source_state, ...rest} = redrive;
+    validInput({...rest, resolves_action_id: 'dlq-redrive', expected_open_digest: redrive.expected_task_digest});
+    if (source_state !== 'dead_letter') invalid('Persisted dead-letter redrive source is invalid');
+    return redrive;
+  }
   const keys = ['project_id', 'mission_id', 'action_id', 'resolves_terminal_action_id', 'expected_terminal_digest', 'task_id',
     'task_attempt_id', 'task_generation', 'next_generation', 'plan_hash', 'expected_sequence', 'expected_call_set_digest',
     'actor', 'reason', 'evidence_kind', 'evidence_digest'];
@@ -113,6 +129,7 @@ export function validateMissionTaskRedriveSpec(redrive) {
 
 export function authorizeMissionTaskRedrive(current, redrive, jobId, nodes, at = new Date().toISOString()) {
   validateMissionTaskRedriveSpec(redrive);
+  if (redrive.source_state === 'dead_letter') return authorizeMissionDlqRedrive(current, redrive, jobId, nodes, at);
   validateMissionTaskReconciliationHistory(current?.task_reconciliations);
   const records = current.task_reconciliations || [];
   const terminal = records.find(record => record.schema === 2 && record.action_id === redrive.resolves_terminal_action_id &&
@@ -176,14 +193,16 @@ export function validateQueuedMissionTaskRedrive(mission, redrive, jobId, nodes)
       !['queued', 'claimed'].includes(mission.job_queue.state) || mission.job_state?.job_id !== jobId || mission.job_state.state !== 'queued') {
     throw new ToolError('mission_redrive_recovery_invalid', 'Queued redrive job metadata is inconsistent');
   }
-  const auth = mission.task_reconciliations.find(record => record.schema === 3 && record.action_id === redrive.action_id);
+  const schema = redrive.source_state === 'dead_letter' ? 4 : 3;
+  const auth = mission.task_reconciliations.find(record => record.schema === schema && record.action_id === redrive.action_id);
   if (!auth || auth.redrive_job_id !== jobId || !samePayload(redrivePayload(auth), redrive) ||
       !samePayload(mission.job_queue.spec?.redrive, redrive) ||
       mission.task_state?.plan_hash !== redrive.plan_hash.slice(0, 16) || mission.dag_state?.plan_hash !== redrive.plan_hash.slice(0, 16)) {
     throw new ToolError('mission_redrive_recovery_invalid', 'Queued redrive authorization does not match its durable audit record');
   }
   const task = mission.task_state.tasks?.[redrive.task_id];
-  if (task?.state !== 'uncertain' || task.attempt_id !== redrive.task_attempt_id || task.generation !== redrive.task_generation ||
+  const source = redrive.source_state || 'uncertain';
+  if (task?.state !== source || task.attempt_id !== redrive.task_attempt_id || task.generation !== redrive.task_generation ||
       (mission.task_attempts || []).some(event => event.job_id === jobId) ||
       (mission.provider_attempt_events || []).some(event => event.job_id === jobId)) {
     throw new ToolError('mission_redrive_recovery_invalid', 'A queued redrive already has task/provider execution evidence');
@@ -193,7 +212,11 @@ export function validateQueuedMissionTaskRedrive(mission, redrive, jobId, nodes)
 
 export function validateMissionTaskRedriveState(mission, options = {}) {
   const records = validateMissionTaskReconciliationHistory(mission?.task_reconciliations, options);
-  for (const auth of records.filter(record => record.schema === 3)) {
+  for (const auth of records.filter(record => record.schema === 3 || record.schema === 4)) {
+    if (auth.schema === 4) {
+      if (!validateDlqRedriveProviderLedger(mission, auth)) throw new ToolError(options.integrity ? 'memory_integrity' : 'mission_reconciliation_unavailable',
+        'Dead-letter redrive provider-attempt identifiers are not linked to complete safe-failure events');
+    }
     const taskAttempts = (mission.task_attempts || []).filter(event => event.job_id === auth.redrive_job_id &&
       event.task_id === auth.task_id && event.generation === auth.next_generation);
     if (taskAttempts.some(event => !['started', 'returned', 'error_returned', 'outcome_unknown'].includes(event.status)) ||
@@ -211,7 +234,7 @@ export function validateMissionTaskRedriveState(mission, options = {}) {
       const starts = taskAttempts.filter(event => event.status === 'started');
       const transition = (mission.task_transitions || []).filter(event => event.redrive_action_id === auth.action_id &&
         event.job_id === auth.redrive_job_id && event.task_id === auth.task_id && event.generation === auth.next_generation &&
-        event.from_state === 'uncertain' && event.to_state === 'running');
+        event.from_state === (auth.source_state || 'uncertain') && event.to_state === 'running');
       const providerEvents = (mission.provider_attempt_events || []).filter(event => attemptIds.has(event.task_attempt_id));
       if (!started || starts.length !== attemptIds.size || started.attempt_id === auth.task_attempt_id || transition.length !== 1 || providerEvents.some(event =>
         event.job_id !== auth.redrive_job_id || event.task_generation !== auth.next_generation || event.plan_hash !== auth.plan_hash)) {
@@ -468,6 +491,8 @@ export function missionTaskReconciliationRunners(memory, {startMission} = {}) {
     mission_task_reconciliation_preview: (args, ctx) => previewMissionTaskReconciliation(memory, args, ctx),
     mission_task_reconciliation_open: (args, ctx) => openMissionTaskReconciliation(memory, args, ctx),
     mission_task_reconciliation_decide: (args, ctx) => decideMissionTaskReconciliation(memory, args, ctx),
-    mission_task_reconciliation_redrive: (args, ctx) => redriveMissionTask(memory, args, ctx, startMission)
+    mission_task_reconciliation_redrive: (args, ctx) => redriveMissionTask(memory, args, ctx, startMission),
+    mission_task_dlq_redrive_preview: (args, ctx) => previewMissionDlqRedrive(memory, args, ctx),
+    mission_task_dlq_redrive: (args, ctx) => redriveMissionDlqTask(memory, args, ctx, startMission)
   };
 }
