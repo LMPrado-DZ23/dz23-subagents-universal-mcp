@@ -24,7 +24,12 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`reconciliation pre
     caller: async () => { throw new Error('connection reset after dispatch'); }});
   const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1}]};
   const started = await s.tool('mission_start', {project_id: 'p', mission_id: `actual-${memoryStore}`, goal: 'g', plan});
-  await waitFor(async () => ['failed', 'cancelled'].includes((await s.tool('mission_status_job', {job_id: started.job_id})).status));
+  await waitFor(async () => {
+    const current = await s.memory.getMission('p', `actual-${memoryStore}`);
+    return current?.job_state?.job_id === started.job_id && ['failed', 'cancelled'].includes(current.job_state.state) &&
+      current.job_queue?.job_id === started.job_id && ['failed', 'cancelled'].includes(current.job_queue.state) &&
+      current.lease_fence?.released === true;
+  });
   const mission = await s.memory.getMission('p', `actual-${memoryStore}`);
   const task = mission.task_state.tasks.effect;
   assert.equal(task.state, 'uncertain');
