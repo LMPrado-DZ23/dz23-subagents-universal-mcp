@@ -180,7 +180,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "057da2f0749e40a3459f355ddc2ceb025620baaa2272040fce62d180cb44c170"
+      "sha256": "2b6405d77fca29b16c92536b36b5287fbfdea6e23260495c9076e3b2f40c77aa"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -188,7 +188,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "e93e2d53268e215efe3d8d7b0fc2e948c3894d825d919fda3147704d5b8fb6ce"
+      "sha256": "1515c911dac156cf91f48ea3d181667fe9fa8d05ec55aef38485a21329201ccf"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -228,7 +228,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "93b3411abd44f02c1edd01cbef008bcd6951ab5d9ad9cff45970efc2b778e4c8"
+      "sha256": "3205fb844266bd54386ce4b2e32864a24ce3ad43efdabb39f9c3b161d8fed381"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -576,7 +576,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "e94ad5596c1867ad4ada2b7c7df0dfaee61e00632728442d3f1d428f7cbb2f03"
+      "sha256": "219a39155568493d52a7a4b62754993c94cd1d2a22b9a03cf8643d53b4ad6872"
     },
     {
       "path": "src/mission-fencing.js",
@@ -592,7 +592,7 @@
     },
     {
       "path": "src/mission-task-state.js",
-      "sha256": "eab33e880dd2404334e51d56c5062194f08d7dffe9270a036e50dd470b62d5d1"
+      "sha256": "cc00221aba5cb1f971be589183c39478cc733ea9e183367fd2a4ed80956ac256"
     },
     {
       "path": "src/native-workspace.js",
@@ -616,7 +616,7 @@
     },
     {
       "path": "src/provider-call-attempt.js",
-      "sha256": "fa9d729cf9d7bc2e93750c5fa424ad9912b15692987c81f818ea43ec71a428bf"
+      "sha256": "528710bf4fb685308677ea1fb7c2b0fe3b5245b47baa4ef035cdb01ae2088229"
     },
     {
       "path": "src/provider-errors.js",
@@ -932,7 +932,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "2fef58cef58fcb3b95bad016499574e2c5f5455209e87b3a93f7500deca49c0d"
+      "sha256": "dde4a1fe5e3983572b2022cb1ae7af7aa9dbd633116f47602a1d38ab4137d7ed"
     },
     {
       "path": "test/router.test.js",

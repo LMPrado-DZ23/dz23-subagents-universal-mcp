@@ -5,7 +5,8 @@ export const TASK_TRANSITION_LIMIT = 10_000;
 const TASK_TRANSITIONS = Object.freeze({
   blocked: new Set(['blocked', 'ready', 'skipped', 'cancelled']),
   ready: new Set(['ready', 'running', 'skipped', 'cancelled']),
-  running: new Set(['running', 'ready', 'succeeded', 'failed', 'uncertain', 'cancelled']),
+  running: new Set(['running', 'ready', 'retry_wait', 'succeeded', 'failed', 'uncertain', 'cancelled']),
+  retry_wait: new Set(['retry_wait', 'ready', 'cancelled']),
   succeeded: new Set(['succeeded']),
   failed: new Set(['failed']),
   skipped: new Set(['skipped']),
@@ -22,9 +23,9 @@ export function assertMissionTaskTransition(from, to) {
 }
 
 export function taskTransitionReason(from, to) {
-  if (to === 'ready') return from === 'running' ? 'attempt_failed_before_limit' : 'dependencies_satisfied';
+  if (to === 'ready') return from === 'retry_wait' ? 'retry_delay_elapsed' : from === 'running' ? 'attempt_failed_before_limit' : 'dependencies_satisfied';
   return ({
-    blocked: 'dependencies_pending', running: 'dispatch_admitted', succeeded: 'provider_returned',
+    blocked: 'dependencies_pending', running: 'dispatch_admitted', retry_wait: 'safe_failure_backoff', succeeded: 'provider_returned',
     failed: 'attempts_exhausted', skipped: 'dependency_failed', uncertain: 'effect_outcome_unknown',
     dead_letter: 'dead_lettered', cancelled: 'cancelled',
   })[to] || 'state_update';

@@ -7,6 +7,7 @@ import {targetKey} from './targets.js';
 
 function attemptRecord(error, attempt) {
   return {provider: error.provider, model: error.model, attempt, kind: error.kind, retryable: error.retryable,
+    ...(error.effectOutcome === 'failed_before_effect' ? {effect_outcome: 'failed_before_effect'} : {}),
     ...(error.status ? {http_status: error.status} : {}), ...(error.retryAfterMs ? {retry_after_ms: error.retryAfterMs} : {}),
     error: safeText(error.message, 200)};
 }

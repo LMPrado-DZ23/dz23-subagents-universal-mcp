@@ -150,10 +150,9 @@ test('task attempt history capacity refuses admission before any provider dispat
   assert.deepEqual(after.task_attempts, filler);
 });
 
-test('a mission graph runs independent nodes in parallel, passes dependency results and retries failures', async t => {
+test('a mission graph runs independent nodes in parallel and passes dependency results', async t => {
   let active = 0;
   let peak = 0;
-  let flaky = 0;
   const started = new Set();
   const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: async (target, messages) => {
     const text = JSON.stringify(messages);
@@ -166,7 +165,6 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     active--;
-    if (text.includes('Your task (tests)') && flaky++ < 2) throw Object.assign(new Error('prompt is too long'), {status: 413, effectOutcome: 'failed_before_effect'});
     const id = /Your task \((\w+)\)/.exec(text)[1];
     return {content: `RESULT-OF-${id}`};
   }});
@@ -178,26 +176,26 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
   const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'dag', goal: 'ship feature', plan});
   await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
   const status = await s.tool('mission_status_job', {job_id: job.job_id});
-  assert.equal(status.status, 'awaiting_acceptance');
+  assert.equal(status.status, 'awaiting_acceptance', JSON.stringify(status));
   assert.deepEqual(status.dag, {nodes: 3, done: 3, running: 0, pending: 0, failed: 0, skipped: 0});
   assert.ok(peak >= 2, 'api and ui ran at the same time');
   const testsPrompt = s.calls.filter(c => c.text.includes('Your task (tests)')).at(-1).text;
   assert.match(testsPrompt, /RESULT-OF-api/);
   assert.match(testsPrompt, /RESULT-OF-ui/);
   const state = await s.memory.getMission('p', 'dag');
-  assert.deepEqual([state.dag_state.nodes.tests.status, state.dag_state.nodes.tests.attempts], ['done', 2]);
-  assert.deepEqual([state.task_state.schema, state.task_state.tasks.tests.state, state.task_state.tasks.tests.attempts], [1, 'succeeded', 2]);
+  assert.deepEqual([state.dag_state.nodes.tests.status, state.dag_state.nodes.tests.attempts], ['done', 1]);
+  assert.deepEqual([state.task_state.schema, state.task_state.tasks.tests.state, state.task_state.tasks.tests.attempts], [1, 'succeeded', 1]);
   assert.ok(state.task_state.checkpoint_version > 0);
   assert.ok(state.task_transitions.some(item => item.task_id === 'api' && item.from_state === 'running' && item.to_state === 'succeeded'));
   assert.ok(state.task_transitions.some(item => item.task_id === 'tests' && item.from_state === 'blocked' && item.to_state === 'ready'));
-  assert.ok(state.task_transitions.some(item => item.task_id === 'tests' && item.from_state === 'running' && item.to_state === 'ready' && item.reason === 'attempt_failed_before_limit'));
+  assert.ok(!state.task_transitions.some(item => item.task_id === 'tests' && item.to_state === 'retry_wait'));
   assert.deepEqual(state.task_transitions.filter(item => item.task_id === 'api').map(item => [item.from_state, item.to_state]),
     [[null, 'running'], ['running', 'succeeded']], 'parallel progress writes do not duplicate or rewind transitions');
   assert.ok(state.task_transitions.every(item => item.schema === 1 && item.actor === 'mission_dag' && item.plan_hash === state.task_state.plan_hash));
   assert.ok(state.task_transitions.every(item => !Object.hasOwn(item, 'prompt') && !Object.hasOwn(item, 'output') && !Object.hasOwn(item, 'token')));
   const testAttempts = state.task_attempts.filter(item => item.task_id === 'tests');
-  assert.deepEqual(testAttempts.map(item => item.status), ['started', 'error_returned', 'started', 'returned']);
-  assert.equal(new Set(testAttempts.filter(item => item.status === 'started').map(item => item.attempt_id)).size, 2);
+  assert.deepEqual(testAttempts.map(item => item.status), ['started', 'returned']);
+  assert.equal(new Set(testAttempts.filter(item => item.status === 'started').map(item => item.attempt_id)).size, 1);
   assert.ok(state.task_attempts.every(item => item.schema === 1 && item.actor === 'mission_dag' &&
     item.plan_hash === state.task_state.plan_hash && !Object.hasOwn(item, 'prompt') && !Object.hasOwn(item, 'output') && !Object.hasOwn(item, 'token')));
   assert.equal(state.task_state.job_id, undefined, 'logical task state is not attached to an execution job');
@@ -205,6 +203,156 @@ test('a mission graph runs independent nodes in parallel, passes dependency resu
   assert.deepEqual([state.job_state.schema, state.job_state.job_id, state.job_state.state], [1, job.job_id, 'awaiting_acceptance']);
   assert.equal(state.job_state.plan_hash, state.task_state.plan_hash);
   assert.equal(state.status, 'active', 'harness status untouched');
+});
+
+test('DAG retries only classified transient errors with trusted no-effect proof', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'non-retryable-dag', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'do work', max_attempts: 3}]});
+  const hash = planHash(nodes);
+  const controller = new AbortController();
+  let calls = 0;
+  const job = {id: 'non-retryable-job', project_id: 'p', mission_id: 'non-retryable-dag', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller, pauseRequested: false};
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 50, retryAfterCapMs: 500},
+    delegate: async () => { calls++; throw new ToolError('budget_exceeded', 'budget denied'); }},
+  stopError: () => new ToolError('cancelled', 'cancelled')});
+  assert.equal(result.status, 'failed');
+  assert.equal(calls, 1, 'budget and policy failures are never retried');
+  assert.equal((await s.memory.getMission('p', 'non-retryable-dag')).task_state.tasks.task.state, 'failed');
+});
+
+test('DAG persists a bounded not-before retry and records its trusted no-effect outcome', async t => {
+  for (const memoryStore of ['filesystem', 'sqlite-wal']) await t.test(memoryStore, async t => {
+  const s = await stack(t, {cfg: {memoryStore}});
+  await s.memory.startMission('p', 'safe-dag-retry', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'do work', max_attempts: 2}]});
+  const hash = planHash(nodes);
+  const controller = new AbortController();
+  const job = {id: 'safe-dag-retry-job', project_id: 'p', mission_id: 'safe-dag-retry', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller, pauseRequested: false};
+  const mutateMission = s.memory.mutateMission.bind(s.memory);
+  let retrySnapshot;
+  s.memory.mutateMission = (projectId, missionId, mutate) => mutateMission(projectId, missionId, current => {
+    const next = mutate(current);
+    const task = next.task_state?.tasks?.task;
+    if (task?.state === 'retry_wait') retrySnapshot = {...task};
+    return next;
+  });
+  let calls = 0;
+  const dispatchTimes = [];
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 80, retryAfterCapMs: 1000}, random: () => 0,
+    delegate: async () => {
+      dispatchTimes.push(Date.now());
+      if (++calls === 1) throw new ToolError('all_providers_failed', 'provider unavailable', {attempts: [
+        {provider: 'p1', model: 'm', kind: 'provider_unavailable', retryable: true, effect_outcome: 'failed_before_effect'}
+      ]});
+      return {content: 'completed'};
+    }}, stopError: () => new ToolError('cancelled', 'cancelled')});
+  const state = await s.memory.getMission('p', 'safe-dag-retry');
+  assert.equal(result.status, 'nodes_completed');
+  assert.equal(calls, 2);
+  assert.equal(retrySnapshot.state, 'retry_wait');
+  assert.ok(Date.parse(retrySnapshot.next_attempt_at) > dispatchTimes[0]);
+  assert.ok(dispatchTimes[1] >= Date.parse(retrySnapshot.next_attempt_at));
+  assert.ok(state.task_transitions.some(item => item.task_id === 'task' && item.from_state === 'running' && item.to_state === 'retry_wait'));
+  assert.ok(state.task_transitions.some(item => item.task_id === 'task' && item.from_state === 'retry_wait' && item.to_state === 'ready'));
+  assert.equal(state.task_attempts.find(item => item.status === 'error_returned').effect_outcome, 'failed_before_effect');
+  });
+});
+
+test('DAG restores a persisted retry_wait deadline and dispatches only after it expires', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'retry-wait-resume', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'wait before retry', max_attempts: 2}]});
+  const hash = planHash(nodes);
+  const nextAttempt = new Date(Date.now() + 120).toISOString();
+  const previousTaskState = {schema: 1, plan_hash: hash, checkpoint_version: 3, tasks: {task: {
+    state: 'retry_wait', attempts: 1, generation: 1, next_attempt_at: nextAttempt,
+    attempt_id: 'retry-attempt-1', attempt_status: 'error_returned',
+    attempt_effect_outcome: 'failed_before_effect', error: 'all_providers_failed'
+  }}};
+  await s.memory.updateMission('p', 'retry-wait-resume', {task_state: previousTaskState});
+  const state = initialDagState(nodes, previousTaskState, hash);
+  assert.deepEqual([state.task.status, state.task.attempts, state.task.next_attempt_at], ['retry_wait', 1, nextAttempt]);
+  const controller = new AbortController();
+  const job = {id: 'retry-wait-resume-job', project_id: 'p', mission_id: 'retry-wait-resume', goal: 'g', nodes,
+    plan_hash: hash, dag: state, controller, pauseRequested: false, previousTaskState, taskCheckpointVersion: 3};
+  let calls = 0;
+  const startedAt = Date.now();
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {}, delegate: async () => ({content: `attempt ${++calls}`})},
+    stopError: () => new ToolError('cancelled', 'cancelled')});
+  assert.equal(result.status, 'nodes_completed');
+  assert.equal(calls, 1);
+  assert.ok(Date.now() - startedAt >= 110);
+  assert.ok((await s.memory.getMission('p', 'retry-wait-resume')).task_transitions.some(item =>
+    item.from_state === 'retry_wait' && item.to_state === 'ready'));
+  const invalid = initialDagState(nodes, {schema: 1, plan_hash: hash, tasks: {task: {
+    state: 'retry_wait', attempts: 1, generation: 1
+  }}}, hash);
+  assert.equal(invalid.task.status, 'failed', 'a retry state without a valid not-before timestamp fails closed');
+  const capped = initialDagState(nodes, {schema: 1, plan_hash: hash, tasks: {task: {
+    state: 'retry_wait', attempts: 2, generation: 1, attempt_id: 'retry-attempt-2', attempt_status: 'error_returned',
+    attempt_effect_outcome: 'failed_before_effect', next_attempt_at: nextAttempt
+  }}}, hash);
+  assert.equal(capped.task.status, 'failed', 'a persisted retry at the configured attempt limit fails closed');
+});
+
+test('real router failures with trusted no-effect proof flow into DAG retry_wait', async t => {
+  let calls = 0;
+  const s = await stack(t, {cfg: {retryBaseDelayMs: 60, retryAfterCapMs: 1000, maxRetries: 0}, caller: async () => {
+    if (++calls <= 2) throw Object.assign(new Error('temporary provider outage'),
+      {kind: 'provider_unavailable', status: 503, effectOutcome: 'failed_before_effect'});
+    return {content: 'done'};
+  }});
+  s.router.markFailure = () => undefined;
+  const started = await s.tool('mission_start', {project_id: 'p', mission_id: 'router-safe-dag-retry', goal: 'execute safely',
+    plan: {nodes: [{id: 'task', prompt: 'retry only after a safe transient result', max_attempts: 2}]}});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: started.job_id})).status));
+  const state = await s.memory.getMission('p', 'router-safe-dag-retry');
+  assert.equal((await s.tool('mission_status_job', {job_id: started.job_id})).status, 'awaiting_acceptance');
+  assert.equal(calls, 3, 'two failed provider targets produce one safe DAG retry');
+  assert.ok(state.task_transitions.some(item => item.from_state === 'running' && item.to_state === 'retry_wait'));
+  assert.ok(state.task_attempts.find(item => item.status === 'error_returned')?.effect_outcome === 'failed_before_effect');
+});
+
+test('invalid retry timing configuration fails the task closed without a second attempt', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'invalid-retry-config', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'do work', max_attempts: 2}]});
+  const hash = planHash(nodes);
+  const job = {id: 'invalid-retry-config-job', project_id: 'p', mission_id: 'invalid-retry-config', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller: new AbortController(), pauseRequested: false};
+  let calls = 0;
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: Number.NaN, retryAfterCapMs: 500},
+    delegate: async () => { calls++; throw new ToolError('all_providers_failed', 'provider unavailable', {attempts: [
+      {retryable: true, effect_outcome: 'failed_before_effect'}
+    ]}); }}, stopError: () => new ToolError('cancelled', 'cancelled')});
+  assert.equal(result.status, 'failed');
+  assert.equal(calls, 1);
+});
+
+test('cancelling a DAG during retry_wait prevents the next provider dispatch', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'cancel-retry-wait', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'do work', max_attempts: 2}]});
+  const hash = planHash(nodes);
+  const controller = new AbortController();
+  const job = {id: 'cancel-retry-wait-job', project_id: 'p', mission_id: 'cancel-retry-wait', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller, pauseRequested: false};
+  const mutateMission = s.memory.mutateMission.bind(s.memory);
+  s.memory.mutateMission = (projectId, missionId, mutate) => mutateMission(projectId, missionId, current => {
+    const next = mutate(current);
+    if (next.task_state?.tasks?.task?.state === 'retry_wait') queueMicrotask(() => controller.abort(new Error('test cancellation')));
+    return next;
+  });
+  let calls = 0;
+  await assert.rejects(runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 500, retryAfterCapMs: 1000},
+    delegate: async () => { calls++; throw new ToolError('all_providers_failed', 'provider unavailable', {attempts: [
+      {retryable: true, effect_outcome: 'failed_before_effect'}
+    ]}); }}, stopError: () => new ToolError('cancelled', 'cancelled')}), {code: 'cancelled'});
+  assert.equal(calls, 1);
+  assert.equal((await s.memory.getMission('p', 'cancel-retry-wait')).task_state.tasks.task.state, 'cancelled');
 });
 
 test('resume_plan preserves failed tasks and dependents instead of silently redriving them', async t => {
