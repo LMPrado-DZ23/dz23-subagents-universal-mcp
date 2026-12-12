@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "a79481bb65ba35727909b2cb326de63d3ddc895040cb46ceb4d112665b690520"
+      "sha256": "cdcc71ac4f81485b26e6c4cbb49d0e9e327ecbeef5edfb36c7034308482fb56d"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "6f4357b869d369e6c87af3715269f5c2c58d5f39d109fa7db14961b9867c386a"
+      "sha256": "eb83152df0d9cff2af923fb1532991d5915337071496dd96c8e9c595cb440906"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
