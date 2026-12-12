@@ -179,8 +179,10 @@ test('router records the real dispatch lifecycle and blocks retry/failover after
   assert.deepEqual(events.map(item => item.state), ['prepared', 'submitted', 'unknown']);
   assert.ok(events.every(item => item.schema === 1 && !Object.hasOwn(item, 'task_attempt_id')));
   const usage = await f.memory.usageRecords('project', 'mission');
-  assert.equal(usage.length, 1);
-  assert.deepEqual([usage[0].attempt_id, usage[0].provider_call_id], [events[0].attempt_id, events[0].provider_call_id]);
+  assert.equal(usage.length, 0, 'ambiguous provider usage is not recorded as observed before reconciliation');
+  const reservations = await f.memory.listBudgetReservations('project');
+  assert.equal(reservations.total, 1, 'the conservative reservation remains active until reconciliation');
+  assert.deepEqual([reservations.items[0].attempt_id, reservations.items[0].provider_call_id], [events[0].attempt_id, events[0].provider_call_id]);
 });
 
 test('Router rejects partial DAG correlation before provider dispatch', async t => {
@@ -238,13 +240,37 @@ test('a lost submitted-write acknowledgement cannot cross the adapter dispatch b
   assert.deepEqual(events.map(item => item.state), ['prepared', 'submitted', 'failed_before_effect']);
 });
 
-test('unsettled unknown-call usage remains reserved and is surfaced to the caller', async t => {
-  const f = await stack(t, {caller: async () => { throw new Error('connection reset'); }});
-  f.memory.recordUsage = async () => { throw new Error('injected usage persistence failure'); };
-  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'unknown-usage-failure', prompt: 'do work', target: 'p1:m'}), error =>
-    error.code === 'provider_effect_unknown' && error.details.usage_record_failed === true);
+for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`unknown provider effect retains its reservation without estimated usage on ${memoryStore}`, {
+  skip: memoryStore === 'sqlite-wal' && !sqliteAvailable && 'node:sqlite requires Node 22.13+ or 24+'
+}, async t => {
+  const f = await stack(t, {cfg: {memoryStore}, caller: async () => { throw new Error('connection reset'); }});
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'unknown-usage-failure', prompt: 'do work', target: 'p1:m'}),
+    {code: 'provider_effect_unknown'});
   assert.ok(f.router.budget.reservedFor('mission:project/unknown-usage-failure').tokens > 0,
-    'unsettled provider usage remains reserved to block further budget admission');
+    'the in-process reservation continues blocking budget admission');
+  const usage = await f.memory.usageRecords('project', 'unknown-usage-failure');
+  assert.equal(usage.length, 0, 'unknown provider usage is deferred until a terminal decision');
+  const reservations = await f.memory.listBudgetReservations('project');
+  assert.equal(reservations.total, 1);
+  assert.equal(reservations.items[0].status, 'submitted');
+});
+
+for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`cancellation after provider dispatch retains unknown effect reservation on ${memoryStore}`, {
+  skip: memoryStore === 'sqlite-wal' && !sqliteAvailable && 'node:sqlite requires Node 22.13+ or 24+'
+}, async t => {
+  const controller = new AbortController();
+  const f = await stack(t, {cfg: {memoryStore}, caller: async () => {
+    controller.abort();
+    throw new Error('connection reset after provider dispatch');
+  }});
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'cancelled-unknown-effect', prompt: 'do work', target: 'p1:m',
+    signal: controller.signal}), error => error.code === 'cancelled' && error.details.effect_outcome_unknown === true);
+  const mission = await f.memory.getMission('project', 'cancelled-unknown-effect');
+  assert.deepEqual(mission.provider_attempt_events.map(item => item.state), ['prepared', 'submitted', 'unknown']);
+  assert.equal((await f.memory.usageRecords('project', 'cancelled-unknown-effect')).length, 0);
+  const reservations = await f.memory.listBudgetReservations('project');
+  assert.equal(reservations.total, 1);
+  assert.equal(reservations.items[0].status, 'submitted');
 });
 
 test('a known pre-effect provider failure keeps its durable reservation when usage settlement fails', async t => {

@@ -115,16 +115,17 @@ test('retry attempts count as calls while only successful usage adds tokens', as
   assert.deepEqual((await memory.usageRecords('proj', 'm1')).map(r => [r.status, r.kind, r.cost_source]), [['failed', 'provider_unavailable', 'unknown'], ['success', undefined, 'configured_price']]);
 });
 
-test('ambiguous provider failures consume the reserved usage and cost estimate', async t => {
+test('ambiguous provider failures retain the reserved usage and cost until reconciliation', async t => {
   const {router, memory, calls} = await budgetRouter(t, {budget: {missionCostUsd: 1, prices: PRICES}, caller: async target => {
     throw new ProviderError({kind: 'provider_unavailable', provider: target.name, model: target.model});
   }});
   await assert.rejects(delegate(router, {request_id: 'req-ambiguous-0001'}), {code: 'provider_effect_unknown'});
   const records = await memory.usageRecords('proj', 'm1');
-  assert.equal(records.length, 1);
-  assert.deepEqual([records[0].kind, records[0].token_source, records[0].cost_source], ['provider_effect_unknown', 'reserved_estimate', 'configured_price']);
-  assert.ok(records[0].estimated_cost_usd > 0);
-  assert.equal((await memory.getMission('proj', 'm1')).usage.cost_usd, records[0].estimated_cost_usd);
+  assert.equal(records.length, 0, 'an ambiguous call must not be recorded as observed usage');
+  const reservations = await memory.listBudgetReservations('proj');
+  assert.equal(reservations.total, 1);
+  assert.deepEqual([reservations.items[0].status, reservations.items[0].provider, reservations.items[0].model], ['submitted', 'p1', 'm1']);
+  assert.ok(reservations.items[0].cost > 0, 'the conservative estimated cost remains reserved');
   assert.equal(calls.length, 1);
 });
 

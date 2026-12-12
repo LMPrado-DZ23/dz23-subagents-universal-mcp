@@ -79,21 +79,24 @@ export async function attemptProviderTarget(router, target, messages,
         if (dispatched && !definitiveRejection) {
           const error = providerError;
           if (signal?.aborted) {
-            const usageRecorded = await settleFailedAttempt(router, admission.reservation, attemptSettleDetails, 'cancelled', target, log);
-            retainReservation = !usageRecorded;
+            // Cancellation does not resolve whether a dispatched provider call took effect.
+            // Keep its conservative reservation for the same terminal reconciliation path.
+            retainReservation = true;
             log.warn('provider_call_cancelled', {provider: target.name, model: target.model, attempt, duration_ms: router.clock() - callStarted});
             const cancellation = abortError(signal);
-            if (!usageRecorded) cancellation.details = {usage_record_failed: true};
+            cancellation.details = {...(cancellation.details || {}), effect_outcome_unknown: true};
             throw cancellation;
           }
-          const usageRecorded = await settleFailedAttempt(router, admission.reservation, attemptSettleDetails, 'provider_effect_unknown', target, log);
-          retainReservation = !usageRecorded;
+          // Keep the conservative reservation active until an operator reconciles this call.
+          // Recording estimated usage here would remove the reservation before reconciliation
+          // can atomically settle observed usage or release a confirmed no-effect call.
+          retainReservation = true;
           attempts.push(attemptRecord(error, attempt));
           router.stats?.record(target, task_type, {ok: false, kind: error.kind});
           router.metrics?.increment('provider_failures_total', {kind: error.kind});
           log.warn('provider_effect_outcome_unknown', {provider: target.name, model: target.model, attempt, kind: error.kind});
           return {ok: false, error: new ToolError('provider_effect_unknown', 'Provider call outcome is unknown; automatic retry and failover are blocked',
-            {provider: target.name, model: target.model, attempt, kind: error.kind, ...(usageRecorded ? {} : {usage_record_failed: true})}), attempts, startedAt};
+            {provider: target.name, model: target.model, attempt, kind: error.kind}), attempts, startedAt};
         }
         if (raw instanceof ToolError) throw raw;
         if (signal?.aborted) {

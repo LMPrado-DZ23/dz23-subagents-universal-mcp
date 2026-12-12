@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "51dbb73a35a8afeca71b28706654f77daa53111f6111f90e992dc12fa76fa328"
+      "sha256": "563568b09b928b511e5c8b6c289bd806d8f5f819710193f7b6ddb3051424d3e4"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -232,7 +232,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "855fa85d9eba56bc00bb5e4669ee9749508bfcb27edb9731a0a07deccee27eb1"
+      "sha256": "55f6c8c47baf77f6e0785fb9da0fabb72a381e5165d8dd1d4fc2d79d7ebe7f34"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/decisions/2026-12-12-mission-task-reconciliation-redrive.md",
-      "sha256": "b268d1dd72b71371dce78c0be41c51b14c5d89a868f6006946dccaf6904dd9b6"
+      "sha256": "40fc3c833b31b806c734f46b64930eaad4bf34508a62746f816131586efbd431"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
@@ -640,7 +640,7 @@
     },
     {
       "path": "src/provider-call-attempt.js",
-      "sha256": "51e6f77d7bf1c645b9526fcfe3d505fb1ebdd1fa5e57db2358ba16372c3bfec0"
+      "sha256": "f5327911e9b0b25ee52aeb52679ffbf3b7153631e797cccd1b0b3e88fd5f2a20"
     },
     {
       "path": "src/provider-errors.js",
@@ -832,7 +832,7 @@
     },
     {
       "path": "test/budget.test.js",
-      "sha256": "d498d4cd78545d2fda9abf906325a4f4c78043cf5c67951ceea941f3e7e8c1e2"
+      "sha256": "c4c08e49fbe0e93a9734b6a531884fe2d20c7c0add9899a2e92f8a6597ccdd31"
     },
     {
       "path": "test/cli-diagnostics.test.js",
@@ -856,7 +856,7 @@
     },
     {
       "path": "test/hardening-audit.test.js",
-      "sha256": "c3641ebfbe5bf992ed69d00e74184c610f0413aa3855332721c146d646265a31"
+      "sha256": "67e7b4cb19615d99d463a93f4d3edefa19fb38b9adc1195a6833d3a1bec0c077"
     },
     {
       "path": "test/hardening-policy.test.js",
@@ -864,7 +864,7 @@
     },
     {
       "path": "test/hardening-runtime.test.js",
-      "sha256": "431449647202b04d23fc1ba36c28dce0d7e76e22cefe02783a24aa5885e639aa"
+      "sha256": "016fd498675c6e6e5f9bbe1ac6b1d507e2bb6b5854c1b9826b0ff502ed3fa7da"
     },
     {
       "path": "test/helpers-410.js",
@@ -944,7 +944,7 @@
     },
     {
       "path": "test/provider-attempt-ledger.test.js",
-      "sha256": "17367742babac82929e44021a71e251eef058b87d193d713103d2dab8624d2b4"
+      "sha256": "04d124a89cadf5637737166e295d6ca2ca73486af245e799d25b1942c31807c3"
     },
     {
       "path": "test/provider-errors.test.js",

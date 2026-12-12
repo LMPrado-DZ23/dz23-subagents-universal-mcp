@@ -31,3 +31,15 @@ The master plan does not define acceptable evidence kinds or an evidence authori
 - Recommendation: implement `unresolved` and evidence-bound `confirmed_not_applied` first; leave `confirmed_applied` unable to complete a task until a result artifact contract exists.
 - Rollback: disable the new tools and preserve ledger/state as read-only; never clear uncertain/terminal history or auto-dispatch.
 - Progress impact: none yet; project remains 0/54 closed, 22/54 partial, 32 pending, denominator provisional, `NOT_RELEASE_READY`.
+
+## Implementation follow-up — retain unknown-call reservation
+
+The router now leaves the durable conservative reservation active when a provider call reaches `unknown`; it does not convert that estimate into an observed usage record. This keeps budget exposure reserved while the effect is unresolved and lets a later terminal decision settle reported usage or release a confirmed no-effect call. Both filesystem and SQLite focused tests verify reservation retention and absence of usage records. Task-level terminal decision and redrive are still not implemented.
+
+EVIDENCE: `node --test test/hardening-audit.test.js test/hardening-runtime.test.js test/budget.test.js test/provider-attempt-ledger.test.js` -> 64/64, including filesystem and SQLite unknown-effect reservation retention and post-dispatch cancellation (`test/provider-attempt-ledger.test.js`).
+
+Independent review found a P1 cancellation path that still settled estimated usage after dispatch; the code and filesystem/SQLite regressions were corrected. The follow-up read-only review found no remaining P0/P1/P2 in scope.
+
+EVIDENCE: `npm test` -> 523 passed, 0 failed, 1 skipped; `npm run test:gate` -> exit 0 at 93.11% lines / 83.24% branches / 89.00% functions; `npm run check` -> 160 JS, 0 lint; `npm run test:contract` -> 46/46; release/public PASS.
+
+- Updated by Codex on 2026-12-12.

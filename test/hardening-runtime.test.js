@@ -71,7 +71,7 @@ test('a paid answer survives memory failures that happen after the provider call
   assert.deepEqual(out.memory_warnings, ['usage:lock_timeout', 'agent_result:lock_timeout']);
 });
 
-test('a cancelled call is not retried, failed over or cooled down', async t => {
+test('a cancelled post-dispatch call is not retried and keeps unknown usage reserved', async t => {
   const memory = new ProjectMemory(await tempDir(t), {durableWrites: false});
   const calls = [];
   const router = makeRouter(memory, (target, messages, options) => { calls.push(target.name); return cancellable(target, messages, options); });
@@ -82,7 +82,11 @@ test('a cancelled call is not retried, failed over or cooled down', async t => {
   await assert.rejects(work, error => error instanceof ToolError && error.code === 'cancelled');
   assert.deepEqual([calls, router.cooldowns()], [['p1'], []]);
   const usage = await memory.usageRecords('p', 'm');
-  assert.deepEqual(usage.map(record => [record.status, record.kind]), [['failed', 'cancelled']]);
+  assert.deepEqual(usage, [], 'an ambiguous cancellation is not recorded as observed usage');
+  assert.deepEqual((await memory.getMission('p', 'm')).provider_attempt_events.map(event => event.state), ['prepared', 'submitted', 'unknown']);
+  const reservations = await memory.listBudgetReservations('p');
+  assert.equal(reservations.total, 1);
+  assert.equal(reservations.items[0].status, 'submitted');
 });
 
 test('a call waiting in the limiter queue leaves the queue when cancelled', async () => {

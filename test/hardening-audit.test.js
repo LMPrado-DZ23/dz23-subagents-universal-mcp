@@ -124,7 +124,7 @@ test('a failed usage write is retried once before becoming a warning', async t =
   assert.equal(out.memory_warnings, undefined);
 });
 
-test('a cancelled call is charged at its reservation, so cancelling cannot bypass budgets', async t => {
+test('a cancelled post-dispatch call keeps its reservation, so it cannot bypass budgets', async t => {
   const memory = new ProjectMemory(await tempDir(t), {durableWrites: false});
   const calls = [];
   const budget = {policy: 'allow_unknown_cost', prices: {'p1:*': {input_per_million_usd: 1000, output_per_million_usd: 2000}}, missionCostUsd: null, projectCostUsd: null, dailyCostUsd: 100, callCostUsd: null};
@@ -134,12 +134,12 @@ test('a cancelled call is charged at its reservation, so cancelling cannot bypas
   await waitFor(() => calls.length === 1);
   controller.abort();
   await assert.rejects(work, error => error.code === 'cancelled');
-  const [record] = await memory.usageRecords('p', 'm');
-  assert.equal(record.token_source, 'reserved_estimate');
-  assert.equal(record.output_tokens, 1000);
-  assert.ok(record.estimated_cost_usd > 0);
-  const daily = await memory.getDailyUsage(record.at.slice(0, 10));
-  assert.ok(daily.cost_usd > 0);
+  assert.deepEqual(await memory.usageRecords('p', 'm'), [], 'ambiguous cancellation is not recorded as observed usage');
+  const reservations = await memory.listBudgetReservations('p');
+  assert.equal(reservations.total, 1);
+  assert.equal(reservations.items[0].status, 'submitted');
+  assert.equal(reservations.items[0].tokens, reservations.items[0].input_tokens + 1000);
+  assert.ok(reservations.items[0].cost > 0, 'the conservative estimate remains reserved against later admission');
 });
 
 test('stdio never runs a request cancelled while queued, caps the backlog and rejects duplicate in-flight ids', async () => {
@@ -190,9 +190,11 @@ test('an HTTP client that disconnects cancels its delegate call', async t => {
   await request;
   await waitFor(() => aborted);
   await waitFor(() => server.inflight() === 0);
-  // The cancelled attempt is still recorded after the socket closes; let that write finish before cleanup.
-  for (let i = 0; i < 400 && (await memory.usageRecords('p', 'm')).length === 0; i++) await new Promise(resolve => setTimeout(resolve, 5));
-  assert.equal((await memory.usageRecords('p', 'm'))[0].status, 'failed');
+  assert.deepEqual((await memory.getMission('p', 'm')).provider_attempt_events.map(event => event.state), ['prepared', 'submitted', 'unknown']);
+  assert.deepEqual(await memory.usageRecords('p', 'm'), [], 'disconnect does not turn an unknown effect into estimated usage');
+  const reservations = await memory.listBudgetReservations('p');
+  assert.equal(reservations.total, 1);
+  assert.equal(reservations.items[0].status, 'submitted');
   await closeServer(server);
 });
 
