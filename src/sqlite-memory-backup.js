@@ -4,7 +4,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 
-const CURRENT_SCHEMA = 7;
+const CURRENT_SCHEMA = 8;
 const REQUIRED_TABLES = {
   1: ['projects', 'missions', 'events'],
   2: ['projects', 'missions', 'events', 'usage_daily', 'usage_records'],
@@ -12,7 +12,8 @@ const REQUIRED_TABLES = {
   4: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive'],
   5: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations'],
   6: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations', 'system_provider_attempt_events'],
-  7: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations', 'system_provider_attempt_events', 'system_provider_reconciliations']
+  7: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations', 'system_provider_attempt_events', 'system_provider_reconciliations'],
+  8: ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations', 'system_provider_attempt_events', 'system_provider_reconciliations']
 };
 
 async function hashFile(file) {

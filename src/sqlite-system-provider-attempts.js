@@ -97,6 +97,9 @@ export async function appendSQLiteSystemProviderReconciliation(memory, record) {
     const reservations = memory.db.prepare("SELECT data FROM budget_reservations WHERE scope = 'system'").all().map(row => JSON.parse(row.data));
     const prior = memory.db.prepare('SELECT data FROM system_provider_reconciliations ORDER BY rowid').all().map(row => JSON.parse(row.data));
     validateSystemProviderReconciliationHistory(prior, {integrity: true});
+    if (prior.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
+      throw new ToolError('system_provider_reconciliation_ledger_full', 'System provider reconciliation ledger reached its fixed safety limit');
+    }
     const {duplicate} = assertUnresolvedSystemProviderReconciliation(record, events, reservations, prior);
     if (duplicate) return duplicate;
     memory.db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)')

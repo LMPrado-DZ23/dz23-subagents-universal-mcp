@@ -9,6 +9,7 @@ import {ProjectMemory} from '../src/memory.js';
 import {SCHEMA_VERSIONS} from '../src/constants.js';
 import {assertMemoryStore, assertMemoryStoreMaintenance} from '../src/memory-store.js';
 import {inspectMemory, repairMemory} from '../src/memory-repair.js';
+import {makeUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from '../src/system-provider-reconciliations.js';
 let SQLiteMemory;
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 const sqliteBuiltinReady = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
@@ -112,7 +113,7 @@ sqliteTest('SQLite prototype matches basic project and mission memory behavior a
   await memory.appendEvent('sample', 'run-1', 'started', {source: 'test'});
   assert.equal(mission.status, 'active');
   assert.equal(memory.db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
-  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 7);
+  assert.equal(memory.db.prepare('PRAGMA user_version').get().user_version, 8);
   memory.close();
 
   const reopened = new SQLiteMemory(file);
@@ -302,7 +303,7 @@ sqliteTest('SQLite backup snapshots WAL state, refuses overwrite, and restores i
   const backupFile = path.join(path.dirname(file), 'memory-backup.sqlite');
   const backup = await memory.backupTo(backupFile);
   assert.equal(backup.verified, true);
-  assert.equal(backup.schema_version, 7);
+  assert.equal(backup.schema_version, 8);
   assert.deepEqual(backup.integrity_check, ['ok']);
   assert.equal(backup.foreign_key_violations, 0);
   assert.match(backup.sha256, /^[a-f0-9]{64}$/);
@@ -312,7 +313,7 @@ sqliteTest('SQLite backup snapshots WAL state, refuses overwrite, and restores i
   const restoredFile = path.join(path.dirname(file), 'memory-restored.sqlite');
   const restore = await SQLiteMemory.restoreBackupTo(backupFile, restoredFile);
   assert.equal(restore.verified, true);
-  assert.equal(restore.schema_version, 7);
+  assert.equal(restore.schema_version, 8);
   assert.equal(restore.validation.inspection_issues, 0);
   const restored = new SQLiteMemory(restoredFile);
   assert.equal((await restored.getMission('p', 'm')).goal, 'snapshot');
@@ -355,7 +356,7 @@ sqliteTest('SQLite backup and restore refuse incomplete schemas and semantically
   await assert.rejects(fs.stat(restoredFile), {code: 'ENOENT'});
 });
 
-sqliteTest('SQLite v1 databases migrate transactionally to v7 without losing projects, missions, or events', async t => {
+sqliteTest('SQLite v1 databases migrate transactionally to v8 without losing projects, missions, or events', async t => {
   const file = await fixture(t);
   const original = new SQLiteMemory(file);
   await original.startMission('p', 'm', {goal: 'preserve'});
@@ -368,10 +369,43 @@ sqliteTest('SQLite v1 databases migrate transactionally to v7 without losing pro
   legacy.close();
 
   const migrated = new SQLiteMemory(file);
-  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 7);
+  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 8);
   assert.equal((await migrated.getMission('p', 'm')).goal, 'preserve');
   assert.equal((await migrated.readJournal('p', 'm')).events[0].type, 'before-migration');
   assert.equal((await migrated.getDailyUsage('2026-12-10')), null);
+  migrated.close();
+});
+
+sqliteTest('SQLite v7 reconciliation migration removes the one-review-per-attempt constraint and preserves records', async t => {
+  const file = await fixture(t);
+  const initialized = new SQLiteMemory(file);
+  initialized.close();
+  const {DatabaseSync} = await import('node:sqlite');
+  const opening = makeUnresolvedSystemProviderReconciliation({action_id: 'opening-review', attempt_id: 'attempt-1',
+    provider_call_id: 'call-1', reservation_id: 'reservation-1', expected_event_digest: 'a'.repeat(64),
+    evidence_kind: 'provider_console', evidence_digest: 'b'.repeat(64)}, 'token:operator', '2026-12-12T12:00:00.000Z');
+  const legacy = new DatabaseSync(file);
+  legacy.exec(`DROP TABLE system_provider_reconciliations;
+    CREATE TABLE system_provider_reconciliations (
+      action_id TEXT PRIMARY KEY,
+      attempt_id TEXT NOT NULL UNIQUE,
+      data TEXT NOT NULL CHECK (json_valid(data))
+    ) STRICT;
+    PRAGMA user_version = 7;`);
+  legacy.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)')
+    .run(opening.action_id, opening.attempt_id, JSON.stringify(opening));
+  legacy.close();
+
+  const migrated = new SQLiteMemory(file);
+  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 8);
+  assert.equal(migrated.db.prepare('SELECT COUNT(*) AS n FROM system_provider_reconciliations').get().n, 1);
+  assert.deepEqual(JSON.parse(migrated.db.prepare('SELECT data FROM system_provider_reconciliations WHERE action_id = ?').get(opening.action_id).data), opening);
+  const migratedHistory = migrated.db.prepare('SELECT data FROM system_provider_reconciliations ORDER BY rowid').all().map(row => JSON.parse(row.data));
+  assert.equal(migratedHistory[0].evidence_digest, opening.evidence_digest);
+  assert.equal(validateSystemProviderReconciliationHistory(migratedHistory, {integrity: true}).size, 1);
+  migrated.db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)')
+    .run('terminal-review', 'attempt-1', '{"schema":2,"decision":"confirmed_not_applied"}');
+  assert.equal(migrated.db.prepare('SELECT COUNT(*) AS n FROM system_provider_reconciliations WHERE attempt_id = ?').get('attempt-1').n, 2);
   migrated.close();
 });
 
@@ -394,7 +428,7 @@ sqliteTest('SQLite migration process death from every source schema and version 
     6: ['budget_reservations_day', 'budget_reservations_mission', 'budget_reservations_project', 'events_mission_sequence', 'recovery_archive_mission', 'system_provider_attempt_events_attempt_sequence', 'usage_records_recent']
   };
   for (const sourceVersion of [1, 2, 3, 4, 5, 6]) {
-    for (let targetVersion = sourceVersion + 1; targetVersion <= 7; targetVersion++) {
+    for (let targetVersion = sourceVersion + 1; targetVersion <= 8; targetVersion++) {
       const file = await fixture(t);
       const original = new SQLiteMemory(file);
       await original.startMission('p', 'm', {goal: 'survive migration process death'});
@@ -418,7 +452,7 @@ sqliteTest('SQLite migration process death from every source schema and version 
       legacy.close();
 
       const crashed = await runMigrationCrash(file, targetVersion);
-      assert.equal(crashed.code, 86, `migration ${sourceVersion}->7 did not stop after version ${targetVersion}: ${crashed.stderr}`);
+      assert.equal(crashed.code, 86, `migration ${sourceVersion}->8 did not stop after version ${targetVersion}: ${crashed.stderr}`);
       const rolledBack = new DatabaseSync(file);
       assert.equal(rolledBack.prepare('PRAGMA user_version').get().user_version, sourceVersion);
       const actualTables = rolledBack.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name);
@@ -428,7 +462,7 @@ sqliteTest('SQLite migration process death from every source schema and version 
       rolledBack.close();
 
       const recovered = new SQLiteMemory(file);
-      assert.equal(recovered.db.prepare('PRAGMA user_version').get().user_version, 7);
+      assert.equal(recovered.db.prepare('PRAGMA user_version').get().user_version, 8);
       assert.equal((await recovered.getMission('p', 'm')).goal, 'survive migration process death');
       assert.equal((await recovered.readJournal('p', 'm')).events[0].type, 'before-migration');
       recovered.close();
@@ -456,7 +490,7 @@ sqliteTest('SQLite v2 to v4 migration rolls back partial DDL and can be retried'
   afterFailure.close();
 
   const retried = new SQLiteMemory(file);
-  assert.equal(retried.db.prepare('PRAGMA user_version').get().user_version, 7);
+  assert.equal(retried.db.prepare('PRAGMA user_version').get().user_version, 8);
   assert.equal((await retried.getMission('p', 'm')).goal, 'preserve');
   retried.close();
 });
@@ -474,7 +508,7 @@ sqliteTest('SQLite v4 migration rebuilds the indexed reservation ledger from dur
   legacy.exec('DROP TABLE system_provider_reconciliations; DROP TABLE system_provider_attempt_events; DROP INDEX budget_reservations_mission; DROP INDEX budget_reservations_project; DROP INDEX budget_reservations_day; DROP TABLE budget_reservations; PRAGMA user_version = 4');
   legacy.close();
   const migrated = new SQLiteMemory(file);
-  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 7);
+  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 8);
   assert.deepEqual({...migrated.db.prepare('SELECT reservation_id, day FROM budget_reservations').get()}, {reservation_id: item.id, day: item.day});
   assert.equal(migrated.db.prepare('SELECT COUNT(*) AS count FROM budget_reservations WHERE project_id = ? AND mission_id = ?').get('p', 'm').count, 1);
   assert.equal(migrated.inspectIntegrity().issues.some(issue => issue.type === 'corrupt_budget_reservation'), false);

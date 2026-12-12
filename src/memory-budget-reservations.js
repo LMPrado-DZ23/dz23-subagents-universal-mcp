@@ -298,7 +298,7 @@ export async function appendFilesystemSystemProviderReconciliation(memory, recor
     const reservations = await allBudgetReservations(memory);
     const file = path.join(memory.root, 'usage', 'system-provider-reconciliations.json');
     const ledger = await readJson(file, {schema: 1, records: []}, {root: memory.root});
-    if (!ledger || ledger.schema !== 1 || !Array.isArray(ledger.records) || ledger.records.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT) {
+    if (!ledger || ledger.schema !== 1 || !Array.isArray(ledger.records) || ledger.records.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
       throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid schema or size', {kind: 'system_provider_reconciliation_ledger_invalid'});
     }
     validateSystemProviderReconciliationHistory(ledger.records, {integrity: true});

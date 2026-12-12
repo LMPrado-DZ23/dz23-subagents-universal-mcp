@@ -72,7 +72,7 @@ export class SQLiteMemory {
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.budgetApiVersion = MEMORY_STORE_BUDGET_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
-    this.storeSchemaVersion = 7;
+    this.storeSchemaVersion = 8;
     this.file = path.resolve(file);
     this.root = path.dirname(this.file);
     this.lockTimeoutMs = 20_000;

@@ -4,7 +4,7 @@ import {createSQLiteRecoveryArchive} from './sqlite-memory-integrity.js';
 export function migrateSQLiteDatabase(memory, {afterVersionApplied} = {}) {
   return memory.transaction(() => {
     const version = memory.db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 7) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
+    if (version > 8) throw new Error(`Unsupported SQLite memory schema version: ${version}`);
     if (version === 0) memory.db.exec(`
       CREATE TABLE projects (
         project_id TEXT PRIMARY KEY,
@@ -138,6 +138,21 @@ export function migrateSQLiteDatabase(memory, {afterVersionApplied} = {}) {
       `);
       memory.db.exec('PRAGMA user_version = 7');
       afterVersionApplied?.(7);
+    }
+    if (version < 8) {
+      memory.db.exec(`
+        CREATE TABLE system_provider_reconciliations_v8 (
+          action_id TEXT PRIMARY KEY,
+          attempt_id TEXT NOT NULL,
+          data TEXT NOT NULL CHECK (json_valid(data))
+        ) STRICT;
+        INSERT INTO system_provider_reconciliations_v8(action_id, attempt_id, data)
+          SELECT action_id, attempt_id, data FROM system_provider_reconciliations ORDER BY rowid;
+        DROP TABLE system_provider_reconciliations;
+        ALTER TABLE system_provider_reconciliations_v8 RENAME TO system_provider_reconciliations;
+        PRAGMA user_version = 8;
+      `);
+      afterVersionApplied?.(8);
     }
   });
 }

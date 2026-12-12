@@ -7,11 +7,36 @@ import {spawnSync} from 'node:child_process';
 import {ProjectMemory} from '../src/memory.js';
 import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
-import {makeUnresolvedSystemProviderReconciliation, systemProviderAttemptDigest} from '../src/system-provider-reconciliations.js';
+import {makeTerminalSystemProviderReconciliation, makeUnresolvedSystemProviderReconciliation, systemProviderAttemptDigest,
+  systemProviderReconciliationDigest, validateSystemProviderReconciliationHistory} from '../src/system-provider-reconciliations.js';
 import {listSystemBudgetReservations} from '../src/budget-operations.js';
 
 const metadata = Object.freeze({attempt_id: 'attempt-system-1', provider_call_id: 'call-system-1', reservation_id: 'reservation-system-1',
   provider: 'fixture', model: 'fixture-model', operation: 'verify_model'});
+
+test('terminal reconciliation model binds a distinct reviewer, opening digest and reported usage', () => {
+  const opening = makeUnresolvedSystemProviderReconciliation({action_id: 'operator.opening', ...metadata,
+    expected_event_digest: 'a'.repeat(64), evidence_kind: 'provider_console', evidence_digest: 'b'.repeat(64)}, 'token:executor');
+  const terminalInput = {action_id: 'operator.decision', resolves_action_id: opening.action_id,
+    expected_open_digest: systemProviderReconciliationDigest(opening), ...metadata, expected_event_digest: opening.expected_event_digest,
+    decision: 'confirmed_applied', evidence_kind: 'provider_invoice', evidence_digest: 'c'.repeat(64),
+    usage: {input_tokens: 12, output_tokens: 4, total_tokens: 16, reported_cost_usd: 0.001, cost_source: 'provider_usage'}};
+  const terminal = makeTerminalSystemProviderReconciliation(terminalInput, 'token:auditor', opening);
+  assert.equal(terminal.usage_digest.length, 64);
+  assert.equal(validateSystemProviderReconciliationHistory([opening, terminal]).size, 2);
+  const reorderedOpening = Object.fromEntries(Object.entries(opening).reverse());
+  assert.equal(validateSystemProviderReconciliationHistory([reorderedOpening, terminal]).size, 2,
+    'canonical opening digest is independent of JSON property insertion order');
+  assert.throws(() => makeTerminalSystemProviderReconciliation(terminalInput, opening.actor, opening),
+    {code: 'invalid_system_provider_reconciliation'});
+  assert.throws(() => validateSystemProviderReconciliationHistory([opening, terminal, {...terminal, action_id: 'operator.decision2'}]),
+    {code: 'memory_integrity'});
+
+  const notApplied = makeTerminalSystemProviderReconciliation({...terminalInput, action_id: 'operator.no-effect',
+    decision: 'confirmed_not_applied', usage: undefined}, 'token:auditor', opening);
+  assert.equal(notApplied.usage, null);
+  assert.equal(notApplied.usage_digest, null);
+});
 
 test('system reservation listing exposes the matching latest event digest in both adapters', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-attempt-digest-'));
@@ -83,7 +108,7 @@ test('unresolved system reconciliation is authenticated metadata, CAS guarded, i
       imported.close();
       const backupFile=path.join(dir,'sqlite-reconcile-backup.sqlite');
       const backup=await store.backupTo(backupFile);
-      assert.equal(backup.schema_version,7);
+      assert.equal(backup.schema_version,8);
       const restoredFile=path.join(dir,'sqlite-reconcile-restored.sqlite');
       await SQLiteMemory.restoreBackupTo(backupFile,restoredFile);
       const restored=new SQLiteMemory(restoredFile);
