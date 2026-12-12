@@ -301,3 +301,8 @@ EVIDENCE: Plano V3.1 §4 U02/U07 e Adendo V3.2 §04 comparados diretamente; IDs 
 Criado [G00_V32_CLAUSE05_UX_PARITY_CROSSWALK_DRAFT.md](./G00_V32_CLAUSE05_UX_PARITY_CROSSWALK_DRAFT.md), ligando os grupos de operações MCP/CLI, agente, review, rescue, transfer, status/result, cancel/pause/resume e budget/explain a candidatos U12/U03/U04/U05/U06/U08/U22 e G05/G07/G09/G11. Mantém slash names como propostas e não afirma compatibilidade por host. Todos os vínculos e testes seguem `NOT_VERIFIED`.
 
 EVIDENCE: Adendo §05 linha 18 comparado com os candidatos listados nos drafts; nenhum runtime/cliente real foi acionado como parte desta análise.
+## V3.2 §06 crosswalk candidate-reference audit — 2026-12-12
+
+Created `G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md` to map the five execution profiles and cross-cutting workspace/broker controls to V3.1 candidate atoms. The crosswalk distinguishes lexical/topic relationships from implementation evidence and preserves `NOT_VERIFIED` for every acceptance claim. A parser expanded all 34 reference expressions, including numeric ranges, against `G00_ATOMS_*.md`; no referenced candidate ID was absent. This is identifier validation, not semantic equivalence or proof of runtime enforcement. The reconciliation draft now links §06 beside the existing §05 crosswalk.
+
+EVIDENCE: Python candidate-reference parser -> 34 expressions, zero missing IDs; GitHub Actions run `49011714395` -> SUCCESS 13/13 on parent SHA `6d15508d2a2999f89fc0de688eca4212f8238788`; the new draft itself is not part of that CI. Roll-up remains 0/54 closed, 23 partial (42.6%), 31 pending; denominator provisional; `NOT_RELEASE_READY`.
