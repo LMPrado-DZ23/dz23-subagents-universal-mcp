@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "667889edbe191ce77303089f78713e6e260e031de8979fe072a7971a6c066b27"
+      "sha256": "0d4d458cdba93fa6e847ceff6842d9cfc469068a0c14e69d6c0f831bb9808db2"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "5a19ae80841d760bfd30047c61bad7fa6fa30153b0ffbac96fb1247b690f3e18"
+      "sha256": "156260d0219ba1431ee60bf7afb41c34741e19655a8f97d6d258456a537fcb71"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -228,7 +228,7 @@
     },
     {
       "path": "docs/decisions/2026-12-12-a04-unresolved-review.md",
-      "sha256": "03e81a1014c248ae3584bcb6db98a610dc2c0183c89841f503046203225aa88e"
+      "sha256": "d69111be4839da3556ad686f3a57fdf5295a35be1471fd7014faecd4b7e65b65"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
@@ -691,6 +691,10 @@
       "sha256": "888d321b4e8b4337dbdeb5a24760d5760e08eceef375f56a000f49a809e6515a"
     },
     {
+      "path": "test-fixtures/system-reconciliation-crash.mjs",
+      "sha256": "1aa058be3d1f1af4bc49ea4d5482adcc2561ca9528e089781aac987019750399"
+    },
+    {
       "path": "test/account-providers-430.test.js",
       "sha256": "bb891b9d9a26a65d47760fbdf335196809ccc56ab4e02d2899b27cf63e481d3d"
     },
@@ -900,7 +904,7 @@
     },
     {
       "path": "test/system-provider-attempts.test.js",
-      "sha256": "0ce1ae3874b643736b0cd430cf497087a1b2568aa53674c99c5d66a3662d0a32"
+      "sha256": "c7670c525c961daa2c9876000a7358bb46c51efad71583cc55902e0227ff49eb"
     },
     {
       "path": "test/tooling.test.js",

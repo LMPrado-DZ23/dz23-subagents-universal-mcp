@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {ProjectMemory} from '../src/memory.js';
 import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
@@ -47,23 +48,12 @@ test('unresolved system reconciliation is authenticated metadata, CAS guarded, i
       attempt_id: metadata.attempt_id, provider_call_id: metadata.provider_call_id, reservation_id: metadata.reservation_id,
       expected_event_digest: systemProviderAttemptDigest(unknown), evidence_kind: 'provider_console', evidence_digest: 'a'.repeat(64)}, 'token:operator');
     if (index === 0) {
-      const rename = fs.rename;
-      let failLedgerWrite = true;
-      fs.rename = async (source, destination, ...args) => {
-        if (failLedgerWrite && path.basename(destination) === 'system-provider-reconciliations.json' && source.endsWith('.tmp')) {
-          failLedgerWrite = false;
-          throw Object.assign(new Error('injected reconciliation ledger write failure'), {code: 'EIO'});
-        }
-        return rename(source, destination, ...args);
-      };
-      try {
-        await assert.rejects(store.appendSystemProviderReconciliation(record), error => error.code === 'memory_write_failed');
-      } finally {
-        fs.rename = rename;
-      }
-      const restarted = new ProjectMemory(path.join(dir, 'fs'));
+      const child = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'test-fixtures', 'system-reconciliation-crash.mjs'),
+        path.join(dir, 'fs'), JSON.stringify(record)], {encoding: 'utf8', timeout: 10_000});
+      assert.equal(child.status, 73, `child must exit at the injected crash point: ${child.stderr}`);
+      const restarted = new ProjectMemory(path.join(dir, 'fs'), {lockTimeoutMs: 5_000, lockStaleMs: 1});
       assert.deepEqual((await restarted.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [record],
-        'restart recovers the pending reconciliation ledger transaction');
+        'restart recovers the transaction left by process death after journaling');
     }
     assert.deepEqual(await store.appendSystemProviderReconciliation(record), record);
     assert.deepEqual(await store.appendSystemProviderReconciliation({...record, at: new Date(Date.now() + 1000).toISOString()}), record,
