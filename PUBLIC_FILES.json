@@ -228,7 +228,7 @@
     },
     {
       "path": "docs/decisions/2026-12-12-a04-unresolved-review.md",
-      "sha256": "a77e2643c027e6e958ea7cadb64b75cde9b153b267cfc5267d377b39299a8346"
+      "sha256": "8a1b68ef191b32382e03a89579bdf6a347753fa0b3a1480c3b99003f0c8f6204"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",

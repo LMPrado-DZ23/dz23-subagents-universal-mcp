@@ -27,3 +27,6 @@ O histórico é append-only e separado dos eventos originais. Filesystem grava s
 - `npm run test:gate` -> exit 0; cobertura 93,11% linhas, 83,30% branches, 88,41% funções. `npm run test:contract` -> 46/46. `npm run check` -> 154 JS/0 lint. `npm run check:release` -> PASS 230 arquivos; `npm run check:public` -> PASS 231 rastreados/230 listados; `npm run check:package` -> PASS 143 arquivos, instalação offline. Revisão independente P2 de action_id corrigida; regressão focada totalizou 56/56.\n- O diff ainda não tem commit, push ou CI remoto; decisão aplicada e settlement real continuam não implementados.
 
 EVIDENCE: comandos acima -> 13/13, 45/45 e check 154 JS/0 lint (tests `test/system-provider-attempts.test.js`, `test/mcp.test.js`, `test/sqlite-memory.test.js`).
+
+- CI remoto do commit c9849a3419ae6cf16b20e5d15d263f044460111b: gh run view 48905585370 --json status,conclusion,headSha,jobs -> completed/success, 13/13, SHA exato. A execução inicial teve 474/475 testes e falhou por timeout intermitente em esume_plan preserves failed tasks and dependents instead of silently redriving them; rerun do job de cobertura passou sem mudança de código. A fatia continua parcial, e o release do GOAL continua NOT_RELEASE_READY.
+EVIDENCE: GitHub Actions run 48905585370 -> 13/13 SUCCESS no SHA c9849a3.
