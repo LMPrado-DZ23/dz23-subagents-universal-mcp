@@ -148,6 +148,21 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
     const write = () => memory.mutateMission(job.project_id, job.mission_id, current => {
       if (job.fence) assertMissionFence(current, job.fence);
       const persisted = current.task_state;
+      if (job.plan_hash) {
+        const priorPlanHash = persisted?.plan_hash ?? current.dag_state?.plan_hash;
+        const priorTasks = [persisted?.tasks, persisted?.nodes, current.dag_state?.nodes].flatMap(tasks =>
+          tasks && typeof tasks === 'object' && !Array.isArray(tasks) ? Object.values(tasks) : []);
+        const unresolvedTask = priorTasks.some(task =>
+          ['running', 'uncertain'].includes(task?.state || task?.status));
+        const latestProviderEvents = new Map();
+        for (const event of current.provider_attempt_events || []) latestProviderEvents.set(event.attempt_id, event);
+        const unresolvedProviderCall = [...latestProviderEvents.values()].some(event =>
+          event.schema === 2 && ['prepared', 'submitted', 'unknown'].includes(event.state));
+        if (priorPlanHash !== job.plan_hash && (unresolvedTask || unresolvedProviderCall)) {
+          throw new ToolError('mission_reconciliation_required',
+            'An uncertain or in-flight task from a different plan must be reconciled before replacing its checkpoint');
+        }
+      }
       if (persisted?.plan_hash === job.plan_hash && (Number(persisted.checkpoint_version) || 0) > version) return current;
       const previousTasks = persisted?.plan_hash === job.plan_hash ? (persisted.tasks || {}) : {};
       const transitions = current.task_transitions || [];

@@ -595,6 +595,64 @@ test('a persisted TaskState running task resumes as uncertain without redispatch
   assert.equal(state.task_state.tasks.submitted.generation, 1);
 });
 
+for (const memoryStore of ['filesystem', 'sqlite-wal']) for (const resume_plan of [false, true]) test(
+  `a changed plan cannot overwrite an uncertain task checkpoint on ${memoryStore} (resume_plan=${resume_plan})`, async t => {
+  let calls = 0;
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})},
+    caller: async () => { calls++; throw new Error('connection reset after dispatch'); }});
+  const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1}]};
+  const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-plan-change', goal: 'g', plan});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: first.job_id})).status));
+  const before = await s.memory.getMission('p', 'uncertain-plan-change');
+  assert.equal(before.task_state.tasks.effect.state, 'uncertain');
+  assert.equal(calls, 1);
+
+  const changedPlan = {nodes: [{id: 'effect', prompt: 'same task under a revised plan', max_attempts: 1}]};
+  const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-plan-change', goal: 'g', plan: changedPlan, resume_plan});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: second.job_id})).status));
+  const secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
+  const after = await s.memory.getMission('p', 'uncertain-plan-change');
+  assert.deepEqual([secondStatus.status, secondStatus.reason], ['failed', 'mission_reconciliation_required']);
+  assert.equal(calls, 1, 'the unresolved provider effect is never dispatched again');
+  assert.equal(after.task_state.plan_hash, before.task_state.plan_hash, 'new plan cannot replace the uncertain checkpoint');
+  assert.equal(after.task_state.tasks.effect.state, 'uncertain');
+  assert.equal(after.task_state.tasks.effect.attempt_id, before.task_state.tasks.effect.attempt_id);
+  assert.deepEqual(after.provider_attempt_events, before.provider_attempt_events);
+});
+
+for (const memoryStore of ['filesystem', 'sqlite-wal']) test(
+  `a changed plan is blocked by unresolved DAG provider events when task checkpoints are missing on ${memoryStore}`, async t => {
+    let calls = 0;
+    const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})},
+      caller: async () => { calls++; throw new Error('connection reset after dispatch'); }});
+    const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1}]};
+    const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-event-only', goal: 'g', plan});
+    await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: first.job_id})).status));
+    const before = await s.memory.getMission('p', 'uncertain-event-only');
+    assert.equal(before.task_state.tasks.effect.state, 'uncertain');
+    await s.memory.mutateMission('p', 'uncertain-event-only', current => {
+      const withoutDagCheckpoint = {...current};
+      delete withoutDagCheckpoint.task_state;
+      delete withoutDagCheckpoint.dag_state;
+      return withoutDagCheckpoint;
+    });
+    const eventsOnly = await s.memory.getMission('p', 'uncertain-event-only');
+    assert.equal(eventsOnly.task_state, undefined);
+    assert.equal(eventsOnly.dag_state, undefined);
+    assert.equal(eventsOnly.provider_attempt_events.at(-1).state, 'unknown');
+
+    const changedPlan = {nodes: [{id: 'replacement', prompt: 'replacement plan', max_attempts: 1}]};
+    const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-event-only', goal: 'g', plan: changedPlan});
+    await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: second.job_id})).status));
+    const secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
+    const after = await s.memory.getMission('p', 'uncertain-event-only');
+    assert.deepEqual([secondStatus.status, secondStatus.reason], ['failed', 'mission_reconciliation_required']);
+    assert.equal(calls, 1);
+    assert.equal(after.task_state, undefined);
+    assert.equal(after.dag_state, undefined);
+    assert.deepEqual(after.provider_attempt_events, eventsOnly.provider_attempt_events);
+  });
+
 test('cancel does not wait forever for a provider that ignores abort and late output cannot overwrite uncertain state', async t => {
   let markStarted;
   let resolveProvider;

@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "ba43e555d93d1ca8dd9d1543983f1c59f67dbe46d52090ba233407cdb78e0802"
+      "sha256": "51b2e9a79f6a9cb94a515cf0dc93e96986e51ff5c55b0483f3176345f9dcbf6c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -596,7 +596,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "5d405e7fb1b5b2ec20e1cf32a05b077bd7984b7ae4cfb9891558be3947a1409a"
+      "sha256": "07898f9683bcfcfe520f50e4e056d1575c473b65dd1d8d87d0eab918e59c7092"
     },
     {
       "path": "src/mission-fencing.js",
@@ -984,7 +984,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "d9b93bb604736c0ebe9b76a175c53aded8e0688801ae893133ba5b0d39adb33c"
+      "sha256": "3de8c10ca45ae600252908db1d1738373ff9bb504ffef9745fc3a05807b8e118"
     },
     {
       "path": "test/router.test.js",
