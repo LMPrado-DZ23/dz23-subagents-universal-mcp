@@ -760,7 +760,7 @@
     },
     {
       "path": "test-fixtures/mission-admission-worker.mjs",
-      "sha256": "5d6387a63797d05b571c4068a4f4a19f01a8e5e77f65142e9ba23c8feb7493d2"
+      "sha256": "14bde83f0460508444d9e52281b782223916737fa06f912826ab0fa07f862d3c"
     },
     {
       "path": "test-fixtures/system-reconciliation-crash.mjs",
