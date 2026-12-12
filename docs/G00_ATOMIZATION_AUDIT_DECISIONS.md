@@ -339,6 +339,8 @@ Initial independent review of §09 found two P2 traceability omissions: the draf
 
 EVIDENCE: reviewer `Arendt` checked 47 expanded IDs with zero missing and identified only these two source omissions; local diff applies the exact listed source changes. Initial draft CI `49014929780` queued; corrected diff has not yet run gates.
 
+Follow-up reviewer confirmed both traceability fixes: U15/U17 source references and the U15-containing inventory are present, while U20/U21 are explicitly thematic and not presented as implemented consent/transcript import. No P2+ remained; 47 expanded IDs were present. Correction commit `5cf5a807f8f03424604d9cd89b13ba65a6646e10` pushed; CI `49015157081` queued.
+
 Independent review of §08 found two medium weak-link findings: U15:09–15 could be read as support for task/job state transitions, and G06/U15/U20 did not directly establish pagination, size/volume limits or job-specific retention. Corrected the state row to scope U15 to audit/event metadata only, and labeled those logging/retention relations thematic with no direct V3.1 candidate. The G00 reconciliation now preserves that gap. A focused independent follow-up was requested.
 
 EVIDENCE: reviewer `Erdos` compared §08/source lines and all ranges; no missing IDs and no test/acceptance stated as fact. Local candidate parser found 24 reference expressions, zero absent IDs. At that point follow-up and gates were pending; see follow-up entry below.
