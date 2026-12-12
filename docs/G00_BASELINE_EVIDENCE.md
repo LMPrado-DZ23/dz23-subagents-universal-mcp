@@ -134,3 +134,10 @@ x64/Node v26.13.1 environment. It does not close the original `main` no-lockfile
 result, other OS/architecture environments, npm registry availability, matrix
 freeze or whole-project independent review. The checked clone is preserved in
 local temp storage for inspection.
+
+## CI do checkpoint documental atual — 2026-12-12
+
+- gh run view 48931456475 -> SUCCESS, 13/13 jobs, SHA fc9ca3f5a8697e880687d9c997241cb603ea3609.
+- Gates incluem Windows/Linux, Node 22/24/26, MCP Inspector oficial, fixtures de contrato, runtime N-API Linux, prova/build nativo Windows, cobertura e auditoria de arquivos públicos.
+- A execução 48931230419 falhou por hash divergente entre CRLF e blobs LF; não é contada como sucesso. O commit atual normalizou arquivos e hashes para LF e o CI seguinte aprovou.
+- Isto confirma os gates desse SHA; não fecha G00, não congela denominador e não muda o roll-up provisório de 0/54 completos e 22/54 parciais.
