@@ -62,6 +62,8 @@ async function allBudgetReservations(memory) {
   return output;
 }
 
+export async function listFilesystemBudgetReservationIds(memory, projectId) { return (await allBudgetReservations(memory)).filter(item => projectId === undefined || item.project_id === projectId).map(item => item.id); }
+
 function ledgerFile(memory) {
   return path.join(memory.usageDir(), 'budget-reservations.json');
 }
@@ -150,7 +152,7 @@ function indexedReservations(ledger, indexName, key, predicate) {
   });
 }
 
-async function readActiveBudgetLedger(memory, transactions) {
+export async function readFilesystemActiveBudgetLedger(memory, transactions) {
   const file = ledgerFile(memory);
   const stored = await readJson(file, null, {root: memory.root});
   if (stored !== null) return {file, ...validateLedger(stored)};
@@ -178,7 +180,7 @@ export async function listFilesystemBudgetReservations(memory, projectId, {limit
     throw new ToolError('invalid_budget_reservation_page', 'Budget reservation pagination is outside its supported bounds');
   }
   return withUsageTransactions(memory, async transactions => {
-    const ledger = await readActiveBudgetLedger(memory, transactions);
+    const ledger = await readFilesystemActiveBudgetLedger(memory, transactions);
     const items = indexedReservations(ledger, 'by_project', projectId, item => item.scope === 'mission' && item.project_id === projectId);
     for (const day of new Set(items.map(item => item.day))) {
       const daily = await readJson(path.join(memory.usageDir(), `${day}.json`), null, {root: memory.root});
@@ -196,7 +198,7 @@ export async function listFilesystemSystemBudgetReservations(memory, {limit = 10
     throw new ToolError('invalid_budget_reservation_page', 'Budget reservation pagination is outside its supported bounds');
   }
   return withUsageTransactions(memory, async transactions => {
-    const ledger = await readActiveBudgetLedger(memory, transactions);
+    const ledger = await readFilesystemActiveBudgetLedger(memory, transactions);
     const mirrors = await allBudgetReservations(memory);
     if (mirrors.length !== ledger.count || mirrors.some(item => JSON.stringify(ledger.reservations[item.id]) !== JSON.stringify(item))) {
       throw new ToolError('memory_integrity', 'Filesystem budget ledger disagrees with daily mirrors', {kind: 'budget_ledger_mismatch'});
@@ -253,7 +255,7 @@ export async function prepareFilesystemSystemProviderAttemptWrite(memory, event,
   if (previous && Date.parse(event.at) < Date.parse(previous.at)) {
     throw new ToolError('invalid_system_provider_attempt_transition', 'System provider attempt timestamp precedes its prior event');
   }
-  const budgetLedger = newReservation ? null : await readActiveBudgetLedger(memory, transactions);
+  const budgetLedger = newReservation ? null : await readFilesystemActiveBudgetLedger(memory, transactions);
   const reservation = newReservation || budgetLedger.reservations[event.reservation_id];
   if (!reservation || reservation.scope !== 'system' || reservation.id !== event.reservation_id || reservation.attempt_id !== event.attempt_id ||
       reservation.provider_call_id !== event.provider_call_id || reservation.provider !== event.provider || reservation.model !== event.model) {
@@ -350,7 +352,7 @@ export async function prepareFilesystemSystemProviderAppliedReconciliationWrite(
     throw new ToolError('invalid_system_provider_reconciliation', 'Applied provider usage requires its matching terminal reconciliation and reservation');
   }
   const attempts = await readSystemProviderAttemptLedger(memory);
-  const activeBudget = await readActiveBudgetLedger(memory, transactions);
+  const activeBudget = await readFilesystemActiveBudgetLedger(memory, transactions);
   const reservations = Object.values(activeBudget.reservations).filter(item => item.scope === 'system');
   const file = path.join(memory.root, 'usage', 'system-provider-reconciliations.json');
   const ledger = await readJson(file, {schema: 1, records: []}, {root: memory.root});
@@ -389,7 +391,7 @@ function assertBucketMatchesLedger(daily, day, ledger) {
 }
 
 export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlementDay, transactions, {alwaysWriteReservationDay = false} = {}) {
-  const ledger = await readActiveBudgetLedger(memory, transactions);
+  const ledger = await readFilesystemActiveBudgetLedger(memory, transactions);
   const reservation = ledger.reservations[id];
   if (!reservation) throw new ToolError('memory_integrity', 'Budget reservation is missing during settlement', {kind: 'budget_reservation_missing'});
   const dailyFile = path.join(memory.usageDir(), `${reservation.day}.json`);
@@ -411,7 +413,7 @@ export async function reserveFilesystemBudgetReservation(memory, reservation, li
       const file = path.join(memory.usageDir(), `${reservation.day}.json`);
       const daily = await readJson(file, null, {root: memory.root});
       assertUsageSchema(daily);
-      const ledger = await readActiveBudgetLedger(memory, transactions);
+      const ledger = await readFilesystemActiveBudgetLedger(memory, transactions);
       const reservations = assertBucketMatchesLedger(daily, reservation.day, ledger);
       const existing = ledger.reservations[reservation.id];
       if (existing) {
@@ -466,7 +468,7 @@ export async function reserveFilesystemBudgetReservation(memory, reservation, li
 export async function updateFilesystemBudgetReservation(memory, id, update) {
   return withUsageTransactions(memory, async transactions => {
     if (!update?.day) return false;
-    const ledger = await readActiveBudgetLedger(memory, transactions);
+    const ledger = await readFilesystemActiveBudgetLedger(memory, transactions);
     const reservation = ledger.reservations[id];
     if (!reservation) return false;
     const file = path.join(memory.usageDir(), `${reservation.day}.json`);

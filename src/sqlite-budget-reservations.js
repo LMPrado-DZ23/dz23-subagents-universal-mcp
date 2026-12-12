@@ -81,6 +81,35 @@ export function assertSQLiteBudgetReservationMatch(store, id, day, dailyReservat
   }
 }
 
+/** Release a single unknown mission-call reservation inside the caller's SQLite transaction. */
+export function settleSQLiteMissionTaskReservation(store, record) {
+  const reservation = queryReservations(store, 'reservation_id = ?', [record.reservation_id])[0];
+  const matches = queryReservations(store, 'scope = ? AND project_id = ? AND mission_id = ?',
+    ['mission', record.project_id, record.mission_id]).filter(item =>
+    item.attempt_id === record.provider_attempt_id && item.provider_call_id === record.provider_call_id);
+  if (matches.length !== 1 || matches[0].id !== record.reservation_id) {
+    throw new ToolError('mission_reconciliation_unavailable', 'Exactly one active reservation may match the unknown provider call');
+  }
+  if (!reservation || reservation.scope !== 'mission' || reservation.status !== 'submitted' ||
+      reservation.project_id !== record.project_id || reservation.mission_id !== record.mission_id ||
+      reservation.attempt_id !== record.provider_attempt_id || reservation.provider_call_id !== record.provider_call_id ||
+      reservation.provider !== record.provider || reservation.model !== record.model) {
+    throw new ToolError('mission_reconciliation_unavailable', 'The active reservation does not match the unknown provider call');
+  }
+  const daily = store.dailyUsageStored(reservation.day);
+  const reservations = reservationsOf(daily);
+  validateReservations(reservations, reservation.day);
+  assertDailyBucketComplete(store, reservation.day, reservations);
+  assertSQLiteBudgetReservationMatch(store, reservation.id, reservation.day, reservations);
+  delete reservations[reservation.id];
+  store.db.prepare('DELETE FROM budget_reservations WHERE reservation_id = ?').run(reservation.id);
+  const stored = {...(daily || emptyUsage()), ...(Object.keys(reservations).length ? {_budget_reservations: reservations} : {})};
+  if (!Object.keys(reservations).length) delete stored._budget_reservations;
+  store.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data')
+    .run(reservation.day, JSON.stringify(stored));
+  return reservation;
+}
+
 export async function reserveSQLiteBudgetReservation(store, reservation, limits, system_provider_attempt_event) {
   validateReservations({[reservation?.id]: reservation}, reservation?.day);
   const reserve = () => store.transaction(() => {

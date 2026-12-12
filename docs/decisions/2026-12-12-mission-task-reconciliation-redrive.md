@@ -1,6 +1,6 @@
 # DEC-2026-12-12 — reconciliação e redrive de tarefas DAG
 
-- Status: partially implemented on the authorized work branch. The preview/open `unresolved` operation exists; terminal decisions and redrive remain recommendations/open work.
+- Status: partially implemented on the authorized work branch. Preview/open `unresolved` and a restricted `confirmed_not_applied` terminal decision exist; `confirmed_applied`, result verification and redrive remain open.
 - Context: G04 already has fenced jobs, append-only task-dispatch/provider-call histories, safe retry scheduling and recovery, bounded `dead_letter`, and persisted cross-process admission. A DAG task with unknown external effect must remain blocked. `mission_task_reconciliation_preview` and `mission_task_reconciliation_open` now expose a read-only correlated call-set preview and append an authenticated unresolved review; they do not change TaskState, reservations, dependents or dispatch. The separate `budget_system_reconcile` flow still applies only to system-scope checks and cannot safely be reused as a DAG task operation.
 - Evidence: `src/mission-task-reconciliation.js` binds task attempt, job, project, plan, generation, mission sequence and provider-call set; it enforces a token actor and `mission:reconcile`, idempotent action IDs, bounded metadata-only history and secret-pattern rejection for the reason. Filesystem and SQLite use atomic `mutateMission`; both integrity scanners validate the record shape. Focused tests cover both adapters, snapshots/import, integrity, auth/project denial, stale CAS, concurrent opens and job mismatch. This verifies only the unresolved opening; evidence authenticity, terminal decisions and redrive remain unverified.
 
@@ -30,7 +30,7 @@ The master plan does not define acceptable evidence kinds or an evidence authori
 
 - Recommendation: implement `unresolved` and evidence-bound `confirmed_not_applied` first; leave `confirmed_applied` unable to complete a task until a result artifact contract exists.
 - Rollback: disable the new tools and preserve ledger/state as read-only; never clear uncertain/terminal history or auto-dispatch.
-- Progress impact: none yet; project remains 0/54 closed, 22/54 partial, 32 pending, denominator provisional, `NOT_RELEASE_READY`.
+- Progress impact: this remains a partial implementation within already-open G04; project roll-up remains 0/54 closed, 22/54 partial, 32 pending, denominator provisional, `NOT_RELEASE_READY`.
 
 ## Implementation follow-up — retain unknown-call reservation
 
@@ -43,3 +43,13 @@ Independent review found a P1 cancellation path that still settled estimated usa
 EVIDENCE: `npm test` -> 523 passed, 0 failed, 1 skipped; `npm run test:gate` -> exit 0 at 93.11% lines / 83.24% branches / 89.00% functions; `npm run check` -> 160 JS, 0 lint; `npm run test:contract` -> 46/46; release/public PASS. CI run `48958166721` -> SUCCESS 13/13 on exact SHA `9c73e9a513b170f500364f58c1b1203595e22edb`.
 
 - Updated by Codex on 2026-12-12.
+
+## G04 task terminal decision — confirmed not applied
+
+The authorized branch now provides `mission_task_reconciliation_decide` for `confirmed_not_applied` only. The authenticated approver needs both `mission:reconcile` and `mission:reconcile:approve`; their token identity must differ from the opener. The request binds the current mission sequence, task/attempt/generation, plan hash, full provider-call-set digest and digest of the existing unresolved opening. It fails closed unless the call set has exactly one `unknown` provider attempt and all other attempts are `failed_before_effect`; any succeeded call blocks the decision. The active submitted budget reservation must match project, mission, provider attempt ID, provider-call ID, provider and model.
+
+Filesystem commits the terminal mission audit record and releases the reservation from active ledger and daily mirror in one recoverable usage transaction while holding the project lock. SQLite commits the mission record, terminal decision, SQL reservation deletion and daily mirror update in one project lock and database transaction. Replay with the same action/payload is idempotent. The task remains `uncertain`; the operation does not create usage, succeed the task, unblock dependents, dispatch or redrive.
+
+The record validator and snapshots/import now accept the schema-2 terminal row. The audit record contains only an operator-supplied evidence digest; authenticity and completeness of the external evidence remain unverified. Token identities are distinct, but distinct humans are not established. Integrity currently validates reconciliation history shape and transactional reservation mirrors; full semantic crash-injection/recovery coverage, confirmed-applied usage/result proof and explicit redrive are still required before G04 can close.
+
+Local evidence after review fixes: `node --test test/mission-task-reconciliation.test.js` -> 17/17 across filesystem and SQLite, including replay, concurrent one-winner, rejection of same opener/missing scope/succeeded-call/duplicate reservation, task remains uncertain, atomic reservation release, history tampering, integrity and snapshot import; `npm test` -> 533 passed, 0 failed, 1 skipped; `npm run test:gate` -> exit 0, 93.09% lines / 83.12% branches / 89.37% functions; `npm run check` -> 162 JavaScript files, 0 lint. `npm run test:contract` -> 46/46. Release/public/package checks and CI on the final SHA remain to be rerun. Independent read-only review first identified three P2 issues (call-list consistency, exact reservation cardinality under lock, global integrity scope); all were fixed with regressions, and the final follow-up found no P0/P1/P2. Roll-up remains 0/54 closed, 22/54 partial, 32 pending; denominator provisional; `NOT_RELEASE_READY`.

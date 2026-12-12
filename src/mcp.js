@@ -127,7 +127,7 @@ function authorize(ctx, policy) {
   if (missing.length) throw new ForbiddenError(policy.scopes);
 }
 const PROJECT_TOOLS = new Set(['project_init', 'mission_status', 'memory_checkpoint', 'delegate', 'consensus', 'swarm_run',
-  'mission_start', 'mission_claim', 'mission_release', 'mission_task_reconciliation_preview', 'mission_task_reconciliation_open', 'handoff_export', 'memory_erase_preview', 'memory_erase_confirm', 'budget_reservations_list']);
+  'mission_start', 'mission_claim', 'mission_release', 'mission_task_reconciliation_preview', 'mission_task_reconciliation_open', 'mission_task_reconciliation_decide', 'handoff_export', 'memory_erase_preview', 'memory_erase_confirm', 'budget_reservations_list']);
 function authorizeProject(ctx, projectId) {
   if (ctx.projectIds && (!projectId || !ctx.projectIds.has(projectId))) throw new ForbiddenError(['project:access']);
 }

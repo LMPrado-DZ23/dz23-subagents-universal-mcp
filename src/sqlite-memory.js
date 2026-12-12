@@ -23,7 +23,7 @@ import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
 import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, appendSQLiteSystemProviderAppliedReconciliationInTransaction,
   listSQLiteSystemProviderAttemptEvents, appendSQLiteSystemProviderReconciliation, appendSQLiteSystemProviderTerminalReconciliation, listSQLiteSystemProviderReconciliations} from './sqlite-system-provider-attempts.js';
-import {withMemoryMissionAdmissionLock} from './mission-admission-lock.js';
+import {withMemoryMissionAdmissionLock} from './mission-admission-lock.js'; import {reconcileSQLiteMissionTask} from './sqlite-mission-task-reconciliation.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -399,7 +399,7 @@ export class SQLiteMemory {
   }
   async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listSQLiteSystemBudgetReservations(this, options) : (this.assertProjectId(projectId), listSQLiteBudgetReservations(this, projectId, options)); } async appendSystemProviderAttemptEvent(event) { return appendSQLiteSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listSQLiteSystemProviderAttemptEvents(this, options); }
   async appendSystemProviderReconciliation(record) { return appendSQLiteSystemProviderReconciliation(this, record); }
-  async appendSystemProviderTerminalReconciliation(record) { return appendSQLiteSystemProviderTerminalReconciliation(this, record); }
+  async appendSystemProviderTerminalReconciliation(record) { return appendSQLiteSystemProviderTerminalReconciliation(this, record); } async reconcileMissionTask(record) { return reconcileSQLiteMissionTask(this, record); }
   async listSystemProviderReconciliations(options) { return listSQLiteSystemProviderReconciliations(this, options); }
   recordUsageEntry(projectId, missionId, record, {budget_reservation_id, system_provider_attempt_event, system_provider_reconciliation} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();

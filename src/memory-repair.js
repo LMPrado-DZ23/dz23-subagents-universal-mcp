@@ -9,7 +9,7 @@ import {readJournalTail, readJournal} from './journal.js';
 import {isPlainObject} from './schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateMission} from './memory-schema.js';
-import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent} from './memory-budget-reservations.js';
+import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent, listFilesystemBudgetReservationIds} from './memory-budget-reservations.js';
 import {validateMissionTaskReconciliationHistory} from './mission-task-reconciliation.js';
 
 const CHECKPOINT = /^\d{6,}\.json$/;
@@ -60,6 +60,13 @@ export async function inspectFilesystemMemory(memory, {projectId} = {}) {
   });
   const lockDirs = [memory.usageDir(), memory.providersDir()];
   const projects = projectId ? [projectId] : await memory.listProjects();
+  let activeReservationIds = new Set();
+  try { activeReservationIds = new Set(await listFilesystemBudgetReservationIds(memory)); }
+  catch (error) {
+    if (!(error instanceof ToolError)) throw error;
+    issues.push({type: 'corrupt_budget_reservation', repairable: false, detail: error.details?.kind || error.code,
+      action: 'manual: reconcile budget reservation indexes before trusting task reconciliation history'});
+  }
   let missionsScanned = 0;
   for (const project of projects) {
     lockDirs.push(memory.projectDir(project));
@@ -71,7 +78,8 @@ export async function inspectFilesystemMemory(memory, {projectId} = {}) {
     if (tmpProject) issues.push({type: 'temporary_files', project, count: tmpProject, repairable: false, action: 'manual: inspect and remove *.tmp after confirming no writer is active'});
     for (const mission of await memory.listMissions(project)) {
       missionsScanned++;
-      try { validateMissionTaskReconciliationHistory((await memory.getMission(project, mission))?.task_reconciliations, {integrity: true}); } catch (error) {
+      try { validateMissionTaskReconciliationHistory((await memory.getMission(project, mission))?.task_reconciliations,
+        {integrity: true, activeReservationIds}); } catch (error) {
         if (!(error instanceof ToolError)) throw error;
         // Only unreadable records are restorable; a newer schema is valid data from a newer version.
         const restorable = ['corrupt_json', 'corrupt_shape'].includes(error.details?.kind);

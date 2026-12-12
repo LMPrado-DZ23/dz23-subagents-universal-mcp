@@ -72,6 +72,7 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
       }
     }
     let missionsScanned = 0;
+    const activeMissionReservationIds = new Set(memory.db.prepare('SELECT reservation_id FROM budget_reservations').all().map(item => item.reservation_id));
     for (const row of memory.db.prepare('SELECT project_id, mission_id, data FROM missions ORDER BY project_id, mission_id').iterate()) {
       if (projectId !== undefined && row.project_id !== projectId) continue;
       missionsScanned++;
@@ -87,7 +88,7 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
       try {
         const mission = migrateMission(value);
         if (mission.project_id !== row.project_id || mission.mission_id !== row.mission_id) throw new Error('identity_mismatch');
-        validateMissionTaskReconciliationHistory(mission.task_reconciliations, {integrity: true});
+        validateMissionTaskReconciliationHistory(mission.task_reconciliations, {integrity: true, activeReservationIds: activeMissionReservationIds});
       } catch (error) {
         const futureSchema = error.details?.kind === 'unsupported_schema';
         const checkpoint = futureSchema ? null : latestValidSQLiteCheckpoint(memory, row.project_id, row.mission_id);
