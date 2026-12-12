@@ -31,6 +31,14 @@ Quatro revisões read-only compararam os lotes G00–G11/U01–U24 com o Plano V
 
 Uma segunda revisão do lote G00–G02 confirmou a separação de campos, mas apontou que `NOT_STARTED` não pode ser atribuído em massa sem evidência de que cada item ainda não começou; os drafts foram alterados para `UNASSESSED`. As revisões completas e rastreáveis estão nos retornos dos agentes desta sessão. Fontes normativas verificadas: Plano V3.1, §§3–5, linhas 17–91; GOAL V3.1, §5 linha 22 e §§7–8, linhas 97–98. Os retornos apontam, entre outros exemplos, para Plano linhas 20–28, 31–91 e GOAL linha 22.
 
+### Reauditoria independente do primeiro lote — reconciliação das recomendações (2026-12-12)
+
+Uma revisão read-only posterior reportou cinco achados P2. Quatro foram convertidos em correções de rastreabilidade no draft, sem aceitar candidatos: (1) agora há coluna separada `independent_audit_recommendation`, preservando `record_class` e a taxonomia original; (2) U06:12 mantém quatro chaves de cobertura de teste, sem novos IDs de requisito; (3) foi acrescentado mapa candidato da cláusula V3.2 §07 para a reconciliação global, marcando ligações como analíticas e incompletas; (4) G00:17 permanece agregado e excluído de qualquer contagem de candidatos funcionais, com os componentes G00:07/08 preservados.
+
+O relato de que `related_candidate_ids` de G00:17 estaria vazio **não se reproduziu** na inspeção do artefato atual: o JSON externo `DZ23_AUDITORIA_ATOMIZACAO_G00_G02_U01_U06.json` tem SHA-256 `e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad`, igual à proveniência versionada, e `V31:P:G00:17` contém links para `V31:P:G00:07` e `V31:P:G00:08`. A declaração `duplicate_decisions` não atribuir `MERGE_DUPLICATE` é compatível com links de agregação/containment; as relações não são sinônimos. O primeiro achado dessa revisão, portanto, é `NOT_REPRODUCED` contra o JSON validado, não uma correção aplicada ao relatório.
+
+EVIDENCE: validação PowerShell do draft e JSON -> 124/124 IDs únicos e correspondentes; 124 linhas agora têm 17 colunas, 0 divergências entre ID e recomendação, e todos os campos `assessment_status=UNASSESSED`, `implementation_state=UNKNOWN`, `evidence_status=NOT_VERIFIED` foram preservados; U06:12 tem quatro chaves de cenário; JSON G00:17 links 07/08; `Get-FileHash` confere a proveniência. O revisor não examinou implementação, e a reconciliação completa com GOAL §§5–7, §10, A/H e requisitos não enumerados continua `NOT_VERIFIED`. Nenhuma alteração no denominador ou status de release.
+
 ## Decisões aplicadas aos rascunhos
 
 1. Os rascunhos não atribuem um estado real de requisito sem verificar cada item. Usam `assessment_status=UNASSESSED` apenas como marcador do inventário, sem nomear um campo de estado GOAL; `implementation_state=UNKNOWN` e `evidence_status=NOT_VERIFIED` ficam separados. A matriz canônica usará o enum GOAL depois de auditar o estado real por requisito.
