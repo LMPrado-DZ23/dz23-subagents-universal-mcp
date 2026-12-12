@@ -16,13 +16,6 @@ const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Loc
 const exe = name => (process.platform === 'win32' ? `${name}.exe` : name);
 const npmBin = (...parts) => path.join(APPDATA, 'npm', 'node_modules', ...parts);
 const STATUS_TTL_MS = 5 * 60 * 1000;
-// Gemini CLI settings are layered across user/workspace/system scopes. Point its highest-precedence
-// system-settings layer at this per-invocation file so existing user MCP/tools policies cannot widen it.
-const GEMINI_RESTRICTED_SETTINGS = Object.freeze({
-  tools: {core: []},
-  mcp: {allowed: []},
-  admin: {extensions: {enabled: false}, mcp: {enabled: false}, skills: {enabled: false}}
-});
 // Removed from the child environment: provider/API settings that would switch a CLI to per-token billing, this
 // server's own settings, and anything that looks like a credential. The CLI keeps its own login files in the user profile.
 const API_KEY_ENV = /^(?:ANTHROPIC_|OPENAI_|GOOGLE_GENAI|GOOGLE_API|VERTEX|DASHSCOPE_|OPENROUTER_|DZ23_|CLAUDECODE|CLAUDE_CODE_|AWS_|AZURE_)|API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY/i;
@@ -97,15 +90,13 @@ export const CLI_SPECS = Object.freeze({
   },
   'gemini-cli': {
     label: 'Gemini CLI', tier: 'account', defaultModel: 'default', models: ['default', 'gemini-2.5-pro', 'gemini-2.5-flash'], verified: true,
+    policyBlocked: true,
     login: 'gemini  (choose "Login with Google")',
     locate: env => env.DZ23_CLI_GEMINI_PATH || [npmBin('@google', 'gemini-cli', 'bundle', 'gemini.js')].find(fs.existsSync) || onPath('gemini'),
     args: model => ['--approval-mode', 'plan', '-o', 'json', ...(model && model !== 'default' ? ['-m', model] : []), '-p', ' '],
     stdin: messages => flatten(messages),
     parse: out => ({content: jsonField(out, ['response']).text, usage: null}),
-    status: async () => {
-      const ok = await fileExists(path.join(HOME, '.gemini', 'oauth_creds.json'));
-      return {logged_in: ok, method: ok ? 'google_oauth' : 'none'};
-    }
+    status: async () => ({logged_in: false, method: 'third_party_oauth_policy_unresolved', policy_blocked: true})
   },
   'qwen-code': {
     label: 'Qwen Code', tier: 'account', defaultModel: 'default', models: ['default'], verified: false,
@@ -202,19 +193,20 @@ const statusCache = new Map();
 export async function cliAccountStatus(name, env = process.env, {refresh = false} = {}) {
   const spec = CLI_SPECS[name];
   const bin = spec.locate(env);
-  if (!bin) return {provider: name, label: spec.label, installed: false, logged_in: false, method: 'none', login: spec.login, verified_adapter: spec.verified};
+  if (!bin) return {provider: name, label: spec.label, installed: false, logged_in: false, method: spec.policyBlocked ? 'third_party_oauth_policy_unresolved' : 'none',
+    policy_blocked: Boolean(spec.policyBlocked), login: spec.login, verified_adapter: spec.verified};
   const cached = statusCache.get(bin);
   if (!refresh && cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.value;
   const run = (b, args) => spawnCli(b, args, {timeoutMs: 20_000});
   const state = await spec.status(bin, run).catch(() => ({logged_in: false, method: 'status_check_failed'}));
-  const value = {provider: name, label: spec.label, installed: true, ...state, login: spec.login, verified_adapter: spec.verified, tier: spec.tier};
+  const value = {provider: name, label: spec.label, installed: true, ...state, policy_blocked: Boolean(spec.policyBlocked || state.policy_blocked), login: spec.login, verified_adapter: spec.verified, tier: spec.tier};
   statusCache.set(bin, {at: Date.now(), value});
   return value;
 }
 
 export function clearCliStatusCache() { statusCache.clear(); }
 export function accountCliToolPolicy(name) {
-  if (name === 'gemini-cli') return {scope: 'system', settings: GEMINI_RESTRICTED_SETTINGS, approvalMode: 'plan'};
+  if (name === 'gemini-cli') return {blocked: true, reason: 'third_party_oauth_policy_unresolved'};
   if (name === 'qwen-code') return {safeMode: true, maxToolCalls: 0};
   return null;
 }
@@ -256,6 +248,7 @@ export async function callCli(target, messages, {timeoutMs = 90_000, signal} = {
   if (!spec) throw new ProviderError({...meta, kind: 'configuration_error', detail: 'unknown CLI provider'});
   const status = await cliAccountStatus(name);
   if (!status.installed) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is not installed`});
+  if (status.policy_blocked || spec.policyBlocked) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is blocked until its applicable third-party OAuth policy is resolved`});
   if (!status.logged_in) throw new ProviderError({...meta, kind: 'authentication_failed', detail: `account_login_required: run ${spec.login}`});
   const model = target.model || spec.defaultModel;
   if (!SAFE_MODEL.test(model)) throw new ProviderError({...meta, kind: 'model_not_found', detail: 'model id must start with a letter or digit and use only letters, digits and . _ - / @ :'});
@@ -267,13 +260,7 @@ export async function callCli(target, messages, {timeoutMs = 90_000, signal} = {
     const ctx = {cwd, outFile: path.join(cwd, 'last-message.txt')};
     try {
       const bin = spec.locate(process.env);
-      const envOverrides = {};
-      if (name === 'gemini-cli') {
-        const settingsFile = path.join(cwd, 'gemini-system-settings.json');
-        await fsp.writeFile(settingsFile, JSON.stringify(GEMINI_RESTRICTED_SETTINGS), {mode: 0o600});
-        envOverrides.GEMINI_CLI_SYSTEM_SETTINGS_PATH = settingsFile;
-      }
-      const out = await spawnCli(bin, spec.args(model, messages, ctx), {cwd, stdin: spec.stdin(messages), timeoutMs: cliTimeout, signal, envOverrides});
+      const out = await spawnCli(bin, spec.args(model, messages, ctx), {cwd, stdin: spec.stdin(messages), timeoutMs: cliTimeout, signal});
       if (signal?.aborted) throw new ProviderError({...meta, kind: 'provider_error', detail: 'request cancelled'});
       if (out.timedOut) throw new ProviderError({...meta, kind: 'provider_timeout'});
       if (out.spawnError) throw new ProviderError({...meta, kind: 'configuration_error', detail: `cannot start ${spec.label}`});
@@ -305,9 +292,10 @@ export function cliRegistryEntries(env = process.env, capabilities) {
   const selected = selectedAccountProviders(env);
   return Object.fromEntries(Object.entries(CLI_SPECS).map(([name, spec]) => {
     const bin = selected.has(name) ? spec.locate(env) : null;
+    const available = Boolean(bin) && !spec.policyBlocked;
     const model = env[`DZ23_${name.toUpperCase().replace(/-/g, '_')}_MODEL`] || spec.defaultModel;
-    return [name, {name, baseURL: `cli://${name}`, privateEndpoint: true, apiKey: 'account', keyName: null, credentialSource: bin ? 'cli:account' : 'none',
-      defaultModel: model, tier: spec.tier, protocol: 'cli', location: 'account', capabilities: capabilities(), enabled: Boolean(bin), configured: Boolean(bin)}];
+    return [name, {name, baseURL: `cli://${name}`, privateEndpoint: true, apiKey: 'account', keyName: null, credentialSource: available ? 'cli:account' : 'none',
+      defaultModel: model, tier: spec.tier, protocol: 'cli', location: 'account', capabilities: capabilities(), enabled: available, configured: available}];
   }));
 }
 

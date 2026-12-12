@@ -204,7 +204,7 @@
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
-      "sha256": "10a9a2ffccfe00024ebbf54e4e3d6e566b943dce6fd653d6ea7ca3304e7340a0"
+      "sha256": "e705a1e0e82858d6518da33134d2b3ef270d5ef5706de9e56158c1b0cd2eb85a"
     },
     {
       "path": "docs/G00_PARENT_DECOMPOSITION_DRAFT.md",
@@ -276,7 +276,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "0f1b77b3bf0f08622b3f1fe76e127d6e4f81dc475960e6e8e1d214a87df4203d"
+      "sha256": "f9157ed428508dfdfc112957b7aa30b7357c457832191f0bbb71ef5f171f6f93"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -512,11 +512,11 @@
     },
     {
       "path": "src/cli-providers.js",
-      "sha256": "3eda8c1d5a9fbfd0cf37a5ebbe5d2f8e696a6ac9c7808a22d91860d1285772c6"
+      "sha256": "1abdd48f563b3b9676633b9ed211ae0995d00fecd8aa259c95bfad39e139fcbd"
     },
     {
       "path": "src/cli.js",
-      "sha256": "0d13258ac2240f0c8aeeb4cd7459e2d876242b15a242a94d7203e5813f659708"
+      "sha256": "df67b7a5425a125dd5bd4293253cf9f6eda3ac257e58ad192ce4c78dc8b52beb"
     },
     {
       "path": "src/concurrency.js",
@@ -592,7 +592,7 @@
     },
     {
       "path": "src/insight-tools.js",
-      "sha256": "d05ac084633a69e2110f70f20fb94b87de301c58f4db19d6f6e3cd57f8b1a2a9"
+      "sha256": "a73f9db2a464117653111c6bd06ab012dc1e19dc9b54fcb2cab494551b11bcc4"
     },
     {
       "path": "src/journal.js",
@@ -868,7 +868,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "d999e32416dffeb9dd860a083015a893afe8c92aa704403178e99c7a48ca72d4"
+      "sha256": "0492d98273b85fd90d37cd95245caa62acdd7120cad534c1e6e52573bf048283"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -920,7 +920,7 @@
     },
     {
       "path": "test/account-providers-430.test.js",
-      "sha256": "2750e1abeec70170644e7346e91c7a5b7acdb59e33a3e4b68fd5e03c2c921d29"
+      "sha256": "273f3b6d13afa9f40502da13c81cea10e79bb19e6c85004a28a6c9e1eb93842f"
     },
     {
       "path": "test/advanced.test.js",

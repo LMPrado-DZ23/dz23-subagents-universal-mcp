@@ -59,7 +59,7 @@ export async function accountStatus(router, {refresh = false} = {}) {
   const gateway = router.registry.omniroute;
   return {accounts, selection: process.env.DZ23_ACCOUNT_PROVIDERS || 'off', gateways: gateway ? [{provider: 'omniroute', configured: gateway.enabled, base_url: gateway.baseURL, tier: gateway.tier}] : [],
     order: 'local models, then accounts (logged-in CLIs and account gateways), then free-tier APIs, then the rest; paid stays blocked without DZ23_ALLOW_PAID',
-    note: 'Log in once in each CLI with your account (the login command is listed); the server never uses a CLI that is logged in with an API key.'};
+    note: 'Use only account CLIs with an approved runtime policy; Gemini CLI Google OAuth is blocked until its applicable third-party terms are resolved. The server never uses a CLI that is logged in with an API key.'};
 }
 
 /** Missions across projects for harnesses without MCP resources support. */

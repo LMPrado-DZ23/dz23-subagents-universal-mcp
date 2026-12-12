@@ -121,7 +121,7 @@ async function doctor(opts, io) {
   const installed = accounts.filter(a => a.installed);
   if (selected.length) {
     add('accounts', installed.some(a => a.logged_in) ? 'pass' : 'warn', installed.length
-      ? installed.map(a => `${a.provider} ${a.logged_in ? `logged in (${a.method})` : `not usable (${a.method}); run: ${a.login}`}`).join('; ')
+      ? installed.map(a => `${a.provider} ${a.policy_blocked ? `blocked by policy (${a.method})` : a.logged_in ? `logged in (${a.method})` : `not usable (${a.method}); run: ${a.login}`}`).join('; ')
       : 'no selected account CLI is installed (claude-code, codex-cli, gemini-cli, qwen-code, copilot-cli, opencode, cursor-agent)');
   } else {
     add('accounts', 'pass', 'account providers off; set DZ23_ACCOUNT_PROVIDERS=auto to use logged-in AI CLIs before API keys');

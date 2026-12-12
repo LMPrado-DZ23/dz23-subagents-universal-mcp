@@ -175,9 +175,9 @@ const OUTPUT_SCHEMAS = {
   accountStatus: outObject({
     accounts: outArrayOf(outObject({
       provider: {type: 'string'}, label: {type: 'string'}, installed: {type: 'boolean'}, logged_in: {type: 'boolean'},
-      method: {type: 'string'}, login: {type: 'string'}, verified_adapter: {type: 'boolean'}, tier: {type: 'string'},
+      method: {type: 'string'}, policy_blocked: {type: 'boolean'}, login: {type: 'string'}, verified_adapter: {type: 'boolean'}, tier: {type: 'string'},
       selected: {type: 'boolean'}
-    })),
+    }, ['provider', 'label', 'installed', 'logged_in', 'method', 'policy_blocked', 'login', 'verified_adapter', 'selected'])),
     selection: {type: 'string'},
     gateways: outArrayOf(outObject({provider: {type: 'string'}, configured: {type: 'boolean'}, base_url: {type: 'string'}, tier: {type: 'string'}})),
     order: {type: 'string'}, note: {type: 'string'}

@@ -53,16 +53,14 @@ test('account providers are off unless DZ23_ACCOUNT_PROVIDERS selects them', () 
   assert.equal(on['codex-cli'].tier, 'account');
   assert.equal(on['codex-cli'].defaultModel, 'gpt-x');
   assert.equal(on['codex-cli'].credentialSource, 'cli:account');
+  const gemini = providerRegistry({DZ23_ACCOUNT_PROVIDERS: 'gemini-cli', DZ23_CLI_GEMINI_PATH: '/fake/gemini'});
+  assert.equal(gemini['gemini-cli'].enabled, false);
+  assert.equal(gemini['gemini-cli'].credentialSource, 'none');
 });
 
-test('Gemini and Qwen account CLI profiles deny tool execution for text delegation', () => {
+test('Gemini OAuth CLI policy is blocked; Qwen account profile denies tool execution for text delegation', () => {
   const gemini = accountCliToolPolicy('gemini-cli');
-  assert.equal(gemini.scope, 'system');
-  assert.deepEqual(gemini.settings, {tools: {core: []}, mcp: {allowed: []}, admin: {extensions: {enabled: false}, mcp: {enabled: false}, skills: {enabled: false}}});
-  assert.equal(gemini.approvalMode, 'plan');
-  const geminiArgs = CLI_SPECS['gemini-cli'].args('default', [{role: 'user', content: 'hello'}]);
-  assert.ok(geminiArgs.includes('--approval-mode'));
-  assert.equal(geminiArgs[geminiArgs.indexOf('--approval-mode') + 1], 'plan');
+  assert.deepEqual(gemini, {blocked: true, reason: 'third_party_oauth_policy_unresolved'});
 
   assert.deepEqual(accountCliToolPolicy('qwen-code'), {safeMode: true, maxToolCalls: 0});
   const qwenArgs = CLI_SPECS['qwen-code'].args('default', [{role: 'user', content: 'hello'}]);
@@ -70,21 +68,20 @@ test('Gemini and Qwen account CLI profiles deny tool execution for text delegati
   assert.equal(qwenArgs[qwenArgs.indexOf('--max-tool-calls') + 1], '0');
 });
 
-test('Gemini and Qwen subprocesses receive their tool-denial settings', async () => {
+test('Gemini OAuth CLI is blocked before spawn while Qwen subprocess receives its tool-denial settings', async () => {
   const dir = await tmp();
   const gemini = await fakeCli(dir, 'gemini', `console.log(JSON.stringify({response: 'gemini response'}));`);
   const qwen = await fakeCli(dir, 'qwen', `console.log(JSON.stringify({response: 'qwen response'}));`);
-  const geminiStatus = CLI_SPECS['gemini-cli'].status;
   const qwenStatus = CLI_SPECS['qwen-code'].status;
-  CLI_SPECS['gemini-cli'].status = async () => ({logged_in: true, method: 'test_account'});
   CLI_SPECS['qwen-code'].status = async () => ({logged_in: true, method: 'test_account'});
   try {
     await withEnv({DZ23_CLI_GEMINI_PATH: gemini.file, DZ23_CLI_QWEN_CODE_PATH: qwen.file}, async () => {
-      const geminiResult = await callCli({name: 'gemini-cli', model: 'default'}, [{role: 'user', content: 'hello'}]);
-      assert.equal(geminiResult.content, 'gemini response');
-      const geminiCall = (await gemini.calls()).at(-1);
-      assert.equal(geminiCall.args[geminiCall.args.indexOf('--approval-mode') + 1], 'plan');
-      assert.deepEqual(JSON.parse(geminiCall.geminiSettings), {tools: {core: []}, mcp: {allowed: []}, admin: {extensions: {enabled: false}, mcp: {enabled: false}, skills: {enabled: false}}});
+      const geminiStatus = await cliAccountStatus('gemini-cli', process.env, {refresh: true});
+      assert.equal(geminiStatus.policy_blocked, true);
+      assert.equal(geminiStatus.logged_in, false);
+      assert.equal(geminiStatus.method, 'third_party_oauth_policy_unresolved');
+      await assert.rejects(callCli({name: 'gemini-cli', model: 'default'}, [{role: 'user', content: 'hello'}]), /blocked until its applicable third-party OAuth policy is resolved/);
+      assert.deepEqual(await gemini.calls(), [], 'blocked Gemini OAuth must never start a subprocess or send the prompt');
 
       const qwenResult = await callCli({name: 'qwen-code', model: 'default'}, [{role: 'user', content: 'hello'}]);
       assert.equal(qwenResult.content, 'qwen response');
@@ -93,7 +90,6 @@ test('Gemini and Qwen subprocesses receive their tool-denial settings', async ()
       assert.equal(qwenCall.args[qwenCall.args.indexOf('--max-tool-calls') + 1], '0');
     });
   } finally {
-    CLI_SPECS['gemini-cli'].status = geminiStatus;
     CLI_SPECS['qwen-code'].status = qwenStatus;
     await fs.rm(dir, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
   }
