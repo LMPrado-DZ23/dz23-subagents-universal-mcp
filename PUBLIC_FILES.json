@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "5eefd137c45c967104d5b6872dfcd759927f813b5163da4790d5dac8304903fb"
+      "sha256": "db73f978479b9a8755c83a6ceab2c341d1d74a71457a5e6a6212984d16a6296e"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -228,7 +228,7 @@
     },
     {
       "path": "docs/decisions/2026-12-12-a04-unresolved-review.md",
-      "sha256": "8a1b68ef191b32382e03a89579bdf6a347753fa0b3a1480c3b99003f0c8f6204"
+      "sha256": "182bc83ad95a1b90102d62d9048d216a50af784d71b2385aeda4a3c71ab8cacc"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
