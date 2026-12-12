@@ -255,6 +255,12 @@ O diff foi reproduzido por parse dos IDs: 271 candidatos no inventário; união 
 
 EVIDENCE: parse Python -> 271 IDs no inventário, 185 na união focal, 86 restantes únicos; contagens por pai U09=32/U10=29/U12=25; JSON audit externo -> 271 IDs correspondentes e `candidate_approval=NOT_GRANTED`; SHA-256 do JSON `DABD8D6DF02AD27B00BCEC4ACDFE1B3E8FE95334FD6ECAC59539BCA93268662A`; fonte literal no Plano master, linhas 56/59/65. CI do SHA anterior `e7ce479323e5c02df67a5ab7600ff50e389042ab`: run `49004255581` SUCCESS 13/13; não cobre estas novas alterações.
 
+### Reconciliacao das lacunas V3.2 do segundo lote
+
+As dez lacunas narradas no JSON foram confrontadas com o Plano V3.1 e o adendo versionado. Em todas há assunto relacionado em V3.1 (por exemplo: U01/U02/§2 para contratos e integração; U09/U10/G08 para ferramentas/segurança; U11/§2 para estados/jobs; U05/U04 para contexto/handoff; U07/U08 para quotas; G06/U20/U22 para observabilidade/retention). Portanto a declaração “ausente” não deve ser lida como falta total. O delta V3.2 continua real e deve permanecer no escopo integral; em todos os casos, equivalência atomizada, aplicabilidade, aceite, implementação e evidência continuam `NOT_VERIFIED`. A tabela e fontes estão em `G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md`; nenhum item foi rejeitado/rebaixado, nem a matriz canônica ou denominador foi alterado.
+
+EVIDENCE: inspeção direta do Plano master linhas 13–14, 20, 23–28, 32–65, 87, 89 e do adendo versionado linhas 12–39; JSON auditoria, `missing_normative_clauses` -> 10 entradas; a reconciliação as preserva em 10 linhas de tabela e marca gaps de aceite/mapeamento como `NOT_VERIFIED`.
+
 ### Reconciliação candidata G03/U08 — 2026-12-12
 
 `G00_G03_U08_RECONCILIATION_DRAFT.md` percorre 29 IDs G03 e 32 U08. Propõe separar contrato/backend/recuperação no MemoryStore e filtros/limites/resiliência no roteamento; mantém RPO/RTO como `NOT_MEASURED`, distingue backup de restore e não aceita fixtures como prova operacional. Relaciona A04, H07/H10/H12 e §10.05/.06/.14 como cobertura analítica, sem deduplicar nem alterar o estado canônico.
