@@ -1,0 +1,40 @@
+# Plano V3.1 §10 — Crosswalk dos 18 critérios de aceite
+
+Status: **crosswalk inicial; G00 ainda não congelado**
+Fonte normativa: Plan Master V3.1, seção 10.
+Regra de contagem: estes 18 critérios são uma fonte de aceite mapeada aos IDs
+canônicos G/U/H; não são somados de novo ao denominador. A regra definitiva de
+deduplicação e o denominador obrigatório ficam pendentes do freeze G00.
+
+| Fonte e critério literal | IDs canônicos | Verificação necessária para fechar o critério | Estado atual | Falta/bloqueio |
+| --- | --- | --- | --- | --- |
+| §10.01 — Código, tag, pacote e documentação correspondem ao mesmo SHA. | G00, G10, G11, U18 | Comparar SHA do código, tag, pacote, README/changelog e artefato instalado. | NOT_VERIFIED | `main`/package é 4.4.1, tag mais recente é 4.4.0; npm retorna E404 ambíguo; pacote final não foi publicado nem inspecionado do registry. |
+| §10.02 — Baseline reproduzível em ambiente limpo. | G00, U17 | Checkout limpo com instalação travada, executar suíte e registrar ambiente/SHA/exit codes. | PARTIAL | SHA `main` não tem `package-lock.json`; `npm ci` falha. Suíte 293/293 passou após instalação sem lock e isolamento de `TOGETHER_API_KEY`; lockfile/CI do branch atual passou separadamente. |
+| §10.03 — Contrato MCP e clientes alvo testados. | G01, G09, U02, U03, U13, U16 | Executar clientes reais prioritários em operações, transporte, cancelamento, handoff e retomada; registrar versão e artefato. | PARTIAL | Fixtures, Inspector e contratos passaram; matriz real Codex/Claude/terceiro e quatro modos não estão homologados. |
+| §10.04 — Identidade e autorização aplicadas no servidor. | G02, U04, U10 | Matriz de escopos/objetos, testes negativos e revisão independente em superfícies HTTP/MCP/CLI. | PARTIAL | Testes existentes cobrem casos relevantes; campanha completa de authz/IDOR e revisão independente integrada pendentes. |
+| §10.05 — Projetos não atravessam memória, logs, cache ou jobs. | G02, G03, G04, U10, U20 | Testes cruzados por projeto nas quatro superfícies e nos dois armazenamentos, incluindo restart. | PARTIAL | Há testes isolados; cobertura integrada e homologação por perfil incompletas. |
+| §10.06 — Estado e jobs sobrevivem a concorrência e restart. | G03, G04, U04, U11, U21 | Injetar corrida/crash em fila, lease, tentativa, checkpoint e recuperação nos dois armazenamentos; verificar não duplicação. | PARTIAL | Fencing, fila e recovery pré-dispatch têm cobertura, mas retry/backoff, DLQ, reconciliação ampla e crash matrix permanecem abertos. |
+| §10.07 — Orçamento impede ultrapassagem concorrente. | G05, U08 | Ensaiar limites concorrentes, custos desconhecidos, timeout, quota e reserva/liquidação nos perfis autorizados. | PARTIAL | Ledger e reservas locais são testados; fallback real entre provedores e prova end-to-end de exposição ainda faltam. |
+| §10.08 — Retries, reviewers e escaladas são contabilizados. | G04, G05, G07, U08, U17 | Verificar chamadas/tokens/custo em retry, revisão, fallback e escalada; provar limites e idempotência. | PARTIAL | Contabilização local tem testes; avaliação real de modelos/provedores e orçamento de auditoria não foram homologados. |
+| §10.09 — Auditoria não compartilha o contexto do executor. | G07, U16 | Semear defeito, fornecer contexto independente read-only, verificar isolamento de entradas e detecção. | PARTIAL | Teste de isolamento de delegates existe; auditoria adversarial independente com defeito semeado não está concluída. |
+| §10.10 — Escalada tem limite de custo, tempo e tentativas. | G00, G05, U17 | Falhas repetidas com orçamento, deadline, profundidade e cooldown; conferir parada e registro sem retry ilimitado. | PARTIAL | Limites normativos estão definidos; homologação completa do ciclo de escalation não foi demonstrada. |
+| §10.11 — Prompt injection e contexto não confiável são testados. | G02, G08, U09, U10, U21 | Casos adversariais com instruções externas maliciosas, tool poisoning, egress e tentativa de elevar escopo. | PARTIAL | Marcadores e algumas proteções têm testes; campanha de runtime/workspace completo continua aberta. |
+| §10.12 — Sandbox não executa comandos fora da política. | G08, U09, U10, U21 | Provar isolamento OS/container/VM, rede, credenciais e filesystem; comandos fora da política devem falhar fechados. | NOT_VERIFIED | Backend nativo é experimental e não distribuído; worktree não prova sandbox nem isolamento contra escritor não confiável. |
+| §10.13 — Logs e traces não vazam segredo ou PII. | G02, G06, U15, U20 | Canários sintéticos em eventos/logs/erros/exports, revisão de correlação e retenção por perfil. | PARTIAL | Redaction e casos sintéticos existem; auditoria integrada de todas as superfícies e política de retenção/export ainda faltam. |
+| §10.14 — Backup, restore e rollback foram ensaiados. | G03, G06, U05, U20 | Criar backup, corromper/publicar falha, restaurar em destino novo, verificar perda/RPO e RTO e rollback. | PARTIAL | Backup/restore e ensaios sintéticos existem; RPO permanece NOT_MEASURED e a matriz completa de publicação/rollback está aberta. |
+| §10.15 — Golden set e holdout medem qualidade. | G07, G10, U14, U24 | Congelar critérios/amostra, executar conjunto de desenvolvimento e holdout separado, comparar baseline e regressões. | NOT_VERIFIED | Não há avaliação reproduzível completa congelada. |
+| §10.16 — SBOM, licença e provenance estão disponíveis. | G10, G11, U18, U23 | Relacionar SBOM/licenças/hash/proveniência ao SHA e pacote finais; auditar dependências e artefato instalado. | PARTIAL | SBOM e checks de pacote existem; reconciliação final de licença/provenance e artefato ainda falta. |
+| §10.17 — Cada claim de produto tem evidência. | G00, G11, U18 | Inventariar claims publicados e ligar cada um à evidência reproduzível do perfil e SHA anunciado. | PARTIAL | Matriz e README têm evidências/limitações, mas não há inventário integral reconciliado de todos os claims em todos os perfis. |
+| §10.18 — Limitações e perfis suportados estão documentados. | G00, G09, G11, U13, U18 | Matriz por perfil/cliente/operação/plataforma, distinguindo verificado, fixture-only, não suportado e desconhecido. | PARTIAL | Documentação distingue alguns limites; quatro modos, hosts/runtime reais e release final ainda não homologados. |
+
+## Interpretação
+
+Nenhum dos critérios desta tabela está integralmente aceito para o produto final.
+`PARTIAL` significa que há alguma evidência local ou implementação relevante,
+mas não que o critério passou. `NOT_VERIFIED` significa que a prova necessária
+está ausente ou inadequada. Esta tabela não altera o roll-up 0/54 completo e
+22/54 parcial, que continua provisório até o freeze da matriz G00.
+
+EVIDENCE: leitura literal do Plan Master §10 e comparação com a matriz/traceability
+atuais, corroborada por revisão independente read-only de G00 -> 18 critérios
+mapeados sem dupla contagem; G00 segue aberto.

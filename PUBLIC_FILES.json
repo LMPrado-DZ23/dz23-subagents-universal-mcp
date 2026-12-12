@@ -143,16 +143,24 @@
       "sha256": "aa9ad159e37e7386975acdd4913264d5f21128eb8cc64d4f50162a7a67874c2f"
     },
     {
+      "path": "docs/G00_BASELINE_EVIDENCE.md",
+      "sha256": "f67db913b29918ef75be2e4768e62d2bc23eda04317fca5c900b92362970c49f"
+    },
+    {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "16142534c88ab5b7ccf1a3ac6290d27f1d375c683d16c69a32d5717ceb34d062"
+      "sha256": "3b90c07f8018fbc286f207edfe7904b399f4e6843f49484fd812b4e44643c74d"
+    },
+    {
+      "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
+      "sha256": "fd7818e85a0e3e1cb27e86401a03be2fde631596f3612676f3f16380b5f0c7d7"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "1c89c2f36a761dad22b2934f4e4d7dd3b775998e5e6872ad9cf3f65b59ece1f9"
+      "sha256": "510b0136c3d14f3f0ea21cbf44f225e8db1515785fcafdba114a73bfd3c91c24"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
-      "sha256": "208b6c9c2e470484a7db40f02c426edc02afc3cc649faf35100bf980a52f12f1"
+      "sha256": "226b7c25786dcbf0417d79a7da0278f5bd98fd78d3b5dbd07970e35b4cc33dca"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
