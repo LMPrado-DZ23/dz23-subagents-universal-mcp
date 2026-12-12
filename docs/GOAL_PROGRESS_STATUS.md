@@ -224,4 +224,6 @@ Consulta das fontes oficiais refinou as lacunas: Copilot CLI documenta `--availa
 
 Decisão de implementação para a próxima fatia: exigir prova de negação efetiva para shell, edição, MCP, plugin, skill, hooks/subagentes antes de habilitar esses perfis de texto; não tratar `--pure`, Ask, ou argumentos registrados por fake CLI como prova suficiente. Termos de OAuth Gemini continuam pendentes de avaliação aplicável e não são resolvidos por controles de ferramenta.
 
+Help local refinou a decisão: Copilot aceita lista opcional em `--available-tools` mas efeito de lista vazia não foi validado; OpenCode 1.19.6 `--pure` só declara ausência de plugins externos; Cursor Agent 2026.11.22-e9042b2 declara que print mode tem todas as ferramentas (incluindo shell/escrita). Sem chamadas de provider, sem promoção de requisitos. Fontes e limites estão no audit G00.
+
 EVIDENCE: fontes oficiais Copilot (allowing tools/CLI reference), OpenCode (permissions/config), Cursor (CLI/Ask announcement), links em `G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md`; inspeção de `src/cli-providers.js` linhas do `CLI_SPECS` confirmou ausencia de deny policy para Copilot/OpenCode/Cursor. Sem chamadas de provider ou testes reais; sem promoção de requisitos. Roll-up 0/54 fechados, 23 parciais, 31 pendentes; `NOT_RELEASE_READY`.

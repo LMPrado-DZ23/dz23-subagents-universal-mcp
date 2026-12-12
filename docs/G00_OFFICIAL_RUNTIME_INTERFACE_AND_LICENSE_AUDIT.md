@@ -47,6 +47,16 @@ For each claimed host→runtime pair, preserve a clean-install record with:
 
 The minimum safe next slice is a compatibility harness and candidate matrix with no real provider calls: pin provider versions, define input/output fixtures, test parsers and process failure/cancellation behavior, and mark each integration `DETECTED_ONLY`, `CONTRACT_TESTED`, `REAL_TASK_VERIFIED`, or `BLOCKED_BY_EXTERNAL_DEPENDENCY`. Real authenticated tasks remain a separate gated slice after terms, account and spend constraints are resolved.
 
+## Follow-up: locally installed tool-policy surfaces
+
+The installed CLIs were queried with help/version commands only; no prompts were submitted and no provider inference was made:
+
+- Copilot CLI `--help` exposes `--available-tools [<tools>...]`, `--deny-tool`, and an option to load extra MCP config. The optional list syntax is promising for an empty allowlist, but the effective empty-list behavior and precedence against configured servers/plugins were not tested. Parser recognition is not proof that every tool channel is disabled.
+- OpenCode `1.19.6`; `opencode run --help` exposes `--pure` as “without external plugins”, while this adapter supplies no tool-denial option. `--pure` does not establish that built-in tools or MCP are disabled.
+- Cursor Agent `2026.11.22-e9042b2`; `cursor-agent --help` says print mode has access to all tools, including write and shell. `--mode ask` is described as read-only, but no proof establishes that MCP, subagents, or hooks are disabled. Do not equate read-only with no-tools.
+
+These observations strengthen the NOT_VERIFIED classification. Before this adapter is used for a model-only task, prove a no-tools profile with a harmless runtime probe that observes attempted shell, write, MCP, plugin, skill, hook and subagent calls, and verify they are rejected without contacting external tools. Keep the test separate from a paid provider generation unless an explicit per-provider cost ceiling is available.
+
 ## Sources reviewed on 2026-12-12
 
 - Gemini CLI headless reference: <https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/headless.md>
@@ -75,4 +85,4 @@ The minimum safe next slice is a compatibility harness and candidate matrix with
 
 ## Evidence boundary
 
-Official documentation and locally installed CLI help (`gemini --help`, `gemini --version` → 0.71.1; `qwen --help`, `qwen --version` → 0.29.1) were reviewed on the date above. Local code references were read from the current checkout. The help output confirms flags are recognized by those local installations, not the effective absence of tool execution during a model turn. No provider generation was invoked, no license counsel was consulted, no redistribution was performed, and no host→runtime task was executed for this audit. External product terms and live documentation can change; recheck before distribution or release.
+Official documentation and locally installed CLI help (`gemini` 0.71.1; `qwen` 0.29.1; `copilot --help`; OpenCode 1.19.6; Cursor Agent 2026.11.22-e9042b2) were reviewed on the date above. Local code references were read from the current checkout. The help output confirms options exposed by those local installations, not the effective absence of tool execution during a model turn. No provider generation was invoked, no license counsel was consulted, no redistribution was performed, and no host→runtime task was executed for this audit. External product terms and live documentation can change; recheck before distribution or release.
