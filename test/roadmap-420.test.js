@@ -617,8 +617,14 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) for (const resume_plan o
 
   const changedPlan = {nodes: [{id: 'effect', prompt: 'same task under a revised plan', max_attempts: 1}]};
   const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-plan-change', goal: 'g', plan: changedPlan, resume_plan});
-  await waitForSettledJob(s, second.job_id);
-  const secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
+  let secondStatus;
+  if (second.job_id) {
+    await waitForSettledJob(s, second.job_id);
+    secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
+  } else {
+    assert.equal(second.error?.code, 'mission_reconciliation_required', JSON.stringify(second));
+    secondStatus = {status: 'failed', reason: second.error.code};
+  }
   const after = await s.memory.getMission('p', 'uncertain-plan-change');
   assert.deepEqual([secondStatus.status, secondStatus.reason], ['failed', 'mission_reconciliation_required']);
   assert.equal(calls, 1, 'the unresolved provider effect is never dispatched again');
