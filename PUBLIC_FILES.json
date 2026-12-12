@@ -143,6 +143,26 @@
       "sha256": "aa9ad159e37e7386975acdd4913264d5f21128eb8cc64d4f50162a7a67874c2f"
     },
     {
+      "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
+      "sha256": "9bc1c97aa6b9d384d8772f83060ddb57ffbcd77d77505f33e5c5946e9696c831"
+    },
+    {
+      "path": "docs/G00_ATOMS_G00_G02_U01_U06_DRAFT.md",
+      "sha256": "d3c84b0b2c709044e20f3932d0b252422ef36e804f8df17193c280b9c53669d4"
+    },
+    {
+      "path": "docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md",
+      "sha256": "3f35a967f5b26381933a0236f0a54b411b6ecff61ab4a4e920c66f6d7c4bc84d"
+    },
+    {
+      "path": "docs/G00_ATOMS_G06_G08_U13_U18_DRAFT.md",
+      "sha256": "fa615aeb11e973aeeb36df9e4c20a18178eee8a2778f0e6402d8d90498a67339"
+    },
+    {
+      "path": "docs/G00_ATOMS_G09_G11_U19_U24_DRAFT.md",
+      "sha256": "d8505ddd32fcac8d19efc984a63a670bf6476a589f676190095fcfb55bbb49e7"
+    },
+    {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
       "sha256": "f67db913b29918ef75be2e4768e62d2bc23eda04317fca5c900b92362970c49f"
     },

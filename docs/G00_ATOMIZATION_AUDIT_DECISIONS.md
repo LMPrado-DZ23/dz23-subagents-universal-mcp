@@ -1,0 +1,78 @@
+# G00 — auditoria e decisões da atomização (rascunho)
+
+Status: **trabalho em andamento; não é matriz canônica e não congela denominador**. As quatro planilhas `G00_ATOMS_*_DRAFT.md` são inventários de registros candidatos. Quantidade de linhas, ID único ou cobertura de temas não prova quantidade de requisitos independentes.
+
+## Evidência da revisão independente
+
+Quatro revisões read-only compararam os lotes G00–G11/U01–U24 com o Plano V3.1 e o GOAL V3.1. Não houve confirmação de que os lotes possam servir como denominador.
+
+| Lote | Resultado verificado | Prioridade dos achados |
+|---|---|---|
+| G00–G02/U01–U06 | Cobertura ampla de tópicos; faltavam clientes realmente usados e outros clientes pertinentes; G00:17 repetia G00:07/08; `NOT_VERIFIED` não era estado GOAL. | 3 P2 no primeiro passe. |
+| G03–G05/U07–U12 | Nenhum pai inteiro omitido no passe; `YES` não era critério de aceite; estado inválido; cenários de teste e integrações condicionais estavam como requisitos; refs de §/ID ambíguas. | 2 P1 e 5 P2 **no primeiro passe**; as reauditorias posteriores não encontraram P1 atual. P2 de critérios e dedup continuam abertos. |
+| G06–G08/U13–U18 | Temas cobertos, mas estado/schema inválido; atomização de métricas/listas e sobreposição G↔U podem inflar o denominador; restrições e gates aparecem como linhas independentes. | 1 P1 e 5 P2 **no primeiro passe**; estado corrigido, nenhuma P1 remanescente nas reauditorias. P2 de critérios e dedup continuam abertos. |
+| G09–G11/U19–U24 | Sem omissão de pai identificada; `NOT_VERIFIED` inválido; agregadores G11 duplicáveis; aceites fracos ou condições por perfil indefinidas. | 2 P2 e achados P3 **no primeiro passe**; nenhum P1 remanescente nas reauditorias. P2 de critérios/aplicabilidade continuam abertos. |
+
+## Resultado das reauditorias e pendências atualizadas
+
+- G00–G02/U01–U06: reauditoria confirmou clientes e agregador corrigidos, mas identificou que o estado real não pode ser presumido como `NOT_STARTED`. O lote agora usa `UNASSESSED` como marcador de rascunho; não é valor do enum GOAL.
+- G03–G05/U07–U12: reauditoria confirmou campos e estado de rascunho separados, mas 219 critérios seguem pendentes; cenários devem ser classificados como casos de teste e provedores/ferramentas como alvos condicionais, fora da contagem individual.
+- G06–G08/U13–U18: reauditoria confirmou estrutura/estado provisório separado; permanecem riscos de subchecks no denominador (U14, U15, U18), critérios vagos e crosswalk G↔U incompleto.
+- G09–G11/U19–U24: reauditoria confirmou agregadores/condições de G11 fora da contagem, teste desktop/tablet/mobile e critérios U20/U22 atualizados; permanece pendente o protocolo de reprodutibilidade (G10:29), além dos inventários de destinos/stores e da aplicabilidade final.
+- A reauditoria posterior confirmou a correção de G11:16 e a separação do marcador de inventário; os demais itens continuam candidatos, sem critérios/estado de aceite aprovados.
+
+**Status consolidado atual da revisão:** nenhum P1 remanescente foi identificado. Os bloqueios listados abaixo são P2; P1 citados na tabela histórica foram achados iniciais depois corrigidos ou refinados nas reauditorias.
+
+Uma segunda revisão do lote G00–G02 confirmou a separação de campos, mas apontou que `NOT_STARTED` não pode ser atribuído em massa sem evidência de que cada item ainda não começou; os drafts foram alterados para `UNASSESSED`. As revisões completas e rastreáveis estão nos retornos dos agentes desta sessão. Fontes normativas verificadas: Plano V3.1, §§3–5, linhas 17–91; GOAL V3.1, §5 linha 22 e §§7–8, linhas 97–98. Os retornos apontam, entre outros exemplos, para Plano linhas 20–28, 31–91 e GOAL linha 22.
+
+## Decisões aplicadas aos rascunhos
+
+1. Os rascunhos não atribuem um estado real de requisito sem verificar cada item. Usam `assessment_status=UNASSESSED` apenas como marcador do inventário, sem nomear um campo de estado GOAL; `implementation_state=UNKNOWN` e `evidence_status=NOT_VERIFIED` ficam separados. A matriz canônica usará o enum GOAL depois de auditar o estado real por requisito.
+2. `YES` foi removido dos critérios nos lotes G03–G05/U07–U12 e G06–G08/U13–U18. Onde o texto-fonte não determina resultado de aceite, o critério é explicitamente pendente, sem inventar limiares.
+3. G01:15/G01:16 e U02:14 registram os clientes DZ23 efetivamente usados, clientes adicionais como best effort e outros clientes MCP pertinentes.
+4. G00:17 foi marcado como agregador de G00:07/G00:08 e excluído da contagem independente até reconciliação.
+5. G11:19–21, G11:25, G11:26 e G11:29 foram marcados como restrição, condição transversal ou rollup, sem contagem independente.
+6. U20:06 não apresenta negação não autorizada como aceite originário de U20; essa checagem fica derivada de G02/U10/U21.
+7. As quatro tabelas foram normalizadas para o mesmo esquema de 16 colunas: ID, origem, perfil, prioridade, dependências, dono, estimativa, risco, critério de aceite, teste, evidência, rollback, assessment_status, implementation_state, evidence_status e record_class.
+8. Os lotes permanecem drafts. Ainda faltam atomização por resultado verificável, classificação de casos de teste versus requisitos, crosswalk cruzado G↔U↔§10/A/H e referência inequívoca seção+ID+linha.
+
+## Achados que ainda bloqueiam o denominador
+
+- **P2 aberto:** G03–G05/U07–U12 tem critérios `CRITERION_REQUIRED` sem resultado de aprovação definido. Cenários de teste e integrações condicionais ficam excluídos; ainda falta confirmar os relacionamentos com requisitos-pai. As referências foram normalizadas para seção+ID+linha do Plano.
+- **P2 aberto:** G06–G08/U13–U18 tem campos explícitos, mas várias aceites continuam vagas (por exemplo, “métrica observável”); há subchecks e requisitos compostos divididos em linhas, sem prova de independência.
+- **P2 aberto:** estados reais por requisito ainda não foram aferidos; `assessment_status=UNASSESSED` fica fora da matriz GOAL; preencher o estado permitido depois de verificar cada implementação/evidência. Relações duplicadas/transversais precisam de mapa que rotule `SAME_REQUIREMENT`, `AGGREGATE_GATE`, `SUBCHECK`, `CROSS_CUTTING_CONDITION` ou `DISTINCT_REQUIREMENT`, com evidência de origem e decisão de contagem.
+- **P2 aberto:** em G09, a preservação de dados ainda precisa de critério por operação do ciclo; G10:29 aguarda protocolo/tolerâncias; U20 aguarda inventário de destinos/stores. G11:16 cita desktop/mobile diretamente conforme G11 e aplica tablet condicionalmente conforme U22; os subchecks U22:11–18 ficam condicionais e fora da contagem se não houver UI aplicável.
+- **P2 aberto:** condições por perfil, plataforma, cliente e disponibilidade têm de se tornar aplicabilidade explícita; não podem ser contadas como obrigatórias sem condição definida.
+- **P2 aberto:** falta classificar cada registro e seu vínculo com requisitos-pai. Schema comum de 16 colunas, estrutura e IDs únicos foram confirmados; isso não resolve duplicatas nem independência dos candidatos.
+- P3 anterior em G00–G02/U01–U06 foi corrigido: `YES (...)` virou `SOURCE_CRITERION — ...`, sem sugerir aprovação.
+- **P2 aberto:** atributos exigidos pelo GOAL devem estar presentes por registro ou ser herdados por regra inequívoca. Estimativa, dono, prioridade e risco permanecem UNKNOWN/pending quando não fornecidos.
+
+## Regra de contagem temporária
+
+**Não somar linhas candidatas. Não converter `YES`, `assessment_status=UNASSESSED`, evidência presente ou teste enumerado em requisito verificado.** Um requisito só entra no denominador após decisão explícita de independência, aplicabilidade e aceite; só conta no numerador com estado `VERIFIED` e evidência que satisfaça seu critério. Agregadores, condições transversais e casos de teste ficam fora do denominador e ligados ao requisito que verificam.
+
+## Relações entre requisitos-pai — preliminar
+
+Esta tabela evita fusões automáticas por semelhança de tema. É uma decisão conceitual no nível do pai; não substitui o vínculo por ID candidato.
+
+| Relação | Classe preliminar | Justificativa / contagem |
+|---|---|---|
+| G01 ↔ U02/U23 | `DISTINCT_REQUIREMENT`, evidências podem ser compartilhadas | G01 cobre contrato MCP/compatibilidade geral; U02 descreve clientes/operações e U23 evolução/versionamento. O mesmo teste de cliente pode sustentar mais de uma proposição, com ligações separadas. |
+| G03 ↔ U05/U20 | `DISTINCT_REQUIREMENT`, evidências podem ser compartilhadas | G03 cobre integridade/recuperação de armazenamento; U05 portabilidade de contexto; U20 classificação, destino, retenção/exportação/exclusão. Não fundir pelo uso comum do store. |
+| G04 ↔ U04/U11 | `DISTINCT_REQUIREMENT`, evidências podem ser compartilhadas | G04 cobre execução durável e efeitos; U04 autoridade/lease/handoff; U11 concorrência/recuperação. Um cenário crash/restart pode ser um subcheck comum, sem unificar os critérios. |
+| G05 ↔ U07/U08 | `DISTINCT_REQUIREMENT`, com subchecks por adapter/rota | G05 cobre gateway/budget/ledger; U07 capacidades e integração real; U08 elegibilidade/roteamento/fallback. Cada provider nomeado é alvo de inventário condicional, salvo perfil aprovado que o exija. |
+| G06 ↔ U15 | `DISTINCT_REQUIREMENT`, evidência/eventos compartilhados | G06 cobre operação/observabilidade/restore; U15 contrato de evento/auditoria. Campos de um evento são subchecks, não requisitos independentes até decisão. |
+| G07 ↔ U14/U24 | `DISTINCT_REQUIREMENT`, protocolo de avaliação compartilhável | G07 cobre avaliação de agentes e fluxo executor→auditor→integrador; U14 comparação controlada; U24 valor/confiabilidade end-to-end. Não contar dimensões de um protocolo várias vezes. |
+| G08 ↔ U09/U10/U21 | `DISTINCT_REQUIREMENT`, testes de segurança compartilháveis | G08 cobre isolamento da execução; U09 registry de tools/skills; U10 identidade/autorização; U21 classificação de efeitos/enforcement. Um teste de ataque pode cobrir múltiplos critérios sem os fundir. |
+| G09 ↔ U12/U13/U23 | `DISTINCT_REQUIREMENT`, aplicabilidade por perfil | G09 ciclo de instalação/remote autorizado; U12 CLI/config/ciclo de vida; U13 perfis e transportes; U23 compatibilidade por versão/operação. Condições de UI/HTTP/plataforma não são universais sem perfil. |
+| G10 ↔ U14/U18/U23 | `DISTINCT_REQUIREMENT`, artefato/protocolo compartilhado | G10 benchmark e supply chain; U14 avaliação comparativa; U18 pacote/release gate; U23 compatibilidade. Ligar a mesma execução/artefato a cada critério sem somar o artefato como requisito novo. |
+| G11 ↔ todos os G/U obrigatórios, especialmente U16/U18 | `AGGREGATE_GATE` | G11 agrega matriz/evidências e release readiness. G11:26/:29, SHA/artefato e U18 gate não substituem os requisitos subjacentes nem devem gerar contagem repetida. |
+| Plano §10 ↔ G/U | `CROSS_CUTTING_CONDITION` / critérios de gate | O crosswalk existente liga §10 aos G/U; os 18 critérios §10 não entram novamente no denominador. Reusar evidência com links a cada proposição coberta. |
+| Adendo A01–A09 ↔ G/U | `SOURCE_DECLARED` somente conforme tabela A→G/U | Preservar as relações declaradas no adendo; A não elimina requisitos G/U nem cria cópia automática do denominador. A→§10 não foi declarado pela fonte. |
+| Adendo H01–H18 ↔ G/U/§10 | `ANALYTICAL / NOT SOURCE DECLARED` | Continuar como mapa analítico de testes de perfil; nenhum H deve ser contado como linha separada ou tratado como relação normativa sem evidência de origem. |
+
+Essas relações ainda precisam ser ligadas aos IDs candidatos nos quatro lotes e revisadas contra o texto literal das fontes. `DISTINCT_REQUIREMENT` aqui significa hipótese de preservação separada no nível do pai, não conclusão de deduplicação comprovada. O mapa orienta a próxima revisão, mas não constitui o freeze.
+
+Contagem estrutural atual: 124 + 271 + 249 + 179 = 823 registros candidatos; IDs únicos globalmente, os 36 pais cobertos e todas as tabelas com 16 campos. O lote G03–G05/U07–U12 classifica 37 linhas como casos de teste e 21 como alvos condicionais; os demais lotes também marcam subchecks, restrições, agregadores e UI condicional. A auditoria final confirmou o schema comum e a regra de exclusão por padrão, mas identificou inconsistência de referência no lote G03–G05/U07–U12, já corrigida, e a classe do G00:17, agora explicitada como `AGGREGATE_GATE`. Isso não valida nem congela o denominador.
+
+Progresso funcional continua no checkpoint anterior até a matriz canônica ser reconciliada: **0/54 totalmente aceitos; 22/54 parciais (40,7%)**, denominador provisório. Os 823 registros candidatos são apenas rascunhos e não alteram esse número.
