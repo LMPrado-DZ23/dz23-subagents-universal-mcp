@@ -167,6 +167,10 @@
       "sha256": "f67db913b29918ef75be2e4768e62d2bc23eda04317fca5c900b92362970c49f"
     },
     {
+      "path": "docs/G00_DATA_DESTINATIONS_DRAFT.md",
+      "sha256": "253e46b58fa59d3dc17322402190ef6abf4048209c34a7bdd3867ef8fd83be15"
+    },
+    {
       "path": "docs/G00_PARENT_DECOMPOSITION_DRAFT.md",
       "sha256": "9f822f37b8fcfd8d9595f051f7906f4deb67b6f77012ceba2e85455aa69d6252"
     },
