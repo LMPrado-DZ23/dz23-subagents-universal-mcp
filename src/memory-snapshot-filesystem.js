@@ -9,6 +9,7 @@ import {isPlainObject} from './schema.js';
 import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent} from './memory-budget-reservations.js';
 import {validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
 import {validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
+import {validateMissionTaskRedriveState} from './mission-task-reconciliation.js';
 import {readJson} from './fsutil.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
@@ -146,6 +147,7 @@ function validateEntryContent(entries) {
       } else if (parts.at(-1) === 'state.json' || parts.at(-2) === 'checkpoints') {
         const record = migrateMission(value);
         if (record.project_id !== parts[1] || record.mission_id !== parts[3]) throw new TypeError(`Mission id does not match snapshot path: ${entry.path}`);
+        validateMissionTaskRedriveState(record);
         if (parts.at(-2) === 'checkpoints' && (!Number.isInteger(value.checkpoint_schema) || value.checkpoint_schema < 1 || value.checkpoint_schema > SCHEMA_VERSIONS.checkpoint || Number(parts[5].slice(0, -5)) !== value.sequence)) {
           throw new TypeError(`Checkpoint schema is unsupported: ${entry.path}`);
         }

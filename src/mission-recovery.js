@@ -3,10 +3,12 @@ import {ToolError} from './errors.js';
 import {planHash, fullPlanHash} from './mission-dag.js';
 import {assertMissionFence, claimMissionFence, releaseMissionFence} from './mission-fencing.js';
 import {assertJobTransition} from './mission-job-state.js';
+import {validateQueuedMissionTaskRedrive} from './mission-task-reconciliation.js';
+import {validatePreDispatchMissionTaskRedriveRecovery} from './mission-task-redrive-recovery.js';
 
 export const JOB_TRANSITION_LIMIT = 10_000;
 const RECOVERY_BLOCKING_ERRORS = new Set(['invalid_plan', 'invalid_job_transition', 'memory_integrity',
-  'mission_queue_spec_invalid', 'mission_queue_payload_too_large', 'mission_reconciliation_required',
+  'mission_queue_spec_invalid', 'mission_queue_payload_too_large', 'mission_reconciliation_required', 'mission_redrive_recovery_invalid',
   'job_history_full', 'job_transition_history_full']);
 const RETRY_DAG_ALLOWED = new Set(['done', 'pending', 'retry_wait']);
 const RETRY_TASK_ALLOWED = new Set(['succeeded', 'ready', 'blocked', 'retry_wait']);
@@ -24,6 +26,49 @@ export function missionLifecycleForDag(job, current, dagPatch, validateMissionQu
   const taskNodes = taskState?.tasks || {};
   const hasReadyDispatch = Boolean(dagNodes && job.nodes?.some(node => dagNodes[node.id]?.status === 'pending' &&
     taskNodes[node.id]?.state === 'ready' && node.depends_on.every(id => dagNodes[id]?.status === 'done')));
+  if (job.redriveRecovered && job.redrive && hasRunning && current.job_state?.state === 'running' &&
+      current.task_state?.tasks?.[job.redrive.task_id]?.attempt_id === job.redriveRecoveryAttemptId) {
+    validatePreDispatchMissionTaskRedriveRecovery(current, job.redrive, job.id, job.nodes, {expectedFence: job.fence});
+    const task = taskNodes[job.redrive.task_id];
+    const started = (dagPatch.task_attempts || []).filter(event => event.job_id === job.id && event.task_id === job.redrive.task_id &&
+      event.generation === job.redrive.next_generation && event.status === 'started' && event.attempt === task?.attempts &&
+      event.attempt_id !== current.task_state?.tasks?.[job.redrive.task_id]?.attempt_id);
+    if (task?.state !== 'running' || task.generation !== job.redrive.next_generation ||
+        task.attempt_id === current.task_state?.tasks?.[job.redrive.task_id]?.attempt_id || started.length !== 1 ||
+        started[0].attempt_id !== task.attempt_id) {
+      throw new ToolError('mission_redrive_recovery_invalid', 'Pre-dispatch recovery did not create exactly one fresh fenced task attempt');
+    }
+    const at = now();
+    return {job_state: {...current.job_state, updated_at: at, lease_epoch: job.fence?.epoch},
+      loop_state: {...current.loop_state, updated_at: at},
+      job_queue: {...current.job_queue, recoverable: true, spec: job.queueSpec, updated_at: at}};
+  }
+  if (job.redrive && hasRunning && current.job_state?.state === 'queued') {
+    validateQueuedMissionTaskRedrive(current, job.redrive, job.id, job.nodes);
+    const task = taskNodes[job.redrive.task_id];
+    const started = (dagPatch.task_attempts || []).filter(event => event.job_id === job.id && event.task_id === job.redrive.task_id &&
+      event.generation === job.redrive.next_generation && event.status === 'started');
+    if (task?.state !== 'running' || task.generation !== job.redrive.next_generation ||
+        task.attempt_id === job.redrive.task_attempt_id || started.length !== 1 || started[0].attempt_id !== task.attempt_id ||
+        started[0].plan_hash !== job.plan_hash) {
+      throw new ToolError('mission_redrive_recovery_invalid', 'First redrive checkpoint does not contain exactly one fresh fenced task attempt');
+    }
+    const at = now();
+    const transitions = current.job_transitions || [];
+    if (!Array.isArray(transitions) || transitions.length >= JOB_TRANSITION_LIMIT) {
+      throw new ToolError('job_transition_history_full', 'Job transition history is full; redrive dispatch is refused');
+    }
+    const jobState = {...current.job_state, state: 'running', updated_at: at, started_at: job.executionStartedAt || at,
+      lease_epoch: job.fence?.epoch};
+    const loopState = {...current.loop_state, status: 'running', plan_hash: job.plan_hash, updated_at: at,
+      started_at: job.executionStartedAt || at};
+    const queue = {...current.job_queue, state: 'running', recoverable: true, spec: job.queueSpec, updated_at: at};
+    job.persistedJobState = 'running';
+    return {job_state: jobState, loop_state: loopState, job_queue: queue,
+      job_transitions: [...transitions, {schema: 1, transition_id: crypto.randomUUID(), job_id: job.id,
+        from_state: 'queued', to_state: 'running', actor: 'mission_manager', reason: 'redrive_dispatch_admitted',
+        occurred_at: at, mission_sequence: (current.sequence || 0) + 1}]};
+  }
   if (!retryContext && (hasRunning || hasReadyDispatch)) return {};
   if (!hasRetry && !((hasRunning || hasReadyDispatch) && retryContext)) return {};
   if (!job.plan_hash || !job.nodes || !job.queueSpec || current.job_queue?.job_id !== job.id ||
@@ -102,6 +147,52 @@ export async function recoverQueuedMissions(deps, {jobs, ACTIVE, launch, validat
       if ([...jobs.values()].filter(job => ACTIVE.has(job.state)).length >= ((deps.router?.cfg?.maxMissionJobs) || 2)) return result;
       const mission = await memory.getMission(project_id, mission_id);
       const queue = mission?.job_queue;
+      if (queue?.state === 'running' && queue.spec?.redrive && mission.job_state?.job_id === queue.job_id &&
+          mission.job_state.state === 'running' && !jobs.has(queue.job_id)) {
+        result.scanned++;
+        const key = `${project_id}\0${mission_id}\0${queue.job_id}`;
+        if (recovering.has(key)) continue;
+        recovering.add(key);
+        let claimedFence;
+        try {
+          const spec = queue.spec;
+          const nodes = validateMissionQueueSpec(spec);
+          validatePreDispatchMissionTaskRedriveRecovery(mission, spec.redrive, queue.job_id, nodes);
+          const cfg = deps.router?.cfg || {};
+          const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
+          const fenceToken = crypto.randomUUID();
+          claimedFence = await claimMissionFence(memory, project_id, mission_id, fenceToken, new Date(Date.now() + leaseMs).toISOString());
+          await launch(deps, {nodes, plan_hash: spec.plan_hash, resume_plan: true, redrive: spec.redrive, redriveRecovered: true,
+            redriveRecoveryAttemptId: mission.task_state.tasks[spec.redrive.task_id].attempt_id,
+            id: queue.job_id, project_id, mission_id, goal: spec.goal, roles: spec.roles, routing_strategy: spec.routing_strategy,
+            acceptance_criteria: spec.acceptance_criteria, max_iterations: spec.max_iterations, deadline_at: spec.deadline_at,
+            iteration: 0, repeats: 0, state: 'running', started_at: queue.queued_at, queued_at: queue.queued_at,
+            persistedJobState: 'running', recoveryQueueSpec: spec, recoveryClaimed: true, fenceToken,
+            fence: {epoch: claimedFence.epoch, token: fenceToken},
+            controller: new AbortController(), pauseRequested: false});
+          result.started++;
+        } catch (error) {
+          if (error instanceof ToolError && ['mission_busy', 'mission_jobs_busy', 'mission_recovery_cas_conflict', 'mission_lease_lost'].includes(error.code)) result.busy++;
+          else {
+            let blocked = false;
+            await memory.mutateMission(project_id, mission_id, current => {
+              const sameAttempt = claimedFence
+                ? current.lease_fence?.epoch === claimedFence.epoch && current.lease_fence.released === true
+                : current.sequence === mission.sequence;
+              if (!sameAttempt || current.job_queue?.job_id !== queue.job_id || current.job_queue.state !== 'running' ||
+                  current.job_state?.job_id !== queue.job_id || current.job_state.state !== 'running' ||
+                  !jsonEqual(current.job_queue.spec, queue.spec)) return current;
+              blocked = true;
+              return {...current, job_queue: {...current.job_queue, state: 'recovery_blocked',
+                reason: error instanceof ToolError ? error.code : 'recovery_error', updated_at: now()},
+                sequence: (current.sequence || 0) + 1, updated_at: now()};
+            }).catch(() => undefined);
+            if (blocked) result.blocked++;
+            else result.busy++;
+          }
+        } finally { recovering.delete(key); }
+        continue;
+      }
       if (queue && (queue.state === 'retry_wait' || (queue.state === 'claimed' && queue.retry_recovery !== undefined))) {
         result.scanned++;
         if (jobs.has(queue.job_id)) continue;
@@ -157,7 +248,9 @@ export async function recoverQueuedMissions(deps, {jobs, ACTIVE, launch, validat
           result.blocked++;
           continue;
         }
+        if (spec.redrive) validateQueuedMissionTaskRedrive(mission, spec.redrive, queue.job_id, nodes);
         await launch(deps, {...(nodes ? {nodes, plan_hash: spec.plan_hash, resume_plan: spec.resume_plan === true} : {}),
+          ...(spec.redrive ? {redrive: spec.redrive} : {}),
           id: queue.job_id, project_id, mission_id, goal: spec.goal, roles: spec.roles, routing_strategy: spec.routing_strategy,
           acceptance_criteria: spec.acceptance_criteria, max_iterations: spec.max_iterations, deadline_at: spec.deadline_at, iteration: 0, repeats: 0,
           state: 'queued', started_at: queue.queued_at, queued_at: queue.queued_at, persistedJobState: 'queued',

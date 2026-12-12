@@ -38,6 +38,8 @@ test('numeric and array limits are enforced', () => {
 
 test('unknown fields are refused, including prototype keys', () => {
   rejects(schemaOf('project_init'), {project_id: 'p', owner: 'x'}, 'owner', 'is not allowed');
+  assert.equal(Object.hasOwn(schemaOf('mission_task_reconciliation_redrive').properties, 'lease_token'), false,
+    'durable redrive must not enter the external-fence mode that disables queue recovery');
   rejects(schemaOf('project_init'), JSON.parse('{"project_id":"p","__proto__":{"polluted":true}}'), '__proto__', 'is not allowed');
   assert.equal({}.polluted, undefined);
   rejects(schemaOf('memory_checkpoint'), {project_id: 'p', mission_id: 'm', tests: {skipped: []}}, 'tests.skipped', 'is not allowed');

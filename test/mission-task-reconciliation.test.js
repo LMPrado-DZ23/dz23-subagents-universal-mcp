@@ -4,12 +4,20 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
+import {claimMissionFence, releaseMissionFence} from '../src/mission-fencing.js';
 import {stack, waitFor} from './helpers-410.js';
-import {fullPlanHash, validatePlan} from '../src/mission-dag.js';
-import {validateMissionTaskReconciliationHistory} from '../src/mission-task-reconciliation.js';
+import {fullPlanHash, planHash, validatePlan} from '../src/mission-dag.js';
+import {authorizeMissionTaskRedrive, validateMissionTaskReconciliationHistory, validateMissionTaskRedriveState} from '../src/mission-task-reconciliation.js';
+import {missionRecoverQueued} from '../src/mission-manager.js';
+import {validatePreDispatchMissionTaskRedriveRecovery} from '../src/mission-task-redrive-recovery.js';
 
 const principal = {authenticated: true, identity: 'token:operator-a', scopes: new Set(['mission:reconcile', 'memory:read', 'memory:write']), projectIds: new Set(['p'])};
 const approver = {authenticated: true, identity: 'token:operator-b', scopes: new Set(['mission:reconcile', 'mission:reconcile:approve', 'memory:write']), projectIds: new Set(['p'])};
+const redriver = {authenticated: true, identity: 'token:operator-c', scopes: new Set(['mission:reconcile', 'mission:reconcile:redrive', 'mission:control', 'memory:write', 'delegate:execute']), projectIds: new Set(['p'])};
+
+function stableDigest(value) {
+  return crypto.createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])))).digest('hex');
+}
 
 for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`reconciliation preview correlates an actual uncertain DAG run on ${memoryStore}`, async t => {
   const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})},
@@ -49,6 +57,207 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`reconciliation pre
   assert.equal(decision.record.decision, 'confirmed_not_applied');
   assert.equal((await s.memory.getMission('p', `actual-${memoryStore}`)).task_state.tasks.effect.state, 'uncertain');
   assert.equal((await s.memory.listBudgetReservations('p')).total, 0, 'terminal decision releases only the old active reservation');
+});
+
+for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`confirmed non-application admits a distinct fenced redrive generation on ${memoryStore}`, async t => {
+  let providerCalls = 0;
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})}, caller: async () => {
+    if (providerCalls++ === 0) throw new Error('connection reset after dispatch');
+    return {content: `verified result ${providerCalls}`};
+  }});
+  const missionId = `redrive-${memoryStore}`;
+  const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1},
+    {id: 'after', prompt: 'dependent work', depends_on: ['effect'], max_attempts: 1}]};
+  const planHash = fullPlanHash(validatePlan(plan));
+  const started = await s.tool('mission_start', {project_id: 'p', mission_id: missionId, goal: 'g', plan});
+  await waitFor(async () => {
+    const current = await s.memory.getMission('p', missionId);
+    return current?.job_state?.state === 'failed' && current.lease_fence?.released === true;
+  });
+  const mission = await s.memory.getMission('p', missionId);
+  const oldTask = mission.task_state.tasks.effect;
+  assert.equal(oldTask.state, 'uncertain');
+  assert.equal(mission.task_state.tasks.after.state, 'blocked');
+  assert.equal(providerCalls, 1, 'dependent node did not dispatch before the uncertain prerequisite was resolved');
+  const beforeOpen = await s.memory.getMission('p', missionId);
+  const preview = await s.tool('mission_task_reconciliation_preview', {project_id: 'p', mission_id: missionId, task_id: 'effect',
+    task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation, plan_hash: planHash, expected_sequence: beforeOpen.sequence}, principal);
+  const opened = await s.tool('mission_task_reconciliation_open', {project_id: 'p', mission_id: missionId, action_id: 'redrive-open',
+    task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation, plan_hash: planHash,
+    expected_sequence: beforeOpen.sequence, expected_call_set_digest: preview.call_set_digest, reason: 'Review provider effect status',
+    evidence_kind: 'ticket', evidence_digest: 'a'.repeat(64)}, principal);
+  assert.equal(opened.error, undefined, JSON.stringify(opened));
+  const beforeDecision = await s.memory.getMission('p', missionId);
+  const decisionPreview = await s.tool('mission_task_reconciliation_preview', {project_id: 'p', mission_id: missionId, task_id: 'effect',
+    task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation, plan_hash: planHash, expected_sequence: beforeDecision.sequence}, principal);
+  const decision = await s.tool('mission_task_reconciliation_decide', {project_id: 'p', mission_id: missionId, action_id: 'redrive-confirmed',
+    resolves_action_id: opened.record.action_id, expected_open_digest: decisionPreview.open_record_digest, decision: 'confirmed_not_applied',
+    task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation, plan_hash: planHash,
+    expected_sequence: beforeDecision.sequence, expected_call_set_digest: decisionPreview.call_set_digest,
+    reason: 'Provider confirmed the prior call was not applied', evidence_kind: 'provider_status', evidence_digest: 'b'.repeat(64)}, approver);
+  assert.equal(decision.error, undefined, JSON.stringify(decision));
+  const terminal = await s.memory.getMission('p', missionId);
+  const queued = await s.tool('mission_task_reconciliation_redrive', {project_id: 'p', mission_id: missionId,
+    action_id: 'redrive-authorized', resolves_terminal_action_id: decision.record.action_id, expected_terminal_digest: stableDigest(decision.record),
+    task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation, plan_hash: planHash,
+    expected_sequence: terminal.sequence, expected_call_set_digest: decisionPreview.call_set_digest, nodes: plan.nodes,
+    reason: 'Retry after independently confirmed non-application', evidence_kind: 'provider_status', evidence_digest: 'c'.repeat(64)}, redriver);
+  assert.equal(queued.error, undefined, JSON.stringify(queued));
+  assert.equal(queued.replayed, false);
+  const jobId = queued.job_id;
+  await waitFor(async () => ['failed', 'cancelled', 'awaiting_acceptance', 'completed'].includes(
+    (await s.tool('mission_status_job', {job_id: jobId, project_id: 'p', mission_id: missionId})).status));
+  const after = await s.memory.getMission('p', missionId);
+  const nextTask = after.task_state.tasks.effect;
+  assert.equal(nextTask.state, 'succeeded');
+  assert.equal(nextTask.generation, oldTask.generation + 1);
+  assert.notEqual(nextTask.attempt_id, oldTask.attempt_id);
+  assert.equal(after.task_state.tasks.after.state, 'succeeded', 'dependency resumes only after the redriven predecessor succeeds');
+  assert.equal(after.task_reconciliations.filter(record => record.schema === 3).length, 1);
+  assert.ok(after.task_transitions.some(event => event.redrive_action_id === 'redrive-authorized' && event.from_state === 'uncertain' && event.to_state === 'running'));
+  assert.equal(providerCalls, 3, 'new target and its dependent each receive a fresh provider call');
+  assert.deepEqual((await s.memory.inspectIntegrity({projectId: 'p'})).issues, []);
+  const snapshot = await s.memory.exportSnapshot();
+  const restored = await stack(t, {cfg: memoryStore === 'sqlite-wal' ? {memoryStore} : {}});
+  await restored.memory.importSnapshot(snapshot);
+  assert.equal((await restored.memory.getMission('p', missionId)).task_reconciliations.at(-1).decision, 'redrive_authorized');
+});
+
+for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`repeated pre-dispatch redrive crashes recover only after the old fence expires on ${memoryStore}`, async t => {
+  let providerCalls = 0;
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})}, caller: async () => {
+    if (providerCalls++ === 0) throw new Error('connection reset after dispatch');
+    return {content: `recovered result ${providerCalls}`};
+  }});
+  const missionId = `redrive-crash-${memoryStore}`;
+  const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1},
+    {id: 'after', prompt: 'dependent work', depends_on: ['effect'], max_attempts: 1}]};
+  const nodes = validatePlan(plan);
+  const fullHash = fullPlanHash(nodes);
+  const started = await s.tool('mission_start', {project_id: 'p', mission_id: missionId, goal: 'g', plan});
+  await waitFor(async () => {
+    const current = await s.memory.getMission('p', missionId);
+    return current?.job_state?.state === 'failed' && current.lease_fence?.released === true;
+  });
+  let mission = await s.memory.getMission('p', missionId);
+  const oldTask = mission.task_state.tasks.effect;
+  const firstPreview = await s.tool('mission_task_reconciliation_preview', {project_id: 'p', mission_id: missionId,
+    task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation,
+    plan_hash: fullHash, expected_sequence: mission.sequence}, principal);
+  const opened = await s.tool('mission_task_reconciliation_open', {project_id: 'p', mission_id: missionId, action_id: 'crash-open',
+    task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation, plan_hash: fullHash,
+    expected_sequence: mission.sequence, expected_call_set_digest: firstPreview.call_set_digest, reason: 'Review before redrive crash recovery',
+    evidence_kind: 'ticket', evidence_digest: 'd'.repeat(64)}, principal);
+  mission = await s.memory.getMission('p', missionId);
+  const decisionPreview = await s.tool('mission_task_reconciliation_preview', {project_id: 'p', mission_id: missionId,
+    task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation,
+    plan_hash: fullHash, expected_sequence: mission.sequence}, principal);
+  const decision = await s.tool('mission_task_reconciliation_decide', {project_id: 'p', mission_id: missionId,
+    action_id: 'crash-confirmed', resolves_action_id: opened.record.action_id, expected_open_digest: decisionPreview.open_record_digest,
+    decision: 'confirmed_not_applied', task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation,
+    plan_hash: fullHash, expected_sequence: mission.sequence, expected_call_set_digest: decisionPreview.call_set_digest,
+    reason: 'Provider confirmed the prior call was not applied', evidence_kind: 'provider_status', evidence_digest: 'e'.repeat(64)}, approver);
+  assert.equal(decision.error, undefined, JSON.stringify(decision));
+  mission = await s.memory.getMission('p', missionId);
+  const jobId = `recovered-${memoryStore}`;
+  const redrive = {project_id: 'p', mission_id: missionId, action_id: 'crash-redrive', resolves_terminal_action_id: decision.record.action_id,
+    expected_terminal_digest: stableDigest(decision.record), task_id: 'effect', task_attempt_id: oldTask.attempt_id, task_generation: oldTask.generation,
+    next_generation: oldTask.generation + 1, plan_hash: fullHash, expected_sequence: mission.sequence,
+    expected_call_set_digest: decisionPreview.call_set_digest, actor: redriver.identity, reason: 'Recover pre-dispatch crash safely',
+    evidence_kind: 'provider_status', evidence_digest: 'f'.repeat(64)};
+  const auth = authorizeMissionTaskRedrive(mission, redrive, jobId, nodes);
+  const crashedAttempts = [crypto.randomUUID(), crypto.randomUUID()];
+  const at = new Date().toISOString();
+  const shortHash = planHash(nodes);
+  const spec = {schema: 1, goal: mission.goal, nodes, plan_hash: shortHash, resume_plan: true, redrive,
+    roles: ['architect', 'security', 'qa'], routing_strategy: 'first', acceptance_criteria: mission.acceptance_criteria || [],
+    max_iterations: nodes.length, deadline_at: new Date(Date.now() + 240_000).toISOString()};
+  const jobState = {...mission.job_state, job_id: jobId, state: 'running', plan_hash: shortHash, iteration: 0,
+    max_iterations: nodes.length, queued_at: at, started_at: at, updated_at: at};
+  const loopState = {...mission.loop_state, job_id: jobId, status: 'running', plan_hash: shortHash,
+    iteration: 0, max_iterations: nodes.length, queued_at: at, started_at: at, updated_at: at};
+  const taskAttempts = [...mission.task_attempts, ...crashedAttempts.map((attempt_id, index) => ({schema: 1,
+    event_id: crypto.randomUUID(), attempt_id, job_id: jobId, plan_hash: shortHash, task_id: 'effect',
+    generation: redrive.next_generation, attempt: index + 1, status: 'started', actor: 'mission_dag', reason: 'started',
+    occurred_at: at, checkpoint_version: mission.task_state.checkpoint_version + index + 1}))];
+  const taskTransitions = [...mission.task_transitions, {schema: 1, transition_id: crypto.randomUUID(), job_id: jobId,
+    plan_hash: shortHash, task_id: 'effect', generation: redrive.next_generation, from_state: 'uncertain', to_state: 'running',
+    actor: 'mission_dag', reason: 'operator_redrive', redrive_action_id: redrive.action_id, occurred_at: at,
+    checkpoint_version: mission.task_state.checkpoint_version}];
+  const dagNodes = {...mission.dag_state.nodes, effect: {status: 'running', generation: redrive.next_generation, attempts: 2, attempt_id: crashedAttempts.at(-1)}};
+  await s.memory.mutateMission('p', missionId, current => ({...current,
+    job_history: [...(current.job_history || []), current.job_state], job_state: jobState, loop_state: loopState,
+    job_queue: {schema: 1, job_id: jobId, state: 'running', queued_at: at, recoverable: true, spec, updated_at: at},
+    job_transitions: [...(current.job_transitions || []), {schema: 1, transition_id: crypto.randomUUID(), job_id: jobId,
+      from_state: 'queued', to_state: 'running', actor: 'mission_manager', reason: 'redrive_dispatch_admitted', occurred_at: at,
+      mission_sequence: current.sequence + 1}],
+    task_reconciliations: [...current.task_reconciliations, auth],
+    dag_state: {...current.dag_state, job_id: jobId, plan_hash: shortHash, nodes: dagNodes},
+    task_state: {...current.task_state, job_id: jobId, plan_hash: shortHash, checkpoint_version: current.task_state.checkpoint_version + 2,
+      tasks: {...current.task_state.tasks, effect: {state: 'running', generation: redrive.next_generation, attempts: 2,
+        attempt_id: crashedAttempts.at(-1), attempt_status: 'started'}}},
+    task_attempts: taskAttempts, task_transitions: taskTransitions,
+    sequence: current.sequence + 1, updated_at: at}));
+  const activeToken = `active-${memoryStore}`;
+  const activeFence = await claimMissionFence(s.memory, 'p', missionId, activeToken, new Date(Date.now() + 60_000).toISOString());
+  const busy = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.equal(busy.busy, 1);
+  assert.equal(providerCalls, 1, 'active prior fence prevents takeover and dispatch');
+  await releaseMissionFence(s.memory, 'p', missionId, activeToken);
+  const contenderTokens = [`recover-a-${memoryStore}`, `recover-b-${memoryStore}`];
+  const fenceWorker = path.join(import.meta.dirname, '..', 'test-fixtures', 'mission-redrive-fence-worker.mjs');
+  const claim = token => spawnSync(process.execPath, [fenceWorker, s.stateDir, memoryStore, 'p', missionId, token], {encoding: 'utf8', timeout: 10_000});
+  const firstClaim = claim(contenderTokens[0]);
+  assert.equal(firstClaim.status, 0, firstClaim.stderr);
+  const secondClaim = claim(contenderTokens[1]);
+  assert.equal(secondClaim.status, 3, secondClaim.stderr);
+  assert.match(secondClaim.stdout, /REFUSED mission_busy/);
+  const competingOwner = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.equal(competingOwner.busy, 1, 'redrive scanner cannot dispatch while another store owns the fence');
+  const winningFence = await s.memory.getMission('p', missionId);
+  const winningEpoch = winningFence.lease_fence.epoch;
+  await releaseMissionFence(s.memory, 'p', missionId, contenderTokens[0]);
+  const preDispatch = await s.memory.getMission('p', missionId);
+  assert.doesNotThrow(() => validatePreDispatchMissionTaskRedriveRecovery(preDispatch, redrive, jobId, nodes));
+  assert.throws(() => validatePreDispatchMissionTaskRedriveRecovery({...preDispatch, lease_fence: undefined}, redrive, jobId, nodes),
+    error => error.code === 'mission_redrive_recovery_invalid');
+  assert.throws(() => validatePreDispatchMissionTaskRedriveRecovery({...preDispatch, lease_fence: {...preDispatch.lease_fence, expires_at: 'invalid'}}, redrive, jobId, nodes),
+    error => error.code === 'mission_redrive_recovery_invalid');
+  const shapeFenceToken = `shape-check-${memoryStore}`;
+  const shapeFence = await claimMissionFence(s.memory, 'p', missionId, shapeFenceToken, new Date(Date.now() + 30_000).toISOString());
+  const fencedMission = await s.memory.getMission('p', missionId);
+  assert.throws(() => validatePreDispatchMissionTaskRedriveRecovery({...fencedMission,
+    lease_fence: {...fencedMission.lease_fence, released: 'true'}}, redrive, jobId, nodes,
+  {expectedFence: {epoch: shapeFence.epoch, token: shapeFenceToken}}), error => error.code === 'mission_redrive_recovery_invalid');
+  await releaseMissionFence(s.memory, 'p', missionId, shapeFenceToken);
+  const tamperedQueue = structuredClone(preDispatch);
+  tamperedQueue.job_queue.spec.redrive.reason = 'different authorized action';
+  assert.throws(() => validateMissionTaskRedriveState(tamperedQueue, {integrity: true}), error => error.code === 'memory_integrity');
+  const missingRedriveSpec = structuredClone(preDispatch);
+  delete missingRedriveSpec.job_queue.spec.redrive;
+  assert.throws(() => validateMissionTaskRedriveState(missingRedriveSpec, {integrity: true}), error => error.code === 'memory_integrity');
+  assert.throws(() => validatePreDispatchMissionTaskRedriveRecovery({...preDispatch,
+    provider_attempt_events: [...preDispatch.provider_attempt_events, {job_id: jobId}]}, redrive, jobId, nodes),
+  error => error.code === 'mission_redrive_recovery_invalid');
+  assert.throws(() => validatePreDispatchMissionTaskRedriveRecovery({...preDispatch, task_attempts: [...preDispatch.task_attempts,
+    {...taskAttempts.at(-1), event_id: crypto.randomUUID(), status: 'returned'}]}, redrive, jobId, nodes),
+  error => error.code === 'mission_redrive_recovery_invalid');
+  const recovered = await missionRecoverQueued({router: s.router, memory: s.memory});
+  assert.equal(recovered.started, 1);
+  await waitFor(async () => {
+    const current = await s.memory.getMission('p', missionId);
+    return current?.job_state?.job_id === jobId && ['completed', 'awaiting_acceptance', 'failed', 'failed_safe'].includes(current.job_state.state);
+  });
+  const after = await s.memory.getMission('p', missionId);
+  assert.equal(after.job_state.state, 'awaiting_acceptance', JSON.stringify({job: after.job_state, queue: after.job_queue}));
+  const generationStarts = after.task_attempts.filter(event => event.job_id === jobId && event.task_id === 'effect' && event.status === 'started');
+  assert.equal(generationStarts.length, 3);
+  assert.equal(new Set(generationStarts.map(event => event.attempt_id)).size, 3);
+  assert.ok(after.lease_fence.epoch > Math.max(activeFence.epoch, winningEpoch), 'recovery acquires a fresh fencing epoch before dispatch');
+  assert.equal(after.task_state.tasks.effect.state, 'succeeded');
+  assert.equal(after.task_state.tasks.after.state, 'succeeded');
+  assert.equal(providerCalls, 3);
+  assert.deepEqual((await s.memory.inspectIntegrity({projectId: 'p'})).issues, []);
 });
 
 function taskDecisionRecord(opening, current, preview, reservation) {

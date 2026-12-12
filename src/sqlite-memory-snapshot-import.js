@@ -6,6 +6,7 @@ import {normalizeEvent, migrateMission, migrateProject} from './memory-schema.js
 import {isPlainObject} from './schema.js';
 import {withDirLock} from './locks.js';
 import {atomicJson} from './fsutil.js';
+import {validateMissionTaskRedriveState} from './mission-task-reconciliation.js';
 
 const parse = (text, filename) => {
   try { return JSON.parse(text); }
@@ -46,6 +47,7 @@ function indexSnapshot(entries) {
     if (parts.length === 5 && parts[4] === 'state.json') {
       const record = migrateMission(parse(content, filename));
       if (record.project_id !== project || record.mission_id !== mission) throw new TypeError(`Mission identity mismatch: ${filename}`);
+      validateMissionTaskRedriveState(record);
       missions.set(key, content);
       if (!byMission.has(key)) byMission.set(key, {project, mission, events: [], usage: [], checkpoints: []});
     } else if (parts.length === 5 && parts[4] === 'journal.jsonl') {

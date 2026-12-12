@@ -172,17 +172,33 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       if (!Array.isArray(attempts)) throw new ToolError('memory_integrity', 'Persisted mission task attempt history has an invalid shape');
       const newAttempts = [];
       const occurredAt = patch.task_state.updated_at;
+      let redriveAuthorized = false;
+      const redriveAffected = new Set(job.redrive ? [job.redrive.task_id] : []);
+      if (job.redrive) for (let changed = true; changed;) {
+        changed = false;
+        for (const node of nodes) if (!redriveAffected.has(node.id) && node.depends_on.some(id => redriveAffected.has(id))) {
+          redriveAffected.add(node.id);
+          changed = true;
+        }
+      }
       for (const node of nodes) {
         const fromState = previousTasks[node.id]?.state;
         const toState = patch.task_state.tasks[node.id].state;
-        assertMissionTaskTransition(fromState, toState);
+        const redriveTarget = Boolean(job.redrive && node.id === job.redrive.task_id && fromState === 'uncertain' && toState === 'running' &&
+          patch.task_state.tasks[node.id].generation === job.redrive.next_generation &&
+          patch.task_state.tasks[node.id].attempt_id !== job.redrive.task_attempt_id);
+        const reopenedDependent = Boolean(job.redrive && node.id !== job.redrive.task_id && redriveAffected.has(node.id) &&
+          fromState === 'skipped' && previousTasks[node.id]?.error === 'dependency_failed' && toState === 'blocked');
+        if (redriveTarget || reopenedDependent) redriveAuthorized = true;
+        else assertMissionTaskTransition(fromState, toState);
         if (fromState === toState) continue;
         if (transitions.length + newTransitions.length >= TASK_TRANSITION_LIMIT) {
           throw new ToolError('task_transition_history_full', 'Mission task transition history reached its fixed capacity; export or continue in a new mission', {max_transitions: TASK_TRANSITION_LIMIT});
         }
         newTransitions.push({schema: 1, transition_id: crypto.randomUUID(), job_id: job.id, plan_hash: job.plan_hash,
           task_id: node.id, generation: patch.task_state.tasks[node.id].generation, from_state: fromState ?? null,
-          to_state: toState, actor: 'mission_dag', reason: taskTransitionReason(fromState, toState), occurred_at: occurredAt,
+          to_state: toState, actor: 'mission_dag', reason: redriveTarget ? 'operator_redrive' : reopenedDependent ? 'redrive_dependency_reopened' : taskTransitionReason(fromState, toState),
+          ...(redriveTarget || reopenedDependent ? {redrive_action_id: job.redrive.action_id} : {}), occurred_at: occurredAt,
           checkpoint_version: version});
       }
       for (const node of nodes) {
@@ -205,6 +221,9 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         task_attempts: [...attempts, ...newAttempts],
         ...(Object.hasOwn(current, 'provider_attempt_events') ? {provider_attempt_events: current.provider_attempt_events} : {})};
       const lifecyclePatch = job.persistLifecycle?.(current, lifecycleInput);
+      if (job.redrive && current.job_state?.state === 'queued' && lifecyclePatch?.job_state?.state === 'running' && !redriveAuthorized) {
+        throw new ToolError('mission_redrive_recovery_invalid', 'Redrive authorization did not reopen its task in the fenced dispatch checkpoint');
+      }
       if (lifecyclePatch !== undefined && (!lifecyclePatch || typeof lifecyclePatch !== 'object' || Array.isArray(lifecyclePatch) ||
           Object.getPrototypeOf(lifecyclePatch) !== Object.prototype || typeof lifecyclePatch.then === 'function' ||
           ['dag_state', 'task_state', 'task_transitions', 'task_attempts', 'provider_attempt_events', 'sequence', 'updated_at'].some(key => Object.hasOwn(lifecyclePatch, key)))) {
@@ -316,7 +335,9 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       }
     }
     if (!stopped && !job.pauseRequested) {
-      const ready = nodes.filter(n => state[n.id].status === 'pending' && n.depends_on.every(id => state[id].status === 'done'));
+      const redriveTargetPending = job.redrive && state[job.redrive.task_id]?.status !== 'done';
+      const ready = nodes.filter(n => state[n.id].status === 'pending' && n.depends_on.every(id => state[id].status === 'done') &&
+        (!redriveTargetPending || n.id === job.redrive.task_id));
       const admitted = ready.slice(0, Math.max(0, parallel - running.size));
       for (const node of admitted) {
         delete state[node.id].attempt_effect_outcome;

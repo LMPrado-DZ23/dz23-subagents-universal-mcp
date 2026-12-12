@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {ForbiddenError, ToolError} from './errors.js';
 import {maskSecrets} from './privacy.js';
+import {fullPlanHash, validatePlan} from './mission-dag.js';
 
 const ACTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const TASK_ATTEMPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -8,6 +9,7 @@ const SHA256 = /^[a-f0-9]{64}$/;
 const RECORD_KEYS = ['schema', 'action_id', 'project_id', 'mission_id', 'task_id', 'task_attempt_id', 'task_generation', 'plan_hash',
   'expected_sequence', 'call_set_digest', 'provider_call_ids', 'decision', 'actor', 'reason', 'evidence_kind', 'evidence_digest', 'at'];
 const TERMINAL_RECORD_KEYS = [...RECORD_KEYS, 'resolves_action_id', 'expected_open_digest', 'provider_attempt_id', 'provider_call_id', 'reservation_id', 'provider', 'model'];
+const REDRIVE_RECORD_KEYS = [...TERMINAL_RECORD_KEYS, 'resolves_terminal_action_id', 'expected_terminal_digest', 'redrive_job_id', 'next_generation'];
 export const MISSION_TASK_RECONCILIATION_LIMIT = 10_000;
 
 function invalid(message) {
@@ -39,10 +41,10 @@ export function validateMissionTaskReconciliationHistory(records, {integrity = f
   const actions = new Set();
   const attempts = new Map();
   for (const record of records) {
-    const expectedKeys = record?.schema === 1 ? RECORD_KEYS : record?.schema === 2 ? TERMINAL_RECORD_KEYS : [];
+    const expectedKeys = record?.schema === 1 ? RECORD_KEYS : record?.schema === 2 ? TERMINAL_RECORD_KEYS : record?.schema === 3 ? REDRIVE_RECORD_KEYS : [];
     if (!record || Object.getPrototypeOf(record) !== Object.prototype || Object.keys(record).length !== expectedKeys.length ||
-        expectedKeys.some(key => !Object.hasOwn(record, key)) || ![1, 2].includes(record.schema) ||
-        (record.schema === 1 ? record.decision !== 'unresolved' : record.decision !== 'confirmed_not_applied') ||
+        expectedKeys.some(key => !Object.hasOwn(record, key)) || ![1, 2, 3].includes(record.schema) ||
+        (record.schema === 1 ? record.decision !== 'unresolved' : record.schema === 2 ? record.decision !== 'confirmed_not_applied' : record.decision !== 'redrive_authorized') ||
         !ACTION_ID.test(record.action_id || '') || !ACTION_ID.test(record.project_id || '') || !ACTION_ID.test(record.mission_id || '') ||
         !ACTION_ID.test(record.task_id || '') || !TASK_ATTEMPT_ID.test(record.task_attempt_id || '') ||
         !Number.isSafeInteger(record.task_generation) || record.task_generation < 1 || !SHA256.test(record.plan_hash || '') ||
@@ -53,10 +55,12 @@ export function validateMissionTaskReconciliationHistory(records, {integrity = f
         typeof record.reason !== 'string' || !record.reason.trim() || record.reason.length > 1000 || /[\u0000-\u001f\u007f]/.test(record.reason) ||
         typeof record.evidence_kind !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(record.evidence_kind) ||
         !SHA256.test(record.evidence_digest || '') || !Number.isFinite(Date.parse(record.at)) || new Date(record.at).toISOString() !== record.at ||
-        actions.has(record.action_id) || (record.schema === 2 && (!ACTION_ID.test(record.resolves_action_id || '') ||
+        actions.has(record.action_id) || (record.schema >= 2 && (!ACTION_ID.test(record.resolves_action_id || '') ||
           !SHA256.test(record.expected_open_digest || '') || !ACTION_ID.test(record.provider_attempt_id || '') ||
           !ACTION_ID.test(record.provider_call_id || '') || !ACTION_ID.test(record.reservation_id || '') ||
-          typeof record.provider !== 'string' || !record.provider.trim() || typeof record.model !== 'string' || !record.model.trim()))) fail();
+          typeof record.provider !== 'string' || !record.provider.trim() || typeof record.model !== 'string' || !record.model.trim())) ||
+        (record.schema === 3 && (!ACTION_ID.test(record.resolves_terminal_action_id || '') || !SHA256.test(record.expected_terminal_digest || '') ||
+          !ACTION_ID.test(record.redrive_job_id || '') || !Number.isSafeInteger(record.next_generation) || record.next_generation !== record.task_generation + 1))) fail();
     const history = attempts.get(record.task_attempt_id) || [];
     if ((record.schema === 1 && history.length !== 0) || (record.schema === 2 && (history.length !== 1 ||
         history[0].schema !== 1 || history[0].action_id !== record.resolves_action_id ||
@@ -66,15 +70,163 @@ export function validateMissionTaskReconciliationHistory(records, {integrity = f
         history[0].task_generation !== record.task_generation || history[0].plan_hash !== record.plan_hash ||
         history[0].call_set_digest !== record.call_set_digest ||
         JSON.stringify(history[0].provider_call_ids) !== JSON.stringify(record.provider_call_ids) ||
-        !record.provider_call_ids.includes(record.provider_call_id) || Date.parse(record.at) < Date.parse(history[0].at)))) fail();
+        !record.provider_call_ids.includes(record.provider_call_id) || Date.parse(record.at) < Date.parse(history[0].at))) ||
+        (record.schema === 3 && (history.length !== 2 || history[0].schema !== 1 || history[1].schema !== 2 ||
+          history[1].action_id !== record.resolves_terminal_action_id || digest(history[1]) !== record.expected_terminal_digest ||
+          history[0].actor === record.actor || history[1].actor === record.actor ||
+          ['project_id', 'mission_id', 'task_id', 'task_attempt_id', 'task_generation', 'plan_hash', 'call_set_digest'].some(key => history[1][key] !== record[key]) ||
+          JSON.stringify(history[1].provider_call_ids) !== JSON.stringify(record.provider_call_ids) ||
+          history[1].resolves_action_id !== record.resolves_action_id || history[1].expected_open_digest !== record.expected_open_digest ||
+          history[1].provider_attempt_id !== record.provider_attempt_id || history[1].provider_call_id !== record.provider_call_id ||
+          history[1].reservation_id !== record.reservation_id || history[1].provider !== record.provider || history[1].model !== record.model ||
+          record.expected_sequence < history[1].expected_sequence + 1 || Date.parse(record.at) < Date.parse(history[1].at)))) fail();
     actions.add(record.action_id);
     history.push(record);
     attempts.set(record.task_attempt_id, history);
   }
-  if (activeReservationIds && records.some(record => record.schema === 2 && activeReservationIds.has(record.reservation_id))) fail();
+  if (activeReservationIds && records.some(record => record.schema >= 2 && activeReservationIds.has(record.reservation_id))) fail();
   return records;
 }
 
+function redrivePayload(record) {
+  return {project_id: record.project_id, mission_id: record.mission_id, action_id: record.action_id, resolves_terminal_action_id: record.resolves_terminal_action_id,
+    expected_terminal_digest: record.expected_terminal_digest, task_id: record.task_id, task_attempt_id: record.task_attempt_id,
+    task_generation: record.task_generation, next_generation: record.next_generation, plan_hash: record.plan_hash,
+    expected_sequence: record.expected_sequence, expected_call_set_digest: record.call_set_digest,
+    reason: record.reason, evidence_kind: record.evidence_kind, evidence_digest: record.evidence_digest, actor: record.actor};
+}
+
+export function validateMissionTaskRedriveSpec(redrive) {
+  const keys = ['project_id', 'mission_id', 'action_id', 'resolves_terminal_action_id', 'expected_terminal_digest', 'task_id',
+    'task_attempt_id', 'task_generation', 'next_generation', 'plan_hash', 'expected_sequence', 'expected_call_set_digest',
+    'actor', 'reason', 'evidence_kind', 'evidence_digest'];
+  if (!redrive || Object.getPrototypeOf(redrive) !== Object.prototype || Object.keys(redrive).length !== keys.length ||
+      keys.some(key => !Object.hasOwn(redrive, key)) || !ACTION_ID.test(redrive.resolves_terminal_action_id || '') ||
+      !SHA256.test(redrive.expected_terminal_digest || '') || !SHA256.test(redrive.expected_call_set_digest || '') ||
+      redrive.next_generation !== redrive.task_generation + 1) {
+    invalid('Persisted task redrive specification is invalid');
+  }
+  validInput({...redrive, expected_call_set_digest: redrive.expected_call_set_digest});
+  if (typeof redrive.actor !== 'string' || !/^token:[A-Za-z0-9._:-]{1,128}$/.test(redrive.actor)) invalid('Persisted task redrive actor is invalid');
+  return redrive;
+}
+
+export function authorizeMissionTaskRedrive(current, redrive, jobId, nodes, at = new Date().toISOString()) {
+  validateMissionTaskRedriveSpec(redrive);
+  validateMissionTaskReconciliationHistory(current?.task_reconciliations);
+  const records = current.task_reconciliations || [];
+  const terminal = records.find(record => record.schema === 2 && record.action_id === redrive.resolves_terminal_action_id &&
+    record.task_attempt_id === redrive.task_attempt_id);
+  if (!terminal || digest(terminal) !== redrive.expected_terminal_digest || terminal.decision !== 'confirmed_not_applied' ||
+      terminal.actor === redrive.actor || terminal.task_id !== redrive.task_id || terminal.task_generation !== redrive.task_generation ||
+      terminal.plan_hash !== redrive.plan_hash || terminal.call_set_digest !== redrive.expected_call_set_digest ||
+      redrive.expected_sequence < terminal.expected_sequence + 1) {
+    throw new ToolError('mission_reconciliation_stale', 'Redrive authorization does not match the current terminal decision');
+  }
+  const opening = records.find(record => record.schema === 1 && record.action_id === terminal.resolves_action_id &&
+    record.task_attempt_id === terminal.task_attempt_id);
+  if (!opening || opening.actor === redrive.actor || opening.actor === terminal.actor) {
+    throw new ForbiddenError(['mission:reconcile:redrive_distinct_actor']);
+  }
+  if (redrive.expected_sequence > current.sequence) {
+    throw new ToolError('mission_reconciliation_stale', 'Redrive admission sequence is ahead of the current mission');
+  }
+  // The public request was checked against the exact pre-launch sequence. Acquiring
+  // the mission fence advances sequence once before the queued authorization CAS.
+  const correlated = correlate(current, {...redrive, expected_sequence: current.sequence});
+  if (correlated.call_set_digest !== terminal.call_set_digest || correlated.calls.some(call =>
+    !terminal.provider_call_ids.includes(call.provider_call_id))) {
+    throw new ToolError('mission_reconciliation_stale', 'Provider call history changed since the terminal decision');
+  }
+  if (records.some(record => record.schema === 3 && record.task_attempt_id === redrive.task_attempt_id)) {
+    throw new ToolError('mission_redrive_already_authorized', 'This uncertain task attempt already has a durable redrive authorization');
+  }
+  const task = current.task_state.tasks[redrive.task_id];
+  const targetNode = nodes?.find(node => node.id === redrive.task_id);
+  if (!targetNode || fullPlanHash(nodes) !== redrive.plan_hash || targetNode.depends_on.some(id => current.dag_state?.nodes?.[id]?.status !== 'done')) {
+    throw new ToolError('mission_reconciliation_stale', 'Redrive plan or prerequisite task state does not match the original task');
+  }
+  const othersActive = Object.entries(current.task_state.tasks).some(([id, value]) => id !== redrive.task_id &&
+    ['running', 'uncertain'].includes(value?.state));
+  const latestProvider = new Map();
+  for (const event of current.provider_attempt_events || []) latestProvider.set(event.attempt_id, event);
+  const otherCallsActive = [...latestProvider.values()].some(event => event.task_attempt_id !== redrive.task_attempt_id &&
+    ['prepared', 'submitted', 'unknown'].includes(event.state));
+  if (task?.state !== 'uncertain' || task.attempt_id !== redrive.task_attempt_id || task.generation !== redrive.task_generation ||
+      othersActive || otherCallsActive || !ACTION_ID.test(jobId || '') || !Number.isFinite(Date.parse(at))) {
+    throw new ToolError('mission_reconciliation_stale', 'Mission no longer matches the isolated uncertain task eligible for redrive');
+  }
+  return {schema: 3, action_id: redrive.action_id, project_id: redrive.project_id, mission_id: redrive.mission_id,
+    task_id: redrive.task_id, task_attempt_id: redrive.task_attempt_id, task_generation: redrive.task_generation,
+    plan_hash: redrive.plan_hash, expected_sequence: redrive.expected_sequence, call_set_digest: terminal.call_set_digest,
+    provider_call_ids: [...terminal.provider_call_ids], decision: 'redrive_authorized', actor: redrive.actor,
+    reason: redrive.reason.trim(), evidence_kind: redrive.evidence_kind, evidence_digest: redrive.evidence_digest, at,
+    resolves_action_id: terminal.resolves_action_id, expected_open_digest: terminal.expected_open_digest,
+    provider_attempt_id: terminal.provider_attempt_id, provider_call_id: terminal.provider_call_id,
+    reservation_id: terminal.reservation_id, provider: terminal.provider, model: terminal.model,
+    resolves_terminal_action_id: terminal.action_id, expected_terminal_digest: digest(terminal), redrive_job_id: jobId,
+    next_generation: redrive.task_generation + 1};
+}
+
+export function validateQueuedMissionTaskRedrive(mission, redrive, jobId, nodes) {
+  if (!redrive) return null;
+  validateMissionTaskRedriveSpec(redrive);
+  validateMissionTaskReconciliationHistory(mission?.task_reconciliations);
+  if (!Array.isArray(nodes) || fullPlanHash(nodes) !== redrive.plan_hash || mission?.job_queue?.job_id !== jobId ||
+      !['queued', 'claimed'].includes(mission.job_queue.state) || mission.job_state?.job_id !== jobId || mission.job_state.state !== 'queued') {
+    throw new ToolError('mission_redrive_recovery_invalid', 'Queued redrive job metadata is inconsistent');
+  }
+  const auth = mission.task_reconciliations.find(record => record.schema === 3 && record.action_id === redrive.action_id);
+  if (!auth || auth.redrive_job_id !== jobId || !samePayload(redrivePayload(auth), redrive) ||
+      !samePayload(mission.job_queue.spec?.redrive, redrive) ||
+      mission.task_state?.plan_hash !== redrive.plan_hash.slice(0, 16) || mission.dag_state?.plan_hash !== redrive.plan_hash.slice(0, 16)) {
+    throw new ToolError('mission_redrive_recovery_invalid', 'Queued redrive authorization does not match its durable audit record');
+  }
+  const task = mission.task_state.tasks?.[redrive.task_id];
+  if (task?.state !== 'uncertain' || task.attempt_id !== redrive.task_attempt_id || task.generation !== redrive.task_generation ||
+      (mission.task_attempts || []).some(event => event.job_id === jobId) ||
+      (mission.provider_attempt_events || []).some(event => event.job_id === jobId)) {
+    throw new ToolError('mission_redrive_recovery_invalid', 'A queued redrive already has task/provider execution evidence');
+  }
+  return auth;
+}
+
+export function validateMissionTaskRedriveState(mission, options = {}) {
+  const records = validateMissionTaskReconciliationHistory(mission?.task_reconciliations, options);
+  for (const auth of records.filter(record => record.schema === 3)) {
+    const taskAttempts = (mission.task_attempts || []).filter(event => event.job_id === auth.redrive_job_id &&
+      event.task_id === auth.task_id && event.generation === auth.next_generation);
+    if (taskAttempts.some(event => !['started', 'returned', 'error_returned', 'outcome_unknown'].includes(event.status)) ||
+        new Set(taskAttempts.map(event => event.event_id)).size !== taskAttempts.length) {
+      throw new ToolError(options.integrity ? 'memory_integrity' : 'mission_reconciliation_unavailable',
+        'Task redrive attempt history is invalid');
+    }
+    const jobExists = mission.job_state?.job_id === auth.redrive_job_id ||
+      (mission.job_history || []).some(job => job.job_id === auth.redrive_job_id);
+    if (!jobExists) throw new ToolError(options.integrity ? 'memory_integrity' : 'mission_reconciliation_unavailable',
+      'Task redrive job is missing from mission history');
+    if (taskAttempts.length) {
+      const attemptIds = new Set(taskAttempts.map(event => event.attempt_id));
+      const started = taskAttempts.find(event => event.status === 'started');
+      const starts = taskAttempts.filter(event => event.status === 'started');
+      const transition = (mission.task_transitions || []).filter(event => event.redrive_action_id === auth.action_id &&
+        event.job_id === auth.redrive_job_id && event.task_id === auth.task_id && event.generation === auth.next_generation &&
+        event.from_state === 'uncertain' && event.to_state === 'running');
+      const providerEvents = (mission.provider_attempt_events || []).filter(event => attemptIds.has(event.task_attempt_id));
+      if (!started || starts.length !== attemptIds.size || started.attempt_id === auth.task_attempt_id || transition.length !== 1 || providerEvents.some(event =>
+        event.job_id !== auth.redrive_job_id || event.task_generation !== auth.next_generation || event.plan_hash !== auth.plan_hash)) {
+        throw new ToolError(options.integrity ? 'memory_integrity' : 'mission_reconciliation_unavailable',
+          'Task redrive generation is not linked consistently to its fenced job and provider history');
+      }
+    }
+    if (mission.job_queue?.job_id === auth.redrive_job_id && ['queued', 'claimed', 'running', 'retry_wait', 'recovery_blocked'].includes(mission.job_queue.state) &&
+        (!mission.job_queue.spec?.redrive || !samePayload(redrivePayload(auth), mission.job_queue.spec.redrive))) {
+      throw new ToolError(options.integrity ? 'memory_integrity' : 'mission_reconciliation_unavailable',
+        'Task redrive queue specification does not match its audit record');
+    }
+  }
+  return records;
+}
 function correlate(mission, input) {
   if (!mission || mission.sequence !== input.expected_sequence) {
     throw new ToolError('mission_reconciliation_stale', 'Mission state changed; refresh status and retry');
@@ -280,10 +432,42 @@ export async function decideMissionTaskReconciliation(memory, input, ctx) {
     note: 'This decision releases the matching reservation only; it does not establish provider evidence authenticity, succeed the task, release dependents or dispatch work.'};
 }
 
-export function missionTaskReconciliationRunners(memory) {
+export async function redriveMissionTask(memory, input, ctx, startMission) {
+  requireOperator(ctx, 'mission:reconcile');
+  requireOperator(ctx, 'mission:reconcile:redrive');
+  if (ctx.projectIds && !ctx.projectIds.has(input.project_id)) throw new ForbiddenError(['project:access']);
+  if (Object.hasOwn(input, 'lease_token')) throw new ToolError('mission_lease_denied', 'Release the external mission lease and retry redrive without a lease token so durable recovery can be enabled');
+  validInput(input);
+  if (!ACTION_ID.test(input.resolves_terminal_action_id || '') || !SHA256.test(input.expected_terminal_digest || '') ||
+      !Array.isArray(input.nodes) || typeof startMission !== 'function') invalid('Mission task redrive fields are invalid');
+  const nodes = validatePlan({nodes: input.nodes});
+  if (fullPlanHash(nodes) !== input.plan_hash) throw new ToolError('mission_reconciliation_stale', 'Redrive plan does not match the original full plan digest');
+  const mission = await memory.getMission(input.project_id, input.mission_id);
+  if (!mission?.goal) throw new ToolError('mission_not_found', 'Mission goal is unavailable for this redrive');
+  const redrive = {project_id: input.project_id, mission_id: input.mission_id, action_id: input.action_id,
+    resolves_terminal_action_id: input.resolves_terminal_action_id, expected_terminal_digest: input.expected_terminal_digest,
+    task_id: input.task_id, task_attempt_id: input.task_attempt_id, task_generation: input.task_generation,
+    next_generation: input.task_generation + 1, plan_hash: input.plan_hash, expected_sequence: input.expected_sequence,
+    expected_call_set_digest: input.expected_call_set_digest, actor: ctx.identity, reason: input.reason.trim(),
+    evidence_kind: input.evidence_kind, evidence_digest: input.evidence_digest};
+  const existing = (mission.task_reconciliations || []).find(record => record.schema === 3 && record.action_id === input.action_id);
+  if (existing) {
+    if (!samePayload(redrivePayload(existing), redrive)) throw new ToolError('mission_reconciliation_conflict', 'Redrive action id was already used with different data');
+    return {authorized: true, replayed: true, job_id: existing.redrive_job_id, next_generation: existing.next_generation,
+      note: 'This redrive action is already durably authorized; inspect its job status before taking another action.'};
+  }
+  authorizeMissionTaskRedrive(mission, redrive, 'job-redrive-preflight', nodes);
+  const result = await startMission({project_id: input.project_id, mission_id: input.mission_id, goal: mission.goal,
+    plan: {nodes}, resume_plan: true, redrive, acceptance_criteria: mission.acceptance_criteria, lease_token: input.lease_token});
+  return {...result, authorized: true, replayed: false, next_generation: redrive.next_generation,
+    note: 'A fresh queued mission job was admitted. Its first fenced DAG checkpoint consumes the authorization and starts the new generation; provider calls still require fresh budget admission.'};
+}
+
+export function missionTaskReconciliationRunners(memory, {startMission} = {}) {
   return {
     mission_task_reconciliation_preview: (args, ctx) => previewMissionTaskReconciliation(memory, args, ctx),
     mission_task_reconciliation_open: (args, ctx) => openMissionTaskReconciliation(memory, args, ctx),
-    mission_task_reconciliation_decide: (args, ctx) => decideMissionTaskReconciliation(memory, args, ctx)
+    mission_task_reconciliation_decide: (args, ctx) => decideMissionTaskReconciliation(memory, args, ctx),
+    mission_task_reconciliation_redrive: (args, ctx) => redriveMissionTask(memory, args, ctx, startMission)
   };
 }

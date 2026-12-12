@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
-import {validatePlan, planHash, runDag, initialDagState, dagSummary} from './mission-dag.js';
+import {validatePlan, planHash, fullPlanHash, runDag, initialDagState, dagSummary} from './mission-dag.js';
 import {missionLifecycleForDag, recoverQueuedMissions, JOB_TRANSITION_LIMIT} from './mission-recovery.js';
 export {missionLifecycleForDag, JOB_TRANSITION_LIMIT} from './mission-recovery.js';
 import {assertMissionFence, claimMissionFence, missionFenceForToken, releaseMissionFence, updateMissionFenced} from './mission-fencing.js';
@@ -8,10 +8,9 @@ import {assertLease, claimMission} from './coordination.js';
 import {assertJobTransition, jobStateForLoopStatus} from './mission-job-state.js';
 import {withMissionAdmission} from './mission-admission.js';
 import {ROUTING_STRATEGIES, SWARM_ROLES} from './constants.js';
-
-// Asynchronous mission jobs. Jobs live in this process; their progress is persisted in the mission's
-// loop_state (never in the harness-owned status, next_action or goal) so another process can see a
-// job that was interrupted by a restart as orphaned.
+import {authorizeMissionTaskRedrive, validateMissionTaskRedriveSpec, validateQueuedMissionTaskRedrive} from './mission-task-reconciliation.js';
+import {validatePreDispatchMissionTaskRedriveRecovery, prepareMissionTaskRedriveDag} from './mission-task-redrive-recovery.js';
+// Persist mission job progress so another process can detect interrupted work.
 const jobs = new Map();
 const ACTIVE = new Set(['queued', 'running']);
 const TERMINAL = new Set(['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'resumed']);
@@ -24,6 +23,7 @@ const now = () => new Date().toISOString();
 function missionQueueSpec(job) {
   if (job.externalFence) return null;
   const spec = {schema: 1, goal: job.goal, ...(job.nodes ? {nodes: job.nodes, plan_hash: job.plan_hash, resume_plan: job.resume_plan === true} : {}),
+    ...(job.redrive ? {redrive: job.redrive} : {}),
     roles: job.roles, routing_strategy: job.routing_strategy, acceptance_criteria: job.acceptance_criteria,
     max_iterations: job.max_iterations, ...(job.deadline_at ? {deadline_at: job.deadline_at} : {})};
   const bytes = Buffer.byteLength(JSON.stringify(spec));
@@ -54,7 +54,14 @@ function validateMissionQueueSpec(spec) {
   if (typeof spec.plan_hash !== 'string' || typeof spec.resume_plan !== 'boolean') {
     throw new ToolError('mission_queue_spec_invalid', 'Persisted plan recovery metadata is invalid or unsupported');
   }
-  return validatePlan({nodes: spec.nodes});
+  const nodes = validatePlan({nodes: spec.nodes});
+  if (spec.redrive !== undefined) {
+    validateMissionTaskRedriveSpec(spec.redrive);
+    if (fullPlanHash(nodes) !== spec.redrive.plan_hash) {
+      throw new ToolError('mission_queue_spec_invalid', 'Persisted redrive plan digest does not match its normalized nodes');
+    }
+  }
+  return nodes;
 }
 
 const words = text => new Set(String(text || '').toLowerCase().replace(/\d+/g, '#').split(/[^\p{L}\p{N}#]+/u).filter(Boolean));
@@ -149,6 +156,12 @@ const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
     const patch = {loop_state: loop, job_state: jobState, ...(queue ? {job_queue: queue} : {}),
       ...(archived ? {job_history: [...history, archived]} : history.length ? {job_history: history} : {}),
       ...(transitions.length || newTransitions.length ? {job_transitions: [...transitions, ...newTransitions]} : {})};
+    if (job.redrive && state === 'queued' && !job.persistedJobState) {
+      const authorization = authorizeMissionTaskRedrive(current, job.redrive, job.id, job.nodes, updatedAt);
+      const taskReconciliations = current.task_reconciliations || [];
+      if (taskReconciliations.length >= 10_000) throw new ToolError('mission_reconciliation_ledger_full', 'Mission reconciliation history reached its fixed limit');
+      patch.task_reconciliations = [...taskReconciliations, authorization];
+    }
     const next = {...current, ...patch, sequence: (current.sequence || 0) + 1, updated_at: updatedAt};
     if (releaseFence && job.fence) next.lease_fence = {...current.lease_fence, released: true, expires_at: new Date(0).toISOString()};
     return next;
@@ -174,7 +187,7 @@ async function execute(job, {router, memory}) {
   job.state = 'running';
   // Recovery CAS has already persisted its claim. Keep retry_wait authoritative until
   // runDag atomically promotes the retry and clears the envelope before its dispatch.
-  if (!job.recoveryClaimed) await saveLoop(memory, job, {status: 'running', started_at: job.started_at});
+  if (!job.recoveryClaimed && !job.redrive) await saveLoop(memory, job, {status: 'running', started_at: job.started_at});
   if (job.nodes) return executePlan(job, {router, memory});
   while (job.iteration < job.max_iterations) {
     if (signal.aborted) throw stopError(signal);
@@ -223,6 +236,11 @@ async function executePlan(job, {router, memory}) {
     job.taskCheckpointVersion = mission?.task_state?.plan_hash === job.plan_hash
       ? Math.max(0, Number(mission.task_state.checkpoint_version) || 0) : 0;
     job.dag = initialDagState(job.nodes, job.previousTaskState, job.plan_hash);
+    if (job.redrive) {
+      if (job.redriveRecovered) validatePreDispatchMissionTaskRedriveRecovery(mission, job.redrive, job.id, job.nodes, {expectedFence: job.fence});
+      else validateQueuedMissionTaskRedrive(mission, job.redrive, job.id, job.nodes);
+      prepareMissionTaskRedriveDag(job.nodes, job.dag, job.redrive, {recovered: job.redriveRecovered === true});
+    }
   }
   job.persistLifecycle = (current, dagPatch) => missionLifecycleForDag(job, current, dagPatch, validateMissionQueueSpec);
   const result = await runDag(job, {router, memory, parallel: router.cfg?.missionParallelNodes || 3, stopError});
@@ -275,6 +293,7 @@ async function launch(deps, job) {
               current.job_state?.job_id !== job.id || current.job_state.state !== 'queued') {
             throw new ToolError('mission_queue_changed', 'Queued mission changed before recovery could claim it');
           }
+          if (job.redrive) validateQueuedMissionTaskRedrive(current, job.redrive, job.id, job.nodes);
           return {...current, job_queue: {...current.job_queue, state: 'claimed', updated_at: now()},
             sequence: (current.sequence || 0) + 1, updated_at: now()};
         });
@@ -344,8 +363,15 @@ export function startMissionQueueWorker(deps, {logger = {warn() {}, info() {}}, 
 
 export function missionStart(deps, args = {}) {
   const nodes = args.plan ? validatePlan(args.plan) : null;
+  if (args.redrive) {
+    validateMissionTaskRedriveSpec(args.redrive);
+    if (!nodes || fullPlanHash(nodes) !== args.redrive.plan_hash) {
+      throw new ToolError('mission_reconciliation_stale', 'Redrive must use the exact original normalized DAG plan');
+    }
+  }
   return launch(deps, {
     ...(nodes ? {nodes, plan_hash: planHash(nodes), resume_plan: args.resume_plan === true} : {}),
+    ...(args.redrive ? {redrive: args.redrive} : {}),
     id: `job-${crypto.randomUUID()}`, project_id: args.project_id || 'default', mission_id: args.mission_id || crypto.randomUUID(), goal: args.goal,
     ...(args.fence_token ? {fenceToken: args.fence_token, externalFence: args.external_fence === true} : {}),
     roles: args.roles?.length ? args.roles : ['architect', 'security', 'qa'], routing_strategy: args.routing_strategy || 'first', acceptance_criteria: args.acceptance_criteria,

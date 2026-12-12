@@ -126,8 +126,7 @@ function authorize(ctx, policy) {
   const missing = policy.scopes.filter(scope => !ctx.scopes.has(scope));
   if (missing.length) throw new ForbiddenError(policy.scopes);
 }
-const PROJECT_TOOLS = new Set(['project_init', 'mission_status', 'memory_checkpoint', 'delegate', 'consensus', 'swarm_run',
-  'mission_start', 'mission_claim', 'mission_release', 'mission_task_reconciliation_preview', 'mission_task_reconciliation_open', 'mission_task_reconciliation_decide', 'handoff_export', 'memory_erase_preview', 'memory_erase_confirm', 'budget_reservations_list']);
+const PROJECT_TOOLS = new Set(['project_init', 'mission_status', 'memory_checkpoint', 'delegate', 'consensus', 'swarm_run', 'mission_start', 'mission_claim', 'mission_release', 'mission_task_reconciliation_preview', 'mission_task_reconciliation_open', 'mission_task_reconciliation_decide', 'mission_task_reconciliation_redrive', 'handoff_export', 'memory_erase_preview', 'memory_erase_confirm', 'budget_reservations_list']);
 function authorizeProject(ctx, projectId) {
   if (ctx.projectIds && (!projectId || !ctx.projectIds.has(projectId))) throw new ForbiddenError(['project:access']);
 }
@@ -282,7 +281,7 @@ function toolRunner(router, memory) {
     },
     mission_claim: args => claimMission(router.cfg, args, memory),
     mission_release: args => releaseMission(router.cfg, args, memory),
-    ...missionTaskReconciliationRunners(memory),
+    ...missionTaskReconciliationRunners(memory, {startMission: async ({lease_token, ...args}) => (await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token}, memory), withMissionStartGuard(memory, args.project_id, async () => {await assertNoErasureGuard(memory, args.project_id, args.mission_id); return missionStart({router, memory}, {...args, fence_token: lease_token || crypto.randomUUID(), external_fence: Boolean(lease_token)});}))}),
     memory_erase_preview: async ({project_id, mission_id}) => {
       await memory.checkIds(project_id, mission_id);
       const [missions, leases] = await Promise.all([

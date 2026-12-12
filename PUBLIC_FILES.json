@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "e767643753593d3201346c497cf1f0a20a8e93dafb4e2985a352d2e5c8dd40d6"
+      "sha256": "c04fb0e237f46a7a0c45f2864ff33b75c514f31e612c4575e87b575560b32746"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -192,7 +192,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "8a32ad4880d368462871a19f7732f1aa4fe8d44375ce6c89a2dfc45d689ebfc8"
+      "sha256": "e12289e339c53011e9c94a58c57a83b58a2c8be95362b9a4558dfd0860912d4f"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -232,7 +232,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "2b848ffbd505dab3b8f9e6e8947bce82400d407804d973c61aa8ca732614126b"
+      "sha256": "b7619952e5ee8d2004b9bd84dc26a82c78258d4ab9de130e17c1a69a7687e25c"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -520,7 +520,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "e8000e3d6f266d2041cbcdaa1585e397eb7db80af28fd6644069e138c2eecb44"
+      "sha256": "0a7b8aa72fe74c325d18597324e5cb6c0a14393b6dafa09bb5097c99887a8ac3"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -556,7 +556,7 @@
     },
     {
       "path": "src/memory-repair.js",
-      "sha256": "b9ac346aa98c282151b98ea06609eef5c3d2d3902167c377a1e4a8e0f512085a"
+      "sha256": "eb9f7fb42b1895628f6a50557d2ec74fe1da5a3532e9e3a11e42242cd3e68684"
     },
     {
       "path": "src/memory-schema.js",
@@ -564,7 +564,7 @@
     },
     {
       "path": "src/memory-snapshot-filesystem.js",
-      "sha256": "843bd4a0cb497f2760bf1cbb82ce73e128c4a6ea3009696586f22bbf64bf3218"
+      "sha256": "d046c4f4597f65abafc4084d437bd1c27ca121c2642840236256e3e3c24cc601"
     },
     {
       "path": "src/memory-snapshot.js",
@@ -596,7 +596,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "07898f9683bcfcfe520f50e4e056d1575c473b65dd1d8d87d0eab918e59c7092"
+      "sha256": "581f0f60d2f1cc50cda4611928b2931d96eeb8aabf197d90c7b1dd786a45f7ab"
     },
     {
       "path": "src/mission-fencing.js",
@@ -608,15 +608,19 @@
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "829f6a81d966c10caa77c897f78ec9284720938dcdb64519f26e421cfca5cfbe"
+      "sha256": "2c8b10dfe501fee6aa6e96587d4098a738dd693a1c3faaafe2ac7ab49be603db"
     },
     {
       "path": "src/mission-recovery.js",
-      "sha256": "e256dd558ebd647c73915bd14655d890d3e347970d2a196aa26da5e72873f6ba"
+      "sha256": "e28f13d2238a4c48b23e7060470bfec073e0b47a5e2b2bf5e8ad8d6e72ad069f"
     },
     {
       "path": "src/mission-task-reconciliation.js",
-      "sha256": "50d36b46685477a208c3f435a6c5f2391690668f166b7749f0bd444be3a6bf39"
+      "sha256": "faa3e7df7b010b957e19116ad40c2e7fff5e0871405511e4a08131e9e7b60940"
+    },
+    {
+      "path": "src/mission-task-redrive-recovery.js",
+      "sha256": "8102dd00e8656b35a5066993e3f3c62660667df12d8ebafa825b2013403b8807"
     },
     {
       "path": "src/mission-task-state.js",
@@ -700,7 +704,7 @@
     },
     {
       "path": "src/sqlite-memory-integrity.js",
-      "sha256": "3c658f9169567768d60d9a70afb6755f8032bca13dd59a1a12b02102d441e603"
+      "sha256": "376e87fefef2406c16e2332ff452c4281e525e639d5b863b670b7a3dc840a173"
     },
     {
       "path": "src/sqlite-memory-migration.js",
@@ -708,7 +712,7 @@
     },
     {
       "path": "src/sqlite-memory-snapshot-import.js",
-      "sha256": "beea1973112287e0c7bef5ebbe286978f131770e1750a6db84491f196e7a49d5"
+      "sha256": "a9292e57c3881c007a01a1e410ad47a994cceb9caa5b692cee016b517bb4d961"
     },
     {
       "path": "src/sqlite-memory-snapshot.js",
@@ -752,7 +756,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "26ac35f2bfb498836218350a5194015dd9c45b90438d6b8e3ebae71375238a0e"
+      "sha256": "645988ec99407e70be870ab4cf37174575b2ed6f6599fd6a543c3a6ec8271afe"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -777,6 +781,10 @@
     {
       "path": "test-fixtures/mission-admission-worker.mjs",
       "sha256": "14bde83f0460508444d9e52281b782223916737fa06f912826ab0fa07f862d3c"
+    },
+    {
+      "path": "test-fixtures/mission-redrive-fence-worker.mjs",
+      "sha256": "0b67e52c811a746b9a18156a6b35dcc3945c02d1a59efeb15b452ad7090a1ade"
     },
     {
       "path": "test-fixtures/mtr-fs-crash.mjs",
@@ -956,7 +964,7 @@
     },
     {
       "path": "test/mission-task-reconciliation.test.js",
-      "sha256": "2b45186643a2a4d186b4b5cc5384f233cf665320760fc35f497bed04a281c577"
+      "sha256": "7ece8b79deaa830f12e4fdca8a7105e3fd4345c7fb53ae792933da8389059b69"
     },
     {
       "path": "test/observability.test.js",
@@ -996,7 +1004,7 @@
     },
     {
       "path": "test/schema.test.js",
-      "sha256": "e237b71c57865004ce686c9b5db5d0544767f3d55eac7cc1df040da686ea1a15"
+      "sha256": "2e73cb4a809b905a83c1c37eee36fe08ed816a41b10b9427c78a9faae0993272"
     },
     {
       "path": "test/spec-2026-07-28.test.js",
