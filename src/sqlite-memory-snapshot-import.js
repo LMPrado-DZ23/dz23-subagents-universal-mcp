@@ -23,6 +23,7 @@ function indexSnapshot(entries) {
   const daily = new Map();
   let providerStatus = {schema: 1, providers: {}};
   let systemProviderAttempts = [];
+  let systemProviderReconciliations = [];
   const archives = [];
   const files = new Map(entries.map(entry => [entry.path, entry.content]));
   for (const [filename, content] of files) {
@@ -68,12 +69,13 @@ function indexSnapshot(entries) {
   for (const [filename, content] of files) {
     const parts = filename.split('/');
     if (filename === 'usage/system-provider-attempts.json') systemProviderAttempts = parse(content, filename).events;
+    else if (filename === 'usage/system-provider-reconciliations.json') systemProviderReconciliations = parse(content, filename).records;
     else if (parts[0] === 'usage' && parts[1] === 'daily') daily.set(parts[2].slice(0, -5), content);
     else if (filename === 'providers/status.json') providerStatus = parse(content, filename);
   }
   for (const [key, record] of byMission) if (!missions.has(key)) throw new TypeError(`Portable snapshot has mission data without state: ${record.project}/${record.mission}`);
   for (const project of missions.keys()) if (!projects.has(project.split('\0')[0])) throw new TypeError('Portable snapshot has missions without project records');
-  return {projects, missions, byMission, daily, providerStatus, systemProviderAttempts, archives, files};
+  return {projects, missions, byMission, daily, providerStatus, systemProviderAttempts, systemProviderReconciliations, archives, files};
 }
 
 function receiptIndex(daily) {
@@ -153,6 +155,8 @@ async function importIndexedSQLiteMemory(memory, snapshot, indexed, parent) {
       for (const [day, data] of indexed.daily) imported.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?)').run(day, data);
       const addSystemAttempt = imported.db.prepare('INSERT INTO system_provider_attempt_events(attempt_id, state, data) VALUES (?, ?, ?)');
       for (const event of indexed.systemProviderAttempts) addSystemAttempt.run(event.attempt_id, event.state, JSON.stringify(event));
+      const addSystemReconciliation = imported.db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)');
+      for (const record of indexed.systemProviderReconciliations) addSystemReconciliation.run(record.action_id, record.attempt_id, JSON.stringify(record));
       const addReservation = imported.db.prepare(`INSERT INTO budget_reservations
         (reservation_id, day, scope, project_id, mission_id, calls, tokens, cost, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
       for (const [day, text] of indexed.daily) {
@@ -178,7 +182,7 @@ async function importIndexedSQLiteMemory(memory, snapshot, indexed, parent) {
     memory.db.prepare('ATTACH DATABASE ? AS snapshot_import').run(stage);
     try {
       memory.transaction(() => {
-        const tables = ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations', 'system_provider_attempt_events'];
+        const tables = ['projects', 'missions', 'events', 'usage_daily', 'usage_records', 'checkpoints', 'provider_status', 'recovery_archive', 'budget_reservations', 'system_provider_attempt_events', 'system_provider_reconciliations'];
         for (const table of tables) {
           const count = memory.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get().count;
           if (count) throw new Error('SQLite snapshot import requires an empty destination store');

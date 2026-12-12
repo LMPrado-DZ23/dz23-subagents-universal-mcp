@@ -30,7 +30,7 @@ active reservations from earlier UTC days continue to count against project and
 mission exposure, and settlement on a later day removes the reservation from its
 original bucket atomically with usage. The per-day ledger is capped at 10,000
 reservations and the active ledger at 100,000; both fail closed at their caps. SQLite
-schema v6 stores active reservations and the append-only system provider-attempt event table; the reservation table has day, project and
+schema v7 stores active reservations, the append-only system provider-attempt event table and a separate reconciliation-action table; the reservation table has day, project and
 mission indexes. The filesystem adapter keeps a global JSON index and daily mirrors;
 it validates index consistency but still reads and rewrites the global JSON document,
 so it does not provide constant-cost admission at large ledger sizes.
@@ -49,7 +49,7 @@ auditable reconciliation operation remains required. To detect mirror-only
 reservations even when the index/query returns no rows, filesystem scans the daily
 reservation mirrors and SQLite verifies each `usage_daily` day during this system
 listing. The added listing cost at long retention horizons is NOT_VERIFIED. Budget
-capability v4 adds a separate global system-attempt ledger with bounded append/list
+capability v5 adds a separate global system-attempt ledger with bounded append/list
 operations. `health_check` and `verify_model` correlate prepared events with
 reservations at admission, submitted events with the reservation status transition,
 and terminal success or proven-no-effect events with usage settlement in the same
@@ -60,13 +60,16 @@ reservation release before any provider dispatch. Integrity inspection cross-che
 nonterminal events against active reservations and terminal events against retained
 usage receipts; portable snapshot import runs the same semantic checks. Direct ledger
 append is limited to `unknown`, while terminal events must be coupled to settlement.
-Explicit operator reconciliation, unknown-effect release, and independent review
-remain unimplemented.
+The authenticated `budget_system_reconcile` operation currently records only an
+`unresolved` operator review with action idempotency and event-digest compare-and-set;
+it leaves the reservation active and never retries the provider. Confirmed-not-applied
+release, confirmed-applied actual-usage settlement, crash injection and independent
+review remain unimplemented.
 Confirmed memory erasure is blocked while a matching mission
 reservation is active; manually cancel/reconcile and release it, then create a new
 erasure preview.
 `ProjectMemory` advertises API v1 plus its record-schema versions. The SQLite
-prototype implements the listed domain API and advertises storage schema v6,
+prototype implements the listed domain API and advertises storage schema v7,
 and is selectable as an explicit local profile. It remains experimental. It provides
 adapter-specific `backupTo(destination)` and
 `SQLiteMemory.restoreBackupTo(source, destination, options)`. Backup uses

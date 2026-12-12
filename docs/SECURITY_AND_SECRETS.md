@@ -44,8 +44,9 @@ hardlinks estáticos e corridas de diretório com symlink/junction. Código: `na
 Há também um risco específico do Windows que exige verificação nativa: o estudo [Windows plays Jenga (ACM CCS 2025)](https://seclab.skku.edu/wp-content/uploads/2025/12/3719027.3765217.pdf) descreve JDSymlinks (junction + DosDevice) que redirecionam operações e podem ser seguidos mesmo com flags usuais contra links em chamadas nativas. O efeito exato no caminho Node/libuv usado por este projeto e nas versões Windows suportadas está **NOT_VERIFIED**. Não considere `O_NOFOLLOW`, `FILE_FLAG_OPEN_REPARSE_POINT` ou testes apenas com junctions prova suficiente; a validação deve cobrir reparse points e identidade do destino pelo handle aberto.
 
 Escopos: `memory:read`, `memory:write`, `delegate:execute`, `health:execute`,
-`provider:discover`, `admin:inventory` (este último também libera `/metrics`), `workspace:read`,
-`git:read`, `mission:control`, `mission:lease` e `sandbox:execute`. Uma chamada `delegate`,
+`provider:discover`, `admin:inventory` (este último também libera `/metrics`), `budget:reconcile`, `workspace:read`,
+`git:read`, `mission:control`, `mission:lease` e `sandbox:execute`. `budget:reconcile` exige principal autenticado;
+o modo local sem token recebe `ALL_SCOPES` para compatibilidade de leitura, mas não pode reconciliar. Uma chamada `delegate`,
 `consensus` ou `swarm_run` que lê arquivos, busca ou anexa um diff do workspace também exige
 `workspace:read`; o prompt não é encaminhado ao provider antes dessa checagem.
 

@@ -21,7 +21,7 @@ import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
-import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, listSQLiteSystemProviderAttemptEvents} from './sqlite-system-provider-attempts.js';
+import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, listSQLiteSystemProviderAttemptEvents, appendSQLiteSystemProviderReconciliation, listSQLiteSystemProviderReconciliations} from './sqlite-system-provider-attempts.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -72,7 +72,7 @@ export class SQLiteMemory {
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.budgetApiVersion = MEMORY_STORE_BUDGET_API_VERSION;
     this.storeType = 'sqlite-wal-prototype';
-    this.storeSchemaVersion = 6;
+    this.storeSchemaVersion = 7;
     this.file = path.resolve(file);
     this.root = path.dirname(this.file);
     this.lockTimeoutMs = 20_000;
@@ -400,6 +400,8 @@ export class SQLiteMemory {
     return updateSQLiteBudgetReservation(this, id, update);
   }
   async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listSQLiteSystemBudgetReservations(this, options) : (this.assertProjectId(projectId), listSQLiteBudgetReservations(this, projectId, options)); } async appendSystemProviderAttemptEvent(event) { return appendSQLiteSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listSQLiteSystemProviderAttemptEvents(this, options); }
+  async appendSystemProviderReconciliation(record) { return appendSQLiteSystemProviderReconciliation(this, record); }
+  async listSystemProviderReconciliations(options) { return listSQLiteSystemProviderReconciliations(this, options); }
   recordUsageEntry(projectId, missionId, record, {budget_reservation_id, system_provider_attempt_event} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
@@ -437,7 +439,6 @@ export class SQLiteMemory {
       const storedReservationDaily = {...reservationBase, ...(Object.keys(pending).length ? {_budget_reservations: pending} : {})};
       this.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data').run(reservationDay, JSON.stringify(storedReservationDaily));
     }
-
     if (projectId !== null) {
       const mission = migrateMission(missionRaw);
       const projectRaw = this.read('projects', 'project_id = ?', [projectId]);
@@ -481,7 +482,6 @@ export class SQLiteMemory {
       return this.recordUsageEntry(projectId, missionId, record, options);
     }));
   }
-
   async usageRecords(projectId, missionId, limit = 100) {
     this.assertProjectId(projectId);
     this.assertMissionId(projectId, missionId);

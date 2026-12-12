@@ -9,6 +9,7 @@ import {withUsageTransactions} from './usage-transactions.js';
 import {migrateProject, migrateMission} from './memory-schema.js';
 import {assertSystemProviderAttemptTransition, assertSystemProviderAttemptRelations, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
 import {systemProviderAttemptReceipts} from './usage-private-metadata.js';
+import {assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
 
 const MAX_BUDGET_RESERVATIONS_PER_DAY = 10_000;
 const MAX_BUDGET_RESERVATIONS_TOTAL = 100_000;
@@ -289,6 +290,40 @@ export async function listFilesystemSystemProviderAttemptEvents(memory, {attempt
   });
 }
 
+/** Append an operator's unresolved system-attempt decision with CAS; the reservation remains active. */
+export async function appendFilesystemSystemProviderReconciliation(memory, record) {
+  validateSystemProviderReconciliation(record);
+  return withUsageTransactions(memory, async transactions => {
+    const attempts = await readSystemProviderAttemptLedger(memory);
+    const reservations = await allBudgetReservations(memory);
+    const file = path.join(memory.root, 'usage', 'system-provider-reconciliations.json');
+    const ledger = await readJson(file, {schema: 1, records: []}, {root: memory.root});
+    if (!ledger || ledger.schema !== 1 || !Array.isArray(ledger.records) || ledger.records.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT) {
+      throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid schema or size', {kind: 'system_provider_reconciliation_ledger_invalid'});
+    }
+    validateSystemProviderReconciliationHistory(ledger.records, {integrity: true});
+    const {duplicate} = assertUnresolvedSystemProviderReconciliation(record, attempts.events, reservations, ledger.records);
+    if (duplicate) return duplicate;
+    const next = {schema: 1, records: [...ledger.records, record]};
+      const transactionId = `system-reconcile-${crypto.createHash('sha256').update(record.action_id, 'utf8').digest('hex')}`;
+      await transactions.commit(transactionId, [{path: path.relative(memory.root, file), contents: next}]);
+    return record;
+  });
+}
+
+export async function listFilesystemSystemProviderReconciliations(memory, {attempt_id, limit = 100} = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || (attempt_id !== undefined && (typeof attempt_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(attempt_id)))) {
+    throw new ToolError('invalid_system_provider_reconciliation_page', 'System provider reconciliation query is outside its supported bounds');
+  }
+  return withUsageTransactions(memory, async () => {
+    const ledger = await readJson(path.join(memory.root, 'usage', 'system-provider-reconciliations.json'), {schema: 1, records: []}, {root: memory.root});
+    if (!ledger || ledger.schema !== 1 || !Array.isArray(ledger.records)) throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid shape', {kind: 'system_provider_reconciliation_ledger_invalid'});
+    validateSystemProviderReconciliationHistory(ledger.records, {integrity: true});
+    const records = attempt_id === undefined ? ledger.records : ledger.records.filter(item => item.attempt_id === attempt_id);
+    return {total: records.length, records: records.slice(-limit)};
+  });
+}
+
 export async function assertFilesystemSystemProviderAttemptsConsistent(memory) {
   const attemptLedger = await readSystemProviderAttemptLedger(memory);
   const reservations = await allBudgetReservations(memory);
@@ -308,7 +343,16 @@ export async function assertFilesystemSystemProviderAttemptsConsistent(memory) {
       receipts.set(id, receipt);
     }
   }
-  return assertSystemProviderAttemptRelations(attemptLedger.events, reservations.filter(item => item.scope === 'system'), receipts);
+  assertSystemProviderAttemptRelations(attemptLedger.events, reservations.filter(item => item.scope === 'system'), receipts);
+  const reconciliationLedger = await readJson(path.join(memory.root, 'usage', 'system-provider-reconciliations.json'), {schema: 1, records: []}, {root: memory.root});
+  if (!reconciliationLedger || reconciliationLedger.schema !== 1 || !Array.isArray(reconciliationLedger.records)) {
+    throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid shape', {kind: 'system_provider_reconciliation_ledger_invalid'});
+  }
+  validateSystemProviderReconciliationHistory(reconciliationLedger.records, {integrity: true});
+  for (const record of reconciliationLedger.records) {
+    assertUnresolvedSystemProviderReconciliation(record, attemptLedger.events, reservations.filter(item => item.scope === 'system'), reconciliationLedger.records.filter(item => item !== record));
+  }
+  return true;
 }
 
 function assertBucketMatchesLedger(daily, day, ledger) {

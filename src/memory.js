@@ -17,7 +17,7 @@ import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
-import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, appendFilesystemSystemProviderAttemptEvent, listFilesystemSystemProviderAttemptEvents, prepareFilesystemSystemProviderAttemptWrite, prepareFilesystemSystemProviderAttemptSettlementWrite, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
+import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, appendFilesystemSystemProviderAttemptEvent, listFilesystemSystemProviderAttemptEvents, appendFilesystemSystemProviderReconciliation, listFilesystemSystemProviderReconciliations, prepareFilesystemSystemProviderAttemptWrite, prepareFilesystemSystemProviderAttemptSettlementWrite, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
@@ -370,7 +370,7 @@ export class ProjectMemory {
   async updateBudgetReservation(id, update) {
     return updateFilesystemBudgetReservation(this, id, update);
   }
-  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listFilesystemSystemBudgetReservations(this, options) : listFilesystemBudgetReservations(this, projectId, options); } async appendSystemProviderAttemptEvent(event) { return appendFilesystemSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listFilesystemSystemProviderAttemptEvents(this, options); }
+  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listFilesystemSystemBudgetReservations(this, options) : listFilesystemBudgetReservations(this, projectId, options); } async appendSystemProviderAttemptEvent(event) { return appendFilesystemSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listFilesystemSystemProviderAttemptEvents(this, options); } async appendSystemProviderReconciliation(record) { return appendFilesystemSystemProviderReconciliation(this, record); } async listSystemProviderReconciliations(options) { return listFilesystemSystemProviderReconciliations(this, options); }
   /** Per-call usage: mission totals, bounded usage.jsonl, project totals and the shared daily file. */
   async recordUsage(projectId, missionId, record, {budget_reservation_id} = {}) {
     await this.checkIds(projectId, missionId);

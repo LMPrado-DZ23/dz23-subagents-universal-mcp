@@ -26,6 +26,8 @@ function addJsonLines(memory, entries, pathname, query, params, budget) {
 /** Read every SQLite table in one transaction and map it to the portable filesystem record layout. */
 export function exportSQLiteMemory(memory) {
   return memory.readTransaction(() => {
+    const integrity = memory.inspectIntegrity({inTransaction: true});
+    if (integrity.issues.length) throw new Error(`SQLite snapshot refused semantic integrity issues (${integrity.issues.length})`);
     const reservationMirrors = new Map();
     for (const row of memory.db.prepare('SELECT day, data FROM usage_daily').iterate()) {
       const pending = JSON.parse(row.data)?._budget_reservations ?? {};
@@ -81,6 +83,13 @@ export function exportSQLiteMemory(memory) {
       systemAttemptEvents.push(JSON.parse(row.data));
     }
     add(entries, 'usage/system-provider-attempts.json', JSON.stringify({schema: 1, events: systemAttemptEvents}), budget);
+    const systemProviderReconciliations = [];
+    for (const row of memory.db.prepare('SELECT data, length(CAST(data AS BLOB)) AS bytes FROM system_provider_reconciliations ORDER BY rowid').iterate()) {
+      budget.bytes += row.bytes;
+      if (budget.bytes > MAX_MEMORY_SNAPSHOT_BYTES) throw new RangeError('SQLite snapshot exceeds the 256 MiB export limit');
+      systemProviderReconciliations.push(JSON.parse(row.data));
+    }
+    add(entries, 'usage/system-provider-reconciliations.json', JSON.stringify({schema: 1, records: systemProviderReconciliations}), budget);
     const providers = Object.create(null);
     let providerBytes = 0;
     for (const row of memory.db.prepare('SELECT provider, data, length(CAST(data AS BLOB)) AS bytes FROM provider_status ORDER BY provider').iterate()) {

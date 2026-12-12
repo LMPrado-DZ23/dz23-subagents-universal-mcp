@@ -1,4 +1,6 @@
 import {createHash} from 'node:crypto';
+import {ForbiddenError} from './errors.js';
+import {makeUnresolvedSystemProviderReconciliation} from './system-provider-reconciliations.js';
 
 /** Read-only view of persisted reservations for an authorized project operator. */
 export async function listProjectBudgetReservations(memory, {project_id, limit = 100, offset = 0}) {
@@ -34,6 +36,7 @@ export async function listSystemBudgetReservations(memory, {limit = 100, offset 
     const {events = []} = item.attempt_id
       ? await memory.listSystemProviderAttemptEvents({attempt_id: item.attempt_id, limit: 200}) : {};
     const event = events.at(-1) || null;
+    const reconciliation = item.attempt_id ? (await memory.listSystemProviderReconciliations({attempt_id: item.attempt_id, limit: 200})).records.at(-1) || null : null;
     const matches = event && event.reservation_id === item.id && event.provider_call_id === item.provider_call_id &&
       event.provider === item.provider && event.model === item.model;
     return {
@@ -43,8 +46,18 @@ export async function listSystemBudgetReservations(memory, {limit = 100, offset 
     provider_attempt_state: matches ? event.state : null,
     provider_attempt_at: matches ? event.at : null,
     provider_attempt_digest: matches ? createHash('sha256').update(JSON.stringify(event), 'utf8').digest('hex') : null,
+    reconciliation_state: reconciliation?.decision ?? null,
+    reconciliation_action_id: reconciliation?.action_id ?? null,
+    reconciliation_actor: reconciliation?.actor ?? null,
+    reconciliation_evidence_kind: reconciliation?.evidence_kind ?? null,
+    reconciliation_evidence_digest: reconciliation?.evidence_digest ?? null,
     provider_attempt_correlation: !item.attempt_id ? 'not_applicable' : !event ? 'missing' : matches ? 'matched' : 'mismatch'
     };
   }));
   return {scope: 'system', total, offset, limit, reservations};
+}
+
+export async function reconcileSystemProviderAttempt(memory, args, ctx) {
+  if (ctx.authenticated !== true || typeof ctx.identity !== 'string' || !ctx.identity.startsWith('token:')) throw new ForbiddenError(['authenticated_actor']);
+  return memory.appendSystemProviderReconciliation(makeUnresolvedSystemProviderReconciliation(args, ctx.identity));
 }

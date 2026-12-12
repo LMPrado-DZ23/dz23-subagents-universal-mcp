@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "245c0b9b6bb45a4a487f44fa4953063c084f71b723b8bf1bac5f1f37ebba1c22"
+      "sha256": "9cacfd29b613c805f8312781cba109c14fd86e364c9d0450c419bd556e227c31"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "e04815ea5666b8c07696e6dad8119eff4602127011f214f9467a2cc7c787fa83"
+      "sha256": "5eefd137c45c967104d5b6872dfcd759927f813b5163da4790d5dac8304903fb"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "b7353192f85597a12005799f3a4cd72c2ca6b2ae479a80fb482076113ae9607b"
+      "sha256": "ed949ecbfdc2c241ecccd342506f8211a2b8dd5585334c9b0c7e0197cf55251c"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -212,11 +212,11 @@
     },
     {
       "path": "docs/SECURITY_AND_SECRETS.md",
-      "sha256": "ce0bede624c2e0b8e6fa9942efeb7facc541fea83d87f2856497adeedfbe8d54"
+      "sha256": "aeb7a7546e36b191aba0f149d45e7f6755214d346aef66812403242e8ff4d71f"
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "52c537b3400356357c1de69541fdf119783143476572400ccd153f25c7383ebb"
+      "sha256": "11f3380f73ec105ba55cd7b4a6377dc855770ed5a75f9bf5eb9c655718ef9ba3"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -225,6 +225,10 @@
     {
       "path": "docs/decisions/2026-12-11-a04-operator-reconciliation.md",
       "sha256": "cd56d2b05a8a24468dd7ba6ac165dea12f8e1c361e34277345bb9d87f1041f98"
+    },
+    {
+      "path": "docs/decisions/2026-12-12-a04-unresolved-review.md",
+      "sha256": "a77e2643c027e6e958ea7cadb64b75cde9b153b267cfc5267d377b39299a8346"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
@@ -352,7 +356,7 @@
     },
     {
       "path": "src/budget-operations.js",
-      "sha256": "9034e6f27c92270e629eb71ead5b2fa0b934f3086bd1756865e5f289c4b86db1"
+      "sha256": "53962d41207b09b508657f562540d96b52d637984e88cb325db024d323846556"
     },
     {
       "path": "src/budget.js",
@@ -380,7 +384,7 @@
     },
     {
       "path": "src/constants.js",
-      "sha256": "b4e3da0f2337a04ff53d78d022ef8e14360dd2b0d7c3e512371951fdbd060f4d"
+      "sha256": "816979ce3cdeca6d5fbeaed47488081a1be45ce5e9de58822694f503372cf5bc"
     },
     {
       "path": "src/context-attachment.js",
@@ -424,7 +428,7 @@
     },
     {
       "path": "src/http.js",
-      "sha256": "9d069513498bf7eb6f4935cf5e25c923a76f484d5c6400b5ee7c41b1f6f6e2d8"
+      "sha256": "1b705921a56a084286e7fe93c82c30c222ef820368a129df8dce7f38431e9aef"
     },
     {
       "path": "src/index.js",
@@ -452,7 +456,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "4734771127f58cf28fc006a4951c912cd6ba119b959df425f0058a2f1d511d0a"
+      "sha256": "bb48710069078ba28a5d503695f7f2f718135cd7941c802024f37fdfc64cc1db"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -464,7 +468,7 @@
     },
     {
       "path": "src/memory-budget-reservations.js",
-      "sha256": "8db5b224f5a10eb9fbbdb6cb46613524c33b990aafe4191d5b10ddf4a8829dbf"
+      "sha256": "465dd09a1d6b5d7b6c6b198a34977b7cf58e0dbf782296ca284f1ce4fdd7bd2a"
     },
     {
       "path": "src/memory-erase-filesystem.js",
@@ -496,7 +500,7 @@
     },
     {
       "path": "src/memory-snapshot-filesystem.js",
-      "sha256": "8b635272029870aacbdc356448c680c0766cf77c069197cfbd615fd40a872f19"
+      "sha256": "5773807488fab138fc9951c24d6f329838b143a441d3ef410f5a83830db5e221"
     },
     {
       "path": "src/memory-snapshot.js",
@@ -508,11 +512,11 @@
     },
     {
       "path": "src/memory-store.js",
-      "sha256": "1fd0c499add56e899211a374f3cb3a9655a75d8b354771d021bb6a6e11f647d9"
+      "sha256": "121d1d781360b55c7ea9edf81141a24bb7a403e4a0c1160cb0374559b8e3f8f4"
     },
     {
       "path": "src/memory.js",
-      "sha256": "30de307e391e59b33e50996f3ec5503d5452e68fb22a981573046c4e5fa27155"
+      "sha256": "516ce05e9e871e01181c814a54c9aa923af824469968132a374ac9694ad2a30f"
     },
     {
       "path": "src/metrics.js",
@@ -608,7 +612,7 @@
     },
     {
       "path": "src/sqlite-memory-backup.js",
-      "sha256": "dce515246a862e2ef008d421ac5aea3b17e48f3e1a13fd938763db961127bf63"
+      "sha256": "9a793571dd862c6efb034a836be8c6e38e1564ac9133aadcf03fdccb2fd87eea"
     },
     {
       "path": "src/sqlite-memory-erasure.js",
@@ -616,19 +620,19 @@
     },
     {
       "path": "src/sqlite-memory-integrity.js",
-      "sha256": "04bb9fb2b89a0ca92119f648ecb6861a4a9521d600d11b057aa478926f120d52"
+      "sha256": "ff37ad4ca717e4a4f803225900301f63c80f1d15b4ffd713c66ad858d67b9f66"
     },
     {
       "path": "src/sqlite-memory-migration.js",
-      "sha256": "83f1f643b0740202233af53f3caafd6cb561f6f459ede871e874df1815a3fd84"
+      "sha256": "c89a9d651801b3aa385553c4faab74f9e4cdffe84c7e116a2256682516e5c1d1"
     },
     {
       "path": "src/sqlite-memory-snapshot-import.js",
-      "sha256": "5602ca61df796656ceb4092eec1176a7cd709fafa9f5d85f21c8ff95551afd10"
+      "sha256": "cd067f848f1bed78b50d0179ff906083d27942b3db0b88a835864f98e6b620a5"
     },
     {
       "path": "src/sqlite-memory-snapshot.js",
-      "sha256": "8ae29bfecbc42822d6784726553269efa07ecd11e5f458393a6d6082cce332ed"
+      "sha256": "4643bf705846d45e8cae83a504dd711ddc5e6db1703063a82858ec00367cd774"
     },
     {
       "path": "src/sqlite-memory-transactions.js",
@@ -636,11 +640,11 @@
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "b58fd9ef3821c3a12ec8613e7a982d8c4765b64627cc311cd5afb1bfeebca7a0"
+      "sha256": "d01c27d34ba0f4cd82496368c957833805f5b30c87a6aefa2cf883564f4b50a8"
     },
     {
       "path": "src/sqlite-system-provider-attempts.js",
-      "sha256": "851473fb48ba5d6be3c234a68a16209c4e3bef2dcad9ac9d25ab65d72ffbb5f4"
+      "sha256": "3b2bf9b9c4adac914d6d094f2016c19f28d592a4bdcb1d92d5e4b824c2ea6138"
     },
     {
       "path": "src/stdio.js",
@@ -649,6 +653,10 @@
     {
       "path": "src/system-provider-attempts.js",
       "sha256": "3e0623d7dedfcb5bbbf3fbaa348863e67bdd0117a9004711661aad92eb3ecb5d"
+    },
+    {
+      "path": "src/system-provider-reconciliations.js",
+      "sha256": "bd37bfb2d8dda4522a7d157944d5faef3f28982f55e7c5d2b2951fae1140cd6b"
     },
     {
       "path": "src/targets.js",
@@ -660,7 +668,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "3dba8511dc9925dee449c0bde1975600313439ea37353004ba3e75fd2858ea12"
+      "sha256": "5abbe3e588821fd5e32dd94695f92105619ecdabcf835855d15ff8f5e44e9fe3"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -732,7 +740,7 @@
     },
     {
       "path": "test/budget-reservation.test.js",
-      "sha256": "e4bfe7349749dccf459c3c1022d971109d42fe59de41330846c95df5d415ec16"
+      "sha256": "76e6ef40c16ac6261ff2829320b138e4fe5d68d01a8419ddccb0566bcbfedf93"
     },
     {
       "path": "test/budget.test.js",
@@ -776,7 +784,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "6075beb453f1cd0beb15a99562e49720dbd478654b11a22bead603522fd363f0"
+      "sha256": "ec246afac6cb265a2f0527370355a54388b687e9bc8dc4c44e8494a7cd414f41"
     },
     {
       "path": "test/installation.test.js",
@@ -788,7 +796,7 @@
     },
     {
       "path": "test/mcp.test.js",
-      "sha256": "96021b5d787a6c8f2a9d94fea11c0ea50ccbe1c5f4fc4fd2b14a19050333e2fc"
+      "sha256": "09fed9ffc5daf84ccb0dec97387c6ce24c620f4a58085dd57ae985713c6ada3a"
     },
     {
       "path": "test/memory-backup-scheduler.test.js",
@@ -828,7 +836,7 @@
     },
     {
       "path": "test/memory-store.test.js",
-      "sha256": "11f92f98b795cdbd8abe39e3a376f37b50a7085b37f1eb13185b86496007f1fa"
+      "sha256": "0de2dc0e226698cf1155a4bd5a8522da65f07a3f53b701acbd77660d4a2c4623"
     },
     {
       "path": "test/memory-v2.test.js",
@@ -888,11 +896,11 @@
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "f75258d9e7da66cdc4d094a6b0022e954b64a66eab9e619cbb07520fa4948496"
+      "sha256": "f0f93c7415f616bd5d9be68b1fa73d40cb86b40e1575e1af84d3eeee7ac46a39"
     },
     {
       "path": "test/system-provider-attempts.test.js",
-      "sha256": "0cdeb6efbbce8379c06875cd0d455795bf09c3598795b28a459f472b04c37d0d"
+      "sha256": "c12ae9035aa5ce3a3c87c09bda46caf7beff53f2755fa9b634f9f8a5e19acd82"
     },
     {
       "path": "test/tooling.test.js",

@@ -15,6 +15,8 @@ e REST `/api/*`. Limites de texto são configuráveis e nunca ilimitados
 | `project_init` | `project_id`, `workspace`, `repository`, `branch` | Cria/atualiza metadados | `memory:write` | local | — |
 | `mission_status` | `project_id`, `mission_id`, `events_limit`, `include_outputs` | Estado, eventos recentes e integridade do journal | `memory:read` | local | sim |
 | `memory_checkpoint` | IDs e campos estruturados | Checkpoint de handoff; cria a missão se ausente | `memory:write` | local | — |
+| `budget_system_reservations_list` | `limit`, `offset` | Lista reservas system e estado/digest de tentativa e revisão; read-only | `admin:inventory` | local | sim |
+| `budget_system_reconcile` | `action_id`, IDs correlacionados, digest CAS e metadados de evidência | Registra revisão `unresolved`; mantém reserva, não liquida nem repete chamada | `budget:reconcile` + token autenticado | local | — |
 | `delegate` | `prompt`, IDs, `role`, `target`, contexto opcional | Uma resposta textual com retry/failover | `delegate:execute` + `memory:write`; `workspace:read` quando lê workspace | **pode cobrar** | — |
 | `consensus` | `prompt`, `models` (2–5), roteamento, `synthesis`, contexto opcional | Revisores em alvos distintos e síntese | `delegate:execute` + `memory:write`; `workspace:read` quando lê workspace | **pode cobrar** | — |
 | `swarm_run` | `goal`, `roles`, `max_agents`, roteamento, `response_mode`, contexto opcional | Especialistas em paralelo e um revisor integrador | `delegate:execute` + `memory:write`; `workspace:read` quando lê workspace | **pode cobrar** | — |

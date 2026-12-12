@@ -264,6 +264,7 @@ export function startHttp(cfg, router, memory, mcpHandler, deps = {}) {
     }
     ctx.identity = principal.identity;
     ctx.scopes = principal.scopes;
+    ctx.authenticated = principal.authenticated === true;
     ctx.projectIds = principal.projectIds || null;
     ctx.workspaceRoots = principal.workspaceRoots || null;
     if (limiter) {

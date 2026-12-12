@@ -6,6 +6,8 @@ import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
 import {Router} from '../src/core.js';
 import {createMcpHandler} from '../src/mcp.js';
+import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
+import {systemProviderAttemptDigest} from '../src/system-provider-reconciliations.js';
 
 test('MCP initialize and tools/list are compatible JSON-RPC payloads', async()=>{
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'dz23-mcp-'));
@@ -17,11 +19,37 @@ test('MCP initialize and tools/list are compatible JSON-RPC payloads', async()=>
   assert.equal(init.serverInfo.name,'dz23-subagents-universal');
   const list=await h({method:'tools/list'});
   const names=list.tools.map(t=>t.name);
-  for(const n of ['delegate','swarm_run','mission_status','memory_checkpoint','health_check','budget_reservations_list','budget_system_reservations_list']) assert.ok(names.includes(n));
+  for(const n of ['delegate','swarm_run','mission_status','memory_checkpoint','health_check','budget_reservations_list','budget_system_reservations_list','budget_system_reconcile']) assert.ok(names.includes(n));
   const templates=await h({method:'resources/templates/list'});
   assert.equal(templates.resourceTemplates[0].uriTemplate,'dz23://mission/{project_id}/{mission_id}');
   const prompts=await h({method:'prompts/list'});
   assert.ok(prompts.prompts.some(p=>p.name==='audit_project'));
+});
+
+test('system reconciliation rejects unauthenticated ALL_SCOPES principals', async t => {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'dz23-mcp-system-reconcile-auth-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const memory=new ProjectMemory(root);
+  const router=new Router({rotation:[],policy:'free-first',maxConcurrency:2,timeoutMs:1000,maxContextChars:10000},memory,{registry:{}});
+  const handler=createMcpHandler(router,memory);
+  const args={action_id:'action-1',attempt_id:'attempt-1',provider_call_id:'call-1',reservation_id:'reservation-1',
+    expected_event_digest:'a'.repeat(64),evidence_kind:'operator_note',evidence_digest:'b'.repeat(64)};
+  await assert.rejects(handler.executeTool('budget_system_reconcile', args, {scopes:new Set(['budget:reconcile']), identity:'ip:127.0.0.1', authenticated:false}),
+    error => error.name === 'ForbiddenError');
+  const meta={attempt_id:'auth-attempt',provider_call_id:'auth-call',reservation_id:'auth-reservation',provider:'fixture',model:'fixture-model',operation:'verify_model'};
+  const day=new Date().toISOString().slice(0,10);
+  await memory.reserveBudgetReservation({id:meta.reservation_id,usage_id:meta.reservation_id,day,scope:'system',calls:1,tokens:2,cost:0.1,
+    input_tokens:1,status:'reserved',created_at:new Date().toISOString(),...meta},
+  {dailyCostUsd:1,projectCostUsd:null,missionCostUsd:null,missionCalls:null,missionTokens:null},makeSystemProviderAttemptEvent(meta,'prepared'));
+  await memory.updateBudgetReservation(meta.reservation_id,{day,status:'submitted',updated_at:new Date().toISOString(),system_provider_attempt_event:makeSystemProviderAttemptEvent(meta,'submitted')});
+  const unknown=makeSystemProviderAttemptEvent(meta,'unknown');
+  await memory.appendSystemProviderAttemptEvent(unknown);
+  const authorizedArgs={action_id:'auth-action',attempt_id:meta.attempt_id,provider_call_id:meta.provider_call_id,reservation_id:meta.reservation_id,
+    expected_event_digest:systemProviderAttemptDigest(unknown),evidence_kind:'operator_note',evidence_digest:'e'.repeat(64)};
+  const result=await handler.executeTool('budget_system_reconcile',authorizedArgs,{scopes:new Set(['budget:reconcile']),identity:'token:operator',authenticated:true});
+  assert.equal(result.ok,true);
+  assert.equal(result.value.actor,'token:operator');
+  assert.equal((await memory.listBudgetReservations(null,{scope:'system'})).total,1);
 });
 
 test('system reservation inspection requires inventory scope and stays read-only', async t => {

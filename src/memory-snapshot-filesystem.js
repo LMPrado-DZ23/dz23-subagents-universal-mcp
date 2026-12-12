@@ -6,8 +6,9 @@ import {migrateMission, migrateProject, normalizeEvent} from './memory-schema.js
 import {SCHEMA_VERSIONS} from './constants.js';
 import {validateUsageAttribution} from './usage.js';
 import {isPlainObject} from './schema.js';
-import {assertFilesystemBudgetLedgerConsistent} from './memory-budget-reservations.js';
+import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent} from './memory-budget-reservations.js';
 import {validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
+import {validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -25,7 +26,7 @@ function validSnapshotPath(value) {
     return parts.length === 6 && parts[4] === 'recovery-archives' && /^[a-zA-Z0-9_-]{1,120}\.json$/.test(parts[5]);
   }
   if (parts[0] === 'usage') return (parts.length === 3 && parts[1] === 'daily' && /^\d{4}-\d{2}-\d{2}\.json$/.test(parts[2])) ||
-    (value === 'usage/system-provider-attempts.json');
+    (value === 'usage/system-provider-attempts.json' || value === 'usage/system-provider-reconciliations.json');
   return parts.length === 2 && parts[0] === 'providers' && parts[1] === 'status.json';
 }
 
@@ -81,10 +82,12 @@ export async function exportFilesystemMemory(memory) {
         throw Object.assign(new Error('Snapshot refused while a confirmed memory erasure requires recovery'), {code: 'memory_erasure_partial'});
       }
       await assertFilesystemBudgetLedgerConsistent(memory);
+      await assertFilesystemSystemProviderAttemptsConsistent(memory);
       const rootStat = await fs.lstat(memory.root).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
       if (rootStat?.isSymbolicLink() || (rootStat && !rootStat.isDirectory())) throw new Error('Snapshot root must be a regular directory');
       const entries = await collectFiles(memory.root);
-      if (entries.some(entry => !validSnapshotPath(entry.path))) throw new Error('Snapshot refused an unsupported filesystem entry');
+      const unsupported = entries.find(entry => !validSnapshotPath(entry.path));
+      if (unsupported) throw new Error(`Snapshot refused an unsupported filesystem entry: ${unsupported.path}`);
       const snapshot = sealMemorySnapshot({entries}, {adapter: 'filesystem', schema_version: memory.storeSchemaVersion});
       decodePortableFilesystemSnapshot(snapshot);
       return snapshot;
@@ -150,6 +153,13 @@ function validateEntryContent(entries) {
             }
             latestAt.set(event.attempt_id, Date.parse(event.at));
           }
+          continue;
+        }
+        if (entry.path === 'usage/system-provider-reconciliations.json') {
+          if (!isPlainObject(value) || Object.keys(value).length !== 2 || value.schema !== 1 || !Array.isArray(value.records)) {
+            throw new TypeError(`System provider reconciliation ledger is invalid: ${entry.path}`);
+          }
+          validateSystemProviderReconciliationHistory(value.records);
           continue;
         }
         if (!isPlainObject(value) || (value.schema !== undefined && (!Number.isInteger(value.schema) || value.schema < 1 || value.schema > SCHEMA_VERSIONS.usage)) || (value.day && `${value.day}.json` !== parts[2])) {

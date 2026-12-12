@@ -1,5 +1,6 @@
 import {ToolError} from './errors.js';
 import {assertSystemProviderAttemptTransition, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
+import {assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
 
 function identical(left, right) {
   return ['schema', 'attempt_id', 'provider_call_id', 'reservation_id', 'provider', 'model', 'operation', 'state', 'at']
@@ -87,4 +88,35 @@ export async function listSQLiteSystemProviderAttemptEvents(memory, {attempt_id,
   });
   validateSystemProviderAttemptHistory(events);
   return {total: events.length, events: events.slice(-limit)};
+}
+
+export async function appendSQLiteSystemProviderReconciliation(memory, record) {
+  validateSystemProviderReconciliation(record);
+  return memory.transaction(() => {
+    const events = memory.db.prepare('SELECT data FROM system_provider_attempt_events ORDER BY sequence').all().map(row => JSON.parse(row.data));
+    const reservations = memory.db.prepare("SELECT data FROM budget_reservations WHERE scope = 'system'").all().map(row => JSON.parse(row.data));
+    const prior = memory.db.prepare('SELECT data FROM system_provider_reconciliations ORDER BY rowid').all().map(row => JSON.parse(row.data));
+    validateSystemProviderReconciliationHistory(prior, {integrity: true});
+    const {duplicate} = assertUnresolvedSystemProviderReconciliation(record, events, reservations, prior);
+    if (duplicate) return duplicate;
+    memory.db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)')
+      .run(record.action_id, record.attempt_id, JSON.stringify(record));
+    return record;
+  });
+}
+
+export async function listSQLiteSystemProviderReconciliations(memory, {attempt_id, limit = 100} = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || (attempt_id !== undefined && (typeof attempt_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(attempt_id)))) {
+    throw new ToolError('invalid_system_provider_reconciliation_page', 'System provider reconciliation query is outside its supported bounds');
+  }
+  const where = attempt_id === undefined ? '' : ' WHERE attempt_id = ?';
+  const params = attempt_id === undefined ? [] : [attempt_id];
+  const records = memory.db.prepare(`SELECT action_id, attempt_id, data FROM system_provider_reconciliations${where} ORDER BY rowid`).all(...params).map(row => {
+    const record = JSON.parse(row.data);
+    validateSystemProviderReconciliation(record, {integrity: true});
+    if (record.action_id !== row.action_id || record.attempt_id !== row.attempt_id) throw new ToolError('memory_integrity', 'System provider reconciliation index disagrees with its record', {kind: 'system_provider_reconciliation_index_mismatch'});
+    return record;
+  });
+  validateSystemProviderReconciliationHistory(records, {integrity: true});
+  return {total: records.length, records: records.slice(-limit)};
 }

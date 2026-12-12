@@ -4,6 +4,7 @@ import {isPlainObject} from './schema.js';
 import {randomUUID} from 'node:crypto';
 import {assertSystemProviderAttemptRelations, validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
 import {systemProviderAttemptReceipts} from './usage-private-metadata.js';
+import {assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
 
 export function createSQLiteRecoveryArchive(db) {
   db.exec(`
@@ -34,9 +35,9 @@ export function latestValidSQLiteCheckpoint(memory, projectId, missionId) {
 }
 
 /** Read-only, streaming integrity scan for SQLite-backed project memory. */
-export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
+export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false} = {}) {
   if (projectId !== undefined) memory.assertProjectId(projectId);
-  return memory.readTransaction(() => {
+  const inspect = () => {
     const issues = [];
     const add = (type, fields = {}) => issues.push({type, repairable: false, ...fields});
     try {
@@ -178,11 +179,28 @@ export function inspectSQLiteIntegrity(memory, {projectId} = {}) {
       }
       try { assertSystemProviderAttemptRelations(parsedEvents, activeReservations, attemptReceipts); }
       catch (error) { add('corrupt_system_provider_attempt_relations', {detail: error.details?.kind || error.code || 'relation_mismatch'}); }
+      try {
+        const reconciliationRows = memory.db.prepare('SELECT action_id, attempt_id, data FROM system_provider_reconciliations ORDER BY rowid').all();
+        const reconciliationRecords = reconciliationRows.map(row => {
+          const record = parse(row.data, 'corrupt_system_provider_reconciliation', {action_id: row.action_id});
+          if (record && (record.action_id !== row.action_id || record.attempt_id !== row.attempt_id)) {
+            add('corrupt_system_provider_reconciliation', {action_id: row.action_id, detail: 'index_mismatch'});
+          }
+          return record;
+        }).filter(Boolean);
+        validateSystemProviderReconciliationHistory(reconciliationRecords, {integrity: true});
+        for (const record of reconciliationRecords) {
+          assertUnresolvedSystemProviderReconciliation(record, parsedEvents, activeReservations, reconciliationRecords.filter(item => item !== record));
+        }
+      } catch (error) {
+        add('corrupt_system_provider_reconciliation_ledger', {detail: error.details?.kind || error.code || 'invalid_history'});
+      }
     } catch (error) {
       add('corrupt_system_provider_attempt_ledger', {detail: error.details?.kind || error.code || 'invalid_history'});
     }
     return {state_dir_exists: true, projects_scanned: projectsScanned, missions_scanned: missionsScanned, issues};
-  });
+  };
+  return inTransaction ? inspect() : memory.readTransaction(inspect);
 }
 
 /** Restore corrupt mission records atomically, retaining the original bytes in SQLite. */

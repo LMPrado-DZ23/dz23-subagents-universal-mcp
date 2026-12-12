@@ -6,6 +6,7 @@ import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
 import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
+import {makeUnresolvedSystemProviderReconciliation, systemProviderAttemptDigest} from '../src/system-provider-reconciliations.js';
 import {listSystemBudgetReservations} from '../src/budget-operations.js';
 
 const metadata = Object.freeze({attempt_id: 'attempt-system-1', provider_call_id: 'call-system-1', reservation_id: 'reservation-system-1',
@@ -32,6 +33,55 @@ test('system reservation listing exposes the matching latest event digest in bot
     assert.equal(result.reservations[0].provider_attempt_correlation, 'matched');
     assert.equal(result.reservations[0].provider_attempt_digest.length, 64);
     assert.equal((await store.listBudgetReservations(null, {scope: 'system'})).total, 1, 'inspection retains the reservation');
+  }
+});
+
+test('unresolved system reconciliation is authenticated metadata, CAS guarded, idempotent and snapshot portable', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-reconcile-'));
+  const stores = [new ProjectMemory(path.join(dir, 'fs')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
+  for (const [index, store] of stores.entries()) {
+    await createUnknownSystemAttempt(store);
+    const unknown = (await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id})).events.at(-1);
+    const record = makeUnresolvedSystemProviderReconciliation({action_id: `operator.action.${'x'.repeat(100)}.${index}`,
+      attempt_id: metadata.attempt_id, provider_call_id: metadata.provider_call_id, reservation_id: metadata.reservation_id,
+      expected_event_digest: systemProviderAttemptDigest(unknown), evidence_kind: 'provider_console', evidence_digest: 'a'.repeat(64)}, 'token:operator');
+    assert.deepEqual(await store.appendSystemProviderReconciliation(record), record);
+    assert.deepEqual(await store.appendSystemProviderReconciliation({...record, at: new Date(Date.now() + 1000).toISOString()}), record,
+      'replay of the same action and payload returns its original record');
+    await assert.rejects(store.appendSystemProviderReconciliation({...record, action_id: `stale-${index}`, expected_event_digest: 'c'.repeat(64)}),
+      {code: 'invalid_system_provider_reconciliation'});
+    await assert.rejects(store.appendSystemProviderReconciliation({...record, evidence_digest: 'd'.repeat(64)}),
+      {code: 'invalid_system_provider_reconciliation'});
+    assert.equal((await store.listBudgetReservations(null, {scope: 'system'})).total, 1, 'unresolved keeps reservation active');
+    assert.equal((await store.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records[0].decision, 'unresolved');
+    const inventory=await listSystemBudgetReservations(store,{});
+    assert.equal(inventory.reservations[0].reconciliation_state,'unresolved');
+    assert.equal(inventory.reservations[0].reconciliation_actor,'token:operator');
+    assert.deepEqual((await store.inspectIntegrity()).issues, []);
+    if (index === 0) {
+      const snapshot = await store.exportSnapshot();
+      const imported = new ProjectMemory(path.join(dir, 'fs-import'));
+      await imported.importSnapshot(snapshot);
+      assert.equal((await imported.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).total, 1);
+      assert.deepEqual((await imported.inspectIntegrity()).issues, []);
+    } else {
+      const snapshot = await store.exportSnapshot();
+      const imported = new SQLiteMemory(path.join(dir, 'sqlite-import.sqlite'));
+      await imported.importSnapshot(snapshot);
+      assert.equal((await imported.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).total, 1);
+      assert.deepEqual((await imported.inspectIntegrity()).issues, []);
+      imported.close();
+      const backupFile=path.join(dir,'sqlite-reconcile-backup.sqlite');
+      const backup=await store.backupTo(backupFile);
+      assert.equal(backup.schema_version,7);
+      const restoredFile=path.join(dir,'sqlite-reconcile-restored.sqlite');
+      await SQLiteMemory.restoreBackupTo(backupFile,restoredFile);
+      const restored=new SQLiteMemory(restoredFile);
+      assert.equal((await restored.listSystemProviderReconciliations({attempt_id:metadata.attempt_id})).total,1);
+      assert.deepEqual((await restored.inspectIntegrity()).issues,[]);
+      restored.close();
+    }
   }
 });
 

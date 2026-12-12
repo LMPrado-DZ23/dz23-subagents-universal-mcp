@@ -61,7 +61,7 @@ test('filesystem budget reservations are atomic across instances and survive reo
   const reopened = new ProjectMemory(dir);
   const afterRestart = await reopened.reserveBudgetReservation(reservation('reservation-c'), limits);
   assert.equal(afterRestart.denied, 'mission_calls');
-  const record = {usage_id: winner.usage_id, at: '2026-12-11T12:01:00.000Z', status: 'failed', provider: 'fixture', model: 'fixture-model',
+  const record = {usage_id: winner.usage_id, at: `${winner.day}T12:01:00.000Z`, status: 'failed', provider: 'fixture', model: 'fixture-model',
     input_tokens: 2, output_tokens: 8, total_tokens: 10, estimated_cost_usd: 0.1, cost_source: 'configured_price'};
   await reopened.recordUsage('p', 'm', record, {budget_reservation_id: winner.id});
   const settledLedger = JSON.parse(await fs.readFile(path.join(dir, 'usage', 'daily', 'budget-reservations.json'), 'utf8'));
@@ -87,7 +87,7 @@ test('SQLite budget reservations are atomic across instances and survive reopeni
   const reopened = new SQLiteMemory(file);
   const afterRestart = await reopened.reserveBudgetReservation(reservation('reservation-c'), limits);
   assert.equal(afterRestart.denied, 'mission_calls');
-  await reopened.recordUsage('p', 'm', {usage_id: winnerId, at: '2026-12-11T12:01:00.000Z', status: 'failed', provider: 'fixture', model: 'fixture-model',
+  await reopened.recordUsage('p', 'm', {usage_id: winnerId, at: `${DAY}T12:01:00.000Z`, status: 'failed', provider: 'fixture', model: 'fixture-model',
     input_tokens: 2, output_tokens: 8, total_tokens: 10, estimated_cost_usd: 0.1, cost_source: 'configured_price'}, {budget_reservation_id: winnerId});
   assert.equal(reopened.db.prepare('SELECT COUNT(*) AS count FROM budget_reservations WHERE reservation_id = ?').get(winnerId).count, 0);
   const afterSettle = await reopened.reserveBudgetReservation(reservation('reservation-d'), {...limits, missionCalls: 2});

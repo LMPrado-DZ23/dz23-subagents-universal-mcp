@@ -13,6 +13,8 @@ import {RateLimiter} from '../src/ratelimit.js';
 import {loadMcpToken, loadScopedTokens, createAuthenticator, sha256Hex} from '../src/auth.js';
 import {config, parseWeights} from '../src/config.js';
 import {ConfigError, RateLimitError} from '../src/errors.js';
+import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
+import {systemProviderAttemptDigest} from '../src/system-provider-reconciliations.js';
 
 const TOKEN = 'http-security-primary-token-for-tests-0000';
 const READER_TOKEN = 'http-security-reader-token-for-tests-1111';
@@ -274,6 +276,32 @@ test('system reservation inventory requires admin:inventory over HTTP', async t 
   const allowed = await rpc(toolCall(3, 'budget_system_reservations_list', {}), adminToken);
   assert.equal(allowed.status, 200, await allowed.clone().text());
   assert.equal((await allowed.json()).result.structuredContent.reservations[0].usage_id, 'system-http-a');
+});
+
+test('system reconciliation requires its dedicated authenticated HTTP scope', async t => {
+  const token='http-system-reconcile-token-for-tests-7777';
+  const scopedTokens=[{id:'system-reconciler',sha256:sha256Hex(token),scopes:['budget:reconcile']},
+    {id:'system-reader',sha256:sha256Hex('http-system-budget-reader-token-6666'),scopes:['memory:read']}];
+  const {rpc,memory}=await serve(t,{cfg:{scopedTokens}});
+  const meta={attempt_id:'http-reconcile-attempt',provider_call_id:'http-reconcile-call',reservation_id:'http-reconcile-reservation',
+    provider:'fixture',model:'fixture-model',operation:'verify_model'};
+  const day=new Date().toISOString().slice(0,10);
+  await memory.reserveBudgetReservation({id:meta.reservation_id,usage_id:meta.reservation_id,day,scope:'system',calls:1,tokens:2,cost:0.1,
+    input_tokens:1,status:'reserved',created_at:new Date().toISOString(),...meta},
+  {dailyCostUsd:1,projectCostUsd:null,missionCostUsd:null,missionCalls:null,missionTokens:null},makeSystemProviderAttemptEvent(meta,'prepared'));
+  await memory.updateBudgetReservation(meta.reservation_id,{day,status:'submitted',updated_at:new Date().toISOString(),system_provider_attempt_event:makeSystemProviderAttemptEvent(meta,'submitted')});
+  const unknown=makeSystemProviderAttemptEvent(meta,'unknown');
+  await memory.appendSystemProviderAttemptEvent(unknown);
+  const args={action_id:'http-reconcile-action',attempt_id:meta.attempt_id,provider_call_id:meta.provider_call_id,reservation_id:meta.reservation_id,
+    expected_event_digest:systemProviderAttemptDigest(unknown),evidence_kind:'operator_note',evidence_digest:'f'.repeat(64)};
+  const denied=await rpc(toolCall(1,'budget_system_reconcile',args),'http-system-budget-reader-token-6666');
+  assert.equal(denied.status,403);
+  const allowed=await rpc(toolCall(2,'budget_system_reconcile',args),token);
+  assert.equal(allowed.status,200,await allowed.clone().text());
+  const result=(await allowed.json()).result.structuredContent;
+  assert.equal(result.decision,'unresolved');
+  assert.equal(result.actor,'token:system-reconciler');
+  assert.equal((await memory.listBudgetReservations(null,{scope:'system'})).total,1);
 });
 
 test('workspace_roots scopes apply without project_ids and pin authorized symlink targets', async t => {
