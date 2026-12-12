@@ -1,7 +1,7 @@
 # G00 — Baseline evidence register
 
 Status: **IN_PROGRESS; not frozen and not accepted**
-Updated: 2026-12-11
+Updated: 2026-12-12
 
 This register records evidence for G00 without treating it as a replacement for
 the normative Plan or GOAL. It captures the initial source comparison and the
@@ -95,12 +95,7 @@ historical SHA snapshots in the matrix and V3.2 traceability, record the
 selected matrix-candidate SHA, and obtain an independent read-only review of
 that exact candidate before freezing it.
 
-The independent G00 crosswalk review found no basis to close G00. It confirmed
-that the matrix is not atomic/frozen, the npm result is ambiguous, the clean
-lockfile baseline is missing, the script inventory had not been tracked, and
-the current evidence is not a whole-project independent review. The script
-inventory and first §10 crosswalk have since been recorded; full G/U/H
-atomization, deduplication and review of the exact candidate SHA remain open.
+The independent G00 crosswalk review found no basis to close G00. It confirmed that the matrix is not atomic/frozen, the npm result is ambiguous, and the current evidence is not a whole-project independent review. The script inventory, first §10 crosswalk and a complete clean-clone run of the current working SHA have since been recorded. The original `main` baseline still has no lockfile (`npm ci` fails there); current branch reproducibility does not rewrite that historical result. Full G/U/H atomization, deduplication and review of the exact candidate matrix SHA remain open.
 
 ## Evidence commands
 
@@ -109,3 +104,33 @@ atomization, deduplication and review of the exact candidate SHA remain open.
 - Baseline worktree commands -> results in the table above; starting and ending tracked worktree status clean.
 - `gh run view 48915533021 --json status,conclusion,headSha,jobs` -> success, 13/13, code SHA 66228ac.
 - `gh run view 48915961575 --json status,conclusion,headSha,jobs` -> success, 13/13, docs SHA 035a203.
+
+## Revalidação de fontes e registro npm — 2026-12-12
+
+- `git ls-remote origin refs/heads/main refs/heads/codex/goal-v3.1-g03 refs/tags/v4.4.1` -> `main` permanece `57233db61b4317b9678e217c326d8f7db9fbdb5f`; branch autorizada está em `538eed7fda89dc64b7de38d964e8528ffe55e684`; não há ref remota `v4.4.1`.
+- `Get-FileHash C:\Users\lmpra\Downloads\dz23-subagents-universal-mcp-main.zip -Algorithm SHA256` -> `2102EC93184C31F6D6540EEE2BCE0BA4811E52C207D0A756C377DA07238A94F5`, igual ao digest anterior do baseline ZIP.
+- `npm view @dz23/subagents-universal-mcp version dist-tags --json` -> E404 em 2026-12-12. Resultado não distingue pacote inexistente de acesso negado; disponibilidade permanece **NOT_VERIFIED**. Nenhuma publicação/tag foi alterada ou tentada.
+- `gh run view 48929595071` -> SUCCESS, 13/13, no SHA exato `538eed7fda89dc64b7de38d964e8528ffe55e684`.
+- A revisão independente de `V31:P:G00:01–21` foi registrada em `G00_ATOMIZATION_AUDIT_DECISIONS.md`; não foi aceita automaticamente nem altera o denominador.
+
+## Clean clone on the current authorized branch — 2026-12-12
+
+Clean clone path: `C:\Users\lmpra\AppData\Local\Temp\dz23-g00-clean-538eed7`.
+`git rev-parse HEAD` -> `538eed7fda89dc64b7de38d964e8528ffe55e684`, equal to
+remote branch SHA at clone time.
+
+| Check | Result | Interpretation |
+| --- | --- | --- |
+| `npm ci` | exit 0; up to date, audited 1 package, 0 vulnerabilities | Current branch has a lockfile and reproduces from a fresh remote clone. |
+| `npm test` | 482/482 pass, 0 skipped | Full regression suite on the clean clone. |
+| `npm run test:contract` | 46/46 pass | MCP/schema/HTTP/verification contracts on the clean clone. |
+| `npm run check` | exit 0; 155 JavaScript files, 0 lint problems | Syntax/lint on the clean clone. |
+| `npm run check:package` | PASS v4.4.1, 156 packaged files, clean offline install and CLI help | Package smoke; native runtime payload is intentionally excluded from that package artifact. |
+| `npm run check:release` | PASS v4.4.1, 245 files, no matched secret patterns | Release manifest on clean clone. |
+| `npm run check:public` | PASS 246 tracked / 245 listed | Public allowlist on clean clone. |
+
+This closes reproducibility for the current branch SHA in the tested Windows
+x64/Node v26.13.1 environment. It does not close the original `main` no-lockfile
+result, other OS/architecture environments, npm registry availability, matrix
+freeze or whole-project independent review. The checked clone is preserved in
+local temp storage for inspection.

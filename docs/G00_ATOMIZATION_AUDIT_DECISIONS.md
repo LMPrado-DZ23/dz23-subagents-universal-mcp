@@ -76,3 +76,37 @@ Essas relações ainda precisam ser ligadas aos IDs candidatos nos quatro lotes 
 Contagem estrutural atual: 124 + 271 + 249 + 179 = 823 registros candidatos; IDs únicos globalmente, os 36 pais cobertos e todas as tabelas com 16 campos. O lote G03–G05/U07–U12 classifica 37 linhas como casos de teste e 21 como alvos condicionais; os demais lotes também marcam subchecks, restrições, agregadores e UI condicional. A auditoria final confirmou o schema comum e a regra de exclusão por padrão, mas identificou inconsistência de referência no lote G03–G05/U07–U12, já corrigida, e a classe do G00:17, agora explicitada como `AGGREGATE_GATE`. Isso não valida nem congela o denominador.
 
 Progresso funcional continua no checkpoint anterior até a matriz canônica ser reconciliada: **0/54 totalmente aceitos; 22/54 parciais (40,7%)**, denominador provisório. Os 823 registros candidatos são apenas rascunhos e não alteram esse número.
+
+## Crosswalk independente dos 21 candidatos G00
+
+Em 2026-12-12, revisão independente read-only comparou os 21 registros `V31:P:G00:01–21` da fonte de Plano com a cláusula normativa G00 e as regras de evidência/dependência do GOAL. As classificações abaixo são recomendações para reconciliar o rascunho; não aceitam os itens no denominador e não congelam a matriz.
+
+| Candidato | Classificação recomendada | Decisão e limite da fonte |
+|---|---|---|
+| G00:01 SHA | SUBCHECK | Registrar SHA de cada objeto comparado; a fonte não define valor esperado nem regra de resolução. |
+| G00:02 ZIP | SUBCHECK | Comparação sem alvo/arquivo/método explícito; registrar identidade e diferenças sem presumir paridade. |
+| G00:03 branch | SUBCHECK | Registrar branch/ref e divergência; a fonte não declara a branch esperada. |
+| G00:04 tag | SUBCHECK | Comparar sem alterar tags; manter a restrição explícita. |
+| G00:05 npm | SUBCHECK, objeto a esclarecer | “npm” não significa necessariamente metadados; registrar pacote/versão/lockfile que foi consultado, comando e resposta literal sanitizada. Não interpretar E404 como prova de inexistência. |
+| G00:06 README/changelog | SUBCHECK | Comparar e registrar divergência; nenhuma exigência de igualdade foi especificada. |
+| G00:07 fonte de verdade | CANDIDATO A REQUISITO DISTINTO | Registrar qual artefato prevalece e evidência, sem esconder divergências. Não duplicar baseline reproduzível. |
+| G00:08 checkout limpo + lockfile | CANDIDATO A REQUISITO DISTINTO | Provar SHA, estado limpo, ambiente, instalação e comandos/exit codes. “Limpo” e “reproduzível” precisam de critérios explícitos antes do freeze. |
+| G00:09 `npm run check` | SUBCHECK DE EXECUÇÃO | Comando nomeado pela fonte; registrar existência no package.json e exit code real. |
+| G00:10 `npm test` | SUBCHECK DE EXECUÇÃO | Comando nomeado pela fonte; registrar existência, ambiente isolado e exit code real. |
+| G00:11 `npm run check:release` | SUBCHECK DE EXECUÇÃO | Comando nomeado pela fonte; registrar existência e exit code real. |
+| G00:12 `npm run check:public` | SUBCHECK CONDICIONAL | Executar se existir; se ausente, registrar ausência. No package.json atual existe. |
+| G00:13 inventário de scripts/equivalentes | CANDIDATO A REQUISITO DISTINTO | Preservar inventário literal e justificativa para qualquer equivalência; não inventar substituto. |
+| G00:14 registro de falhas | SUBCHECK DE EVIDÊNCIA | Aplicável aos comandos/comparações; cada ocorrência registra comando, resultado/exit code, ambiente e SHA. Não é nova entrega de produto. |
+| G00:15 não apagar testes | RESTRIÇÃO TRANSVERSAL | Auditar diff/inventário de testes em correções; não contar como feature autônoma. |
+| G00:16 contaminação ambiental + regressão | CONDICIONAL | Só se aplica a contaminação reproduzida; registrar causa e regressão que reproduz/previne. |
+| G00:17 fonte de verdade + baseline reproduzível | AGGREGATE_GATE | Agrega G00:07 e G00:08; não somar separadamente. |
+| G00:18 matriz de requisitos | CANDIDATO A REQUISITO DISTINTO | Saída nomeada do gate; precisa reconciliar fontes e preservar origem, perfil, critério e relação/deduplicação. |
+| G00:19 limites, riscos, revisão independente | GATE COM TRÊS EVIDÊNCIAS | Manter cada componente rastreável; a fonte não define critérios mínimos suficientes para classificá-los como três requisitos autônomos. |
+| G00:20 corrigir causa ou isolar bloqueio | CONDICIONAL | Aplica-se quando o baseline falha; exige causa corrigida ou bloqueio com impacto e ação mínima, não apenas registrar a falha. |
+| G00:21 não promover dependentes afetados | CONDIÇÃO DE GATE | Segurar somente dependentes afetados; permitir investigação e execução independente segura. Não contar como requisito adicional independente. |
+
+O revisor também observou que redaction e a relação de G00 com U15/U17 são obrigações transversais nas fontes, não átomos adicionais da lista `V31:P:G00:*`. Elas precisam aparecer no crosswalk geral G/U, sem duplicação artificial dentro de G00.
+
+**Síntese:** os candidatos 07, 08, 13 e 18 são os principais critérios G00 potencialmente distintos; 01–06 e 09–12 permanecem subchecks rastreáveis; 17 é agregador; 14–16 e 20–21 são evidência, restrição ou ramos condicionais; 19 reúne três evidências de gate. Nenhuma recomendação muda a contagem antes do crosswalk completo e do freeze revisado.
+
+**Evidência da revisão:** agente independente `Hilbert`, somente leitura, comparou Plano §3 linha 17, Plano §7 (matriz/freeze), GOAL §5 (campos/estado/evidência), GOAL §6 (transições e dependências) e GOAL §7 (testes). A revisão não examinou implementação nem comprovou o aceite dos candidatos.
