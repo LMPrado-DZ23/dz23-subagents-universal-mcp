@@ -64,7 +64,7 @@ test('quota headers are parsed and an exhausted target is tried last; stats pers
 });
 
 test('cost_estimate sizes calls and tokens and reports unknown cost honestly', async t => {
-  const s = await stack(t);
+  const s = await stack(t, {cfg: {budget: {prices: {}}}});
   const swarm = await s.tool('cost_estimate', {tool: 'swarm_run', prompt: 'x'.repeat(4000), roles: ['qa', 'security']});
   assert.deepEqual([swarm.calls, swarm.input_tokens_per_call, swarm.max_total_cost_usd], [3, 2500, null]);
   const consensus = await s.tool('cost_estimate', {tool: 'consensus', prompt_chars: 400, models: 2, synthesis: 'model'});

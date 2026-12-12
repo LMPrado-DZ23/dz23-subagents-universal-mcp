@@ -141,9 +141,10 @@ alguns modelos), exceto `provider:modelo` listados em `DZ23_FREE_MODELS` ou mode
 OpenRouter: declare ali só modelos realmente gratuitos na sua conta. Modelos `:cloud` servidos por um
 Ollama local também contam como `mixed`, e `free-tier` pode cobrar acima da cota grátis. `doctor`
 mostra cada alvo como `eligible` ou `skipped(motivo)`.
-Para limitar gasto, defina uma tabela de preços (`DZ23_PRICES_FILE`) e limites como
-`DZ23_MAX_DAILY_COST_USD`, `DZ23_MAX_MISSION_COST_USD` ou `DZ23_MAX_MISSION_CALLS`; com limite de
-custo, chamadas de custo desconhecido são negadas por padrão (`DZ23_COST_POLICY`).
+Para limitar gasto, defina uma tabela de preços (`DZ23_PRICES_FILE`) e um teto agregado como
+`DZ23_MAX_DAILY_COST_USD`, `DZ23_MAX_MISSION_COST_USD` ou `DZ23_MAX_PROJECT_COST_USD`; alvos
+potencialmente faturáveis sem preço conhecido ou teto agregado são negados antes do envio.
+`DZ23_COST_POLICY` usa `deny_unknown_cost` por padrão; `allow_unknown_cost` não contorna essa proteção.
 O orçamento é verificado antes de cada chamada, inclusive retries, revisores e `health_check`.
 `health_check` e `verify_model` exigem `confirm_billable: true`.
 Preços nunca são inventados: sem tabela, o custo aparece como `unknown`. Configure também

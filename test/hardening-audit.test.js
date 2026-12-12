@@ -30,7 +30,8 @@ async function tempDir(t) {
 }
 
 function makeRouter(memory, caller, cfg = {}, deps = {}) {
-  return new Router({rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 4, maxWorkersPerTarget: 4, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 1, ...cfg},
+  return new Router({rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 4, maxWorkersPerTarget: 4, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 1,
+    budget: {prices: {'p1:*': {input_per_million_usd: 0, output_per_million_usd: 0}, 'p2:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}, ...cfg},
     memory, {registry, caller, sleep: async () => {}, ...deps});
 }
 
@@ -104,7 +105,8 @@ test('every target rejecting the input as too large reports context_too_large', 
 
 test('an abort during retry backoff stops the call immediately', async t => {
   const memory = new ProjectMemory(await tempDir(t), {durableWrites: false});
-  const router = new Router({rotation: ['p1:m1'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 2, retryAfterCapMs: 30_000},
+  const router = new Router({rotation: ['p1:m1'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 2, retryAfterCapMs: 30_000,
+    budget: {prices: {'p1:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}},
     memory, {registry, caller: async () => { throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429, retryAfterMs: 20_000, effectOutcome: 'failed_before_effect'}); }});
   const controller = new AbortController();
   const started = Date.now();

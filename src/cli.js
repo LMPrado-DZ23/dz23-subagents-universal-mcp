@@ -152,8 +152,8 @@ async function doctor(opts, io) {
   }
   const budget = cfg.budget;
   const costLimits = [budget.missionCostUsd, budget.projectCostUsd, budget.dailyCostUsd, budget.callCostUsd].some(value => value !== null);
-  const bypass = costLimits && budget.policy === 'allow_unknown_cost';
-  add('budget', bypass ? 'warn' : 'pass', `${costLimits ? 'cost limits set' : 'no cost limits'}; policy ${budget.policy}; ${Object.keys(budget.prices).length} price entr${Object.keys(budget.prices).length === 1 ? 'y' : 'ies'}${bypass ? '; unpriced targets are not bound by cost limits' : ''}`);
+  const unknownCostOptIn = budget.policy === 'allow_unknown_cost';
+  add('budget', unknownCostOptIn ? 'warn' : 'pass', `${costLimits ? 'cost limits set' : 'no cost limits'}; policy ${budget.policy}; ${Object.keys(budget.prices).length} price entr${Object.keys(budget.prices).length === 1 ? 'y' : 'ies'}${unknownCostOptIn ? '; billable targets still require a known price and aggregate budget' : ''}`);
   try {
     const report = await inspectMemory(memory);
     const unreadable = report.issues.filter(issue => ['corrupt_project', 'corrupt_mission_state'].includes(issue.type));

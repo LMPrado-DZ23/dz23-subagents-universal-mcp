@@ -248,7 +248,7 @@ test('repair never proposes rolling back a record written by a newer schema', as
   assert.match(issue.action, /newer version/);
 });
 
-test('budget: failed usage writes are not cached; cost limits default to deny_unknown_cost', async t => {
+test('budget: failed usage writes are not cached; unknown costs default to deny', async t => {
   const memory = new ProjectMemory(await tempDir(t));
   const ledger = new BudgetLedger({}, memory);
   const target = {...LOCAL, model: 'm'};
@@ -262,7 +262,7 @@ test('budget: failed usage writes are not cached; cost limits default to deny_un
   const record = await ledger.settle(admission.reservation, details);
   assert.deepEqual([attempts, record.status], [2, 'success']);
   assert.equal(budgetConfig({DZ23_MAX_DAILY_COST_USD: '1'}).policy, 'deny_unknown_cost');
-  assert.equal(budgetConfig({}).policy, 'allow_unknown_cost');
+  assert.equal(budgetConfig({}).policy, 'deny_unknown_cost');
   assert.equal(budgetConfig({DZ23_MAX_DAILY_COST_USD: '1', DZ23_COST_POLICY: 'allow_unknown_cost'}).policy, 'allow_unknown_cost');
   assert.equal(new BudgetLedger({budget: {dailyCostUsd: 1}}, memory).limits.policy, 'deny_unknown_cost');
 });

@@ -107,7 +107,8 @@ async function routerFixture(t, script) {
     return {content: `${target.name} ok`};
   };
   const cfg = {rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000,
-    maxRetries: 2, retryBaseDelayMs: 100, retryAfterCapMs: 5000};
+    maxRetries: 2, retryBaseDelayMs: 100, retryAfterCapMs: 5000,
+    budget: {prices: {'p1:*': {input_per_million_usd: 0, output_per_million_usd: 0}, 'p2:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}};
   const router = new Router(cfg, new ProjectMemory(dir), {registry, caller, metrics, random: () => 0, clock: () => now,
     sleep: async ms => { sleeps.push(ms); now += ms; }});
   return {router, calls, sleeps, metrics, run: () => router.delegate({project_id: 'p', mission_id: 'm', prompt: 'x', request_id: 'req-retry-0001'})};

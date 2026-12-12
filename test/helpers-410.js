@@ -23,6 +23,10 @@ export const lastUserText = messages => String(messages.filter(m => m.role === '
 export async function stack(t, {caller, cfg = {}, registry} = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-410-'));
   const stateDir = path.join(root, 'state');
+  const activeRegistry = registry || {p1: entry('p1'), p2: entry('p2')};
+  const explicitFreePrices = Object.fromEntries(Object.keys(activeRegistry).map(name => [
+    `${name}:*`, {input_per_million_usd: 0, output_per_million_usd: 0}
+  ]));
   let closeStore;
   t.after(async () => {
     closeStore?.();
@@ -36,9 +40,9 @@ export async function stack(t, {caller, cfg = {}, registry} = {}) {
   const fake = caller || (async (target, messages) => ({content: `answer from ${target.name}`}));
   const recording = async (target, messages, options) => { calls.push({target: `${target.name}:${target.model}`, text: lastUserText(messages)}); return fake(target, messages, options); };
   const router = new Router({rotation: ['p1:m', 'p2:m'], policy: 'free-first', maxConcurrency: 8, maxWorkersPerTarget: 8, timeoutMs: 2000, maxContextChars: 60000,
-    maxRetries: 0, stateDir, delegateDeadlineMs: 20000, workspaceRoots: [], workspaceMaxFileBytes: 256 * 1024, workspaceMaxEntries: 500, workspaceMaxFiles: 2000,
+    maxRetries: 0, stateDir, delegateDeadlineMs: 20000, budget: {prices: explicitFreePrices}, workspaceRoots: [], workspaceMaxFileBytes: 256 * 1024, workspaceMaxEntries: 500, workspaceMaxFiles: 2000,
     workspaceMaxLineChars: 4000, workspaceMaxOutputChars: 256 * 1024, workspaceCommandTimeoutMs: 10000, responseCacheTtlMs: 0, maxMissionJobs: 2, ...cfg},
-  memory, {registry: registry || {p1: entry('p1'), p2: entry('p2')}, caller: recording, sleep: async () => {}});
+  memory, {registry: activeRegistry, caller: recording, sleep: async () => {}});
   const processor = createRpcProcessor(createMcpHandler(router, memory));
   let id = 0;
   const rpc = async (method, params, ctx = {}) => (await processor({jsonrpc: '2.0', id: ++id, method, ...(params ? {params} : {})}, {requestId: `req-${id}`, ...ctx})).response;

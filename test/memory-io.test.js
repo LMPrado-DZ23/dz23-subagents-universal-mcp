@@ -90,7 +90,8 @@ test('unexpected worker failures are reported generically, without paths or mess
     if (resultFailures-- > 0) throw eperm();
     return record(...args);
   };
-  const router = new Router({rotation: ['p1:m1'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0},
+  const router = new Router({rotation: ['p1:m1'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0,
+    budget: {prices: {'p1:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}},
     memory, {registry, caller: async () => ({content: 'ok'})});
   const out = await router.swarmRun({project_id: 'p', mission_id: 'm', goal: 'build', roles: ['architect', 'qa'], max_agents: 2});
   const failed = out.workers.filter(worker => !worker.ok);

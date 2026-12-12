@@ -105,9 +105,8 @@ export function budgetConfig(env = process.env) {
     missionCalls: optionalLimit(env, 'DZ23_MAX_MISSION_CALLS', 1_000_000),
     inputTokens: optionalLimit(env, 'DZ23_MAX_INPUT_TOKENS', 10_000_000)
   };
-  const costLimits = [limits.missionCostUsd, limits.projectCostUsd, limits.dailyCostUsd, limits.callCostUsd].some(value => value !== null);
-  // With cost limits, unknown-cost calls would escape them: fail closed unless DZ23_COST_POLICY opts in.
-  const policy = env.DZ23_COST_POLICY || (costLimits ? 'deny_unknown_cost' : 'allow_unknown_cost');
+  // Unknown-cost calls cannot be bounded before dispatch; fail closed even when no cost limit exists.
+  const policy = env.DZ23_COST_POLICY || 'deny_unknown_cost';
   if (!COST_POLICIES.includes(policy)) throw new ConfigError(`DZ23_COST_POLICY must be one of: ${COST_POLICIES.join(', ')}`);
   return {...limits, policy, prices: loadPrices(env)};
 }

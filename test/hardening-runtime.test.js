@@ -29,7 +29,8 @@ async function tempDir(t) {
 }
 
 function makeRouter(memory, caller, cfg = {}, deps = {}) {
-  return new Router({rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 4, maxWorkersPerTarget: 4, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 2, ...cfg},
+  return new Router({rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 4, maxWorkersPerTarget: 4, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 2,
+    budget: {prices: {'p1:*': {input_per_million_usd: 0, output_per_million_usd: 0}, 'p2:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}, ...cfg},
     memory, {registry, caller, sleep: async () => {}, ...deps});
 }
 

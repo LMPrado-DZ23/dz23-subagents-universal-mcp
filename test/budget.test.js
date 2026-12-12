@@ -14,11 +14,11 @@ import {ConfigError, ToolError} from '../src/errors.js';
 const PRICES = {'p1:m1': {input_per_million_usd: 1, output_per_million_usd: 2}};
 const USAGE = {prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500};
 
-async function budgetRouter(t, {budget = {}, caller, rotation = ['p1:m1'], cfg = {}} = {}) {
+async function budgetRouter(t, {budget = {}, caller, rotation = ['p1:m1'], cfg = {}, registry: registryOverride} = {}) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-budget-'));
   t.after(() => fsp.rm(dir, {recursive: true, force: true}));
   const memory = new ProjectMemory(dir);
-  const registry = {
+  const registry = registryOverride || {
     p1: {name: 'p1', baseURL: 'http://p1', apiKey: 'x', keyName: 'X', defaultModel: 'm1', tier: 'free-tier', protocol: 'openai', enabled: true},
     p2: {name: 'p2', baseURL: 'http://p2', apiKey: 'x', keyName: 'X', defaultModel: 'm2', tier: 'free-tier', protocol: 'openai', enabled: true}
   };
@@ -50,14 +50,49 @@ test('available budget: provider usage is recorded and priced from the configure
   assert.deepEqual(Object.keys(records[0]).sort(), ['at', 'attempt_id', 'cost_source', 'estimated_cost_usd', 'input_tokens', 'model', 'output_tokens', 'provider', 'provider_call_id', 'request_id', 'role', 'schema', 'status', 'token_source', 'total_tokens']);
 });
 
-test('provider-reported cost wins; missing usage is estimated; unknown price stays null', async t => {
-  const reported = await budgetRouter(t, {budget: {prices: PRICES}, caller: async () => ({content: 'x', usage: {prompt_tokens: 10, completion_tokens: 5, cost: 0.0123}})});
+test('provider-reported cost is preserved; unknown billable prices are denied', async t => {
+  const reported = await budgetRouter(t, {budget: {missionCostUsd: 1, prices: PRICES}, caller: async () => ({content: 'x', usage: {prompt_tokens: 10, completion_tokens: 5, cost: 0.0123}})});
   const a = (await delegate(reported.router)).usage;
   assert.deepEqual([a.cost_source, a.estimated_cost_usd], ['provider_usage', 0.0123]);
   const bare = await budgetRouter(t, {caller: async () => ({content: 'y'.repeat(40)})});
-  const b = (await delegate(bare.router)).usage;
-  assert.deepEqual([b.token_source, b.output_tokens, b.estimated_cost_usd, b.cost_source], ['estimated', 10, null, 'unknown']);
-  assert.equal((await bare.memory.getMission('proj', 'm1')).usage.unknown_cost_calls, 1);
+  await assert.rejects(delegate(bare.router), error => budgetError('target_policy')(error) && error.details.denials[0].reason === 'unknown_cost');
+  assert.deepEqual(bare.calls, [], 'an unpriced billable-capable target must not dispatch');
+});
+
+test('unknown-cost opt-in cannot dispatch billable-capable targets', async t => {
+  const optedIn = await budgetRouter(t, {budget: {policy: 'allow_unknown_cost'}});
+  await assert.rejects(delegate(optedIn.router), error => budgetError('target_policy')(error) && error.details.denials[0].reason === 'unknown_cost');
+  assert.deepEqual(optedIn.calls, []);
+});
+
+test('priced billable calls require an aggregate budget before dispatch', async t => {
+  const unbounded = await budgetRouter(t, {budget: {prices: PRICES}});
+  await assert.rejects(delegate(unbounded.router), error => budgetError('target_policy')(error) && error.details.denials[0].reason === 'aggregate_cost_limit_required');
+  assert.deepEqual(unbounded.calls, []);
+  const bounded = await budgetRouter(t, {budget: {prices: PRICES, missionCostUsd: 1}});
+  await delegate(bounded.router);
+  assert.equal(bounded.calls.length, 1);
+});
+
+test('local cloud models are treated as billable-capable and positive prices cannot round around budget admission', async t => {
+  const cloud = await budgetRouter(t, {rotation: ['local:deepseek-v4-flash:cloud'], cfg: {allowPaid: true}, registry: {
+    local: {name: 'local', baseURL: 'http://127.0.0.1:11434/v1', apiKey: null, keyName: 'LOCAL', defaultModel: 'qwen', tier: 'local', location: 'local', protocol: 'openai', enabled: true}
+  }});
+  await assert.rejects(delegate(cloud.router), error => budgetError('target_policy')(error) && error.details.denials[0].reason === 'unknown_cost');
+  assert.deepEqual(cloud.calls, []);
+
+  const roundedToZero = await budgetRouter(t, {budget: {prices: {'p1:m1': {input_per_million_usd: 0.000001, output_per_million_usd: 0.000001}}}});
+  await assert.rejects(delegate(roundedToZero.router), error => budgetError('target_policy')(error) && error.details.denials[0].reason === 'aggregate_cost_limit_required');
+  assert.deepEqual(roundedToZero.calls, []);
+
+  for (const tier of ['local', 'account']) {
+    const explicitlyPriced = await budgetRouter(t, {rotation: [`p1:m1`], registry: {
+      p1: {name: 'p1', baseURL: tier === 'local' ? 'http://127.0.0.1:11434/v1' : 'https://account.example/v1', apiKey: null,
+        keyName: 'X', defaultModel: 'm1', tier, location: tier === 'local' ? 'local' : 'cloud', protocol: 'openai', enabled: true}
+    }, budget: {prices: PRICES}});
+    await assert.rejects(delegate(explicitlyPriced.router), error => budgetError('target_policy')(error) && error.details.denials[0].reason === 'aggregate_cost_limit_required');
+    assert.deepEqual(explicitlyPriced.calls, [], `${tier} targets with an explicit positive price need an aggregate budget`);
+  }
 });
 
 test('deny_unknown_cost skips unpriced targets and blocks when no target is priced', async t => {
@@ -81,16 +116,16 @@ test('limits are enforced before any provider call', async t => {
   await assert.rejects(delegate(mission.router), budgetError('mission_cost'));
   assert.equal(mission.calls.length, 2, 'the third call is blocked once persisted spend reaches the limit');
 
-  const calls = await budgetRouter(t, {budget: {missionCalls: 1}});
+  const calls = await budgetRouter(t, {budget: {missionCalls: 1, missionCostUsd: 1, prices: PRICES}});
   await delegate(calls.router);
   await assert.rejects(delegate(calls.router), budgetError('mission_calls'));
   assert.equal(calls.calls.length, 1);
 
-  const tokens = await budgetRouter(t, {budget: {missionTokens: 1700}});
+  const tokens = await budgetRouter(t, {budget: {missionTokens: 1700, missionCostUsd: 1, prices: PRICES}});
   await delegate(tokens.router);
   await assert.rejects(delegate(tokens.router), budgetError('mission_tokens'));
 
-  const input = await budgetRouter(t, {budget: {inputTokens: 5}});
+  const input = await budgetRouter(t, {budget: {inputTokens: 5, missionCostUsd: 1, prices: PRICES}});
   await assert.rejects(delegate(input.router), error => error instanceof ToolError && error.code === 'input_too_large');
   assert.deepEqual(input.calls, []);
 });
@@ -104,7 +139,7 @@ test('daily cost limit is shared across projects', async t => {
 
 test('retry attempts count as calls while only successful usage adds tokens', async t => {
   let failures = 1;
-  const {router, memory, calls} = await budgetRouter(t, {cfg: {maxRetries: 1}, budget: {prices: PRICES}, caller: async target => {
+  const {router, memory, calls} = await budgetRouter(t, {cfg: {maxRetries: 1}, budget: {missionCostUsd: 1, prices: PRICES}, caller: async target => {
     if (failures-- > 0) throw new ProviderError({kind: 'provider_unavailable', provider: target.name, model: target.model, status: 503, effectOutcome: 'failed_before_effect'});
     return {content: 'ok', usage: USAGE};
   }});
@@ -130,7 +165,7 @@ test('ambiguous provider failures retain the reserved usage and cost until recon
 });
 
 test('concurrent swarm workers cannot overrun the mission call budget', async t => {
-  const {router, memory, calls} = await budgetRouter(t, {budget: {missionCalls: 3}, caller: async () => {
+  const {router, memory, calls} = await budgetRouter(t, {budget: {missionCalls: 3, missionCostUsd: 1, prices: PRICES}, caller: async () => {
     await new Promise(resolve => setTimeout(resolve, 5));
     return {content: 'worker', usage: USAGE};
   }});
@@ -177,7 +212,7 @@ test('usage normalization covers OpenAI, Anthropic and malformed payloads', () =
 });
 
 test('budget configuration fails loudly on invalid values', async t => {
-  assert.equal(budgetConfig({}).policy, 'allow_unknown_cost');
+  assert.equal(budgetConfig({}).policy, 'deny_unknown_cost');
   assert.throws(() => budgetConfig({DZ23_MAX_MISSION_COST_USD: 'ten'}), ConfigError);
   assert.throws(() => budgetConfig({DZ23_MAX_DAILY_COST_USD: '-1'}), /non-negative/);
   assert.throws(() => budgetConfig({DZ23_MAX_MISSION_CALLS: '1.5'}), /integer/);

@@ -5,13 +5,14 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import {MEMORY_STORE_BUDGET_API_VERSION, inspectMemoryStoreBudget} from './memory-store.js';
 import {makeSystemProviderAttemptEvent} from './system-provider-attempts.js';
+import {effectiveTier} from './targets.js';
 
 const PRICE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}:(?:\*|\S{1,200})$/;
 // Failures after which the provider may still have generated (and billed) the answer.
 const CHARGED_FAILURES = new Set(['cancelled', 'provider_timeout', 'provider_effect_unknown']);
 const DEFAULT_BUDGET = Object.freeze({
   missionCostUsd: null, projectCostUsd: null, dailyCostUsd: null, callCostUsd: null,
-  missionTokens: null, missionCalls: null, inputTokens: null, policy: 'allow_unknown_cost', prices: {}
+  missionTokens: null, missionCalls: null, inputTokens: null, policy: 'deny_unknown_cost', prices: {}
 });
 const PROCESS_INSTANCE_ID = crypto.randomUUID();
 
@@ -54,9 +55,8 @@ function budgetExceeded(limit, details) {
 export class BudgetLedger {
   constructor(cfg, memory, {clock = Date.now, metrics = null} = {}) {
     const provided = cfg.budget || {};
-    const costLimits = ['missionCostUsd', 'projectCostUsd', 'dailyCostUsd', 'callCostUsd'].some(key => provided[key] !== null && provided[key] !== undefined);
-    // With cost limits, calls of unknown cost would escape them: fail closed unless a policy is set explicitly.
-    this.limits = {...DEFAULT_BUDGET, ...provided, policy: provided.policy || (costLimits ? 'deny_unknown_cost' : 'allow_unknown_cost')};
+    // Unknown prices fail closed by default even when no aggregate cost limit is configured.
+    this.limits = {...DEFAULT_BUDGET, ...provided, policy: provided.policy || 'deny_unknown_cost'};
     if (!COST_POLICIES.includes(this.limits.policy)) throw new ConfigError(`DZ23_COST_POLICY must be one of: ${COST_POLICIES.join(', ')}`);
     this.memory = memory;
     this.durableReservations = memory?.budgetApiVersion === MEMORY_STORE_BUDGET_API_VERSION && inspectMemoryStoreBudget(memory).ok;
@@ -74,13 +74,17 @@ export class BudgetLedger {
   /** A configured price wins; account providers (subscriptions) otherwise cost nothing per token. */
   estimateCost(target, inputTokens, outputTokens) {
     const price = this.priceFor(target);
-    if (!price && target.tier === 'account') return 0;
+    const tier = effectiveTier(target);
+    if (!price && tier === 'account') return 0;
+    if (!price && tier === 'local') return 0;
     return price ? roundUsd((inputTokens * price.input_per_million_usd + outputTokens * price.output_per_million_usd) / 1e6) : null;
   }
 
   costSource(target, cost) {
     if (cost === null) return 'unknown';
-    return !this.priceFor(target) && target.tier === 'account' ? 'subscription' : 'configured_price';
+    if (!this.priceFor(target) && effectiveTier(target) === 'account') return 'subscription';
+    if (!this.priceFor(target) && effectiveTier(target) === 'local') return 'local';
+    return 'configured_price';
   }
 
   day() {
@@ -125,9 +129,21 @@ export class BudgetLedger {
         }
       }
       const estimatedCost = this.estimateCost(target, inputTokens, maxOutputTokens);
+      const nonBillableTier = ['account', 'local'].includes(effectiveTier(target));
+      // `allow_unknown_cost` cannot authorize a potentially billable target: there is no
+      // conservative reservation that can bound an unknown provider price.
+      if (estimatedCost === null && !nonBillableTier) return {denied: 'unknown_cost'};
       if (estimatedCost === null && limits.policy === 'deny_unknown_cost') return {denied: 'unknown_cost'};
+      if (estimatedCost !== null && limits.callCostUsd !== null && estimatedCost > limits.callCostUsd) return {denied: 'call_cost_limit', estimated_cost_usd: estimatedCost};
+      const configuredPrice = this.priceFor(target);
+      const potentiallyPositiveCost = configuredPrice && (configuredPrice.input_per_million_usd > 0 || configuredPrice.output_per_million_usd > 0);
+      if (potentiallyPositiveCost) {
+        const hasAggregateLimit = scope === 'system'
+          ? limits.dailyCostUsd !== null
+          : [limits.dailyCostUsd, limits.missionCostUsd, limits.projectCostUsd].some(limit => limit !== null);
+        if (!hasAggregateLimit) return {denied: 'aggregate_cost_limit_required', estimated_cost_usd: estimatedCost};
+      }
       if (estimatedCost !== null) {
-        if (limits.callCostUsd !== null && estimatedCost > limits.callCostUsd) return {denied: 'call_cost_limit', estimated_cost_usd: estimatedCost};
         const over = checks.find(check => check.limit !== null && check.used.cost_usd + this.reservedFor(check.key).cost + estimatedCost > check.limit);
         if (over) return {denied: `${over.name}_cost_limit`, estimated_cost_usd: estimatedCost};
       }

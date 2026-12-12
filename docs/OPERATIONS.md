@@ -153,7 +153,7 @@ então um link ou imagem em outra página não dispara cobrança.
 
 | Variável | Efeito |
 | --- | --- |
-| `DZ23_COST_POLICY` | `allow_unknown_cost` ou `deny_unknown_cost`. Padrão: `deny_unknown_cost` quando algum limite de custo está definido, senão `allow_unknown_cost` |
+| `DZ23_COST_POLICY` | `allow_unknown_cost` ou `deny_unknown_cost`. Padrão: `deny_unknown_cost`; alvos potencialmente faturáveis exigem preço conhecido e limite agregado |
 | `DZ23_PRICES_FILE` / `DZ23_PRICES` | Tabela `provider:model` ou `provider:*` com preço por milhão de tokens |
 | `DZ23_MAX_CALL_COST_USD` | Custo estimado máximo por chamada; o alvo é pulado |
 | `DZ23_MAX_MISSION_COST_USD`, `DZ23_MAX_PROJECT_COST_USD`, `DZ23_MAX_DAILY_COST_USD` | Custo acumulado conhecido |
@@ -167,10 +167,12 @@ alvo (`unknown_cost`, `call_cost_limit`, `*_cost_limit`) fazem failover para out
 
 Cada chamada gera um registro com `input_tokens`, `output_tokens`, `total_tokens`,
 `token_source` (`provider`, `estimated`, `none`), `estimated_cost_usd` e `cost_source`
-(`provider_usage`, `configured_price`, `unknown`). Preços nunca são inventados: sem tabela, o custo
-é `null`. Com limites de custo o padrão já é `deny_unknown_cost`, pois chamadas de custo desconhecido
-não entram na soma; optar explicitamente por `allow_unknown_cost` faz `doctor` avisar. `config/examples/prices.example.json` traz apenas servidores locais com custo zero;
-preços de nuvem devem vir das páginas oficiais dos fornecedores e ser revisados periodicamente.
+(`provider_usage`, `configured_price`, `subscription`, `local`, `unknown`). Preços nunca são
+inventados: sem tabela, o custo é `null`. O padrão é `deny_unknown_cost`; alvos faturáveis sem preço
+ou teto agregado são negados antes do envio. `allow_unknown_cost` não libera alvos com custo
+desconhecido, e `doctor` avisa quando está configurado. `config/examples/prices.example.json` traz
+apenas servidores locais com custo zero; preços de nuvem devem vir das páginas oficiais dos
+fornecedores e ser revisados periodicamente.
 
 ## Memory locks
 

@@ -47,8 +47,9 @@ not hidden model thoughts or unrecorded client conversations.
   `consensus` uses distinct targets and a labeled heuristic synthesis with `possible_divergences`.
   `delegate`, `consensus` and `swarm_run` share an overall deadline (`DZ23_DELEGATE_DEADLINE_MS`).
 - **Budgets**: input tokens, mission calls/tokens, per-call/mission/project/daily cost limits,
-  `allow_unknown_cost`/`deny_unknown_cost` (deny is the default once a cost limit is set), prices only
-  from an explicit table, usage records with token and cost provenance.
+  `allow_unknown_cost`/`deny_unknown_cost` (`deny_unknown_cost` is the default; billable-capable
+  targets require a known price and aggregate budget), prices only from an explicit table, usage
+  records with token and cost provenance.
 - **Memory**: schema versions with read-time migrations, integrity errors instead of silent resets,
   owner-aware locks with safe orphan recovery, monotonic journal sequence, layered context with
   truncation report, bounded checkpoints, harness-owned `status`/`next_action`/`goal` that tools never

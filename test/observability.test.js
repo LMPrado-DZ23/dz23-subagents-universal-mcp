@@ -58,7 +58,8 @@ async function observedRouter(t) {
     if (target.name === 'p1') throw new ProviderError({kind: 'rate_limited', provider: 'p1', model: 'm1', status: 429, effectOutcome: 'failed_before_effect'});
     return {content: 'OUTPUT-MARKER-5512'};
   };
-  const cfg = {rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0, host: '127.0.0.1', port: 0, token: TOKEN};
+  const cfg = {rotation: ['p1:m1', 'p2:m2'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0, host: '127.0.0.1', port: 0, token: TOKEN,
+    budget: {prices: {'p1:*': {input_per_million_usd: 0, output_per_million_usd: 0}, 'p2:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}};
   const router = new Router(cfg, memory, {registry, caller, logger, metrics});
   const handler = createMcpHandler(router, memory, {logger, metrics});
   return {cfg, router, memory, handler, metrics, logger, lines, entries};

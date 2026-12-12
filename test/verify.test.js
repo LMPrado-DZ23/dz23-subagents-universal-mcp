@@ -27,7 +27,7 @@ async function fixture(t, {caller, cfg = {}} = {}) {
   const calls = [];
   const discoveries = [];
   const router = new Router({rotation: ['p1:m1'], policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, healthTimeoutMs: 1000, maxContextChars: 20000,
-    maxRetries: 0, allowPaid: false, ...cfg}, memory, {registry,
+    maxRetries: 0, allowPaid: false, budget: {prices: {'p1:m1': {input_per_million_usd: 0, output_per_million_usd: 0}}}, ...cfg}, memory, {registry,
     caller: async (target, messages, options) => {
       calls.push({target: `${target.name}:${target.model}`, messages, options});
       return caller ? caller(target) : {content: 'OK', usage: {prompt_tokens: 6, completion_tokens: 1}};

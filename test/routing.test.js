@@ -58,7 +58,8 @@ async function fixture(t, {rotation, caller, cfg = {}}) {
   const entry = (name, model) => ({name, baseURL: `http://${name}`, apiKey: 'x', keyName: 'X', defaultModel: model, tier: 'free-tier', protocol: 'openai', enabled: true});
   const registry = {p1: entry('p1', 'm1'), p2: entry('p2', 'm2'), p3: entry('p3', 'm3')};
   const calls = [];
-  const router = new Router({rotation, policy: 'free-first', maxConcurrency: 7, maxWorkersPerTarget: 4, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0, ...cfg},
+  const router = new Router({rotation, policy: 'free-first', maxConcurrency: 7, maxWorkersPerTarget: 4, timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0,
+    budget: {prices: {'p1:*': {input_per_million_usd: 0, output_per_million_usd: 0}, 'p2:*': {input_per_million_usd: 0, output_per_million_usd: 0}, 'p3:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}, ...cfg},
     new ProjectMemory(dir), {registry, sleep: async () => {}, caller: async (target, messages) => {
       calls.push(`${target.name}:${target.model}`);
       return caller ? caller(target, messages) : {content: `${target.name} answer`};

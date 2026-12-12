@@ -25,7 +25,7 @@ test('swarm can run more workers than providers using bounded provider slots', {
       return { content: `worker-${id}` };
     } finally { active--; completed++; }
   };
-  const cfg = { rotation: ['one:m1'], allowPaid: false, policy: 'free-first', maxConcurrency: 5, maxWorkersPerTarget: 3, timeoutMs: 1000, healthTimeoutMs: 1000, maxContextChars: 50000 };
+  const cfg = { rotation: ['one:m1'], allowPaid: false, policy: 'free-first', budget: {prices: {'one:m1': {input_per_million_usd: 0, output_per_million_usd: 0}}}, maxConcurrency: 5, maxWorkersPerTarget: 3, timeoutMs: 1000, healthTimeoutMs: 1000, maxContextChars: 50000 };
   const router = new Router(cfg, memory, { caller, registry });
   // Observe submission, without replacing the actual limiter or provider-call path.
   const callTarget = router.callTarget.bind(router);
