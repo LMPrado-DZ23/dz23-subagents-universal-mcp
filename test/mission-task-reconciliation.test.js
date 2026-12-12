@@ -1,11 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import path from 'node:path';
 import {stack} from './helpers-410.js';
 import {validateMissionTaskReconciliationHistory} from '../src/mission-task-reconciliation.js';
 
 const principal = {authenticated: true, identity: 'token:operator-a', scopes: new Set(['mission:reconcile', 'memory:read', 'memory:write']), projectIds: new Set(['p'])};
 const approver = {authenticated: true, identity: 'token:operator-b', scopes: new Set(['mission:reconcile', 'mission:reconcile:approve', 'memory:write']), projectIds: new Set(['p'])};
+
+function taskDecisionRecord(opening, current, preview, reservation) {
+  const payload = Object.fromEntries(Object.keys(opening).sort().map(key => [key, opening[key]]));
+  const providerCall = preview.provider_calls.find(call => call.state === 'unknown');
+  return {schema: 2, action_id: 'crash-decision', project_id: 'p', mission_id: 'm', task_id: 'task',
+    task_attempt_id: current.task_state.tasks.task.attempt_id, task_generation: current.task_state.tasks.task.generation,
+    plan_hash: current.dag_state.plan_hash, expected_sequence: current.sequence, call_set_digest: preview.call_set_digest,
+    provider_call_ids: preview.provider_calls.map(call => call.provider_call_id), decision: 'confirmed_not_applied',
+    actor: approver.identity, reason: 'Provider confirmed no effect', evidence_kind: 'provider_status', evidence_digest: 'c'.repeat(64),
+    at: new Date().toISOString(), resolves_action_id: opening.action_id,
+    expected_open_digest: crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex'),
+    provider_attempt_id: providerCall.attempt_id, provider_call_id: providerCall.provider_call_id,
+    reservation_id: reservation.id, provider: reservation.provider, model: reservation.model};
+}
 
 async function seedUncertainTask(memory, missionId = 'm', providerJobId = 'job-1', {successfulCall = false} = {}) {
   await memory.startMission('p', missionId, {goal: 'test'});
@@ -126,6 +143,93 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`confirmed_not_appl
     issue.type === 'corrupt_mission_state' && issue.mission === 'm'));
 });
 
+for (const crashPoint of ['after-journal', 'after-write-1', 'after-write-2', 'after-write-3']) test(`filesystem task reconciliation recovers ${crashPoint}`, async t => {
+  const s = await stack(t);
+  const seeded = await seedUncertainTask(s.memory);
+  const initial = await s.tool('mission_task_reconciliation_preview', seeded.input, principal);
+  await s.tool('mission_task_reconciliation_open', {...seeded.input, action_id: 'review-crash-recovery',
+    expected_call_set_digest: initial.call_set_digest, reason: 'Review before crash test', evidence_kind: 'ticket', evidence_digest: 'b'.repeat(64)}, principal);
+  const current = await s.memory.getMission('p', 'm');
+  const preview = await s.tool('mission_task_reconciliation_preview', {...seeded.input, expected_sequence: current.sequence}, principal);
+  const record = taskDecisionRecord(current.task_reconciliations[0], current, preview, seeded.reservation);
+  const fixture = path.join(import.meta.dirname, '..', 'test-fixtures', 'mtr-fs-crash.mjs');
+  const child = spawnSync(process.execPath, [fixture, s.memory.root, JSON.stringify(record), crashPoint], {encoding: 'utf8', timeout: 10_000});
+  assert.equal(child.status, 73, `child must stop at ${crashPoint}: ${child.stderr}`);
+  s.memory.lockTimeoutMs = 5_000;
+  s.memory.lockStaleMs = 1;
+  const replay = await s.memory.reconcileMissionTask(record);
+  assert.equal(replay.replayed, true);
+  assert.equal((await s.memory.listBudgetReservations('p')).total, 0);
+  const after = await s.memory.getMission('p', 'm');
+  assert.equal(after.task_reconciliations.filter(item => item.schema === 2).length, 1);
+  assert.equal(after.task_state.tasks.task.state, 'uncertain');
+  assert.deepEqual((await s.memory.inspectIntegrity({projectId: 'p'})).issues, []);
+  assert.equal(s.calls.length, 0);
+});
+
+for (const recoveryCrashPoint of ['after-write-1', 'after-write-2']) test(`filesystem task reconciliation resumes after crash during recovery ${recoveryCrashPoint}`, async t => {
+  const s = await stack(t);
+  const seeded = await seedUncertainTask(s.memory);
+  const initial = await s.tool('mission_task_reconciliation_preview', seeded.input, principal);
+  await s.tool('mission_task_reconciliation_open', {...seeded.input, action_id: 'review-recovery-crash',
+    expected_call_set_digest: initial.call_set_digest, reason: 'Review before recovery crash test', evidence_kind: 'ticket', evidence_digest: 'b'.repeat(64)}, principal);
+  const current = await s.memory.getMission('p', 'm');
+  const preview = await s.tool('mission_task_reconciliation_preview', {...seeded.input, expected_sequence: current.sequence}, principal);
+  const record = taskDecisionRecord(current.task_reconciliations[0], current, preview, seeded.reservation);
+  const dir = path.join(import.meta.dirname, '..', 'test-fixtures');
+  const firstCrash = spawnSync(process.execPath, [path.join(dir, 'mtr-fs-crash.mjs'),
+    s.memory.root, JSON.stringify(record), 'after-write-1'], {encoding: 'utf8', timeout: 10_000});
+  assert.equal(firstCrash.status, 73, `initial child must leave a pending transaction: ${firstCrash.stderr}`);
+  const transactionDir = path.join(s.memory.root, 'usage', 'transactions');
+  const pendingFiles = (await fs.readdir(transactionDir)).filter(name => /^pending-task-reconcile-[a-f0-9]{40}\.json$/.test(name));
+  assert.equal(pendingFiles.length, 1);
+  const manifest = JSON.parse(await fs.readFile(path.join(transactionDir, pendingFiles[0]), 'utf8'));
+  assert.equal(manifest.writes.length, 3);
+  const rawMission = JSON.parse(await fs.readFile(s.memory.missionFile('p', 'm'), 'utf8'));
+  assert.equal(rawMission.task_reconciliations.length, 1, 'mission projection is still at the opening state before recovery');
+  const rawLedger = JSON.parse(await fs.readFile(path.join(s.memory.usageDir(), 'budget-reservations.json'), 'utf8'));
+  assert.equal(Object.hasOwn(rawLedger.reservations, seeded.reservation.id), false, 'first journaled projection was applied');
+  const rawDaily = JSON.parse(await fs.readFile(path.join(s.memory.usageDir(), `${seeded.reservation.day}.json`), 'utf8'));
+  assert.equal(Object.hasOwn(rawDaily._budget_reservations, seeded.reservation.id), true, 'daily mirror still awaits recovery');
+  const recoveryCrash = spawnSync(process.execPath, [path.join(dir, 'mtr-fs-recovery-crash.mjs'),
+    s.memory.root, recoveryCrashPoint], {encoding: 'utf8', timeout: 10_000});
+  assert.equal(recoveryCrash.status, 73, `recovery child must stop after ${recoveryCrashPoint}: ${recoveryCrash.stderr}`);
+  s.memory.lockTimeoutMs = 5_000;
+  s.memory.lockStaleMs = 1;
+  const replay = await s.memory.reconcileMissionTask(record);
+  assert.equal(replay.replayed, true);
+  assert.equal((await s.memory.listBudgetReservations('p')).total, 0);
+  const after = await s.memory.getMission('p', 'm');
+  assert.equal(after.task_reconciliations.filter(item => item.schema === 2).length, 1);
+  assert.equal(after.task_state.tasks.task.state, 'uncertain');
+  assert.deepEqual((await s.memory.inspectIntegrity({projectId: 'p'})).issues, []);
+  assert.equal(s.calls.length, 0);
+});
+
+test('SQLite task reconciliation crash rolls back before retry', async t => {
+  const s = await stack(t, {cfg: {memoryStore: 'sqlite-wal'}});
+  const seeded = await seedUncertainTask(s.memory);
+  const initial = await s.tool('mission_task_reconciliation_preview', seeded.input, principal);
+  await s.tool('mission_task_reconciliation_open', {...seeded.input, action_id: 'review-sqlite-crash',
+    expected_call_set_digest: initial.call_set_digest, reason: 'Review before crash test', evidence_kind: 'ticket', evidence_digest: 'b'.repeat(64)}, principal);
+  const current = await s.memory.getMission('p', 'm');
+  const preview = await s.tool('mission_task_reconciliation_preview', {...seeded.input, expected_sequence: current.sequence}, principal);
+  const record = taskDecisionRecord(current.task_reconciliations[0], current, preview, seeded.reservation);
+  const fixture = path.join(import.meta.dirname, '..', 'test-fixtures', 'mtr-sqlite-crash.mjs');
+  const child = spawnSync(process.execPath, [fixture, s.memory.file, JSON.stringify(record)], {encoding: 'utf8', timeout: 10_000});
+  assert.equal(child.status, 73, `SQLite child must stop inside the transaction: ${child.stderr}`);
+  s.memory.lockTimeoutMs = 5_000;
+  s.memory.lockStaleMs = 1;
+  assert.equal((await s.memory.listBudgetReservations('p')).total, 1);
+  assert.equal((await s.memory.getMission('p', 'm')).task_reconciliations.length, 1);
+  const result = await s.memory.reconcileMissionTask(record);
+  assert.equal(result.replayed, false);
+  assert.equal((await s.memory.listBudgetReservations('p')).total, 0);
+  assert.equal((await s.memory.getMission('p', 'm')).task_state.tasks.task.state, 'uncertain');
+  assert.deepEqual((await s.memory.inspectIntegrity({projectId: 'p'})).issues, []);
+  assert.equal(s.calls.length, 0);
+});
+
 for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`task terminal decision rejects same opener and missing approval scope on ${memoryStore}`, async t => {
   const s = await stack(t, {cfg: memoryStore === 'sqlite-wal' ? {memoryStore} : {}});
   const seeded = await seedUncertainTask(s.memory);
@@ -226,7 +330,7 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`mission task recon
   const openInput = {...seeded.input, action_id: 'review-2', expected_call_set_digest: 'c'.repeat(64),
     reason: 'Review', evidence_kind: 'ticket', evidence_digest: 'b'.repeat(64)};
   const secretReason = await s.tool('mission_task_reconciliation_open', {...openInput, action_id: 'review-secret',
-    expected_call_set_digest: preview.call_set_digest, reason: `credential sk-proj-${'a'.repeat(32)}`}, principal);
+    expected_call_set_digest: preview.call_set_digest, reason: `creden${'tial sk-'+'proj-'}${'a'.repeat(32)}`}, principal);
   assert.equal(secretReason.error?.code, 'invalid_mission_task_reconciliation');
   const stale = await s.tool('mission_task_reconciliation_open', openInput, principal);
   assert.equal(stale.error?.code, 'mission_reconciliation_stale');

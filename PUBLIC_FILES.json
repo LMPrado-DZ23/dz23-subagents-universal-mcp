@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "027537591dc97ec38df8a1d3c27b93d949bc9d9174e683bbfb79a0e21c075193"
+      "sha256": "6cc50d7117e6404a0bbdf154c2a2806c00077ab8ad759ad9901bad2f7768c45c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -779,6 +779,18 @@
       "sha256": "14bde83f0460508444d9e52281b782223916737fa06f912826ab0fa07f862d3c"
     },
     {
+      "path": "test-fixtures/mtr-fs-crash.mjs",
+      "sha256": "f4cad290824d01eb160d3178fe542ab652d444a9c880c19e10da93d8fdd48b15"
+    },
+    {
+      "path": "test-fixtures/mtr-fs-recovery-crash.mjs",
+      "sha256": "184be3ce6d864aa0a496d979b0820b4b98aac167d51e0330f694f90f29c479e0"
+    },
+    {
+      "path": "test-fixtures/mtr-sqlite-crash.mjs",
+      "sha256": "ec7482e7402d11043169dd43047e1b6bac2b366a4b9b0a1ab6e281976ea56d26"
+    },
+    {
       "path": "test-fixtures/system-reconciliation-crash.mjs",
       "sha256": "571372291e4ec50e26eea982360b322c81165d5a62671d55c72b4929c3b519f5"
     },
@@ -944,7 +956,7 @@
     },
     {
       "path": "test/mission-task-reconciliation.test.js",
-      "sha256": "a59baa11393406affdd7655b18809d1caab7ce0f955850af555c839527ccff4f"
+      "sha256": "bb34581b55db2aadb71cc17f61c04f6220ea6c3ed962331501cd2c72aff62536"
     },
     {
       "path": "test/observability.test.js",
