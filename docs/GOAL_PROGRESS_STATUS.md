@@ -10,6 +10,10 @@ Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 - These are row counts on the historical 54-row roll-up (36 G/U + 18 H), not a final atomic denominator. G00 has not frozen the matrix. No single weighted “functional progress” percentage is supported by the current acceptance model.
 - This reconciliation supersedes the older 22/54 partial (40.7%) roll-up repeated in historical checkpoint notes below. Preserve those entries as historical evidence; use this section for the current provisional count.
 
+## Latest implementation checkpoint — U01 adapter seam
+
+The `Router` now accepts a versioned replaceable provider adapter while retaining the built-in composition and legacy test injection. Focused and full local tests pass at the recorded checkpoint; an independent review found two P2 issues, which were corrected locally and follow-up found no P0–P3. `npm test` and `npm run test:gate` both pass 583/583; coverage is 93.18% lines / 82.99% branches / 89.78% functions. U01 remains `IN_PROGRESS`; no G/U/H row was promoted. Local verification does not establish remote CI or final requirement acceptance. The roll-up remains **0/54 closed, 23/54 partial (42.6%), 31 pending**, provisional, `NOT_RELEASE_READY`.
+
 ## Latest update — V3.2 §06 crosswalk and CI
 
 - Validated `docs/G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md` against the candidate atom inventories: 34 reference expressions expanded with zero missing candidate IDs. This verifies link existence only; semantic equivalence, enforcement and implementation remain `NOT_VERIFIED`.

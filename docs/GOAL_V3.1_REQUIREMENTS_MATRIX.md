@@ -4,6 +4,12 @@
 
 Version: 0.1 (initial inventory; requirements are not yet frozen because G00 is open)
 
+## U01 provider adapter seam — partial evidence (2026-12-12)
+
+`Router` accepts a versioned provider adapter for registry, target parsing, invocation, model discovery and capability defaults. The built-in provider module is composed through `createDefaultProviderAdapter`; provider-neutral target parsing is separated from `providers.js`. Legacy `registry`/`caller`/`discoverer` injection remains supported, and adapter plus separately supplied registry is rejected to prevent inconsistent parsing. The adapter contract remains part of U01 `IN_PROGRESS`: full adapter add/remove verification, domain-rule isolation and harness/runtime interoperability are still open. No requirement row closes from this slice.
+
+EVIDENCE: `node --test test/provider-adapter.test.js test/advanced.test.js test/provider-errors.test.js` -> 16/16; final `npm test` -> 583/583; `npm run test:contract` -> 46/46; final `npm run test:gate` -> 583/583 and coverage 93.18% lines / 82.99% branches / 89.78% functions; `npm run check` -> 169 JS, 0 lint; `npm run check:package` -> PASS/190 files; `npm run check:release` -> PASS/287; `npm run check:public` after staging -> PASS/288 tracked, 287 listed. Initial independent review found two P2 and one P3; corrected method binding and adapter/registry consistency, and added legacy injection plus paid-policy coverage. Independent follow-up found no P0–P3. These local checks do not establish remote CI or U01 acceptance.
+
 Normative sources: `DZ23_PLANO_MASTER_V3.1_HARNESS_AGNOSTIC_10_DE_10.txt` and `DZ23_GOAL_MASTER_V3.1_EXECUCAO_UNIVERSAL_10_DE_10.txt`.
 
 Baseline under audit: `main` at `57233db61b4317b9678e217c326d8f7db9fbdb5f`; working branch `codex/goal-v3.1-g03` at `0745d5212f6d121ec59b7e124fcfd9048f6f8726` when this inventory began.

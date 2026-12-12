@@ -1,4 +1,4 @@
-import {parseTarget} from './providers.js';
+import {parseProviderTarget} from './provider-target.js';
 import {isPrivateEndpoint} from './endpoints.js';
 
 export {isPrivateEndpoint} from './endpoints.js';
@@ -71,7 +71,7 @@ export function withRotationOptIn(target, cfg) {
 }
 
 /** Rotation from DZ23_ROTATION (or every enabled default model), filtered and ordered by policy. */
-export function eligibleTargets(cfg, registry) {
+export function eligibleTargets(cfg, registry, parseTarget = parseProviderTarget) {
   const configured = cfg.rotation?.length
     ? cfg.rotation
     : Object.values(registry).filter(x => x.enabled && x.defaultModel).map(x => `${x.name}:${x.defaultModel}`);
@@ -81,7 +81,7 @@ export function eligibleTargets(cfg, registry) {
 }
 
 /** Every configured rotation entry (or enabled default model) with its eligibility reason, for diagnostics. */
-export function targetReport(cfg, registry) {
+export function targetReport(cfg, registry, parseTarget = parseProviderTarget) {
   const configured = cfg.rotation?.length
     ? cfg.rotation
     : Object.values(registry).filter(x => x.enabled && x.defaultModel).map(x => `${x.name}:${x.defaultModel}`);

@@ -268,7 +268,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "77a4616ac630b97438deb0f165d0fc463631c3e2bf3e38ea63979900df234f6d"
+      "sha256": "3fc6c4f02e65f5dbb82782d047146fc9b96d4dec1fad0bf4149c12a4934551ef"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -276,7 +276,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "019b276daacc512e45ee31b89a1a7a6ed1cf7ec9f7c4a66c69e8c24153a7684c"
+      "sha256": "dbc65fdeb7a5af69f098a54ec48031e1c7747c7ee7b17f58ee8c8d1ae74ac3ab"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -540,7 +540,7 @@
     },
     {
       "path": "src/core.js",
-      "sha256": "02d909da269417b331c36b6ef6ff2ab9581fc1a8b72bd3ad3601b08b0921d7dd"
+      "sha256": "931498e4f17fd5a213e7b80f360f40494747afd0562a506178001c1d122231e1"
     },
     {
       "path": "src/dashboard.js",
@@ -735,6 +735,10 @@
       "sha256": "6bc7ffd13f6fa3742a1bee3188e6e62b4d79f902d9198078998723a9419f09d1"
     },
     {
+      "path": "src/provider-adapter.js",
+      "sha256": "6aa111b6dc90c2a4902f148ea11173870fc3998d1cf3c92cd7f1050ece9c3b5f"
+    },
+    {
       "path": "src/provider-attempt-ledger.js",
       "sha256": "07d9cb9b95b49ca993022d997217315c33b9a01a798efce6c8c3430ab4a37126"
     },
@@ -747,8 +751,12 @@
       "sha256": "b4916b18849d968ddc12739b0a7689a2a98bddce2f3ae9dfd0672435bd3b4d78"
     },
     {
+      "path": "src/provider-target.js",
+      "sha256": "eefddaf80c2347b4bd30c2d8158345c4198644290dc1614bc5fdc96faf554bbe"
+    },
+    {
       "path": "src/providers.js",
-      "sha256": "d0badea40e00a9e9de3c8123929f135ed65dcc4262d97c33c758a46778e57073"
+      "sha256": "0c2eae43c54244b7a8a67bfc8a2cc1b9ae9807c8c441638dd048c1c4377e6299"
     },
     {
       "path": "src/ratelimit.js",
@@ -840,7 +848,7 @@
     },
     {
       "path": "src/targets.js",
-      "sha256": "9e4b109133e50b12a25140c75898e38f3e319d0139b1d878aaf4313aeb409a8d"
+      "sha256": "0e841bb857885c44ae9962386437ac8c0974f203f3fd733b2555704c075c13af"
     },
     {
       "path": "src/tool-extensions.js",
@@ -1065,6 +1073,10 @@
     {
       "path": "test/observability.test.js",
       "sha256": "611194fa9988dbb009a50a954cc9cadfb6b4b56508f982500def815791ec6305"
+    },
+    {
+      "path": "test/provider-adapter.test.js",
+      "sha256": "f7268c285422aaa719accb61cdb3826d2a9759439905f383e648836bb661081a"
     },
     {
       "path": "test/provider-attempt-ledger.test.js",

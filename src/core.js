@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {ConcurrencyLimiter} from './concurrency.js';
-import {providerRegistry, parseTarget, callProvider, discoverModels, catalogCapabilities} from './providers.js';
+import {createDefaultProviderAdapter, assertProviderAdapter} from './provider-adapter.js';
+import {parseProviderTarget} from './provider-target.js';
 import {toProviderError, MAX_RETRY_AFTER_MS} from './provider-errors.js';
 import {ToolError, safeText, abortError, throwIfAborted} from './errors.js';
 import {assertMissionFence} from './mission-fencing.js';
@@ -55,12 +56,24 @@ function attemptRecord(error, attempt) {
 }
 
 export class Router {
-  constructor(cfg, memory, {caller = callProvider, registry, discoverer = discoverModels, logger = nullLogger, metrics = null, sleep = realSleep, random = Math.random, clock = Date.now, budget, stats} = {}) {
+  constructor(cfg, memory, {providerAdapter, caller, registry, discoverer, logger = nullLogger, metrics = null, sleep = realSleep, random = Math.random, clock = Date.now, budget, stats} = {}) {
     this.cfg = cfg;
     this.memory = memory;
-    this.caller = caller;
-    this.registry = registry || providerRegistry();
-    this.discoverer = discoverer;
+    if (providerAdapter && registry) throw new TypeError('Pass registry through providerAdapter when using the adapter contract');
+    const defaults = providerAdapter || createDefaultProviderAdapter();
+    const activeRegistry = registry || defaults.registry;
+    this.providerAdapter = assertProviderAdapter({
+      ...defaults,
+      registry: activeRegistry,
+      parseTarget: defaults.parseTarget.bind(defaults),
+      call: defaults.call.bind(defaults),
+      discoverModels: defaults.discoverModels.bind(defaults),
+      catalogCapabilities: defaults.catalogCapabilities.bind(defaults),
+      ...(!providerAdapter && registry ? {parseTarget: target => parseProviderTarget(target, activeRegistry)} : {}),
+      ...(caller ? {call: caller} : {}),
+      ...(discoverer ? {discoverModels: discoverer} : {})
+    });
+    this.registry = this.providerAdapter.registry;
     this.logger = logger;
     this.metrics = metrics;
     this.sleep = sleep;
@@ -87,7 +100,7 @@ export class Router {
     return this.limiter.run(targetKey(target), async () => {
       const started = this.clock();
       await options.beforeDispatch?.();
-      const output = await this.caller(target, messages, options);
+      const output = await this.providerAdapter.call(target, messages, options);
       this.recordLatency(target, this.clock() - started);
       return output;
     }, options.signal);
@@ -110,7 +123,7 @@ export class Router {
   }
 
   targets() {
-    return eligibleTargets(this.cfg, this.registry);
+    return eligibleTargets(this.cfg, this.registry, this.providerAdapter.parseTarget);
   }
 
   verificationOf(provider, model) {
@@ -122,7 +135,7 @@ export class Router {
     return this.targets().map(x => {
       const found = this.discoveryCache.get(x.name)?.value?.models?.find(model => model.id === x.model);
       return {provider: x.name, model: x.model, tier: x.tier, enabled: x.enabled, base_url: x.baseURL, location: x.location, capabilities: x.capabilities,
-        model_capabilities: found?.catalog_capabilities || catalogCapabilities(), inference_verified: Boolean(this.verificationOf(x.name, x.model)?.inference_verified),
+        model_capabilities: found?.catalog_capabilities || this.providerAdapter.catalogCapabilities(), inference_verified: Boolean(this.verificationOf(x.name, x.model)?.inference_verified),
         credential_source: x.credentialSource};
     });
   }
@@ -276,7 +289,7 @@ export class Router {
       // cache_only never contacts a provider or writes status (REST GET), whatever the cache age.
       if (cache_only) { if (cached) out.push({...cached.value, cached_at: new Date(cached.at).toISOString()}); continue; }
       if (cached && !refresh && this.clock() - cached.at < 5 * 60_000) { out.push(cached.value); continue; }
-      const found = await this.discoverer(target, {timeoutMs: this.cfg.healthTimeoutMs});
+      const found = await this.providerAdapter.discoverModels(target, {timeoutMs: this.cfg.healthTimeoutMs});
       const value = {provider: target.name, base_url: target.baseURL, ok: found.ok, models: found.models || [], count: found.models?.length || 0, kind: found.kind, error: found.error};
       this.discoveryCache.set(target.name, {at: this.clock(), value});
       await this.recordProviderStatus(target.name, entry => ({...entry, catalog: {ok: found.ok, at: new Date(this.clock()).toISOString(), count: value.count, ...(found.kind ? {kind: found.kind} : {})}}));
@@ -288,7 +301,7 @@ export class Router {
   /** One minimal billable generation against an explicit target. Never automatic, retried or failed over. */
   async verifyModel({target, timeout_ms = 15_000, max_output_tokens = VERIFY_MODEL_MAX_OUTPUT_TOKENS, request_id} = {}) {
     let resolved;
-    try { resolved = parseTarget(String(target || ''), this.registry); } catch { throw new ToolError('target_not_allowed', 'Requested target is not a registered provider'); }
+    try { resolved = this.providerAdapter.parseTarget(String(target || '')); } catch { throw new ToolError('target_not_allowed', 'Requested target is not a registered provider'); }
     resolved = withRotationOptIn(resolved, this.cfg);
     if (!isEligible(resolved, this.cfg)) throw new ToolError('target_not_allowed', 'Target is disabled, incomplete or disallowed by the cost policy', {reason: ineligibleReason(resolved, this.cfg), target: targetKey(resolved)});
     const rotationTarget = this.targets().some(t => targetKey(t) === targetKey(resolved));
@@ -347,7 +360,7 @@ export class Router {
   resolvePreferred(target) {
     if (!target || target === 'auto') return [];
     let parsed;
-    try { parsed = withRotationOptIn(parseTarget(target, this.registry), this.cfg); } catch { throw new ToolError('target_not_allowed', 'Requested target is not a registered provider', {reason: 'unknown_provider'}); }
+    try { parsed = withRotationOptIn(this.providerAdapter.parseTarget(target), this.cfg); } catch { throw new ToolError('target_not_allowed', 'Requested target is not a registered provider', {reason: 'unknown_provider'}); }
     const inRotation = !this.cfg.rotation?.length || this.targets().some(t => targetKey(t) === targetKey(parsed));
     const reason = ineligibleReason(parsed, this.cfg) || (inRotation ? null : 'not_in_rotation') || (modelAllowed(parsed, this.cfg) ? null : 'model_not_allowed');
     if (reason) throw new ToolError('target_not_allowed', 'Requested target is disabled, incomplete or disallowed by the cost/rotation policy', {reason, target: targetKey(parsed)});

@@ -4,6 +4,8 @@ import {ProviderError, classifyHttpFailure, parseRetryAfter} from './provider-er
 import {isPrivateEndpoint, privateHostList} from './endpoints.js';
 import {callCli, cliRegistryEntries, listCliModels} from './cli-providers.js';
 import {genericProviderDefs} from './generic-providers.js';
+import {parseProviderTarget} from './provider-target.js';
+
 
 export {classifyHttpFailure} from './provider-errors.js';
 
@@ -123,13 +125,7 @@ function apiRegistry(env, privateHosts, extraDefs = {}) {
   }));
 }
 
-export function parseTarget(target, registry = providerRegistry()) {
-  const idx = target.indexOf(':');
-  const provider = idx < 0 ? target : target.slice(0, idx);
-  const model = idx < 0 ? registry[provider]?.defaultModel : target.slice(idx + 1);
-  if (!registry[provider]) throw new Error(`Unknown provider: ${provider}`);
-  return {...registry[provider], model: model || registry[provider].defaultModel};
-}
+export const parseTarget = (target, registry = providerRegistry()) => parseProviderTarget(target, registry);
 
 async function boundedText(response, target, maxBytes) {
   const tooLarge = () => new ProviderError({kind: 'response_invalid', provider: target.name, model: target.model, detail: 'response exceeds configured limit'});
