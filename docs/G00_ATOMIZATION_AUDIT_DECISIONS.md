@@ -312,3 +312,13 @@ EVIDENCE: Python candidate-reference parser -> 34 expressions, zero missing IDs;
 Added `G00_V32_CLAUSE07_MULTIAGENT_ORCHESTRATION_CROSSWALK_DRAFT.md` covering mission ownership/fencing, DAG and conflicts, inventory/roles, measured routing, independent audit, bounded debate, and recursion/shared budget. The draft preserves non-equivalence and non-implementation caveats. Candidate references were expanded against the four atom inventories: 28 expressions, zero missing IDs. Reconciliation now links the clause-specific draft.
 
 EVIDENCE: Python candidate-reference parser -> 28 expressions, zero missing candidate IDs; source comparison uses V3.2 §07 line 23 and V3.1 lines 24, 47, 50, 53, 79, 88. Release/public gates and CI for this new §07 document remain `NOT_VERIFIED` at this entry. GOAL roll-up remains 0/54 closed; 23 partial (42.6%); 31 pending; provisional denominator; `NOT_RELEASE_READY`.
+
+### Revisão independente do §07 e correção — 2026-12-12
+
+A primeira revisão encontrou três achados médios/baixos: fontes não listavam U03/U04 embora usados; U08 era fraco como referência para scheduler; a proibição V3.2 de percentuais fixos de delegação não tinha linha própria. Draft atualizado: fontes ampliadas; U08 removido da linha de scheduler; restrição explícita adicionada sem atribuir candidato V3.1 inexistente. Segunda revisão independente do patch corretivo foi solicitada e está pendente; não promover antes do retorno.
+
+EVIDENCE: resposta do agente `Avicenna` localizou Plano V3.1 U03/U04 em `STATE/PLAN_MASTER_V3.1.txt:38,41` e cláusula §07 linha 24; diff local retira U08 da associação ao scheduler e registra a obrigação sem candidato. CIs prévios: §06 SHA `12d6e21`, run `49012151552` SUCCESS 13/13; §07 primeira versão SHA `187b602`, run `49012524527` SUCCESS 13/13; status SHA `8d2acc1`, run `49012578681` SUCCESS 13/13. Esses CIs não abrangem a correção ainda não commitada.
+
+Follow-up independente sobre a ressalva U08: achado P2 fechado após restringir a referência a U08:19–20 e declarar que custo autorizado não prova orçamento compartilhado entre subdelegações. O revisor não encontrou P2+ remanescente nesse escopo pontual.
+
+EVIDENCE: resposta de follow-up do agente `Cicero` → confirmou ressalva estreita; parser local expandiu 27 expressões e encontrou zero IDs ausentes; `npm run check:release` e `npm run check:public` -> PASS na revisão local. CI para o diff corrigido ainda não existe.
