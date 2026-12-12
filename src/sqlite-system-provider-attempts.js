@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {assertSystemProviderAttemptTransition, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
-import {assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
+import {assertTerminalSystemProviderReconciliation, assertUnresolvedSystemProviderReconciliation, systemProviderReconciliationUsageRecord,
+  validateSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
 
 function identical(left, right) {
   return ['schema', 'attempt_id', 'provider_call_id', 'reservation_id', 'provider', 'model', 'operation', 'state', 'at']
@@ -106,6 +108,75 @@ export async function appendSQLiteSystemProviderReconciliation(memory, record) {
       .run(record.action_id, record.attempt_id, JSON.stringify(record));
     return record;
   });
+}
+
+/** Atomically records a confirmed no-effect review and releases its reservation without creating usage. */
+export async function appendSQLiteSystemProviderTerminalReconciliation(memory, record) {
+  validateSystemProviderReconciliation(record);
+  if (record.schema !== 2) throw new ToolError('invalid_system_provider_reconciliation', 'Terminal reconciliation requires a schema-2 record');
+  if (record.decision === 'confirmed_applied') {
+    const {events} = await listSQLiteSystemProviderAttemptEvents(memory, {attempt_id: record.attempt_id, limit: 200});
+    await memory.recordSystemUsage(systemProviderReconciliationUsageRecord(record, events.at(-1)),
+      {budget_reservation_id: record.reservation_id, system_provider_reconciliation: record});
+    return record;
+  }
+  return memory.transaction(() => {
+    const events = memory.db.prepare('SELECT data FROM system_provider_attempt_events ORDER BY sequence').all().map(row => JSON.parse(row.data));
+    const reservationRows = memory.db.prepare("SELECT reservation_id, day, scope, data FROM budget_reservations WHERE scope = 'system'").all();
+    const reservations = reservationRows.map(row => JSON.parse(row.data));
+    const prior = memory.db.prepare('SELECT data FROM system_provider_reconciliations ORDER BY rowid').all().map(row => JSON.parse(row.data));
+    validateSystemProviderReconciliationHistory(prior, {integrity: true});
+    if (prior.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
+      throw new ToolError('system_provider_reconciliation_ledger_full', 'System provider reconciliation ledger reached its fixed safety limit');
+    }
+    const {duplicate, reservation} = assertTerminalSystemProviderReconciliation(record, events, reservations, prior);
+    if (duplicate) return duplicate;
+    const row = reservationRows.find(item => item.reservation_id === reservation.id);
+    if (!row || row.day !== reservation.day || row.scope !== 'system') throw new ToolError('memory_integrity', 'System reservation index disagrees during terminal reconciliation', {kind: 'system_provider_attempt_reservation_mismatch'});
+    const daily = memory.dailyUsageStored(reservation.day);
+    const bucket = daily?._budget_reservations;
+    if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket) || JSON.stringify(bucket[reservation.id]) !== JSON.stringify(reservation)) {
+      throw new ToolError('memory_integrity', 'System reservation daily mirror disagrees during terminal reconciliation', {kind: 'system_provider_attempt_reservation_mismatch'});
+    }
+    delete bucket[reservation.id];
+    const {_budget_reservations: _old, ...base} = daily;
+    const stored = {...base, ...(Object.keys(bucket).length ? {_budget_reservations: bucket} : {})};
+    memory.db.prepare('DELETE FROM budget_reservations WHERE reservation_id = ?').run(reservation.id);
+    memory.db.prepare('INSERT INTO usage_daily(day, data) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET data = excluded.data')
+      .run(reservation.day, JSON.stringify(stored));
+    memory.db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)')
+      .run(record.action_id, record.attempt_id, JSON.stringify(record));
+    return record;
+  });
+}
+
+/** Append an applied terminal decision inside the same SQLite transaction as its usage receipt and reservation release. */
+export function appendSQLiteSystemProviderAppliedReconciliationInTransaction(memory, record, usageRecord, usageId, recordHash, receiptDuplicate, budgetReservationId) {
+  validateSystemProviderReconciliation(record);
+  if (record.schema !== 2 || record.decision !== 'confirmed_applied' || budgetReservationId !== record.reservation_id) {
+    throw new ToolError('invalid_system_provider_reconciliation', 'Applied provider usage requires its matching terminal reconciliation and reservation');
+  }
+  const events = memory.db.prepare('SELECT data FROM system_provider_attempt_events ORDER BY sequence').all().map(row => JSON.parse(row.data));
+  const reservations = memory.db.prepare("SELECT data FROM budget_reservations WHERE scope = 'system'").all().map(row => JSON.parse(row.data));
+  const prior = memory.db.prepare('SELECT data FROM system_provider_reconciliations ORDER BY rowid').all().map(row => JSON.parse(row.data));
+  validateSystemProviderReconciliationHistory(prior, {integrity: true});
+  if (prior.length > SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
+    throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid size', {kind: 'system_provider_reconciliation_ledger_invalid'});
+  }
+  const {duplicate, latest} = assertTerminalSystemProviderReconciliation(record, events, reservations, prior);
+  const expected = systemProviderReconciliationUsageRecord(record, latest);
+  const {usage_id: expectedUsageId, ...expectedUsageRecord} = expected;
+  if (usageId !== expectedUsageId || JSON.stringify(usageRecord) !== JSON.stringify(expectedUsageRecord) ||
+      crypto.createHash('sha256').update(JSON.stringify(expectedUsageRecord), 'utf8').digest('hex') !== recordHash || Boolean(duplicate) !== receiptDuplicate) {
+    throw new ToolError('memory_integrity', 'Applied provider usage receipt disagrees with the terminal reconciliation decision', {kind: 'system_provider_reconciliation_usage_mismatch'});
+  }
+  if (duplicate) return false;
+  if (prior.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
+    throw new ToolError('system_provider_reconciliation_ledger_full', 'System provider reconciliation ledger reached its fixed safety limit');
+  }
+  memory.db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)')
+    .run(record.action_id, record.attempt_id, JSON.stringify(record));
+  return true;
 }
 
 export async function listSQLiteSystemProviderReconciliations(memory, {attempt_id, limit = 100} = {}) {

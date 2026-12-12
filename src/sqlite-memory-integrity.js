@@ -4,7 +4,7 @@ import {isPlainObject} from './schema.js';
 import {randomUUID} from 'node:crypto';
 import {assertSystemProviderAttemptRelations, validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
 import {systemProviderAttemptReceipts} from './usage-private-metadata.js';
-import {assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
+import {assertTerminalSystemProviderReconciliationIntegrity, assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
 
 export function createSQLiteRecoveryArchive(db) {
   db.exec(`
@@ -160,11 +160,18 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
       validateSystemProviderAttemptHistory(parsedEvents);
       const activeReservations = memory.db.prepare("SELECT data FROM budget_reservations WHERE scope = 'system'").all().map(row => parse(row.data, 'corrupt_budget_reservation', {scope: 'system'})).filter(Boolean);
       const attemptReceipts = new Map();
+      const reconciliationUsageReceipts = new Map();
       for (const row of memory.db.prepare('SELECT day, data FROM usage_daily ORDER BY day').iterate()) {
         const daily = parse(row.data, 'corrupt_usage_daily', {day: row.day});
         if (!daily) continue;
         try {
           const entries = systemProviderAttemptReceipts(daily);
+          const usageReceipts = daily._usage_receipts;
+          if (usageReceipts && (typeof usageReceipts !== 'object' || Array.isArray(usageReceipts))) throw new Error('invalid_usage_receipts');
+          for (const [id, hash] of Object.entries(usageReceipts || {})) if (id.startsWith('system-reconcile-')) {
+            if (!/^[a-f0-9]{64}$/.test(hash) || reconciliationUsageReceipts.has(id)) throw new Error('invalid_reconciliation_usage_receipt');
+            reconciliationUsageReceipts.set(id, hash);
+          }
           for (const [id, receipt] of Object.entries(entries)) {
             if (!daily._usage_receipts || typeof daily._usage_receipts !== 'object' || Array.isArray(daily._usage_receipts) ||
                 !Object.hasOwn(daily._usage_receipts, id) || attemptReceipts.has(id)) {
@@ -177,8 +184,7 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
           add('corrupt_system_provider_attempt_receipts', {day: row.day, detail: error.details?.kind || 'invalid_shape'});
         }
       }
-      try { assertSystemProviderAttemptRelations(parsedEvents, activeReservations, attemptReceipts); }
-      catch (error) { add('corrupt_system_provider_attempt_relations', {detail: error.details?.kind || error.code || 'relation_mismatch'}); }
+      let terminalReconciliations = [];
       try {
         const reconciliationRows = memory.db.prepare('SELECT action_id, attempt_id, data FROM system_provider_reconciliations ORDER BY rowid').all();
         const reconciliationRecords = reconciliationRows.map(row => {
@@ -189,12 +195,20 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
           return record;
         }).filter(Boolean);
         validateSystemProviderReconciliationHistory(reconciliationRecords, {integrity: true});
-        for (const record of reconciliationRecords) {
-          assertUnresolvedSystemProviderReconciliation(record, parsedEvents, activeReservations, reconciliationRecords.filter(item => item !== record));
+        const terminalByAttempt = new Map(reconciliationRecords.filter(item => item.schema === 2).map(item => [item.attempt_id, item]));
+        terminalReconciliations = [...terminalByAttempt.values()];
+        for (const record of reconciliationRecords.filter(item => item.schema === 1)) {
+          if (terminalByAttempt.has(record.attempt_id)) continue;
+          assertUnresolvedSystemProviderReconciliation(record, parsedEvents, activeReservations,
+            reconciliationRecords.filter(item => item.attempt_id !== record.attempt_id));
         }
+        for (const record of terminalByAttempt.values()) assertTerminalSystemProviderReconciliationIntegrity(record, parsedEvents, activeReservations,
+          reconciliationRecords, reconciliationUsageReceipts);
       } catch (error) {
         add('corrupt_system_provider_reconciliation_ledger', {detail: error.details?.kind || error.code || 'invalid_history'});
       }
+      try { assertSystemProviderAttemptRelations(parsedEvents, activeReservations, attemptReceipts, terminalReconciliations); }
+      catch (error) { add('corrupt_system_provider_attempt_relations', {detail: error.details?.kind || error.code || 'relation_mismatch'}); }
     } catch (error) {
       add('corrupt_system_provider_attempt_ledger', {detail: error.details?.kind || error.code || 'invalid_history'});
     }

@@ -39,6 +39,29 @@ export function systemProviderReconciliationDigest(record) {
   return createHash('sha256').update(canonicalJson(record), 'utf8').digest('hex');
 }
 
+export function systemProviderReconciliationUsageId(record) {
+  return `system-reconcile-${createHash('sha256').update(record.action_id, 'utf8').digest('hex').slice(0, 48)}`;
+}
+
+export function systemProviderReconciliationUsageRecord(record, event) {
+  validateSystemProviderReconciliation(record);
+  if (record.schema !== 2 || record.decision !== 'confirmed_applied' || !event || event.state !== 'unknown' ||
+      event.attempt_id !== record.attempt_id || event.provider_call_id !== record.provider_call_id || event.reservation_id !== record.reservation_id ||
+      systemProviderAttemptDigest(event) !== record.expected_event_digest) {
+    fail('Applied reconciliation usage requires its matching immutable unknown provider attempt');
+  }
+  return {usage_id: systemProviderReconciliationUsageId(record), schema: 1, at: record.at, provider: event.provider, model: event.model,
+    role: event.operation, status: 'success', input_tokens: record.usage.input_tokens, output_tokens: record.usage.output_tokens,
+    total_tokens: record.usage.total_tokens, token_source: 'provider_usage', estimated_cost_usd: record.usage.reported_cost_usd,
+    cost_source: record.usage.cost_source};
+}
+
+export function systemProviderReconciliationUsageReceipt(record, event) {
+  const usageRecord = systemProviderReconciliationUsageRecord(record, event);
+  const {usage_id, ...payload} = usageRecord;
+  return {usage_id, hash: createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex')};
+}
+
 function validateActor(actor) {
   return typeof actor === 'string' && /^token:[A-Za-z0-9._:-]{1,128}$/.test(actor);
 }
@@ -174,7 +197,8 @@ export function assertTerminalSystemProviderReconciliation(record, events, reser
   const duplicate = existing.find(item => item.action_id === record.action_id);
   if (duplicate) {
     if (!recordEqualsIgnoringTimestamp(duplicate, record)) fail('System provider reconciliation action id conflicts with a prior payload');
-    return {duplicate};
+    const latest = validateSystemProviderAttemptHistory(events, {integrity: true}).get(record.attempt_id);
+    return {duplicate, latest};
   }
   const opened = existing.find(item => item.action_id === record.resolves_action_id && item.attempt_id === record.attempt_id);
   if (!opened || opened.schema !== 1 || record.expected_open_digest !== systemProviderReconciliationDigest(opened) || opened.actor === record.actor) {
@@ -193,4 +217,26 @@ export function assertTerminalSystemProviderReconciliation(record, events, reser
     fail('System provider reservation is missing or no longer matches the uncertain attempt');
   }
   return {duplicate: null, opened, latest, reservation};
+}
+
+/** Validate committed terminal decisions after their reservation has been released. */
+export function assertTerminalSystemProviderReconciliationIntegrity(record, events, reservations, allRecords, usageReceipts = new Map()) {
+  validateSystemProviderReconciliationHistory(allRecords, {integrity: true});
+  if (record.schema !== 2) fail('Terminal reconciliation integrity requires a terminal record', true);
+  const opened = allRecords.find(item => item.action_id === record.resolves_action_id && item.attempt_id === record.attempt_id);
+  const latest = validateSystemProviderAttemptHistory(events, {integrity: true}).get(record.attempt_id);
+  if (!opened || opened.schema !== 1 || !latest || latest.state !== 'unknown' ||
+      opened.expected_event_digest !== record.expected_event_digest || systemProviderAttemptDigest(latest) !== record.expected_event_digest ||
+      latest.provider_call_id !== record.provider_call_id || latest.reservation_id !== record.reservation_id ||
+      reservations.some(item => item.id === record.reservation_id)) {
+    fail('Terminal reconciliation no longer matches its immutable uncertain attempt or released reservation', true);
+  }
+  const expectedReceipt = record.decision === 'confirmed_applied' ? systemProviderReconciliationUsageReceipt(record, latest) : null;
+  if (expectedReceipt && usageReceipts.get(expectedReceipt.usage_id) !== expectedReceipt.hash) {
+    fail('Confirmed-applied reconciliation is missing its matching system usage receipt', true);
+  }
+  if (!expectedReceipt && usageReceipts.has(systemProviderReconciliationUsageId(record))) {
+    fail('Confirmed-not-applied reconciliation unexpectedly has a system usage receipt', true);
+  }
+  return true;
 }

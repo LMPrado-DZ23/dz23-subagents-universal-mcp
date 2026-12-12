@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
-import {ForbiddenError} from './errors.js';
-import {makeUnresolvedSystemProviderReconciliation} from './system-provider-reconciliations.js';
+import {ForbiddenError, ToolError} from './errors.js';
+import {makeTerminalSystemProviderReconciliation, makeUnresolvedSystemProviderReconciliation, systemProviderReconciliationDigest} from './system-provider-reconciliations.js';
 
 /** Read-only view of persisted reservations for an authorized project operator. */
 export async function listProjectBudgetReservations(memory, {project_id, limit = 100, offset = 0}) {
@@ -48,6 +48,7 @@ export async function listSystemBudgetReservations(memory, {limit = 100, offset 
     provider_attempt_digest: matches ? createHash('sha256').update(JSON.stringify(event), 'utf8').digest('hex') : null,
     reconciliation_state: reconciliation?.decision ?? null,
     reconciliation_action_id: reconciliation?.action_id ?? null,
+    reconciliation_digest: reconciliation ? systemProviderReconciliationDigest(reconciliation) : null,
     reconciliation_actor: reconciliation?.actor ?? null,
     reconciliation_evidence_kind: reconciliation?.evidence_kind ?? null,
     reconciliation_evidence_digest: reconciliation?.evidence_digest ?? null,
@@ -60,4 +61,15 @@ export async function listSystemBudgetReservations(memory, {limit = 100, offset 
 export async function reconcileSystemProviderAttempt(memory, args, ctx) {
   if (ctx.authenticated !== true || typeof ctx.identity !== 'string' || !ctx.identity.startsWith('token:')) throw new ForbiddenError(['authenticated_actor']);
   return memory.appendSystemProviderReconciliation(makeUnresolvedSystemProviderReconciliation(args, ctx.identity));
+}
+
+export async function decideSystemProviderReconciliation(memory, args, ctx) {
+  if (ctx.authenticated !== true || typeof ctx.identity !== 'string' || !ctx.identity.startsWith('token:')) throw new ForbiddenError(['authenticated_actor']);
+  if (!(ctx.scopes instanceof Set) || !ctx.scopes.has('budget:reconcile:approve')) throw new ForbiddenError(['budget:reconcile:approve']);
+  const {records} = await memory.listSystemProviderReconciliations({attempt_id: args.attempt_id, limit: 200});
+  const opening = records.find(item => item.schema === 1 && item.action_id === args.resolves_action_id);
+  if (!opening) throw new ToolError('invalid_system_provider_reconciliation', 'The referenced unresolved opening review does not exist for this attempt');
+  const replay = records.find(item => item.schema === 2 && item.action_id === args.action_id);
+  const record = makeTerminalSystemProviderReconciliation(args, ctx.identity, opening, replay?.at || new Date().toISOString());
+  return memory.appendSystemProviderTerminalReconciliation(record);
 }

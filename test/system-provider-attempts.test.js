@@ -8,7 +8,7 @@ import {ProjectMemory} from '../src/memory.js';
 import {SQLiteMemory} from '../src/sqlite-memory.js';
 import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
 import {makeTerminalSystemProviderReconciliation, makeUnresolvedSystemProviderReconciliation, systemProviderAttemptDigest,
-  systemProviderReconciliationDigest, validateSystemProviderReconciliationHistory} from '../src/system-provider-reconciliations.js';
+  systemProviderReconciliationDigest, systemProviderReconciliationUsageId, validateSystemProviderReconciliationHistory} from '../src/system-provider-reconciliations.js';
 import {listSystemBudgetReservations} from '../src/budget-operations.js';
 
 const metadata = Object.freeze({attempt_id: 'attempt-system-1', provider_call_id: 'call-system-1', reservation_id: 'reservation-system-1',
@@ -68,7 +68,8 @@ test('unresolved system reconciliation is authenticated metadata, CAS guarded, i
   t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
   for (const [index, store] of stores.entries()) {
     await createUnknownSystemAttempt(store);
-    const unknown = (await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id})).events.at(-1);
+    const originalEvents = (await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id})).events;
+    const unknown = originalEvents.at(-1);
     const record = makeUnresolvedSystemProviderReconciliation({action_id: `operator.action.${'x'.repeat(100)}.${index}`,
       attempt_id: metadata.attempt_id, provider_call_id: metadata.provider_call_id, reservation_id: metadata.reservation_id,
       expected_event_digest: systemProviderAttemptDigest(unknown), evidence_kind: 'provider_console', evidence_digest: 'a'.repeat(64)}, 'token:operator');
@@ -116,6 +117,126 @@ test('unresolved system reconciliation is authenticated metadata, CAS guarded, i
       assert.deepEqual((await restored.inspectIntegrity()).issues,[]);
       restored.close();
     }
+  }
+});
+
+test('confirmed-not-applied reconciliation atomically releases the reservation without usage or provider retry', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-reconcile-terminal-'));
+  const stores = [new ProjectMemory(path.join(dir, 'fs')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
+  for (const [index, store] of stores.entries()) {
+    await createUnknownSystemAttempt(store);
+    const originalEvents = (await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id})).events;
+    const unknown = originalEvents.at(-1);
+    const opening = makeUnresolvedSystemProviderReconciliation({action_id: `opening-${index}`, ...metadata,
+      expected_event_digest: systemProviderAttemptDigest(unknown), evidence_kind: 'provider_console', evidence_digest: 'a'.repeat(64)}, 'token:executor');
+    await store.appendSystemProviderReconciliation(opening);
+    const terminalInput = {action_id: `decision-${index}`, resolves_action_id: opening.action_id,
+      expected_open_digest: systemProviderReconciliationDigest(opening), ...metadata,
+      expected_event_digest: opening.expected_event_digest, decision: 'confirmed_not_applied',
+      evidence_kind: 'provider_console', evidence_digest: 'b'.repeat(64)};
+    const terminal = makeTerminalSystemProviderReconciliation(terminalInput, 'token:auditor', opening);
+    if (index === 0) {
+      const child = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'test-fixtures', 'system-reconciliation-crash.mjs'),
+        path.join(dir, 'fs'), JSON.stringify(terminal), 'terminal'], {encoding: 'utf8', timeout: 10_000});
+      assert.equal(child.status, 73, `filesystem terminal mutation must stop after journaling: ${child.stderr}`);
+      const recovered = new ProjectMemory(path.join(dir, 'fs'), {lockTimeoutMs: 5_000, lockStaleMs: 1});
+      assert.deepEqual((await recovered.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [opening, terminal]);
+      assert.equal((await recovered.listBudgetReservations(null, {scope: 'system'})).total, 0);
+      assert.deepEqual((await recovered.inspectIntegrity()).issues, []);
+      store.lockTimeoutMs = 5_000;
+      store.lockStaleMs = 1;
+    } else {
+      const child = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'test-fixtures', 'system-reconciliation-sqlite-crash.mjs'),
+        path.join(dir, 'memory.sqlite'), JSON.stringify(terminal)], {encoding: 'utf8', timeout: 10_000});
+      assert.equal(child.status, 73, `SQLite terminal mutation must stop inside its transaction: ${child.stderr}`);
+      assert.deepEqual((await store.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [opening]);
+      assert.equal((await store.listBudgetReservations(null, {scope: 'system'})).total, 1, 'SQLite crash rolls back reservation release and decision together');
+      assert.deepEqual((await store.inspectIntegrity()).issues, []);
+    }
+    assert.deepEqual(await store.appendSystemProviderTerminalReconciliation(terminal), terminal);
+    assert.deepEqual(await store.appendSystemProviderTerminalReconciliation({...terminal, at: new Date(Date.now() + 1000).toISOString()}), terminal,
+      'same action and payload replay returns the stored resolution');
+    assert.deepEqual((await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id})).events, originalEvents,
+      'the provider attempt history remains immutable and no retry event is appended');
+    assert.equal((await store.listBudgetReservations(null, {scope: 'system'})).total, 0);
+    assert.equal((await store.getDailyUsage(unknown.at.slice(0, 10)))?.calls || 0, 0, 'no provider usage is invented for a confirmed no-effect call');
+    assert.deepEqual((await store.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [opening, terminal]);
+    assert.deepEqual((await store.inspectIntegrity()).issues, []);
+    const snapshot = await store.exportSnapshot();
+    const imported = index === 0 ? new ProjectMemory(path.join(dir, 'fs-terminal-import')) : new SQLiteMemory(path.join(dir, 'sqlite-terminal-import.sqlite'));
+    await imported.importSnapshot(snapshot);
+    assert.deepEqual((await imported.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [opening, terminal]);
+    assert.deepEqual((await imported.inspectIntegrity()).issues, []);
+    if (index === 1) imported.close();
+  }
+});
+
+test('confirmed-applied reconciliation settles observed usage atomically with its receipt and reservation release', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-system-reconcile-applied-'));
+  const stores = [new ProjectMemory(path.join(dir, 'fs')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
+  for (const [index, store] of stores.entries()) {
+    await createUnknownSystemAttempt(store);
+    const originalEvents = (await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id})).events;
+    const unknown = originalEvents.at(-1);
+    const opening = makeUnresolvedSystemProviderReconciliation({action_id: `applied-opening-${index}`, ...metadata,
+      expected_event_digest: systemProviderAttemptDigest(unknown), evidence_kind: 'provider_console', evidence_digest: 'a'.repeat(64)}, 'token:executor');
+    await store.appendSystemProviderReconciliation(opening);
+    const reportedCost = index === 0 ? 0.0042 : null;
+    const terminal = makeTerminalSystemProviderReconciliation({action_id: `applied-decision-${index}`, resolves_action_id: opening.action_id,
+      expected_open_digest: systemProviderReconciliationDigest(opening), ...metadata, expected_event_digest: opening.expected_event_digest,
+      decision: 'confirmed_applied', evidence_kind: 'provider_invoice', evidence_digest: 'c'.repeat(64),
+      usage: {input_tokens: 12, output_tokens: 4, total_tokens: 16, reported_cost_usd: reportedCost,
+        cost_source: reportedCost === null ? 'unknown' : 'provider_usage'}}, 'token:auditor', opening);
+    if (index === 0) {
+      const child = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'test-fixtures', 'system-reconciliation-crash.mjs'),
+        path.join(dir, 'fs'), JSON.stringify(terminal), 'terminal'], {encoding: 'utf8', timeout: 10_000});
+      assert.equal(child.status, 73, `filesystem applied settlement must stop after journaling: ${child.stderr}`);
+      const recovered = new ProjectMemory(path.join(dir, 'fs'), {lockTimeoutMs: 5_000, lockStaleMs: 1});
+      assert.deepEqual((await recovered.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [opening, terminal]);
+      assert.equal((await recovered.getDailyUsage(terminal.at.slice(0, 10))).calls, 1);
+      assert.deepEqual((await recovered.inspectIntegrity()).issues, []);
+      store.lockTimeoutMs = 5_000;
+      store.lockStaleMs = 1;
+    } else {
+      const child = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'test-fixtures', 'system-reconciliation-sqlite-crash.mjs'),
+        path.join(dir, 'memory.sqlite'), JSON.stringify(terminal)], {encoding: 'utf8', timeout: 10_000});
+      assert.equal(child.status, 73, `SQLite applied settlement must stop before transaction commit: ${child.stderr}`);
+      assert.deepEqual((await store.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [opening]);
+      assert.equal((await store.listBudgetReservations(null, {scope: 'system'})).total, 1);
+      assert.equal((await store.getDailyUsage(terminal.at.slice(0, 10)))?.calls || 0, 0);
+      assert.deepEqual((await store.inspectIntegrity()).issues, []);
+    }
+    await store.appendSystemProviderTerminalReconciliation(terminal);
+    await store.appendSystemProviderTerminalReconciliation(terminal);
+    const daily = await store.getDailyUsage(terminal.at.slice(0, 10));
+    assert.equal(daily.calls, 1);
+    assert.equal(daily.total_tokens, 16);
+    assert.equal(daily.cost_usd, reportedCost ?? 0);
+    assert.equal(daily.unknown_cost_calls, reportedCost === null ? 1 : 0);
+    assert.equal((await store.listBudgetReservations(null, {scope: 'system'})).total, 0);
+    assert.deepEqual((await store.listSystemProviderAttemptEvents({attempt_id: metadata.attempt_id})).events, originalEvents);
+    assert.deepEqual((await store.listSystemProviderReconciliations({attempt_id: metadata.attempt_id})).records, [opening, terminal]);
+    assert.deepEqual((await store.inspectIntegrity()).issues, []);
+    const snapshot = await store.exportSnapshot();
+    const imported = index === 0 ? new ProjectMemory(path.join(dir, 'fs-applied-import')) : new SQLiteMemory(path.join(dir, 'sqlite-applied-import.sqlite'));
+    await imported.importSnapshot(snapshot);
+    assert.deepEqual((await imported.inspectIntegrity()).issues, []);
+    if (index === 1) imported.close();
+    const usageId = systemProviderReconciliationUsageId(terminal);
+    if (index === 0) {
+      const dailyFile = path.join(store.usageDir(), `${terminal.at.slice(0, 10)}.json`);
+      const dailyRaw = JSON.parse(await fs.readFile(dailyFile, 'utf8'));
+      dailyRaw._usage_receipts[usageId] = 'f'.repeat(64);
+      await fs.writeFile(dailyFile, JSON.stringify(dailyRaw));
+    } else {
+      const daily = store.dailyUsageStored(terminal.at.slice(0, 10));
+      daily._usage_receipts[usageId] = 'f'.repeat(64);
+      store.db.prepare('UPDATE usage_daily SET data = ? WHERE day = ?').run(JSON.stringify(daily), terminal.at.slice(0, 10));
+    }
+    const integrity = await store.inspectIntegrity();
+    assert.ok(integrity.issues.length > 0, `integrity flags a corrupted usage receipt: ${JSON.stringify(integrity.issues)}`);
   }
 });
 

@@ -2,9 +2,10 @@ import {SCHEMA_VERSIONS} from './constants.js';
 
 export const MEMORY_STORE_API_VERSION = 1;
 export const MEMORY_STORE_MAINTENANCE_API_VERSION = 2;
-export const MEMORY_STORE_BUDGET_API_VERSION = 5;
+export const MEMORY_STORE_BUDGET_API_VERSION = 6;
 export const MEMORY_STORE_BUDGET_METHODS = Object.freeze(['reserveBudgetReservation', 'updateBudgetReservation', 'listBudgetReservations',
-  'appendSystemProviderAttemptEvent', 'listSystemProviderAttemptEvents', 'appendSystemProviderReconciliation', 'listSystemProviderReconciliations']);
+  'appendSystemProviderAttemptEvent', 'listSystemProviderAttemptEvents', 'appendSystemProviderReconciliation', 'appendSystemProviderTerminalReconciliation',
+  'listSystemProviderReconciliations']);
 
 export const MEMORY_STORE_MAINTENANCE_METHODS = Object.freeze(['inspectIntegrity', 'repairIntegrity', 'exportSnapshot', 'importSnapshot', 'eraseMission', 'eraseProject']);
 

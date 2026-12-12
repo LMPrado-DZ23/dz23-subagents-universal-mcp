@@ -14,7 +14,7 @@ import {loadMcpToken, loadScopedTokens, createAuthenticator, sha256Hex} from '..
 import {config, parseWeights} from '../src/config.js';
 import {ConfigError, RateLimitError} from '../src/errors.js';
 import {makeSystemProviderAttemptEvent} from '../src/system-provider-attempts.js';
-import {systemProviderAttemptDigest} from '../src/system-provider-reconciliations.js';
+import {systemProviderAttemptDigest, systemProviderReconciliationDigest} from '../src/system-provider-reconciliations.js';
 
 const TOKEN = 'http-security-primary-token-for-tests-0000';
 const READER_TOKEN = 'http-security-reader-token-for-tests-1111';
@@ -280,7 +280,9 @@ test('system reservation inventory requires admin:inventory over HTTP', async t 
 
 test('system reconciliation requires its dedicated authenticated HTTP scope', async t => {
   const token='http-system-reconcile-token-for-tests-7777';
+  const approver='http-system-reconcile-approver-token-8888';
   const scopedTokens=[{id:'system-reconciler',sha256:sha256Hex(token),scopes:['budget:reconcile']},
+    {id:'system-approver',sha256:sha256Hex(approver),scopes:['budget:reconcile','budget:reconcile:approve']},
     {id:'system-reader',sha256:sha256Hex('http-system-budget-reader-token-6666'),scopes:['memory:read']}];
   const {rpc,memory}=await serve(t,{cfg:{scopedTokens}});
   const meta={attempt_id:'http-reconcile-attempt',provider_call_id:'http-reconcile-call',reservation_id:'http-reconcile-reservation',
@@ -302,6 +304,15 @@ test('system reconciliation requires its dedicated authenticated HTTP scope', as
   assert.equal(result.decision,'unresolved');
   assert.equal(result.actor,'token:system-reconciler');
   assert.equal((await memory.listBudgetReservations(null,{scope:'system'})).total,1);
+  const decisionArgs={action_id:'http-terminal-decision',resolves_action_id:result.action_id,attempt_id:meta.attempt_id,
+    provider_call_id:meta.provider_call_id,reservation_id:meta.reservation_id,expected_event_digest:result.expected_event_digest,
+    expected_open_digest:systemProviderReconciliationDigest(result),decision:'confirmed_not_applied',evidence_kind:'operator_note',evidence_digest:'e'.repeat(64)};
+  const missingApproval=await rpc(toolCall(3,'budget_system_reconcile_decide',decisionArgs),token);
+  assert.equal(missingApproval.status,403);
+  const approved=await rpc(toolCall(4,'budget_system_reconcile_decide',decisionArgs),approver);
+  assert.equal(approved.status,200,await approved.clone().text());
+  assert.equal((await approved.json()).result.structuredContent.actor,'token:system-approver');
+  assert.equal((await memory.listBudgetReservations(null,{scope:'system'})).total,0);
 });
 
 test('workspace_roots scopes apply without project_ids and pin authorized symlink targets', async t => {

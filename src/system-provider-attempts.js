@@ -60,7 +60,7 @@ export function validateSystemProviderAttemptHistory(events, {integrity = false}
 }
 
 /** Cross-check attempt history against active reservations and retained system usage receipts. */
-export function assertSystemProviderAttemptRelations(events, reservations, systemProviderAttemptReceipts) {
+export function assertSystemProviderAttemptRelations(events, reservations, systemProviderAttemptReceipts, terminalReconciliations = []) {
   const latest = validateSystemProviderAttemptHistory(events, {integrity: true});
   const active = new Map();
   for (const reservation of reservations) {
@@ -72,12 +72,18 @@ export function assertSystemProviderAttemptRelations(events, reservations, syste
   const receipts = systemProviderAttemptReceipts instanceof Map
     ? systemProviderAttemptReceipts : new Map(Object.entries(systemProviderAttemptReceipts || {}));
   const submittedAttempts = new Set(events.filter(event => event.state === 'submitted').map(event => event.attempt_id));
+  const terminallyReconciledUnknowns = new Set(terminalReconciliations.filter(record => record?.schema === 2 &&
+    ['confirmed_not_applied', 'confirmed_applied'].includes(record.decision)).map(record => record.attempt_id));
   const latestByReservation = new Map();
   for (const event of latest.values()) {
     if (latestByReservation.has(event.reservation_id)) invalid('Multiple attempts reference one system reservation', 'memory_integrity');
     latestByReservation.set(event.reservation_id, event);
     const reservation = active.get(event.reservation_id);
     if (['prepared', 'submitted', 'unknown'].includes(event.state)) {
+      if (event.state === 'unknown' && !reservation && terminallyReconciledUnknowns.has(event.attempt_id)) {
+        if (receipts.has(event.reservation_id)) invalid('Terminally reconciled unknown attempt must not have a provider-attempt receipt', 'memory_integrity');
+        continue;
+      }
       const expectedStatus = event.state === 'prepared' ? 'reserved' : 'submitted';
       if (!reservation || reservation.status !== expectedStatus || reservation.scope !== 'system' ||
           reservation.attempt_id !== event.attempt_id || reservation.provider_call_id !== event.provider_call_id ||

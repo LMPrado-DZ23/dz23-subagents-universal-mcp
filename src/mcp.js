@@ -21,7 +21,7 @@ import {parseStructured, structuredField, limitResult, limitText, withIdempotenc
 import {listResources, listResourceTemplates, readResource, listPrompts, getPrompt} from './mcp-resources.js';
 import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus, listProjectBudgetReservations, listSystemBudgetReservations} from './insight-tools.js';
 import {patchValidate} from './sandbox.js';
-import {reconcileSystemProviderAttempt} from './budget-operations.js';
+import {decideSystemProviderReconciliation, reconcileSystemProviderAttempt} from './budget-operations.js';
 const DATE_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 const JSON_ONLY = '\n\nReturn ONLY JSON matching the requested schema, without markdown or commentary.';
 /** Legacy initialize negotiates only revisions that define the handshake. */
@@ -377,6 +377,7 @@ function toolRunner(router, memory) {
     handoff_export: args => exportHandoff(memory, args),
     mission_list: (args, ctx) => listMissionsTool(memory, args, ctx.projectIds), budget_reservations_list: args => listProjectBudgetReservations(memory, args), budget_system_reservations_list: args => listSystemBudgetReservations(memory, args),
     budget_system_reconcile: (args, ctx) => reconcileSystemProviderAttempt(memory, args, ctx),
+    budget_system_reconcile_decide: (args, ctx) => decideSystemProviderReconciliation(memory, args, ctx),
     playbook_get: args => playbook(args),
     routing_explain: args => explainRouting(router, args),
     cost_estimate: args => estimateCost(router, args),
@@ -411,7 +412,6 @@ export function createMcpHandler(router, memory, options = {}) {
     if (!ctx.scopes) return tools;
     return tools.filter(tool => (TOOL_POLICIES[tool.name]?.scopes || []).every(scope => ctx.scopes.has(scope)));
   }
-
   /** Validates, authorizes, rate-limits and executes one tool. Used by MCP and REST. */
   async function executeTool(name, rawArgs, ctx = {}) {
     const tool = typeof name === 'string' ? byName.get(name) : undefined;

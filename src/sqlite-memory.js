@@ -21,7 +21,8 @@ import {exportSQLiteMemory} from './sqlite-memory-snapshot.js';
 import {importSQLiteMemory} from './sqlite-memory-snapshot-import.js';
 import {eraseSQLiteMission, eraseSQLiteProject} from './sqlite-memory-erasure.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
-import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, listSQLiteSystemProviderAttemptEvents, appendSQLiteSystemProviderReconciliation, listSQLiteSystemProviderReconciliations} from './sqlite-system-provider-attempts.js';
+import {appendSQLiteSystemProviderAttemptEvent, appendSQLiteSystemProviderAttemptSettlementInTransaction, appendSQLiteSystemProviderAppliedReconciliationInTransaction,
+  listSQLiteSystemProviderAttemptEvents, appendSQLiteSystemProviderReconciliation, appendSQLiteSystemProviderTerminalReconciliation, listSQLiteSystemProviderReconciliations} from './sqlite-system-provider-attempts.js';
 
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,118}[a-zA-Z0-9_-])?$/;
 const RESERVED_ID = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
@@ -359,13 +360,10 @@ export class SQLiteMemory {
       }
     });
   }
-
   async checkIds(projectId, missionId) { this.assertProjectId(projectId); if (missionId !== undefined) this.assertMissionId(projectId, missionId); }
-
   async listProjects() {
     return this.db.prepare('SELECT project_id FROM projects ORDER BY project_id').all().map(row => row.project_id);
   }
-
   async listMissions(projectId) {
     this.assertProjectId(projectId);
     return this.db.prepare('SELECT mission_id FROM missions WHERE project_id = ? ORDER BY mission_id').all(projectId).map(row => row.mission_id);
@@ -401,8 +399,9 @@ export class SQLiteMemory {
   }
   async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listSQLiteSystemBudgetReservations(this, options) : (this.assertProjectId(projectId), listSQLiteBudgetReservations(this, projectId, options)); } async appendSystemProviderAttemptEvent(event) { return appendSQLiteSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listSQLiteSystemProviderAttemptEvents(this, options); }
   async appendSystemProviderReconciliation(record) { return appendSQLiteSystemProviderReconciliation(this, record); }
+  async appendSystemProviderTerminalReconciliation(record) { return appendSQLiteSystemProviderTerminalReconciliation(this, record); }
   async listSystemProviderReconciliations(options) { return listSQLiteSystemProviderReconciliations(this, options); }
-  recordUsageEntry(projectId, missionId, record, {budget_reservation_id, system_provider_attempt_event} = {}) {
+  recordUsageEntry(projectId, missionId, record, {budget_reservation_id, system_provider_attempt_event, system_provider_reconciliation} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
     delete usageRecord.usage_id;
@@ -413,6 +412,10 @@ export class SQLiteMemory {
     if (projectId !== null && !missionRaw) throw new ToolError('mission_not_found', 'Mission not found');
     const receipt = receiptState(daily, usageId, recordHash);
     if (system_provider_attempt_event) appendSQLiteSystemProviderAttemptSettlementInTransaction(this, system_provider_attempt_event, receipt.duplicate, budget_reservation_id);
+    if (system_provider_reconciliation) {
+      if (projectId !== null || system_provider_attempt_event) throw new ToolError('invalid_system_provider_reconciliation', 'Terminal provider reconciliation usage must be system-scoped and separate from attempt events');
+      appendSQLiteSystemProviderAppliedReconciliationInTransaction(this, system_provider_reconciliation, usageRecord, usageId, recordHash, receipt.duplicate, budget_reservation_id);
+    }
     if (receipt.duplicate) {
       return publicDailyUsage(daily);
     }
@@ -470,7 +473,6 @@ export class SQLiteMemory {
     }
     return nextDaily;
   }
-
   async getDailyUsage(day) { return this.dailyUsage(day); }
   async recordSystemUsage(record, options) {
     return this.transaction(() => this.recordUsageEntry(null, null, record, options));
@@ -492,8 +494,6 @@ export class SQLiteMemory {
     const rows = this.db.prepare('SELECT data FROM usage_records WHERE project_id = ? AND mission_id = ? ORDER BY sequence').all(projectId, missionId);
     return rows.map(row => JSON.parse(row.data)).slice(-limit);
   }
-
   close() { this.db.close(); }
-
   async recoverErasures() { return []; }
 }

@@ -17,7 +17,7 @@ import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
 import {assertNoErasureGuard} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
-import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, appendFilesystemSystemProviderAttemptEvent, listFilesystemSystemProviderAttemptEvents, appendFilesystemSystemProviderReconciliation, listFilesystemSystemProviderReconciliations, prepareFilesystemSystemProviderAttemptWrite, prepareFilesystemSystemProviderAttemptSettlementWrite, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
+import {reserveFilesystemBudgetReservation, updateFilesystemBudgetReservation, listFilesystemBudgetReservations, listFilesystemSystemBudgetReservations, appendFilesystemSystemProviderAttemptEvent, listFilesystemSystemProviderAttemptEvents, appendFilesystemSystemProviderReconciliation, appendFilesystemSystemProviderTerminalReconciliation, listFilesystemSystemProviderReconciliations, prepareFilesystemSystemProviderAppliedReconciliationWrite, prepareFilesystemSystemProviderAttemptWrite, prepareFilesystemSystemProviderAttemptSettlementWrite, prepareFilesystemBudgetSettlementWrite} from './memory-budget-reservations.js';
 import {publicDailyUsage, dailyTotalsOnly, budgetReservations, systemProviderAttemptReceiptMetadata} from './usage-private-metadata.js';
 
 // No trailing dot: Windows strips it, so `proj.` and `proj` would share one directory.
@@ -370,7 +370,7 @@ export class ProjectMemory {
   async updateBudgetReservation(id, update) {
     return updateFilesystemBudgetReservation(this, id, update);
   }
-  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listFilesystemSystemBudgetReservations(this, options) : listFilesystemBudgetReservations(this, projectId, options); } async appendSystemProviderAttemptEvent(event) { return appendFilesystemSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listFilesystemSystemProviderAttemptEvents(this, options); } async appendSystemProviderReconciliation(record) { return appendFilesystemSystemProviderReconciliation(this, record); } async listSystemProviderReconciliations(options) { return listFilesystemSystemProviderReconciliations(this, options); }
+  async listBudgetReservations(projectId, options) { return options?.scope === 'system' ? listFilesystemSystemBudgetReservations(this, options) : listFilesystemBudgetReservations(this, projectId, options); } async appendSystemProviderAttemptEvent(event) { return appendFilesystemSystemProviderAttemptEvent(this, event); } async listSystemProviderAttemptEvents(options) { return listFilesystemSystemProviderAttemptEvents(this, options); } async appendSystemProviderReconciliation(record) { return appendFilesystemSystemProviderReconciliation(this, record); } async appendSystemProviderTerminalReconciliation(record) { return appendFilesystemSystemProviderTerminalReconciliation(this, record); } async listSystemProviderReconciliations(options) { return listFilesystemSystemProviderReconciliations(this, options); }
   /** Per-call usage: mission totals, bounded usage.jsonl, project totals and the shared daily file. */
   async recordUsage(projectId, missionId, record, {budget_reservation_id} = {}) {
     await this.checkIds(projectId, missionId);
@@ -419,7 +419,7 @@ export class ProjectMemory {
     });
   }
 
-  async recordSystemUsage(record, {budget_reservation_id, system_provider_attempt_event} = {}) {
+  async recordSystemUsage(record, {budget_reservation_id, system_provider_attempt_event, system_provider_reconciliation} = {}) {
     const usageId = record.usage_id || crypto.randomUUID();
     const usageRecord = {...record};
     delete usageRecord.usage_id;
@@ -430,6 +430,9 @@ export class ProjectMemory {
       const daily = await readJson(file, null, {root: this.root});
       assertSupportedUsageSchema(daily);
       const receipt = receiptState(daily, usageId, recordHash);
+      const reconciliationWrite = system_provider_reconciliation
+        ? await prepareFilesystemSystemProviderAppliedReconciliationWrite(this, system_provider_reconciliation, usageRecord, usageId, recordHash,
+          receipt.duplicate, budget_reservation_id, transactions) : null;
       const attemptWrite = system_provider_attempt_event ? await prepareFilesystemSystemProviderAttemptSettlementWrite(this, system_provider_attempt_event, receipt.duplicate, transactions) : null;
       if (receipt.duplicate) return publicDailyUsage(daily);
       const reservationWrites = budget_reservation_id ? await prepareFilesystemBudgetSettlementWrite(this, budget_reservation_id, day, transactions) : [];
@@ -443,6 +446,7 @@ export class ProjectMemory {
       const writes = [{path: path.relative(this.root, file), contents: stored}];
         writes.push(...reservationWrites);
       if (attemptWrite) writes.push(attemptWrite);
+      if (reconciliationWrite) writes.push(reconciliationWrite);
       await transactions.commit(usageId, writes);
       return next;
     });
@@ -475,22 +479,18 @@ export class ProjectMemory {
       return next;
     });
   }
-
   listProjects() { return listIds(path.join(this.root, 'projects')); }
   listMissions(projectId) { return listIds(path.join(this.projectDir(projectId), 'missions')); }
   async inspectIntegrity(options) {
     const {inspectFilesystemMemory} = await import('./memory-repair.js');
     return inspectFilesystemMemory(this, options);
   }
-
   async repairIntegrity(report, options) {
     const {repairFilesystemMemory} = await import('./memory-repair.js');
     return repairFilesystemMemory(this, report, options);
   }
-
   exportSnapshot() { return exportFilesystemMemory(this); }
   importSnapshot(snapshot) { return importFilesystemMemory(this, snapshot); }
-
   eraseMission(projectId, missionId) { return eraseFilesystemMemory(this, {projectId, missionId}); }
 
   eraseProject(projectId) { return eraseFilesystemMemory(this, {projectId}); }

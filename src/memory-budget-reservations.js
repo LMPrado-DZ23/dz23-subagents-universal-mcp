@@ -7,9 +7,10 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {readJson} from './fsutil.js';
 import {withUsageTransactions} from './usage-transactions.js';
 import {migrateProject, migrateMission} from './memory-schema.js';
-import {assertSystemProviderAttemptTransition, assertSystemProviderAttemptRelations, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
-import {systemProviderAttemptReceipts} from './usage-private-metadata.js';
-import {assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
+import {assertSystemProviderAttemptTransition, validateSystemProviderAttemptEvent, validateSystemProviderAttemptHistory, SYSTEM_PROVIDER_ATTEMPT_LIMIT} from './system-provider-attempts.js';
+import {assertFilesystemSystemProviderAttemptsConsistent as assertFilesystemSystemProviderAttemptsConsistentImpl} from './filesystem-system-provider-integrity.js';
+import {assertTerminalSystemProviderReconciliation, assertUnresolvedSystemProviderReconciliation,
+  systemProviderReconciliationUsageRecord, validateSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
 
 const MAX_BUDGET_RESERVATIONS_PER_DAY = 10_000;
 const MAX_BUDGET_RESERVATIONS_TOTAL = 100_000;
@@ -311,50 +312,70 @@ export async function appendFilesystemSystemProviderReconciliation(memory, recor
   });
 }
 
-export async function listFilesystemSystemProviderReconciliations(memory, {attempt_id, limit = 100} = {}) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || (attempt_id !== undefined && (typeof attempt_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(attempt_id)))) {
-    throw new ToolError('invalid_system_provider_reconciliation_page', 'System provider reconciliation query is outside its supported bounds');
+/** Atomically records a confirmed no-effect review and releases its system reservation without adding usage. */
+export async function appendFilesystemSystemProviderTerminalReconciliation(memory, record) {
+  validateSystemProviderReconciliation(record);
+  if (record.schema !== 2) throw new ToolError('invalid_system_provider_reconciliation', 'Terminal reconciliation requires a schema-2 record');
+  if (record.decision === 'confirmed_applied') {
+    const {events} = await memory.listSystemProviderAttemptEvents({attempt_id: record.attempt_id, limit: 200});
+    const latest = events.at(-1);
+    await memory.recordSystemUsage(systemProviderReconciliationUsageRecord(record, latest),
+      {budget_reservation_id: record.reservation_id, system_provider_reconciliation: record});
+    return record;
   }
-  return withUsageTransactions(memory, async () => {
-    const ledger = await readJson(path.join(memory.root, 'usage', 'system-provider-reconciliations.json'), {schema: 1, records: []}, {root: memory.root});
-    if (!ledger || ledger.schema !== 1 || !Array.isArray(ledger.records)) throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid shape', {kind: 'system_provider_reconciliation_ledger_invalid'});
+  return withUsageTransactions(memory, async transactions => {
+    const attempts = await readSystemProviderAttemptLedger(memory);
+    const reservations = (await allBudgetReservations(memory)).filter(item => item.scope === 'system');
+    const file = path.join(memory.root, 'usage', 'system-provider-reconciliations.json');
+    const ledger = await readJson(file, {schema: 1, records: []}, {root: memory.root});
+    if (!ledger || ledger.schema !== 1 || !Array.isArray(ledger.records) || ledger.records.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
+      throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid schema or size', {kind: 'system_provider_reconciliation_ledger_invalid'});
+    }
     validateSystemProviderReconciliationHistory(ledger.records, {integrity: true});
-    const records = attempt_id === undefined ? ledger.records : ledger.records.filter(item => item.attempt_id === attempt_id);
-    return {total: records.length, records: records.slice(-limit)};
+    const {duplicate, reservation} = assertTerminalSystemProviderReconciliation(record, attempts.events, reservations, ledger.records);
+    if (duplicate) return duplicate;
+    const reservationWrites = await prepareFilesystemBudgetSettlementWrite(memory, reservation.id, record.at.slice(0, 10), transactions,
+      {alwaysWriteReservationDay: true});
+    const next = {schema: 1, records: [...ledger.records, record]};
+    const transactionId = `system-reconcile-${crypto.createHash('sha256').update(record.action_id, 'utf8').digest('hex')}`;
+    await transactions.commit(transactionId, [...reservationWrites, {path: path.relative(memory.root, file), contents: next}]);
+    return record;
   });
 }
 
-export async function assertFilesystemSystemProviderAttemptsConsistent(memory) {
-  const attemptLedger = await readSystemProviderAttemptLedger(memory);
-  const reservations = await allBudgetReservations(memory);
-  const receipts = new Map();
-  let names;
-  try { names = await fs.readdir(memory.usageDir()); }
-  catch (error) { if (error.code === 'ENOENT') names = []; else throw error; }
-  for (const name of names.filter(item => /^\d{4}-\d{2}-\d{2}\.json$/.test(item))) {
-    const daily = await readJson(path.join(memory.usageDir(), name), null, {root: memory.root});
-    assertUsageSchema(daily);
-    const values = systemProviderAttemptReceipts(daily);
-    const usageReceipts = daily?._usage_receipts;
-    for (const [id, receipt] of Object.entries(values)) {
-      if (!usageReceipts || !Object.hasOwn(usageReceipts, id) || receipts.has(id)) {
-        throw new ToolError('memory_integrity', 'System provider attempt receipt is missing, duplicated or lacks its usage receipt', {kind: 'system_provider_attempt_receipt_invalid'});
-      }
-      receipts.set(id, receipt);
-    }
+/** Prepare the terminal ledger event for the same journal that records applied provider usage and releases its reservation. */
+export async function prepareFilesystemSystemProviderAppliedReconciliationWrite(memory, record, usageRecord, usageId, recordHash, receiptDuplicate, budgetReservationId, transactions) {
+  validateSystemProviderReconciliation(record);
+  if (record.schema !== 2 || record.decision !== 'confirmed_applied' || budgetReservationId !== record.reservation_id) {
+    throw new ToolError('invalid_system_provider_reconciliation', 'Applied provider usage requires its matching terminal reconciliation and reservation');
   }
-  assertSystemProviderAttemptRelations(attemptLedger.events, reservations.filter(item => item.scope === 'system'), receipts);
-  const reconciliationLedger = await readJson(path.join(memory.root, 'usage', 'system-provider-reconciliations.json'), {schema: 1, records: []}, {root: memory.root});
-  if (!reconciliationLedger || reconciliationLedger.schema !== 1 || !Array.isArray(reconciliationLedger.records)) {
-    throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid shape', {kind: 'system_provider_reconciliation_ledger_invalid'});
+  const attempts = await readSystemProviderAttemptLedger(memory);
+  const activeBudget = await readActiveBudgetLedger(memory, transactions);
+  const reservations = Object.values(activeBudget.reservations).filter(item => item.scope === 'system');
+  const file = path.join(memory.root, 'usage', 'system-provider-reconciliations.json');
+  const ledger = await readJson(file, {schema: 1, records: []}, {root: memory.root});
+  if (!ledger || ledger.schema !== 1 || !Array.isArray(ledger.records) || ledger.records.length > SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
+    throw new ToolError('memory_integrity', 'System provider reconciliation ledger has an invalid schema or size', {kind: 'system_provider_reconciliation_ledger_invalid'});
   }
-  validateSystemProviderReconciliationHistory(reconciliationLedger.records, {integrity: true});
-  for (const record of reconciliationLedger.records) {
-    assertUnresolvedSystemProviderReconciliation(record, attemptLedger.events, reservations.filter(item => item.scope === 'system'), reconciliationLedger.records.filter(item => item !== record));
+  validateSystemProviderReconciliationHistory(ledger.records, {integrity: true});
+  const {duplicate, latest} = assertTerminalSystemProviderReconciliation(record, attempts.events, reservations, ledger.records);
+  const expected = systemProviderReconciliationUsageRecord(record, latest);
+  const {usage_id: expectedUsageId, ...expectedUsageRecord} = expected;
+  if (usageId !== expectedUsageId || JSON.stringify(usageRecord) !== JSON.stringify(expectedUsageRecord) ||
+      crypto.createHash('sha256').update(JSON.stringify(expectedUsageRecord), 'utf8').digest('hex') !== recordHash || Boolean(duplicate) !== receiptDuplicate) {
+    throw new ToolError('memory_integrity', 'Applied provider usage receipt disagrees with the terminal reconciliation decision', {kind: 'system_provider_reconciliation_usage_mismatch'});
   }
-  return true;
+  if (duplicate) return null;
+  if (ledger.records.length >= SYSTEM_PROVIDER_ATTEMPT_LIMIT * 2) {
+    throw new ToolError('system_provider_reconciliation_ledger_full', 'System provider reconciliation ledger reached its fixed safety limit');
+  }
+  return {path: path.relative(memory.root, file), contents: {schema: 1, records: [...ledger.records, record]}};
 }
 
+export {listFilesystemSystemProviderReconciliations} from './filesystem-system-provider-integrity.js';
+export async function assertFilesystemSystemProviderAttemptsConsistent(memory) {
+  return assertFilesystemSystemProviderAttemptsConsistentImpl(memory, {allBudgetReservations, readSystemProviderAttemptLedger, assertUsageSchema});
+}
 function assertBucketMatchesLedger(daily, day, ledger) {
   const bucket = reservationsOf(daily);
   validateReservations(bucket, day);
@@ -367,7 +388,7 @@ function assertBucketMatchesLedger(daily, day, ledger) {
   return bucket;
 }
 
-export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlementDay, transactions) {
+export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlementDay, transactions, {alwaysWriteReservationDay = false} = {}) {
   const ledger = await readActiveBudgetLedger(memory, transactions);
   const reservation = ledger.reservations[id];
   if (!reservation) throw new ToolError('memory_integrity', 'Budget reservation is missing during settlement', {kind: 'budget_reservation_missing'});
@@ -379,7 +400,7 @@ export async function prepareFilesystemBudgetSettlementWrite(memory, id, settlem
   const writes = [{path: path.relative(memory.root, ledger.file), contents: ledger}];
   delete bucket[id];
   const {_budget_reservations: _old, ...base} = daily || emptyUsage();
-  if (reservation.day !== settlementDay) writes.push({path: path.relative(memory.root, dailyFile), contents: {...base, ...(Object.keys(bucket).length ? {_budget_reservations: bucket} : {})}});
+  if (alwaysWriteReservationDay || reservation.day !== settlementDay) writes.push({path: path.relative(memory.root, dailyFile), contents: {...base, ...(Object.keys(bucket).length ? {_budget_reservations: bucket} : {})}});
   return writes;
 }
 
