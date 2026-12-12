@@ -230,3 +230,9 @@ Crosswalk a resolver por IDs: G09:20–21↔U19:12–14/H01; G10:26–28↔G09/U
 EVIDENCE: revisão read-only das 179 linhas em `docs/G00_ATOMS_G09_G11_U19_U24_DRAFT.md`, JSON advisory e fontes normativas; categorias do JSON `40+31+16+5+83+4=179`, 179 IDs distintos; Plano §3 linhas 26–28 e §5 linhas 86–91. Hash externo em `G00_ATOMIZATION_REPORT_PROVENANCE.md`. Recomendações permanecem não aprovadas e implementação/evidência não verificadas.
 
 Com os quatro lotes agora reconciliados por fonte, G00 ainda permanece aberto: falta uma decisão cross-batch por proposição/overlap, critérios observáveis e aplicabilidade por perfil, matriz atômica canônica, estado/evidência por átomo e auditoria independente do SHA final. **823 é total de registros candidatos**, não denominador final. O roll-up 54 (36 G/U + 18 H) permanece provisional.
+
+### Reconciliação candidata G03/U08 — 2026-12-12
+
+`G00_G03_U08_RECONCILIATION_DRAFT.md` percorre 29 IDs G03 e 32 U08. Propõe separar contrato/backend/recuperação no MemoryStore e filtros/limites/resiliência no roteamento; mantém RPO/RTO como `NOT_MEASURED`, distingue backup de restore e não aceita fixtures como prova operacional. Relaciona A04, H07/H10/H12 e §10.05/.06/.14 como cobertura analítica, sem deduplicar nem alterar o estado canônico.
+
+EVIDENCE: inventário bruto `G00_ATOMS_G03_G05_U07_U12_DRAFT.md` -> 29 IDs G03 e 32 U08 referenciados; `src/budget.js` documenta mutex local e política de custo desconhecido; `test/memory-backup-scheduler.test.js` cobre snapshots/restore em diretório temporário; crosswalk §10.14 permanece PARTIAL. Nenhum requisito é promovido; o roll-up 0/54 fechado, 22 parcial e 32 pendente permanece provisório.
