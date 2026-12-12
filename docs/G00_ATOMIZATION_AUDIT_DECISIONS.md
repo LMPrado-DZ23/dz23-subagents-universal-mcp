@@ -346,3 +346,9 @@ Independent review of §08 found two medium weak-link findings: U15:09–15 coul
 EVIDENCE: reviewer `Erdos` compared §08/source lines and all ranges; no missing IDs and no test/acceptance stated as fact. Local candidate parser found 24 reference expressions, zero absent IDs. At that point follow-up and gates were pending; see follow-up entry below.
 
 Follow-up review completed: both findings closed; 122 candidate references checked against the four inventories, zero missing; no P2+ reported for the corrections. `check:release` and `check:public` passed locally after regenerating `PUBLIC_FILES.json`. Commit and CI for corrected §08 remain pending.
+
+## V3.2 §10 cost/routing crosswalk — 2026-12-12
+
+Added `G00_V32_CLAUSE10_COST_ROUTING_CROSSWALK_DRAFT.md` and linked it from the missing-clauses reconciliation. It compares credential/account boundaries, subscription quota vs incremental spend/tokens/estimates/unknowns, paid-call authorization, atomic shared budget reservation/settlement, anti-evasion, fallback boundaries and provider egress. It explicitly records missing direct V3.1 candidates for opaque CredentialBroker behavior, shared budget dimensions, model-vs-executor fallback and complete class×destination policy. All links remain analytical; requirement status and denominator are unchanged.
+
+EVIDENCE: range parser after correction expanded 85 unique candidate IDs against four atom inventories -> zero absent; `git diff --check` PASS; `npm run check:release` PASS/280 allowlisted; `npm run check:public` PASS/281 tracked, 280 listed. First independent review found three P2 gaps (U06 source inventory omitted, missing selection-priority acceptance, and insufficient per-dimension budget acceptance). Crosswalk/reconciliation were corrected; reviewer `Noether` follow-up confirmed all three closed and no other P2 in scope (123 ID occurrences expanded across referenced rows, zero absent). Remote CI for this draft remains pending.
