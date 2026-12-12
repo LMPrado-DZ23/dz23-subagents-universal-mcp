@@ -120,6 +120,10 @@ EVIDENCE: JSON do segundo lote (`duplicate_links`) -> nove origens em quatro gru
 | V31:P:U21:06 | Plano §5, U21, L88 — “limitar recursão” | Recursion and chained-call caps form one depth/fan-out control absent distinct semantics. | Plano §5, U21, L88 | G04; V3.2 §07,10 | UNKNOWN | NOT_VERIFIED |
 | V31:P:U21:07 | Plano §5, U21, L88 — “chamadas encadeadas” | Recursion and chained-call caps form one depth/fan-out control absent distinct semantics. | Plano §5, U21, L88 | G04; V3.2 §07,10 | UNKNOWN | NOT_VERIFIED |
 
+## Crosswalk focal G07↔U14
+
+A triagem dos 13 links wildcard G07→U14 foi expandida em [G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md](./G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md). O draft identifica candidatos lexicais/temáticos e explicita relações sem alvo, mas mantém todos como `NOT_VERIFIED`; não altera a contagem dos 87 nem aprova merge.
+
 ## Critério para eventual aprovação de um merge
 
 Só aprovar se evidência normativa mostrar que dois registros expressam a mesma obrigação: mesmo objeto/resultado, ator e limites de aplicabilidade, critério mensurável e cobertura de teste. Se um registro for um cenário verificável separado, mantê-lo como subcheck relacionado ao requisito pai, sem contá-lo como capacidade autônoma. Se fonte ou alvo estiver ambíguo, manter `NOT_VERIFIED`. Nenhum dos 87 atende automaticamente esse critério por esta extração.
