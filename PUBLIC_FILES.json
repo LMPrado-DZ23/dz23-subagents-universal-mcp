@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "5f91364f0b7f876f704190fad02418e914b36ba8f949b72e61e2cfb76739a2ae"
+      "sha256": "e767643753593d3201346c497cf1f0a20a8e93dafb4e2985a352d2e5c8dd40d6"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -232,7 +232,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "e0d77b474427618cb46b1ffc40f95ba5fd0ae919baa55d85c6550c496e66b425"
+      "sha256": "2b848ffbd505dab3b8f9e6e8947bce82400d407804d973c61aa8ca732614126b"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -616,7 +616,7 @@
     },
     {
       "path": "src/mission-task-reconciliation.js",
-      "sha256": "b1bd54dc4e791693c454115baf50eb3785b31e90de9ff099376c421a5727888d"
+      "sha256": "50d36b46685477a208c3f435a6c5f2391690668f166b7749f0bd444be3a6bf39"
     },
     {
       "path": "src/mission-task-state.js",
@@ -956,7 +956,7 @@
     },
     {
       "path": "test/mission-task-reconciliation.test.js",
-      "sha256": "e04d899b9dda08e17ebb12e5fa00ad215e41ead030e456fcfe1c45c5775f7e92"
+      "sha256": "2b45186643a2a4d186b4b5cc5384f233cf665320760fc35f497bed04a281c577"
     },
     {
       "path": "test/observability.test.js",

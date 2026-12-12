@@ -4,18 +4,59 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
-import {stack} from './helpers-410.js';
+import {stack, waitFor} from './helpers-410.js';
+import {fullPlanHash, validatePlan} from '../src/mission-dag.js';
 import {validateMissionTaskReconciliationHistory} from '../src/mission-task-reconciliation.js';
 
 const principal = {authenticated: true, identity: 'token:operator-a', scopes: new Set(['mission:reconcile', 'memory:read', 'memory:write']), projectIds: new Set(['p'])};
 const approver = {authenticated: true, identity: 'token:operator-b', scopes: new Set(['mission:reconcile', 'mission:reconcile:approve', 'memory:write']), projectIds: new Set(['p'])};
+
+for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`reconciliation preview correlates an actual uncertain DAG run on ${memoryStore}`, async t => {
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})},
+    caller: async () => { throw new Error('connection reset after dispatch'); }});
+  const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1}]};
+  const started = await s.tool('mission_start', {project_id: 'p', mission_id: `actual-${memoryStore}`, goal: 'g', plan});
+  await waitFor(async () => ['failed', 'cancelled'].includes((await s.tool('mission_status_job', {job_id: started.job_id})).status));
+  const mission = await s.memory.getMission('p', `actual-${memoryStore}`);
+  const task = mission.task_state.tasks.effect;
+  assert.equal(task.state, 'uncertain');
+  assert.equal(mission.task_state.plan_hash.length, 16, 'TaskState currently stores the legacy truncated plan key');
+  assert.equal(mission.provider_attempt_events.at(-1).plan_hash.length, 64, 'provider events bind the complete plan digest');
+  const preview = await s.tool('mission_task_reconciliation_preview', {project_id: 'p', mission_id: `actual-${memoryStore}`,
+    task_id: 'effect', task_attempt_id: task.attempt_id, task_generation: task.generation,
+    plan_hash: fullPlanHash(validatePlan(plan)), expected_sequence: mission.sequence}, principal);
+  assert.equal(preview.error, undefined, JSON.stringify(preview));
+  assert.equal(preview.call_set_digest.length, 64);
+  assert.equal(preview.provider_calls.at(-1).state, 'unknown');
+  const open = await s.tool('mission_task_reconciliation_open', {project_id: 'p', mission_id: `actual-${memoryStore}`,
+    action_id: 'actual-open', task_id: 'effect', task_attempt_id: task.attempt_id, task_generation: task.generation,
+    plan_hash: fullPlanHash(validatePlan(plan)), expected_sequence: mission.sequence,
+    expected_call_set_digest: preview.call_set_digest, reason: 'Provider outcome requires review', evidence_kind: 'provider_status',
+    evidence_digest: 'b'.repeat(64)}, principal);
+  assert.equal(open.error, undefined, JSON.stringify(open));
+  const afterOpen = await s.memory.getMission('p', `actual-${memoryStore}`);
+  const refreshed = await s.tool('mission_task_reconciliation_preview', {project_id: 'p', mission_id: `actual-${memoryStore}`,
+    task_id: 'effect', task_attempt_id: task.attempt_id, task_generation: task.generation,
+    plan_hash: fullPlanHash(validatePlan(plan)), expected_sequence: afterOpen.sequence}, principal);
+  const decision = await s.tool('mission_task_reconciliation_decide', {project_id: 'p', mission_id: `actual-${memoryStore}`,
+    action_id: 'actual-decision', task_id: 'effect', task_attempt_id: task.attempt_id, task_generation: task.generation,
+    plan_hash: fullPlanHash(validatePlan(plan)), expected_sequence: afterOpen.sequence, decision: 'confirmed_not_applied',
+    expected_call_set_digest: refreshed.call_set_digest, resolves_action_id: open.record.action_id,
+    expected_open_digest: refreshed.open_record_digest, reason: 'Provider confirmed non-application',
+    evidence_kind: 'provider_status', evidence_digest: 'c'.repeat(64)}, approver);
+  assert.equal(decision.error, undefined, JSON.stringify(decision));
+  assert.ok(decision.record, JSON.stringify(decision));
+  assert.equal(decision.record.decision, 'confirmed_not_applied');
+  assert.equal((await s.memory.getMission('p', `actual-${memoryStore}`)).task_state.tasks.effect.state, 'uncertain');
+  assert.equal((await s.memory.listBudgetReservations('p')).total, 0, 'terminal decision releases only the old active reservation');
+});
 
 function taskDecisionRecord(opening, current, preview, reservation) {
   const payload = Object.fromEntries(Object.keys(opening).sort().map(key => [key, opening[key]]));
   const providerCall = preview.provider_calls.find(call => call.state === 'unknown');
   return {schema: 2, action_id: 'crash-decision', project_id: 'p', mission_id: 'm', task_id: 'task',
     task_attempt_id: current.task_state.tasks.task.attempt_id, task_generation: current.task_state.tasks.task.generation,
-    plan_hash: current.dag_state.plan_hash, expected_sequence: current.sequence, call_set_digest: preview.call_set_digest,
+    plan_hash: preview.plan_hash, expected_sequence: current.sequence, call_set_digest: preview.call_set_digest,
     provider_call_ids: preview.provider_calls.map(call => call.provider_call_id), decision: 'confirmed_not_applied',
     actor: approver.identity, reason: 'Provider confirmed no effect', evidence_kind: 'provider_status', evidence_digest: 'c'.repeat(64),
     at: new Date().toISOString(), resolves_action_id: opening.action_id,
@@ -30,15 +71,16 @@ async function seedUncertainTask(memory, missionId = 'm', providerJobId = 'job-1
   const providerAttemptId = crypto.randomUUID();
   const providerCallId = crypto.randomUUID();
   const planHash = 'a'.repeat(64);
+  const checkpointPlanHash = planHash.slice(0, 16);
   const at = new Date().toISOString();
   await memory.updateMission('p', missionId, {
-    dag_state: {job_id: 'job-1', plan_hash: planHash, nodes: {task: {status: 'uncertain', generation: 1, attempt_id: attemptId}}},
-    task_state: {schema: 1, job_id: 'job-1', plan_hash: planHash, checkpoint_version: 2,
+    dag_state: {job_id: 'job-1', plan_hash: checkpointPlanHash, nodes: {task: {status: 'uncertain', generation: 1, attempt_id: attemptId}}},
+    task_state: {schema: 1, job_id: 'job-1', plan_hash: checkpointPlanHash, checkpoint_version: 2,
       tasks: {task: {state: 'uncertain', generation: 1, attempts: 1, attempt_id: attemptId, attempt_status: 'outcome_unknown'}}},
     task_attempts: [
-      {schema: 1, attempt_id: attemptId, job_id: 'job-1', plan_hash: planHash, task_id: 'task', generation: 1, attempt: 1,
+      {schema: 1, attempt_id: attemptId, job_id: 'job-1', plan_hash: checkpointPlanHash, task_id: 'task', generation: 1, attempt: 1,
         status: 'started', actor: 'mission_dag', checkpoint_version: 1, occurred_at: at},
-      {schema: 1, attempt_id: attemptId, job_id: 'job-1', plan_hash: planHash, task_id: 'task', generation: 1, attempt: 1,
+      {schema: 1, attempt_id: attemptId, job_id: 'job-1', plan_hash: checkpointPlanHash, task_id: 'task', generation: 1, attempt: 1,
         status: 'outcome_unknown', effect_outcome: 'unknown', actor: 'mission_dag', checkpoint_version: 2, occurred_at: at}
     ],
     provider_attempt_events: [...['prepared', 'submitted', 'unknown'].map(state => ({schema: 2, attempt_id: providerAttemptId,
@@ -61,6 +103,68 @@ async function seedUncertainTask(memory, missionId = 'm', providerJobId = 'job-1
   const mission = await memory.getMission('p', missionId);
   return {mission, attemptId, planHash, input: {project_id: 'p', mission_id: missionId, task_id: 'task',
     task_attempt_id: attemptId, task_generation: 1, plan_hash: planHash, expected_sequence: mission.sequence}, reservation};
+}
+
+for (const corruption of ['task-state-checkpoint-hash', 'provider-full-hash-prefix-collision']) {
+  for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`reconciliation rejects ${corruption} on ${memoryStore}`, async t => {
+    const s = await stack(t, {cfg: memoryStore === 'sqlite-wal' ? {memoryStore} : {}});
+    const seeded = await seedUncertainTask(s.memory, `hash-integrity-${corruption}-${memoryStore}`);
+    if (corruption === 'task-state-checkpoint-hash') {
+      await s.memory.updateMission('p', seeded.input.mission_id, {task_state: {...seeded.mission.task_state, plan_hash: 'f'.repeat(16)}});
+    } else {
+      const event = {...seeded.mission.provider_attempt_events.at(-1), plan_hash: `${seeded.planHash.slice(0, 16)}${'b'.repeat(48)}`};
+      await s.memory.updateMission('p', seeded.input.mission_id, {provider_attempt_events: [...seeded.mission.provider_attempt_events.slice(0, -1), event]});
+    }
+    const before = await s.memory.getMission('p', seeded.input.mission_id);
+    const result = await s.tool('mission_task_reconciliation_preview', {...seeded.input, expected_sequence: before.sequence}, principal);
+    assert.equal(result.error?.code, corruption === 'task-state-checkpoint-hash' ? 'mission_reconciliation_stale' : 'mission_reconciliation_unavailable', JSON.stringify(result));
+    assert.equal((await s.memory.getMission('p', seeded.input.mission_id)).task_reconciliations?.length ?? 0, 0);
+    assert.equal((await s.memory.listBudgetReservations('p')).total, 1, 'rejected preview leaves reservation unchanged');
+  });
+
+  for (const operation of ['open', 'decide']) for (const memoryStore of ['filesystem', 'sqlite-wal']) {
+    test(`reconciliation ${operation} rejects ${corruption} without mutation on ${memoryStore}`, async t => {
+      const s = await stack(t, {cfg: memoryStore === 'sqlite-wal' ? {memoryStore} : {}});
+      const seeded = await seedUncertainTask(s.memory, `hash-integrity-${operation}-${corruption}-${memoryStore}`);
+      let opening;
+      let callSetDigest;
+      if (operation === 'decide') {
+        const before = await s.tool('mission_task_reconciliation_preview', seeded.input, principal);
+        const opened = await s.tool('mission_task_reconciliation_open', {...seeded.input, action_id: 'hash-review',
+          expected_call_set_digest: before.call_set_digest, reason: 'Open review before integrity mutation',
+          evidence_kind: 'ticket', evidence_digest: 'b'.repeat(64)}, principal);
+        assert.equal(opened.error, undefined, JSON.stringify(opened));
+        opening = opened.record;
+        const refreshed = await s.tool('mission_task_reconciliation_preview', {...seeded.input,
+          expected_sequence: (await s.memory.getMission('p', seeded.input.mission_id)).sequence}, principal);
+        callSetDigest = refreshed.call_set_digest;
+      } else {
+        callSetDigest = (await s.tool('mission_task_reconciliation_preview', seeded.input, principal)).call_set_digest;
+      }
+      const beforeCorruption = await s.memory.getMission('p', seeded.input.mission_id);
+      if (corruption === 'task-state-checkpoint-hash') {
+        await s.memory.updateMission('p', seeded.input.mission_id, {task_state: {...beforeCorruption.task_state, plan_hash: 'f'.repeat(16)}});
+      } else {
+        const events = beforeCorruption.provider_attempt_events;
+        const event = {...events.at(-1), plan_hash: `${seeded.planHash.slice(0, 16)}${'b'.repeat(48)}`};
+        await s.memory.updateMission('p', seeded.input.mission_id, {provider_attempt_events: [...events.slice(0, -1), event]});
+      }
+      const beforeCall = await s.memory.getMission('p', seeded.input.mission_id);
+      const reservationsBefore = await s.memory.listBudgetReservations('p');
+      let args = {...seeded.input, expected_sequence: beforeCall.sequence};
+      if (operation === 'open') args = {...args, action_id: 'hash-open-rejected', expected_call_set_digest: callSetDigest,
+        reason: 'Hash mismatch must reject opening', evidence_kind: 'ticket', evidence_digest: 'd'.repeat(64)};
+      else args = {...args, action_id: 'hash-decision-rejected', decision: 'confirmed_not_applied', expected_call_set_digest: callSetDigest,
+        resolves_action_id: opening.action_id, expected_open_digest: crypto.createHash('sha256')
+          .update(JSON.stringify(Object.fromEntries(Object.keys(opening).sort().map(key => [key, opening[key]])))).digest('hex'),
+        reason: 'Hash mismatch must reject terminal decision', evidence_kind: 'provider_status', evidence_digest: 'e'.repeat(64)};
+      const result = await s.tool(operation === 'open' ? 'mission_task_reconciliation_open' : 'mission_task_reconciliation_decide',
+        args, operation === 'open' ? principal : approver);
+      assert.equal(result.error?.code, corruption === 'task-state-checkpoint-hash' ? 'mission_reconciliation_stale' : 'mission_reconciliation_unavailable', JSON.stringify(result));
+      assert.deepEqual(await s.memory.getMission('p', seeded.input.mission_id), beforeCall, 'rejected mutation preserves mission byte-for-byte');
+      assert.deepEqual(await s.memory.listBudgetReservations('p'), reservationsBefore, 'rejected mutation preserves reservations');
+    });
+  }
 }
 
 for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`mission task reconciliation preview/open on ${memoryStore} store`, async t => {

@@ -13,6 +13,10 @@ Scope: local single-user and same-host multiprocess profiles using filesystem an
 
 TaskState answers what remains to be done. JobState answers what happened to this execution. Neither is inferred from the other.
 
+### Plan hash representations
+
+The current DAG runner keeps a legacy 16-character checkpoint key (`planHash`) in `task_state`, `dag_state` and `task_attempts`; it is the first 16 hexadecimal characters of the SHA-256 digest. Provider-attempt events and the reconciliation API use the full 64-character SHA-256 (`fullPlanHash`). Reconciliation must compare each checkpoint representation to `fullPlanHash.slice(0, 16)` and compare provider-event hashes to the full digest exactly. The full digest is authoritative for provider-event correlation; the truncated checkpoint key alone is not proof of full-plan identity. Changes to these representations require explicit migration and compatibility tests.
+
 ## JobState
 
 | State | Meaning | Terminal |

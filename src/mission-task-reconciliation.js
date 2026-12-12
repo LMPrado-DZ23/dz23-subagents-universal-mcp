@@ -86,10 +86,12 @@ function correlate(mission, input) {
   const task = mission.task_state?.tasks?.[input.task_id];
   const taskAttempts = mission.task_attempts.filter(item => item?.attempt_id === input.task_attempt_id);
   const taskAttempt = taskAttempts.at(-1);
+  const taskCheckpointPlanHash = input.plan_hash.slice(0, 16);
   if (!task || task.state !== 'uncertain' || task.generation !== input.task_generation || task.attempt_id !== input.task_attempt_id ||
       !taskAttempt || taskAttempt.task_id !== input.task_id || taskAttempt.generation !== input.task_generation ||
-      taskAttempt.plan_hash !== input.plan_hash || taskAttempt.status !== 'outcome_unknown' ||
-      mission.dag_state?.plan_hash !== input.plan_hash || mission.dag_state?.job_id !== taskAttempt.job_id) {
+      taskAttempt.plan_hash !== taskCheckpointPlanHash || taskAttempt.status !== 'outcome_unknown' ||
+      mission.task_state?.plan_hash !== taskCheckpointPlanHash ||
+      mission.dag_state?.plan_hash !== taskCheckpointPlanHash || mission.dag_state?.job_id !== taskAttempt.job_id) {
     throw new ToolError('mission_reconciliation_stale', 'Task attempt is not the current uncertain attempt in the supplied plan');
   }
   const correlated = mission.provider_attempt_events.filter(event => event?.schema === 2 && event.task_attempt_id === input.task_attempt_id);
