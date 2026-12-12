@@ -45,3 +45,9 @@ Machine-readable reports enumerate 699 candidate IDs; G00:01–21 have individua
 Revalidated matrix roll-up: 0 VERIFIED; 14 G/U rows IN_PROGRESS; 8 H scenarios PARTIAL; 28 NOT_VERIFIED; 4 NOT_STARTED. Thus 0/54 rows are fully closed and 22/54 have partial work (40.7%); the other 32 are pending. The 54-row denominator remains provisional until G00 atomization and crosswalk freeze. Plan §10 is a linked acceptance crosswalk and is not counted as 18 additional rows. The 823 candidate records are inventory only.
 
 Machine-readable reports enumerate 699 IDs and contain source-classification recommendations; G00:01–21 have individual decisions in the audit table. The remaining 103 G01/G02/U01–U06 records still have only thematic review evidence. No report approves implementation or freezes the denominator. The 271-ID detailed review raw/normalized report hashes are recorded in G00_ATOMIZATION_AUDIT_DECISIONS.md.
+
+## Correção de estado do inventário de auditoria — 2026-12-12
+
+As notas anteriores nesta página que dizem haver somente 699 decisões automatizadas e 103 IDs sem decisão individual estão superadas. A revisão independente por ID do lote G00–G02/U01–U06 foi recuperada e validada: 124 IDs, SHA-256 `e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad`. Somados aos relatórios dos demais lotes (271, 249, 179), existem decisões de classificação de auditor para 823/823 candidatos. Isso não significa aprovação nem verificação de implementação; todos seguem como inventário até reconciliação normativa.
+
+O checkpoint funcional continua: 0/54 linhas fechadas; 22/54 parciais (40,7%); 32 pendentes; denominador provisório. O número é derivado da matriz atual e mede linhas integralmente aceitas/parciais, não esforço global. CI `48933783460` passou 13/13 no SHA exato `44e5f4f1a99e7edb4616a625ff9d40263e4aaf24`.

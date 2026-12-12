@@ -136,12 +136,20 @@ A extração de IDs das quatro tabelas encontrou 823 registros candidatos com ID
 
 | Lote | Candidatos | Evidência de auditoria disponível | Limite atual |
 |---|---:|---|---|
-| G00–G02/U01–U06 | 124 | Síntese independente; decisão individual documentada para G00:01–21 | Os 103 IDs de G01/G02/U01–U06 não têm JSON de decisões individualizado neste checkpoint |
+| G00–G02/U01–U06 | 124 | JSON individual para todos os 124 IDs; G00:01–21 também reconciliados por tabela de decisão | Recomendações de classificação apenas; conflitos G00:04/12/13/19/20/21 e decisões de elegibilidade ainda exigem reconciliação explícita |
 | G03–G05/U07–U12 | 271 | Relatório independente detalhado expandido para 271 decisões por ID; JSON estruturalmente validado | 76 distintos, 24 restrições, 36 condicionais, 123 subchecks, 3 agregadores, 9 duplicatas; aprovação e evidência de implementação continuam ausentes |
 | G06–G08/U13–U18 | 249 | JSON com 249 decisões e IDs únicos | Recomendações sujeitas a revisão cruzada; não aprovação |
 | G09–G11/U19–U24 | 179 | JSON com 179 decisões e IDs únicos | Recomendações sujeitas a revisão cruzada; não aprovação |
 
-Para os 103 IDs G01/G02/U01–U06, produzir ou recuperar decisões individuais sustentadas continua pendente. Os lotes G03–G05/U07–U12, G06–G08/U13–U18 e G09–G11/U19–U24 têm decisões por ID, mas ainda precisam de reconciliação cruzada. Antes do freeze, reconciliar cada decisão com Plano V3.1, GOAL V3.1 e V3.2, e cruzar relações com §10/A01–A09/H01–H18. ID único e decisão de auditor isolada não provam requisito distinto, aplicabilidade, critério suficiente ou aceitação.
+Os quatro lotes têm decisão de auditor por ID: 124 + 271 + 249 + 179 = 823 registros candidatos. As recomendações ainda exigem reconciliação cruzada. Antes do freeze, reconciliar cada decisão com Plano V3.1, GOAL V3.1 e V3.2, e cruzar relações com §10/A01–A09/H01–H18. ID único e decisão de auditor isolada não provam requisito distinto, aplicabilidade, critério suficiente ou aceitação.
+
+### Reconciliação adversarial independente do lote G03–G05/U07–U12
+
+Uma revisão adversarial separada apontou controles que precisam permanecer verificáveis individualmente mesmo quando ligados a uma obrigação comum. Aplicar estas regras ao crosswalk: U10:08–11 preserva quatro provas distintas para memória compartilhada, prompt, logs e artefato; U11:10–11 preserva reconciliação de efeito externo incerto e proibição de retry cego como verificações distintas; U12:15–16 pode compartilhar política, mas exige prova separada de stdout MCP limpo e logs em stderr/destino autorizado. G03:29, G04:25 e G05:42 continuam gates explícitos com estado/evidência próprios, sem se tornarem requisitos funcionais adicionais.
+
+Condições de acesso não dispensam gates normativos: U07 precisa comprovar pelo menos dois provedores reais independentes e fallback quando o perfil aplicável exigir integração; indisponibilidade de credencial/acesso é `BLOCKED_BY_EXTERNAL_DEPENDENCY`, não remoção do aceite. U12 exige caminhos Windows e Linux; arquiteturas adicionais dependem do perfil. O suporte de primeira prioridade a Claude Code, Codex, Gemini CLI e Qwen CLI deve ter prova explícita ou bloqueio externo por par host/runtime. Restrições como restore autorizado, orçamento, fallback, conteúdo de tool não autoexecutável e fail-closed exigem critérios e testes ligados, não dispensa.
+
+Decisão de reconciliação: preservar subchecks separados quando há resultados de teste independentes; não contar o mesmo resultado duas vezes como requisito funcional; manter condições externas como bloqueios de evidência; deixar o denominador congelado somente após mapear cada decisão aos textos normativos e ao crosswalk A/H/§10. As referências devem apontar a linhas do corpo normativo, e não apenas ao cabeçalho da seção. Nenhuma dessas recomendações, isoladamente, aprova implementação.
 
 
 ### JSON por candidato G03–G05/U07–U12 — revisão independente Carver

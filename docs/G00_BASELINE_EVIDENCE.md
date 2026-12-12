@@ -153,3 +153,9 @@ The four candidate tables contain 823 globally unique candidate IDs across 36 pa
 The four candidate tables contain 823 globally unique candidate IDs across 36 parent requirements: 124 + 271 + 249 + 179. This is inventory size only and does not define the functional denominator. Machine-readable per-candidate reports now cover 699 IDs (271 + 249 + 179); G00:01–21 have individual decisions in the audit table. The remaining 103 IDs in G01/G02/U01–U06 have only thematic review evidence.
 
 The G03–G05/U07–U12 report expands the independent grouped audit to all 271 IDs: 76 distinct, 24 constraints, 36 conditional, 123 subchecks, 3 aggregate gates and 9 merges. These are source-classification recommendations, not implementation verification or approval. Every entry has evidence NOT_VERIFIED, implementation NOT_ASSESSED and denominator_effect NONE. The exact original grouped review is preserved in a separate raw JSON with its own digest. See G00_ATOMIZATION_AUDIT_DECISIONS.md.
+
+## Correção de estado do inventário — 2026-12-12
+
+As notas acima que dizem haver decisões por máquina para 699 IDs e somente decisão temática para 103 estão superadas. O relatório independente do primeiro lote agora contém decisões por ID para 124/124 registros: `DZ23_AUDITORIA_ATOMIZACAO_G00_G02_U01_U06.json`, SHA-256 `e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad`. Os quatro relatórios cobrem decisões de classificação para 823/823 candidatos. São recomendações de classificação, não aprovação de requisito nem evidência de implementação; G00 segue aberto até a reconciliação normativa e freeze.
+
+EVIDENCE: validação JSON e comparação dos IDs dos drafts -> 124/124 primeiro lote; os quatro lotes totalizam 823 IDs únicos (docs/G00_ATOMIZATION_AUDIT_DECISIONS.md).
