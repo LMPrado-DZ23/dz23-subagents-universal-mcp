@@ -176,7 +176,7 @@
     },
     {
       "path": "docs/G00_G03_U08_RECONCILIATION_DRAFT.md",
-      "sha256": "a0c6842511d02095d15af1b5d350688ff2d41b99f3fddb385b1d528b3ad1bb38"
+      "sha256": "784fc28ce8825668bf1c8a8a36b80447c93868322d15a45ec8eb8dd85add9c73"
     },
     {
       "path": "docs/G00_G04_U11_RECONCILIATION_DRAFT.md",
@@ -196,7 +196,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "95dd8484811a9427212f276f19bf3c5b841e823838ee24b2eef005b7dbb210e9"
+      "sha256": "b0f3fbe4c5ebbb63c0cdc3f48e244685d256ae0ab563e8a7ae528f7cb953cf64"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -236,7 +236,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
-      "sha256": "ef349e50cb54222578dbf2a76f8e6843cab7b6cb73b2a34105e4fe7d80027394"
+      "sha256": "b938ba132fe138fb778291c6d4bb64421847c2d28125aeae3180d56c5e338c8a"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO_SAMPLES.json",
