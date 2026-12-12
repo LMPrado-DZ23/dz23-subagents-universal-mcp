@@ -317,7 +317,7 @@ Rascunho clause-level. Sem congelar denominador e sem declarar requisitos aprova
 
 ## Recomendações independentes e gaps V3.2 fora dos candidatos
 
-A coluna `independent_audit_recommendation` copia `recommended_disposition` do relatório independente read-only de 271 IDs. `record_class` permanece como a classificação inicial do inventário. Classes e relações seguem consultivas: `candidate_approval=NOT_GRANTED`; todas as 271 linhas continuam `implementation_status=NOT_ASSESSED`, `evidence_status=NOT_VERIFIED` e `denominator_effect=NONE`. SHA-256 do JSON de origem: dabd8d6df02ad27b00bcec4acdfe1b3e8fe95334fd6ecac59539bca93268662a. O hash do draft auditado pelo JSON foi conferido idêntico ao arquivo de origem desta edição.
+A coluna `independent_audit_recommendation` copia `recommended_disposition` do relatório independente read-only de 271 IDs. `record_class` permanece como a classificação inicial do inventário. Classes e relações seguem consultivas: `candidate_approval=NOT_GRANTED`; todas as 271 linhas continuam `implementation_status=NOT_ASSESSED`, `evidence_status=NOT_VERIFIED` e `denominator_effect=NONE`. SHA-256 do JSON de origem: `dabd8d6df02ad27b00bcec4acdfe1b3e8fe95334fd6ecac59539bca93268662a`. O JSON registra `source_draft_sha256=3f35a967f5b26381933a0236f0a54b411b6ecff61ab4a4e920c66f6d7c4bc84d`, que identifica a versão pré-edição do rascunho. A coluna e as lacunas foram acrescentadas depois; portanto, a hash da versão atual é diferente. A correspondência das 271 recomendações foi verificada individualmente por ID.
 
 Resumo do relatório: 76 `DISTINCT_REQUIREMENT`, 24 `CONSTRAINT`, 36 `CONDITIONAL`, 123 `SUBCHECK`, 3 `AGGREGATE_GATE`, 9 `MERGE_DUPLICATE`; 62 grupos de sobreposição potencial. Isso não é contagem aprovada de requisitos.
 
