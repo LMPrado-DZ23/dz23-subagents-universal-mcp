@@ -29,6 +29,8 @@ Os totais somam 823 recomendações, não requisitos aceitos. Recomendações `M
 
 ### Auditoria dos 87 MERGE_DUPLICATE recomendados
 
+A expansão por ID, com justificativa, fonte, link bruto e teste indicado de cada relatório, está em [G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md](./G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md). O ledger inclui 87/87 recomendações (0/9/74/4 nos quatro lotes); decisão local de todas: `NOT_VERIFIED`, pois link editorial ou alvo nominal não prova equivalência semântica.
+
 O número 87 é de **recomendações para revisão**, não de merges efetivados. A inspeção dos `duplicate_links` nos três JSONs que têm esse tipo de disposição encontrou somente **um registro de origem** com IDs candidatos exatos: `V31:P:U16:22` → `V31:P:U18:19` e `V31:P:U18:20`. Nos outros 86 registros não há alvo candidato exato explícito: lote G03–G05/U07–U12, 9/9 usam texto livre/atalhos; lote G06–G08/U13–U18, 73/74 não trazem alvo canônico (`U14:*`, IDs-pai, cláusulas/descrições); lote G09–G11/U19–U24, 4/4 estão sem `duplicate_links`. Essa lacuna impede aplicar automaticamente as disposições ou usar 87 como ajuste numérico do inventário. O caso `U16:22` também requer revisão: o candidato resume o mínimo de três clientes e quatro modos, enquanto os dois alvos citados são subchecks separados de U18; equivalência/mapeamento exato segue `NOT_VERIFIED`.
 
 ### Revisão consultiva externa — limites e decisão local

@@ -263,6 +263,8 @@ EVIDENCE: inspeção direta do Plano master linhas 13–14, 20, 23–28, 32–65
 
 ### Conferência de todos os quatro lotes e revisão consultiva externa
 
+O ledger [G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md](./G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md) agora expande as 87 recomendações por ID a partir dos JSONs locais: 9+74+4; lote 1 sem merge. Só U16:22 aponta a dois IDs canônicos, mas a equivalência segue NOT_VERIFIED porque os alvos são subchecks potencialmente separáveis. Nenhum merge foi aplicado.
+
 Os 428 IDs G06–G11/U13–U24 tiveram a recomendação independente integrada em campo separado (`independent_audit_recommendation`); a classe original e os estados foram preservados. Verificação consolidada dos quatro drafts e quatro JSONs: 124/124, 271/271, 249/249 e 179/179 IDs e recomendações correspondem; total 823 IDs únicos sem colisão entre lotes. As 75 menções adicionais são quatro referências a subchecks U06:12 e 71 referências de ledger (62 overlap + 9 merge), não registros candidatos adicionais.
 
 A revisão externa solicitou DeepSeek e Gemini com diversidade estrita, mas o resultado observado foi apenas Gemini 3.1 Flash-Lite (duas respostas) e uma falha DeepSeek Flash `response_invalid: No assistant content`; diversidade de provider/modelo não foi atingida. As respostas recomendaram não congelar G00 e resolver overlaps/testes V3.2. Houve afirmações imprecisas: “823 denominador inflado” conflita com a definição explícita do documento (“inventário, não denominador”); e a classe original `CANDIDATE_NEEDS_REVIEW` nos lotes finais não mascara a recomendação, que agora está em coluna separada. Tais opiniões não foram adotadas como fato.
