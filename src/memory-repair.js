@@ -10,6 +10,7 @@ import {isPlainObject} from './schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {migrateMission} from './memory-schema.js';
 import {assertFilesystemBudgetLedgerConsistent, assertFilesystemSystemProviderAttemptsConsistent} from './memory-budget-reservations.js';
+import {validateMissionTaskReconciliationHistory} from './mission-task-reconciliation.js';
 
 const CHECKPOINT = /^\d{6,}\.json$/;
 
@@ -70,7 +71,7 @@ export async function inspectFilesystemMemory(memory, {projectId} = {}) {
     if (tmpProject) issues.push({type: 'temporary_files', project, count: tmpProject, repairable: false, action: 'manual: inspect and remove *.tmp after confirming no writer is active'});
     for (const mission of await memory.listMissions(project)) {
       missionsScanned++;
-      try { await memory.getMission(project, mission); } catch (error) {
+      try { validateMissionTaskReconciliationHistory((await memory.getMission(project, mission))?.task_reconciliations, {integrity: true}); } catch (error) {
         if (!(error instanceof ToolError)) throw error;
         // Only unreadable records are restorable; a newer schema is valid data from a newer version.
         const restorable = ['corrupt_json', 'corrupt_shape'].includes(error.details?.kind);

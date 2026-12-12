@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {assertSystemProviderAttemptRelations, validateSystemProviderAttemptHistory} from './system-provider-attempts.js';
 import {systemProviderAttemptReceipts} from './usage-private-metadata.js';
 import {assertTerminalSystemProviderReconciliationIntegrity, assertUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from './system-provider-reconciliations.js';
+import {validateMissionTaskReconciliationHistory} from './mission-task-reconciliation.js';
 
 export function createSQLiteRecoveryArchive(db) {
   db.exec(`
@@ -86,6 +87,7 @@ export function inspectSQLiteIntegrity(memory, {projectId, inTransaction = false
       try {
         const mission = migrateMission(value);
         if (mission.project_id !== row.project_id || mission.mission_id !== row.mission_id) throw new Error('identity_mismatch');
+        validateMissionTaskReconciliationHistory(mission.task_reconciliations, {integrity: true});
       } catch (error) {
         const futureSchema = error.details?.kind === 'unsupported_schema';
         const checkpoint = futureSchema ? null : latestValidSQLiteCheckpoint(memory, row.project_id, row.mission_id);

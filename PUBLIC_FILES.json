@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "f8bd05c6130d873aee67beeda67f364408820e9476f9fdd3cb4393b6eb86e792"
+      "sha256": "ddf2cc16aa7453c2627b59b134f53dbdc4e7792c0ee6f471f9bfbad6e030df3e"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -232,7 +232,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "8a7063e59caaa8c6edb77cc9f686e0cc31789fe0adc1d3ae0dfb3c21cd802d33"
+      "sha256": "855fa85d9eba56bc00bb5e4669ee9749508bfcb27edb9731a0a07deccee27eb1"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/decisions/2026-12-12-mission-task-reconciliation-redrive.md",
-      "sha256": "ce6c6f2e27ab3494fb1573f2f18aeb16465fad38447ce6e8ea8b9e58ad91814f"
+      "sha256": "b268d1dd72b71371dce78c0be41c51b14c5d89a868f6006946dccaf6904dd9b6"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
@@ -440,7 +440,7 @@
     },
     {
       "path": "src/constants.js",
-      "sha256": "1a534a565531fc9bfab81378f749670da460c2f14072aa284453e6a1e18f2e65"
+      "sha256": "acc24ba6ad823ed057ea5f0b298c91cd36e21d31c6fe225bc7533929d1b8865b"
     },
     {
       "path": "src/context-attachment.js",
@@ -516,7 +516,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "f95fd402508cf80bfa46e720a241bfe1bc1e1a0cf1bf141414a46cffabc6aa00"
+      "sha256": "b32a10cb66477878840c7d3cedcc45feceeda5f18007f40e2d5a10676bebdc22"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -552,7 +552,7 @@
     },
     {
       "path": "src/memory-repair.js",
-      "sha256": "70182b00d179460bd35f5190d00990f2af99e8d0cb1ff22666e1fb93d35a2326"
+      "sha256": "80b82e3b5622f1ee9095d116c2870a5fd17237170f620de6c28037b246586446"
     },
     {
       "path": "src/memory-schema.js",
@@ -609,6 +609,10 @@
     {
       "path": "src/mission-recovery.js",
       "sha256": "e256dd558ebd647c73915bd14655d890d3e347970d2a196aa26da5e72873f6ba"
+    },
+    {
+      "path": "src/mission-task-reconciliation.js",
+      "sha256": "334941889903462fc2d3dea4a90bcdb3e2cc79e908ab07ebd8894015c674d0db"
     },
     {
       "path": "src/mission-task-state.js",
@@ -692,7 +696,7 @@
     },
     {
       "path": "src/sqlite-memory-integrity.js",
-      "sha256": "d43cfa39170cc28a6c61c1dc964014c7cbba245939a12cf49708c22befdf507b"
+      "sha256": "4b4b24bfa1e199ebb2e2148324e406141d8541d8a68175ca5653ae6a1205b71c"
     },
     {
       "path": "src/sqlite-memory-migration.js",
@@ -740,7 +744,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "d5195451ac899ee10be54933e560c84d26c88dea328b22892c7150fcfa347b90"
+      "sha256": "b7752fde2d2d1d15c3c23186c21a4122bf67999f01a814c52a02d2da281f92b0"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -929,6 +933,10 @@
     {
       "path": "test/mission-fencing.test.js",
       "sha256": "604603ced947b0c1e6639f12dd67e0fdace7042333c89137799583a8947ab527"
+    },
+    {
+      "path": "test/mission-task-reconciliation.test.js",
+      "sha256": "02af74a4bdbad67982064b74b688eb4ec39b847970cc44b6ea6b8a4b274ebb45"
     },
     {
       "path": "test/observability.test.js",

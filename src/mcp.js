@@ -22,6 +22,7 @@ import {listResources, listResourceTemplates, readResource, listPrompts, getProm
 import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus, listProjectBudgetReservations, listSystemBudgetReservations} from './insight-tools.js';
 import {patchValidate} from './sandbox.js';
 import {decideSystemProviderReconciliation, reconcileSystemProviderAttempt} from './budget-operations.js';
+import {missionTaskReconciliationRunners} from './mission-task-reconciliation.js';
 const DATE_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 const JSON_ONLY = '\n\nReturn ONLY JSON matching the requested schema, without markdown or commentary.';
 /** Legacy initialize negotiates only revisions that define the handshake. */
@@ -125,9 +126,8 @@ function authorize(ctx, policy) {
   const missing = policy.scopes.filter(scope => !ctx.scopes.has(scope));
   if (missing.length) throw new ForbiddenError(policy.scopes);
 }
-
 const PROJECT_TOOLS = new Set(['project_init', 'mission_status', 'memory_checkpoint', 'delegate', 'consensus', 'swarm_run',
-  'mission_start', 'mission_claim', 'mission_release', 'handoff_export', 'memory_erase_preview', 'memory_erase_confirm', 'budget_reservations_list']);
+  'mission_start', 'mission_claim', 'mission_release', 'mission_task_reconciliation_preview', 'mission_task_reconciliation_open', 'handoff_export', 'memory_erase_preview', 'memory_erase_confirm', 'budget_reservations_list']);
 function authorizeProject(ctx, projectId) {
   if (ctx.projectIds && (!projectId || !ctx.projectIds.has(projectId))) throw new ForbiddenError(['project:access']);
 }
@@ -282,6 +282,7 @@ function toolRunner(router, memory) {
     },
     mission_claim: args => claimMission(router.cfg, args, memory),
     mission_release: args => releaseMission(router.cfg, args, memory),
+    ...missionTaskReconciliationRunners(memory),
     memory_erase_preview: async ({project_id, mission_id}) => {
       await memory.checkIds(project_id, mission_id);
       const [missions, leases] = await Promise.all([
