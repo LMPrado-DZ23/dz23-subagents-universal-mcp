@@ -2,6 +2,16 @@
 
 Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
 
+## Current reconciled roll-up — 2026-12-12
+
+- **0/54 rows fully closed (0%)**; this is acceptance closure, not total work completed.
+- **23/54 rows have partial work recorded (42.6%)**: 15 G/U rows marked `IN_PROGRESS` in the requirements matrix plus 8 H scenarios marked `PARTIAL` in the V3.2 traceability ledger.
+- **31/54 rows remain pending**: 27 `NOT_VERIFIED` plus 4 `NOT_STARTED` across those same two sources.
+- These are row counts on the historical 54-row roll-up (36 G/U + 18 H), not a final atomic denominator. G00 has not frozen the matrix. No single weighted “functional progress” percentage is supported by the current acceptance model.
+- This reconciliation supersedes the older 22/54 partial (40.7%) roll-up repeated in historical checkpoint notes below. Preserve those entries as historical evidence; use this section for the current provisional count.
+
+EVIDENCE: PowerShell parsed `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` rows `Gxx/Uxx` -> 36 rows: 15 `IN_PROGRESS`, 19 `NOT_VERIFIED`, 2 `NOT_STARTED`; parsed `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md` H01–H18 ledger -> 18 rows: 8 `PARTIAL`, 8 `NOT_VERIFIED`, 2 `NOT_STARTED`; totals -> 54 rows, 0 closed, 23 partial, 31 pending. Matrix status definitions say `IN_PROGRESS` means acceptance is not yet proven; denominator remains provisional because G00 atomization is open.
+
 ## Current progress
 
 - **G04 — idempotência durável da submissão de missão (2026-12-12):** `mission_start` agora aceita `idempotency_key` opcional, exige `mission_id` estável quando usada, persiste somente hashes no JobState/histórico e retorna o mesmo `job_id` sem novo dispatch. Chave repetida com payload alterado falha fechada. A verificação de replay ocorre antes do gate de lease, mas dentro da serialização de início/guarda de apagamento. Regressões em filesystem e SQLite reabrem a memória em processo filho e confirmam replay, conflito e ausência de dispatch duplicado. Teste focado -> 2/2; `npm run check` -> 164 arquivos JS, 0 lint; `npm run test:contract` -> 46/46; `npm run test:gate` -> PASS, 93,08% linhas / 83,11% branches / 89,56% funções; pacote, auditoria pública, release check e `git diff --check` -> PASS. Commit `e2e0ac3fc71b9f8afcd108e915966629370f52cc` -> CI `48982010856` SUCCESS 13/13 no SHA exato. G04 continua parcial; contagem geral não muda: 0/54 fechados, 22/54 parciais (40,7%), 32 pendentes; denominador provisório; `NOT_RELEASE_READY`.
