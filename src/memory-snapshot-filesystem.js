@@ -44,6 +44,8 @@ async function collectFiles(dir, prefix = '', budget = {bytes: 0}) {
     const stat = await fs.lstat(filename);
     if (stat.isSymbolicLink()) throw new Error(`Snapshot refused a symbolic link: ${relative}`);
     if (relative === 'usage/daily/budget-reservations.json') continue;
+    // Learned routing telemetry is disposable and is not part of the portable memory contract.
+    if (relative === 'providers/routing-stats.json') continue;
     if (!prefix && ['audit', 'leases', 'erasures'].includes(child.name)) {
       if (!stat.isDirectory()) throw new Error(`Snapshot refused an unexpected operational path: ${relative}`);
       continue;

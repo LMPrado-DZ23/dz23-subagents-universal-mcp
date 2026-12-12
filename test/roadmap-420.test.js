@@ -11,6 +11,14 @@ import {ToolError} from '../src/errors.js';
 
 const registry = {fast: entry('fast'), slow: entry('slow'), paid: entry('paid', 'paid'), local: entry('local', 'local', 'local')};
 const settled = s => ['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'paused'].includes(s);
+async function waitForSettledJob(s, jobId, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (settled((await s.tool('mission_status_job', {job_id: jobId})).status)) return;
+    await new Promise(resolve => setTimeout(resolve, Math.min(10, Math.max(0, deadline - Date.now()))));
+  }
+  throw new Error(`Mission job ${jobId} did not settle within ${timeoutMs}ms`);
+}
 
 test('adaptive routing learns the best free model per task type without crossing cost tiers', async t => {
   // Both free-tier models answer; slow takes much longer. The local model refuses (no cooldown for that kind).
@@ -602,14 +610,14 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) for (const resume_plan o
     caller: async () => { calls++; throw new Error('connection reset after dispatch'); }});
   const plan = {nodes: [{id: 'effect', prompt: 'possibly applied', max_attempts: 1}]};
   const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-plan-change', goal: 'g', plan});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: first.job_id})).status));
+  await waitForSettledJob(s, first.job_id);
   const before = await s.memory.getMission('p', 'uncertain-plan-change');
   assert.equal(before.task_state.tasks.effect.state, 'uncertain');
   assert.equal(calls, 1);
 
   const changedPlan = {nodes: [{id: 'effect', prompt: 'same task under a revised plan', max_attempts: 1}]};
   const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-plan-change', goal: 'g', plan: changedPlan, resume_plan});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: second.job_id})).status));
+  await waitForSettledJob(s, second.job_id);
   const secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
   const after = await s.memory.getMission('p', 'uncertain-plan-change');
   assert.deepEqual([secondStatus.status, secondStatus.reason], ['failed', 'mission_reconciliation_required']);
