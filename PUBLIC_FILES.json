@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "9c69ba26f6705d93aacffc35e7454297727de00b168e31e8193b0f1d03dbc539"
+      "sha256": "f8bd05c6130d873aee67beeda67f364408820e9476f9fdd3cb4393b6eb86e792"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -232,7 +232,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "7399f9c748d664dd4685857be8638b310ca134e17473a24d0ca59e18825fbc08"
+      "sha256": "8a7063e59caaa8c6edb77cc9f686e0cc31789fe0adc1d3ae0dfb3c21cd802d33"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -281,6 +281,10 @@
     {
       "path": "docs/decisions/2026-12-12-a04-unresolved-review.md",
       "sha256": "d69111be4839da3556ad686f3a57fdf5295a35be1471fd7014faecd4b7e65b65"
+    },
+    {
+      "path": "docs/decisions/2026-12-12-mission-task-reconciliation-redrive.md",
+      "sha256": "ce6c6f2e27ab3494fb1573f2f18aeb16465fad38447ce6e8ea8b9e58ad91814f"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
