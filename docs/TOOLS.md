@@ -291,8 +291,16 @@ Estados: `queued`, `running`, `paused`, `completed`, `awaiting_acceptance`, `fai
 `cancelled`, `deadline_exceeded`, `resumed` e, após reinício, `orphaned`. O job termina `completed` só
 quando o harness registrou testes aprovados novos (e nenhum reprovado) com `memory_checkpoint` durante
 o job; sem isso, `awaiting_acceptance`. No máximo `DZ23_MAX_MISSION_JOBS` jobs rodam ao mesmo tempo
-(`mission_jobs_busy`), e cada job respeita `DZ23_MISSION_DEADLINE_MS`. Jobs existem só no processo
-que os iniciou.
+(`mission_jobs_busy`), e cada job respeita `DZ23_MISSION_DEADLINE_MS`. A execução ativa pertence
+ao processo que a iniciou; jobs em fila persistidos podem ser recuperados no reinício, enquanto jobs
+que já estavam executando exigem reconciliação por poderem ter efeitos incertos.
+
+`mission_start` aceita `idempotency_key` opcional (8–128 caracteres permitidos) e exige
+`mission_id` estável quando a chave é informada. A decisão é persistida no JobState/histórico sob a
+trava de admissão compartilhada por filesystem e SQLite. Uma repetição com os mesmos argumentos
+devolve o mesmo `job_id` sem novo dispatch; argumentos diferentes falham com
+`idempotency_conflict`. Apenas SHA-256 da chave e dos argumentos normalizados é armazenado. A
+garantia é por projeto e missão e não promete execução exactly-once no provider.
 
 ### Travas entre harnesses
 

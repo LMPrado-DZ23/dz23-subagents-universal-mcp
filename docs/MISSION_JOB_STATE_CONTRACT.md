@@ -147,6 +147,18 @@ All direct and fenced router calls now append lifecycle events; unfenced calls r
 
 ## G04 — retry_wait seguro no mission DAG (fatia parcial, 2026-12-12)
 
+### Idempotência persistente de `mission_start` (fatia parcial, 2026-12-12)
+
+Quando o chamador fornece `idempotency_key`, `mission_id` é obrigatório. A chave e uma impressão
+digital estável dos argumentos são persistidas como SHA-256 no JobState e seguem para o histórico
+terminal; a chave em texto puro não é gravada. A consulta e admissão são serializadas pela trava
+compartilhada. A repetição equivalente devolve o mesmo `job_id` sem novo dispatch, inclusive após
+reinício; reutilizar a chave com argumentos diferentes falha com `idempotency_conflict`. A garantia
+é limitada ao mesmo projeto e missão. Chaves são opcionais e não mudam o fluxo legado sem chave.
+Isso evita duplicação da submissão ao DZ23, mas não prova execução exactly-once no provider. A
+regressão exercita filesystem e SQLite, reabertura em novo processo, payload conflitante e ausência
+de novo dispatch.
+
 O DAG agora agenda retry somente se `all_providers_failed` contiver tentativas não vazias e **todas** forem simultaneamente `retryable=true` e `effect_outcome=failed_before_effect`, sem `budget_denials`. Esse efeito só é emitido por `attemptRecord` quando o adapter confiável fornece explicitamente a classificação. A tarefa persiste `retry_wait`, `next_attempt_at` UTC, tentativa e marcador de efeito; a promoção a `ready` ocorre somente após o prazo, seguida de outro checkpoint antes do dispatch. Backoff exponencial com jitter e Retry-After usa limites validados; configuração inválida, tentativa no limite, validação/orçamento e efeito incerto falham sem novo dispatch. Cancelamento durante a espera persiste `cancelled`.
 
 Evidência local: `node --test test/roadmap-420.test.js test/provider-attempt-ledger.test.js` -> 40/40 no primeiro passe; após os hardenings independentes, regressões dirigidas do retry/unknown/cancelamento -> 9/9. O caminho de Router real que agrega falhas confiáveis foi coberto em teste; o caso seguro passou com filesystem e SQLite. O estado incerto já tinha regressão de não-retry e continua `uncertain`.

@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "a7487d7196495d58cab74fcc4f72321cdbdc0ef449e6a38f60545b05bd7dd166"
+      "sha256": "21c2b26aca0b0e3f328ed6b633e4468b7c0f755fdff43c8845f969e69456b70c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -232,7 +232,7 @@
     },
     {
       "path": "docs/MISSION_JOB_STATE_CONTRACT.md",
-      "sha256": "b7619952e5ee8d2004b9bd84dc26a82c78258d4ab9de130e17c1a69a7687e25c"
+      "sha256": "4c94f6136dab728c1c09ffa184044379e64830ff021d80bbcd0c94e6ab3b86da"
     },
     {
       "path": "docs/OPERATIONS.md",
@@ -264,7 +264,7 @@
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "11f3380f73ec105ba55cd7b4a6377dc855770ed5a75f9bf5eb9c655718ef9ba3"
+      "sha256": "4869039b1a2d2a3adb2952dcbd621a5a65dab949c0dfdc4046128a64f102985b"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -520,7 +520,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "0a7b8aa72fe74c325d18597324e5cb6c0a14393b6dafa09bb5097c99887a8ac3"
+      "sha256": "be3ebf34df4c83a80411f0e5c2a19f063abcd662a6f127055d50e923400a2e8b"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -592,7 +592,7 @@
     },
     {
       "path": "src/mission-admission.js",
-      "sha256": "15c9f84baeb78465fa3aa55dc75d26d97b68719a4225b27bc6909733cd4df5a2"
+      "sha256": "f7c7556d53a9a4522a6124dcff00b8098296c64f4d9c5e8c795e6f5248dc0c74"
     },
     {
       "path": "src/mission-dag.js",
@@ -603,12 +603,16 @@
       "sha256": "b927fb74b7f96e74c8d3c6378e4e2c3cfd929ec57961a642727fd297e721d166"
     },
     {
+      "path": "src/mission-idempotency.js",
+      "sha256": "715a88e69204f30408e5cc22f5a7180f5dea2dbafce3f44051a818531eab64ef"
+    },
+    {
       "path": "src/mission-job-state.js",
       "sha256": "048f71e148d57c4a471aeedf0469f1744bd80d3a0c6b921ef2bf4980bf9b875b"
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "2c8b10dfe501fee6aa6e96587d4098a738dd693a1c3faaafe2ac7ab49be603db"
+      "sha256": "dcd904af7bfecff67f0bd76d3256f7b22cc6ab653e1ca1cc8dfee5634a814842"
     },
     {
       "path": "src/mission-recovery.js",
@@ -756,7 +760,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "645988ec99407e70be870ab4cf37174575b2ed6f6599fd6a543c3a6ec8271afe"
+      "sha256": "bd587176d0edd461c26d4e646fe88fb0df0e0d106f25f24229885d387bc1a37a"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -820,7 +824,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "3fc99cd5e3bc54d5a60d393b03b16c90b636c282571ea2d7237a6464d56a0257"
+      "sha256": "816825cd308b00018326024453eb31a60a4e8f7604c69b1d5bc98615def15465"
     },
     {
       "path": "test/audit-410-tools.test.js",

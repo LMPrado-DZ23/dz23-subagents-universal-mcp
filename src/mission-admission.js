@@ -43,6 +43,19 @@ export async function withMissionAdmission(memory, job, cfg, admit) {
     // Persist the policy before the first admission so a process restart or a
     // second harness cannot silently use a more permissive limit.
     await atomicJson(policyFile, currentPolicy);
+    if (job.idempotency) {
+      const mission = await memory.getMission(job.project_id, job.mission_id);
+      const prior = [mission?.job_state, ...(Array.isArray(mission?.job_history) ? mission.job_history : [])]
+        .filter(state => state?.idempotency?.key_sha256 === job.idempotency.key_sha256);
+      if (prior.length > 1) throw new ToolError('memory_integrity', 'Mission has duplicate persisted idempotency records', {kind: 'mission_idempotency_duplicate'});
+      if (prior.length) {
+        const previous = prior[0];
+        if (previous.idempotency.request_sha256 !== job.idempotency.request_sha256) {
+          throw new ToolError('idempotency_conflict', 'idempotency_key was already used with different mission_start arguments');
+        }
+        return {replayed: true, job_id: previous.job_id, state: previous.state};
+      }
+    }
     let globalCount = 0;
     let projectCount = 0;
     for (const projectId of await memory.listProjects()) {

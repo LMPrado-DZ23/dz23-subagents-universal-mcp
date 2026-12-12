@@ -10,6 +10,7 @@ import {withMissionAdmission} from './mission-admission.js';
 import {ROUTING_STRATEGIES, SWARM_ROLES} from './constants.js';
 import {authorizeMissionTaskRedrive, validateMissionTaskRedriveSpec, validateQueuedMissionTaskRedrive} from './mission-task-reconciliation.js';
 import {validatePreDispatchMissionTaskRedriveRecovery, prepareMissionTaskRedriveDag} from './mission-task-redrive-recovery.js';
+import {findMissionStartReplay, prepareMissionStart, replayMissionStartAdmission} from './mission-idempotency.js';
 // Persist mission job progress so another process can detect interrupted work.
 const jobs = new Map();
 const ACTIVE = new Set(['queued', 'running']);
@@ -19,6 +20,7 @@ const JOB_HISTORY_LIMIT = 5000;
 export const MISSION_QUEUE_SPEC_LIMIT_BYTES = 512 * 1024;
 const SIMILAR = 0.85;
 const now = () => new Date().toISOString();
+export const missionStartReplay = (memory, args = {}) => findMissionStartReplay(memory, args, jobs);
 
 function missionQueueSpec(job) {
   if (job.externalFence) return null;
@@ -98,7 +100,8 @@ const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
     ...(fields.reason ? {reason: fields.reason} : {}), ...(job.plan_hash ? {plan_hash: job.plan_hash} : {}),
     ...(job.deadline_at ? {deadline_at: job.deadline_at} : {}),
     ...(job.resumes_job_id ? {resumes_job_id: job.resumes_job_id} : {}),
-    ...(job.fence?.epoch ? {lease_epoch: job.fence.epoch} : {})};
+    ...(job.fence?.epoch ? {lease_epoch: job.fence.epoch} : {}),
+    ...(job.idempotency ? {idempotency: job.idempotency} : {})};
   if (fields.started_at) job.executionStartedAt = fields.started_at;
   if (fields.queued_at) job.queued_at = fields.queued_at;
   await memory.mutateMission(job.project_id, job.mission_id, current => {
@@ -268,7 +271,7 @@ async function launch(deps, job) {
       job.initializeMission = !existing || !existing.goal;
       job.tests_baseline = JSON.stringify(existing?.tests || {});
     }
-    await withMissionAdmission(deps.memory, job, cfg, async () => {
+    const admission = await withMissionAdmission(deps.memory, job, cfg, async () => {
       const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
       job.fenceToken ||= crypto.randomUUID();
       if (job.recoveryClaimed) {
@@ -299,6 +302,9 @@ async function launch(deps, job) {
         });
       } else if (!job.recoveryClaimed) await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
     });
+    if (admission?.replayed) {
+      return replayMissionStartAdmission(admission, job, jobs);
+    }
   } catch (error) {
     jobs.delete(job.id);
     if (job.fenceToken && !job.externalFence) await releaseMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken).catch(() => undefined);
@@ -362,20 +368,14 @@ export function startMissionQueueWorker(deps, {logger = {warn() {}, info() {}}, 
 }
 
 export function missionStart(deps, args = {}) {
-  const nodes = args.plan ? validatePlan(args.plan) : null;
-  if (args.redrive) {
-    validateMissionTaskRedriveSpec(args.redrive);
-    if (!nodes || fullPlanHash(nodes) !== args.redrive.plan_hash) {
-      throw new ToolError('mission_reconciliation_stale', 'Redrive must use the exact original normalized DAG plan');
-    }
-  }
+  const start = prepareMissionStart(args), nodes = start.nodes;
   return launch(deps, {
     ...(nodes ? {nodes, plan_hash: planHash(nodes), resume_plan: args.resume_plan === true} : {}),
     ...(args.redrive ? {redrive: args.redrive} : {}),
-    id: `job-${crypto.randomUUID()}`, project_id: args.project_id || 'default', mission_id: args.mission_id || crypto.randomUUID(), goal: args.goal,
+    id: `job-${crypto.randomUUID()}`, project_id: start.projectId, mission_id: start.missionId, goal: args.goal,
     ...(args.fence_token ? {fenceToken: args.fence_token, externalFence: args.external_fence === true} : {}),
-    roles: args.roles?.length ? args.roles : ['architect', 'security', 'qa'], routing_strategy: args.routing_strategy || 'first', acceptance_criteria: args.acceptance_criteria,
-    max_iterations: nodes ? nodes.length : args.max_iterations || 3, iteration: 0, repeats: 0, state: 'queued', started_at: now(), controller: new AbortController(), pauseRequested: false
+    roles: start.roles, routing_strategy: start.routingStrategy, acceptance_criteria: args.acceptance_criteria,
+    max_iterations: start.maxIterations, ...(start.idempotency ? {idempotency: start.idempotency} : {}), iteration: 0, repeats: 0, state: 'queued', started_at: now(), controller: new AbortController(), pauseRequested: false
   });
 }
 

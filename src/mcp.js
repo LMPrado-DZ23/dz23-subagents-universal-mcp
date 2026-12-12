@@ -11,7 +11,7 @@ import {RpcError, ToolError, ForbiddenError, RateLimitError, safeText} from './e
 import {nullLogger} from './logger.js';
 import {readWorkspace, searchWorkspace, gitReadonly, resolveWorkspace} from './workspace.js';
 import {attachProjectContext} from './context-attachment.js';
-import {missionStart, missionStatus, missionPause, missionResume, missionCancel, missionProject, missionJobsForScope, assertMissionJobLease} from './mission-manager.js';
+import {missionStart, missionStartReplay, missionStatus, missionPause, missionResume, missionCancel, missionProject, missionJobsForScope, assertMissionJobLease} from './mission-manager.js';
 import {claimMission, releaseMission, exportHandoff, assertLease, activeLeasesForScope, clearExpiredLeasesForScope, withMissionLeaseGuard} from './coordination.js';
 import {scrubAutomaticMemoryBackupsUnlocked} from './memory-erasure-backups.js';
 import {withMemoryBackupLock} from './memory-backup-lock.js';
@@ -239,11 +239,12 @@ function toolRunner(router, memory) {
     workspace_search: async (args, ctx) => { const workspace = await authorizeWorkspace(router.cfg, ctx, args.workspace); return searchWorkspace(router.cfg, {...args, workspace}); },
     git_readonly: async (args, ctx) => { const workspace = await authorizeWorkspace(router.cfg, ctx, args.workspace); return gitReadonly(router.cfg, {...args, workspace}); },
     mission_start: async ({lease_token, ...args}) => {
-      await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token}, memory);
-      const projectId = args.project_id || 'default';
-      const missionId = args.mission_id;
+      const projectId = args.project_id || 'default', missionId = args.mission_id;
       return withMissionStartGuard(memory, projectId, async () => {
         await assertNoErasureGuard(memory, projectId, missionId);
+        const replay = await missionStartReplay(memory, args);
+        if (replay) return replay;
+        await assertLease(router.cfg, {project_id: args.project_id, mission_id: args.mission_id, lease_token}, memory);
         return missionStart({router, memory}, {...args, fence_token: lease_token || crypto.randomUUID(), external_fence: Boolean(lease_token)});
       });
     },
