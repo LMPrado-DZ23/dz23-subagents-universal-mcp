@@ -484,7 +484,7 @@
     },
     {
       "path": "scripts/release-check.mjs",
-      "sha256": "997a03c121796d9aae2c40dcf021cd9b78a4973b12ed41003b32d22a015e7b4f"
+      "sha256": "627bf9b121d22929717329344e0a1aa6cad20a84452acc2566aabb9c525dfe02"
     },
     {
       "path": "scripts/sqlite-recovery-rto-benchmark.mjs",
@@ -1108,7 +1108,7 @@
     },
     {
       "path": "test/release.test.js",
-      "sha256": "c46266770439bb03611290a6bc9dbca5f110fad46ca2c288157261ea332607d4"
+      "sha256": "89c427924344caeebf5476f94ed2e1821031634be4b02a567a2b27779d854478"
     },
     {
       "path": "test/roadmap-420.test.js",

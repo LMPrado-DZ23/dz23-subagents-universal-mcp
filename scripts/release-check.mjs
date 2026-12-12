@@ -20,7 +20,17 @@ export {secretDetected};
 // Hash logical text content so the release manifest is stable across Git's
 // CRLF checkout conversion on Windows and LF checkouts elsewhere.
 export function canonicalReleaseBytes(bytes) {
-  return Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+  const parts = [];
+  let start = 0;
+  for (let i = 0; i + 1 < bytes.length; i++) {
+    if (bytes[i] === 13 && bytes[i + 1] === 10) {
+      parts.push(bytes.subarray(start, i), Buffer.from([10]));
+      i++;
+      start = i + 1;
+    }
+  }
+  parts.push(bytes.subarray(start));
+  return Buffer.concat(parts);
 }
 export function checkRelease(base = root) {
   const manifest = JSON.parse(fs.readFileSync(path.join(base,'PUBLIC_FILES.json'),'utf8'));

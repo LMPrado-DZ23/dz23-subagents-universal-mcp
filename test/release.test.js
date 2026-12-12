@@ -13,4 +13,5 @@ test('secret pattern guard detects synthetic credentials without printing their 
 test('release manifest hashes text identically across CRLF and LF checkouts',()=>{
   assert.deepEqual(canonicalReleaseBytes(Buffer.from('first\r\nsecond\r\n')),Buffer.from('first\nsecond\n'));
   assert.deepEqual(canonicalReleaseBytes(Buffer.from('first\nsecond\n')),Buffer.from('first\nsecond\n'));
+  assert.deepEqual(canonicalReleaseBytes(Buffer.from([0xff,13,10,0xfe])),Buffer.from([0xff,10,0xfe]));
 });
