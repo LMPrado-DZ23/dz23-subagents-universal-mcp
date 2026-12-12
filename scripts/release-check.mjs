@@ -17,6 +17,11 @@ export function forbiddenPath(name) {
 // Heuristic release guard shared with runtime log redaction; not a complete DLP test.
 import {secretDetected} from '../src/redact.js';
 export {secretDetected};
+// Hash logical text content so the release manifest is stable across Git's
+// CRLF checkout conversion on Windows and LF checkouts elsewhere.
+export function canonicalReleaseBytes(bytes) {
+  return Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+}
 export function checkRelease(base = root) {
   const manifest = JSON.parse(fs.readFileSync(path.join(base,'PUBLIC_FILES.json'),'utf8'));
   const version = JSON.parse(fs.readFileSync(path.join(base,'package.json'),'utf8')).version;
@@ -32,7 +37,7 @@ export function checkRelease(base = root) {
     while (parent !== path.resolve(base)) {if(fs.lstatSync(parent).isSymbolicLink())throw new Error(`Symbolic link is not publishable: ${name}`);parent=path.dirname(parent);}
     const data = fs.readFileSync(file);
     if (data.length > 5_000_000) throw new Error(`Unexpected large file: ${name}`);
-    if (createHash('sha256').update(data).digest('hex') !== entry.sha256) throw new Error(`Integrity mismatch: ${name}`);
+    if (createHash('sha256').update(canonicalReleaseBytes(data)).digest('hex') !== entry.sha256) throw new Error(`Integrity mismatch: ${name}`);
     if (secretDetected(data.toString('utf8'))) throw new Error(`Possible secret in ${name} (value not printed)`);
     if (name === '.env.example') for (const line of data.toString('utf8').split(/\r?\n/)) {
       const m = line.match(/^([A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD))\s*=\s*(.*)$/);

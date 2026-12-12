@@ -276,7 +276,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "ea31117d69bcb04cddbd08cde7dc172e13a48d134c6c163c1207b517af2b527e"
+      "sha256": "854a699095a0c34f067d98c04db86ecd68df2cb8f2ea23d7538a969b7c5fc186"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -484,7 +484,7 @@
     },
     {
       "path": "scripts/release-check.mjs",
-      "sha256": "c0dca7b29257a5c68081da409b3c15b2eb9637501ea9b7fc74e00a29c089d6dc"
+      "sha256": "997a03c121796d9aae2c40dcf021cd9b78a4973b12ed41003b32d22a015e7b4f"
     },
     {
       "path": "scripts/sqlite-recovery-rto-benchmark.mjs",
@@ -492,7 +492,7 @@
     },
     {
       "path": "scripts/update-manifest.mjs",
-      "sha256": "6a9d5482a55eb36d3216bcd16783165be2721ef99de17fbf9160d694adc94bb4"
+      "sha256": "f4be6935fd43e6ea2891c4ae04eda7b2ec211e4284fad7d4837db6b213b9d255"
     },
     {
       "path": "src/audit-log.js",
@@ -1108,7 +1108,7 @@
     },
     {
       "path": "test/release.test.js",
-      "sha256": "4f7f08862ea5c409c4d4a88179ebd5ab5b7b94a0761e975d9f9f41f4a9326555"
+      "sha256": "c46266770439bb03611290a6bc9dbca5f110fad46ca2c288157261ea332607d4"
     },
     {
       "path": "test/roadmap-420.test.js",
