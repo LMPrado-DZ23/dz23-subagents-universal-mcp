@@ -36,5 +36,6 @@ está ausente ou inadequada. Esta tabela não altera o roll-up 0/54 completo e
 22/54 parcial, que continua provisório até o freeze da matriz G00.
 
 EVIDENCE: leitura literal do Plan Master §10 e comparação com a matriz/traceability
-atuais, corroborada por revisão independente read-only de G00 -> 18 critérios
-mapeados sem dupla contagem; G00 segue aberto.
+atuais, corroborada por revisão independente read-only de G00 -> critérios §10
+ligados a IDs-pai e não somados como novas linhas do roll-up provisório; isso não
+prova equivalência nem deduplicação no nível atômico; G00 segue aberto.

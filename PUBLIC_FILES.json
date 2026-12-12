@@ -147,20 +147,28 @@
       "sha256": "f67db913b29918ef75be2e4768e62d2bc23eda04317fca5c900b92362970c49f"
     },
     {
+      "path": "docs/G00_PARENT_DECOMPOSITION_DRAFT.md",
+      "sha256": "9f822f37b8fcfd8d9595f051f7906f4deb67b6f77012ceba2e85455aa69d6252"
+    },
+    {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "3b90c07f8018fbc286f207edfe7904b399f4e6843f49484fd812b4e44643c74d"
+      "sha256": "2d52fc4e18974e3ead449db105ddbc31de088c36832409ed50202e16d9ea2cd7"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
-      "sha256": "fd7818e85a0e3e1cb27e86401a03be2fde631596f3612676f3f16380b5f0c7d7"
+      "sha256": "960c5448f14e6a7f26c15145b9db6c831a8bd2a8220022d6eec04e84e5cdddf4"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "510b0136c3d14f3f0ea21cbf44f225e8db1515785fcafdba114a73bfd3c91c24"
+      "sha256": "e40b26c2794a8a8fdadc09a5d87b6bee4af5945b853c41588b32c5adb47ddd8c"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
-      "sha256": "226b7c25786dcbf0417d79a7da0278f5bd98fd78d3b5dbd07970e35b4cc33dca"
+      "sha256": "26451cee5b7ba16f76f6a9267eec5624fbcd93ca53478e4301b44172a3de6362"
+    },
+    {
+      "path": "docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md",
+      "sha256": "8c5673f8fc41a00c557c3c58cbaa37d4beebe143a3771d48ebf0da8e235430d3"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",

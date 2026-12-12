@@ -31,6 +31,8 @@
 
 ## H01–H18 homologation ledger
 
+Exact source wording, analytical G/U/§10 links, unknown profile dimensions and A01–A09 acceptance gaps are registered separately in [the draft crosswalk](GOAL_V3.2_A_H_CROSSWALK_DRAFT.md). These candidate links are not source-declared and do not establish deduplication.
+
 Statuses below are conservative. Unit/contract fixtures alone never upgrade a case to `VERIFIED_REAL`.
 
 | ID | Proof required | Current status / next verification |
@@ -39,7 +41,7 @@ Statuses below are conservative. Unit/contract fixtures alone never upgrade a ca
 | H02 | Claude Code→Gemini CLI and Claude Code→Qwen Code real tasks | NOT_VERIFIED — controlled tasks with auth/version/SHA/artifact evidence. |
 | H03 | Codex→independent runtime; another host→DZ23; ≥3 real hosts and runtimes including Gemini and Qwen | NOT_VERIFIED — separate host/runtime matrix. |
 | H04 | Read-only review makes no writes; adversarial review detects seeded flaw | NOT_VERIFIED — workspace manifest before/after and finding proof. |
-| H05 | Rescue fixes reproducible failing test with minimal patch | NOT_VERIFIED — before/after test output and isolated diff. |
+| H05 | Rescue fixes a reproducible defect; tests fail before and pass after | NOT_VERIFIED — before/after test output and isolated diff. The source does not specify a minimal-patch threshold. |
 | H06 | Parallel swarm conflict, independent review, safe integration | NOT_VERIFIED — inject conflict; prove no overwrite and preserve base SHA. |
 | H07 | Background/status/result/pause/resume/cancel/crash/restart/orphan reconciliation | PARTIAL — pre-dispatch queued recovery exists; status reports `not_dispatched` only when loop, JobState and queue agree. Missing/conflicting state defaults to `unknown` and requires reconciliation. Actual reconciliation/full lifecycle remain open. |
 | H08 | Cross-host handoff without requirement loss or duplicate task | NOT_VERIFIED — provenance; `HANDOFF_CONTEXT_ONLY` unless native transfer proven. |
