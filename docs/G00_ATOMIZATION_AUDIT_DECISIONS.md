@@ -4,6 +4,8 @@ Status: **trabalho em andamento; não é matriz canônica e não congela denomin
 
 Proveniência dos relatórios externos de revisão por ID: [G00_ATOMIZATION_REPORT_PROVENANCE.md](G00_ATOMIZATION_REPORT_PROVENANCE.md). Os hashes/contagens foram revalidados localmente; as recomendações seguem consultivas e os JSONs não estão versionados no repositório.
 
+Reconciliação proposta dos 48 candidatos G04/U11, com relações entre IDs, cenários de teste e vínculos A04/H07/H09, está em [G00_G04_U11_RECONCILIATION_DRAFT.md](G00_G04_U11_RECONCILIATION_DRAFT.md). A proposta não é canônica, não altera `UNASSESSED`/`NOT_VERIFIED` e não congela contagem. Uma revisão read-only apontou correções de fonte, escopo A04 e formulação H09; essas correções foram incorporadas, mas a reconciliação ainda requer validação antes de qualquer decisão de freeze.
+
 ## Evidência da revisão independente
 
 Quatro revisões read-only compararam os lotes G00–G11/U01–U24 com o Plano V3.1 e o GOAL V3.1. Não houve confirmação de que os lotes possam servir como denominador.
