@@ -133,7 +133,7 @@ test('TaskState transition history capacity refuses admission before any provide
   await s.memory.updateMission('p', 'task-history-cap', {task_transitions: filler});
   const before = await s.memory.getMission('p', 'task-history-cap');
   const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'task-history-cap', goal: 'g', plan: {nodes: [{id: 'a', prompt: 'A'}]}});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: job.job_id})).status));
+  await waitForSettledJob(s, job.job_id, 'p', 'task-history-cap');
   const status = await s.tool('mission_status_job', {job_id: job.job_id});
   assert.deepEqual([status.status, status.reason], ['failed', 'task_transition_history_full']);
   assert.equal(calls, 0);
@@ -519,7 +519,8 @@ test('resume_plan preserves failed tasks and dependents instead of silently redr
   failB = false;
   calls.length = 0;
   const again = await s.tool('mission_start', {project_id: 'p', mission_id: 'r', goal: 'g', plan, resume_plan: true});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: again.job_id})).status), {attempts: 3000, delay: 10});
+  assert.ok(again.job_id, 'resume_plan must be admitted before polling its status');
+  await waitForSettledJob(s, again.job_id, 'p', 'r');
   assert.equal((await s.tool('mission_status_job', {job_id: again.job_id})).status, 'failed');
   assert.deepEqual(calls, [], 'a failed or dependent task requires explicit redrive authorization');
   assert.equal((await s.memory.getMission('p', 'r')).task_state.tasks.a.state, 'succeeded');

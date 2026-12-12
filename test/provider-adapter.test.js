@@ -31,38 +31,67 @@ test('Router accepts independently implemented provider ports without the built-
   t.after(() => fs.rm(root, {recursive: true, force: true, maxRetries: 10}));
   const memory = new ProjectMemory(root);
   const calls = [];
-  const makeIndependentAdapter = content => {
-    const provider = {...target, name: 'fake'};
-    return {
-      contractVersion: 1,
-      registry: {fake: provider},
-      parseTarget(value) {
-        const [providerName, model] = String(value).split(':');
-        const configured = this.registry[providerName];
-        if (!configured || model !== configured.defaultModel) throw new Error('unsupported test target');
-        return {...configured, model};
-      },
-      async call() { calls.push(content); return {content}; },
-      async discoverModels() { return {ok: true, models: [{id: 'model-v1'}]}; },
-      catalogCapabilities: () => ({text: true, coding: true, reasoning: false, vision: false, tools: false, embeddings: false, streaming: false})
-    };
-  };
-  const cfg = {rotation: ['fake:model-v1'], policy: 'free-first', maxConcurrency: 1, maxWorkersPerTarget: 1,
+  const capabilities = {text: true, coding: true, reasoning: false, vision: false, tools: false, embeddings: false, streaming: false};
+  const cfg = () => ({rotation: ['fake:model-v1'], policy: 'free-first', maxConcurrency: 1, maxWorkersPerTarget: 1,
     timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0,
-    budget: {prices: {'fake:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}};
+    budget: {prices: {'fake:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}});
 
-  const firstRouter = new Router(cfg, memory, {providerAdapter: makeIndependentAdapter('first adapter response')});
+  const firstAdapter = {
+    contractVersion: 1,
+    registry: {fake: {...target}},
+    parseTarget(value) {
+      assert.equal(value, 'fake:model-v1');
+      return {...this.registry.fake, model: 'model-v1'};
+    },
+    async call(received, messages) {
+      assert.equal(received.name, 'fake');
+      assert.equal(received.model, 'model-v1');
+      assert.ok(messages.some(message => message.role === 'user' && message.content.includes('hello')));
+      calls.push('first');
+      return {content: 'first adapter response'};
+    },
+    async discoverModels(received) {
+      assert.equal(received.name, 'fake');
+      return {ok: true, models: [{id: 'model-v1'}]};
+    },
+    catalogCapabilities: () => capabilities
+  };
+  const firstRouter = new Router(cfg(), memory, {providerAdapter: firstAdapter});
   assert.deepEqual(firstRouter.targets().map(item => item.name), ['fake']);
+  assert.equal((await firstRouter.discover({provider: 'fake', refresh: true}))[0].models[0].id, 'model-v1');
+  assert.equal(firstRouter.listModels()[0].model_capabilities.text, true);
   const first = await firstRouter.delegate({project_id: 'port-test', mission_id: 'm1', goal: 'test independent adapter', prompt: 'hello'});
   assert.equal(first.content, 'first adapter response');
 
+  const secondAdapter = {
+    contractVersion: 1,
+    registry: {fake: {...target}},
+    parseTarget(value) {
+      assert.equal(value, 'fake:model-v1');
+      return {...this.registry.fake, model: 'model-v1'};
+    },
+    async call(received, messages) {
+      assert.equal(received.name, 'fake');
+      assert.equal(received.model, 'model-v1');
+      assert.ok(messages.some(message => message.role === 'user' && message.content.includes('hello')));
+      calls.push('second');
+      return {content: 'second adapter response'};
+    },
+    async discoverModels(received) {
+      assert.equal(received.name, 'fake');
+      return {ok: true, models: [{id: 'model-v1'}]};
+    },
+    catalogCapabilities: () => capabilities
+  };
   // A fresh composition with only the second implementation must handle the same request and target.
   const secondMemory = new ProjectMemory(path.join(root, 'second-store'));
-  const secondRouter = new Router(cfg, secondMemory, {providerAdapter: makeIndependentAdapter('second adapter response')});
+  const secondRouter = new Router(cfg(), secondMemory, {providerAdapter: secondAdapter});
   assert.deepEqual(secondRouter.targets().map(item => item.name), ['fake']);
+  assert.equal((await secondRouter.discover({provider: 'fake', refresh: true}))[0].models[0].id, 'model-v1');
+  assert.equal(secondRouter.listModels()[0].model_capabilities.text, true);
   const second = await secondRouter.delegate({project_id: 'port-test', mission_id: 'm1', goal: 'test independent adapter', prompt: 'hello'});
   assert.equal(second.content, 'second adapter response');
-  assert.deepEqual(calls, ['first adapter response', 'second adapter response']);
+  assert.deepEqual(calls, ['first', 'second']);
 });
 
 test('legacy registry/caller injection still routes and keeps paid-target policy', async t => {
