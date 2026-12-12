@@ -184,7 +184,7 @@ Referências: G00–G02 em Plano §3, linhas 17–19; U01–U06 em Plano §4, li
 
 EVIDENCE: PowerShell `ConvertFrom-Json` no JSON do lote -> 124 registros, classes de origem 38/37/7/28/12/2; ids de teste identificados -> G01:10, G02:09,11–13, todos originalmente `SUBCHECK`; comparação por ID identificou G00:04 como `CONSTRAINT`; recalculado `38+32+7+28+12+5+2=124`, 124 IDs únicos. Fontes: JSON externo e hash em `G00_ATOMIZATION_REPORT_PROVENANCE.md`; draft `G00_ATOMS_G00_G02_U01_U06_DRAFT.md:9–132`; Plano citado acima.
 
-G00 ainda não pode congelar: os outros lotes, overlaps inter-batch, aceites vagos/ausentes, aplicabilidade e revisão do SHA exato da matriz integral permanecem pendentes. O roll-up segue 0/54 fechado, 22/54 parcial e 32 pendentes.
+G00 ainda não pode congelar: overlaps inter-batch, aceites vagos/ausentes, aplicabilidade e revisão do SHA exato da matriz integral permanecem pendentes. O roll-up segue 0/54 fechado, 22/54 parcial e 32 pendentes.
 
 ### Reconciliação normativa por fonte — lote G03–G05/U07–U12 — 2026-12-12
 
@@ -203,3 +203,26 @@ Pontos de aceite pendentes incluem métricas/SLOs e amostra de U14/H16, aplicabi
 EVIDENCE: revisão read-only de 249 linhas no draft e 249 decisões no JSON; categorias `13+60+31+43+21+0+74+7=249`; sources Plan §3 G06–G08 linhas 23–25 e §4 U13–U18 linhas 68–83; hash externo em `G00_ATOMIZATION_REPORT_PROVENANCE.md`. Nenhuma implementação foi testada e nenhum candidato foi aprovado.
 
 G00 continua sem freeze: falta reconciliar as relações entre todos os lotes, o quarto lote, §10/A/H, aceites e aplicabilidade, e fazer revisão independente do SHA exato da matriz integral.
+
+### Reconciliação normativa por fonte — lote G09–G11/U19–U24 — 2026-12-12
+
+Revisão independente confirmou 179 IDs distintos e 179 decisões advisory correspondentes; isso prova cobertura de registros, não 179 obrigações independentes. O draft mantém cada linha como proposta não aceita e fora do denominador.
+
+| Disposição de triagem | Quantidade | Observação |
+|---|---:|---|
+| Potencialmente independente (`retain_distinct`) | 40 | Parte é metodologia/gate, não função de produto; aceitar só após critério e crosswalk. |
+| Alvo condicional | 31 | Condição de perfil/acesso permanece aplicável. |
+| Restrição transversal | 16 | Não é capacidade autônoma. |
+| Gate agregador | 5 | G09/G10/G11; critérios de perfil e resultado ainda precisam ser fixados. |
+| Subcheck | 83 | Inclui vetores e cenários de validação; o JSON não tem classe test-only separada. |
+| Overlap semântico candidato | 4 | Preservar IDs até resolver se objeto/aceite são equivalentes; não subtrair automaticamente. |
+| Duplicata textual exata confirmada | 0 | Nenhuma confirmada na revisão. |
+| **Registros** | **179** | **Todos seguem sem aceite/denominador; não declarar 179 requisitos únicos.** |
+
+Lacunas principais: G09 carece de matriz aprovada de plataformas e resultado verificável para instalação/upgrade/desinstalação; o bloco remoto G09:03–15 é condicional e seus limites/cenários de aceite não estão definidos. G10 não fixa workloads, amostra, unidades nem limiares para métricas/benchmarks; G11 é gate de homologação, com cenários de UI apenas quando houver perfil aplicável. U19 precisa definir universo/schema/autoridade/rollback do registry; U20 precisa inventário de destinos/stores e semantics de retenção/revogação; U21 precisa fronteira de principal/processo e limites de recursão/fan-out; U22 separa CLI/MCP de UI condicional; U23 precisa matriz de versões e resultados de migração/depreciação/rollback; U24 carece de protocolo, unidades, thresholds e criticidade.
+
+Crosswalk a resolver por IDs: G09:20–21↔U19:12–14/H01; G10:26–28↔G09/U19/U23; U21:06–07 (recursão/call-chain); U23:09↔U01; U24:14–20↔U24:13/G07/G11. §10 não é prova automática de deduplicação; A01–A09 são subentregas; H01–H18 são homologação/casos de evidência, sem duplicar obrigações salvo se o aceite diferir. Seis U seguem `NOT_MAPPED` a §10 conforme o draft; não preencher links por inferência.
+
+EVIDENCE: revisão read-only das 179 linhas em `docs/G00_ATOMS_G09_G11_U19_U24_DRAFT.md`, JSON advisory e fontes normativas; categorias do JSON `40+31+16+5+83+4=179`, 179 IDs distintos; Plano §3 linhas 26–28 e §5 linhas 86–91. Hash externo em `G00_ATOMIZATION_REPORT_PROVENANCE.md`. Recomendações permanecem não aprovadas e implementação/evidência não verificadas.
+
+Com os quatro lotes agora reconciliados por fonte, G00 ainda permanece aberto: falta uma decisão cross-batch por proposição/overlap, critérios observáveis e aplicabilidade por perfil, matriz atômica canônica, estado/evidência por átomo e auditoria independente do SHA final. **823 é total de registros candidatos**, não denominador final. O roll-up 54 (36 G/U + 18 H) permanece provisional.
