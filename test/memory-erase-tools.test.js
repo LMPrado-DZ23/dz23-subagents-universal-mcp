@@ -34,7 +34,9 @@ test('MCP erasure requires a scoped one-use preview challenge and rewrites confi
   assert.equal(confirmed.audit_recorded, true);
   const audit = await fs.readFile(path.join(s.stateDir, 'audit', 'events.jsonl'), 'utf8');
   assert.match(audit, /memory\.erasure\.completed/);
-  assert.equal(audit.includes('alpha'), false, 'erasure audit stores a pseudonymous target digest, not project id');
+  assert.equal(audit.includes('"alpha"'), false, 'erasure audit does not retain the erased project id');
+  assert.equal(audit.includes('"remove"'), false, 'erasure audit does not retain the erased mission id');
+  assert.equal(audit.includes('target_digest'), false, 'a hash of a low-entropy project id would still be guessable');
   assert.equal(await s.memory.getMission('alpha', 'remove'), null);
   assert.equal((await s.memory.getMission('alpha', 'keep')).goal, 'preserve');
   const backup = JSON.parse(await fs.readFile(path.join(backupDir, 'memory-fixture.json'), 'utf8'));
@@ -152,6 +154,8 @@ test('restart recovery records audit when process stopped after primary erase bu
   assert.match(audit, /memory\.erasure\.completed/);
   assert.match(audit, /"recovered_after_restart":true/);
   assert.match(audit, new RegExp(`"operation_id":"${marker.operation_id}"`));
+  assert.equal(audit.includes('"alpha"'), false, 'recovery audit does not reintroduce the erased project id');
+  assert.equal(audit.includes('target_digest'), false, 'recovery audit does not add a guessable target hash');
   await assert.rejects(fs.access(markerPath), error => error.code === 'ENOENT');
 });
 

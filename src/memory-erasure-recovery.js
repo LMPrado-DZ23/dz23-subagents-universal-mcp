@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import {appendAudit} from './audit-log.js';
 import {activeLeasesForScope, clearExpiredLeasesForScope, withMissionLeaseGuard} from './coordination.js';
 import {ToolError} from './errors.js';
@@ -44,9 +43,8 @@ export async function recoverConfirmedMemoryErasureOperation(memory, configuredB
       const result = operation.mission_id === undefined
         ? await memory.eraseProject(operation.project_id)
         : await memory.eraseMission(operation.project_id, operation.mission_id);
-      const targetDigest = crypto.createHash('sha256').update(`${operation.project_id}\0${operation.mission_id ?? '*'}`).digest('hex').slice(0, 24);
       await appendAudit(memory.root, {event: 'memory.erasure.completed', operation_id: operation.operation_id,
-        scope: operation.mission_id === undefined ? 'project' : 'mission', target_digest: targetDigest,
+        scope: operation.mission_id === undefined ? 'project' : 'mission',
         recovered_after_restart: true, removed_entries: result.removed_entries, receipts_removed: result.receipts_removed,
         automatic_backups_rewritten: backups?.files_rewritten || 0});
       await clearMemoryErasureGuard(operation.filename);

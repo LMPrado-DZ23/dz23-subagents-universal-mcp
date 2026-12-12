@@ -176,7 +176,7 @@
     },
     {
       "path": "docs/G00_U20_DATA_POLICY_RECONCILIATION_DRAFT.md",
-      "sha256": "b5a78a9e507368ad8cf34d0b6096755261ae35cb15f67d0a5c9f8e19184ad39e"
+      "sha256": "4406313c6e512e81d8aab8b3b7805e29f024ada672720f5d62faed8fea227d63"
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
@@ -188,7 +188,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "e40b26c2794a8a8fdadc09a5d87b6bee4af5945b853c41588b32c5adb47ddd8c"
+      "sha256": "27c251346512d2544bbd33b9997ed886918afe1c1ba49b012c4e8625c9e2a365"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -508,7 +508,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "e9e79b443653ea944d6e5b3f2744f2c27a61ab54aaf04c3e0a119edc2723624b"
+      "sha256": "f95fd402508cf80bfa46e720a241bfe1bc1e1a0cf1bf141414a46cffabc6aa00"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -536,7 +536,7 @@
     },
     {
       "path": "src/memory-erasure-recovery.js",
-      "sha256": "f894cf38abd081d9da00c8eecc98b6b86166520b19759a0ffbc1c826eec28368"
+      "sha256": "1693f2759de55d82681d469035c4359ce35d3d12d311fe452c26296d8ac86ea0"
     },
     {
       "path": "src/memory-erasure-snapshot.js",
@@ -868,7 +868,7 @@
     },
     {
       "path": "test/memory-erase-tools.test.js",
-      "sha256": "350a37b6a312134a25c8a576160fedc406355fb0ef3ce52cfc8d9d4fecbd07f7"
+      "sha256": "2ddc51df1cd90016b25b847dbb30df65c96a23ff9ee4b759c27b45342884aac0"
     },
     {
       "path": "test/memory-erasure-backups.test.js",

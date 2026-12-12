@@ -355,10 +355,9 @@ function toolRunner(router, memory) {
             ? withMemoryBackupLock(router.cfg.memoryBackupDir, perform)
             : perform();
           const result = await guarded();
-          const targetDigest = crypto.createHash('sha256').update(`${project_id}\0${mission_id ?? '*'}`).digest('hex').slice(0, 24);
           let auditRecorded = false;
           try {
-            await appendAudit(router.cfg?.stateDir, {event: 'memory.erasure.completed', operation_id: operationId, scope: result.scope, target_digest: targetDigest,
+            await appendAudit(router.cfg?.stateDir, {event: 'memory.erasure.completed', operation_id: operationId, scope: result.scope,
               removed_entries: result.removed_entries, removed_missions: result.removed_missions, receipts_removed: result.receipts_removed,
               expired_lease_records_removed: result.expired_lease_records_removed,
               automatic_backups_rewritten: result.automatic_backups?.files_rewritten || 0});
