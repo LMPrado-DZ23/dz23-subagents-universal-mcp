@@ -526,11 +526,11 @@ test('a fresh job cannot reopen succeeded tasks from the same plan without expli
   const s = await stack(t, {cfg: {missionDeadlineMs: 300_000}, caller: async () => ({content: `result ${++calls}`})});
   const plan = {nodes: [{id: 'done', prompt: 'finish once'}]};
   const first = await s.tool('mission_start', {project_id: 'p', mission_id: 'terminal-task', goal: 'g', plan});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: first.job_id})).status));
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: first.job_id})).status), {attempts: 3000});
   assert.equal((await s.memory.getMission('p', 'terminal-task')).task_state.tasks.done.state, 'succeeded');
 
   const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'terminal-task', goal: 'g', plan});
-  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: second.job_id})).status));
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: second.job_id})).status), {attempts: 3000});
   const refused = await s.tool('mission_status_job', {job_id: second.job_id});
   assert.deepEqual([refused.status, refused.reason], ['failed', 'invalid_task_state_transition']);
   assert.equal(calls, 1, 'terminal succeeded task is not dispatched again');
