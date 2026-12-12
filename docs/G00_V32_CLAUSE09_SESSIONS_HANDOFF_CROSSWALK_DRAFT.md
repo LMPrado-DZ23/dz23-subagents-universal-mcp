@@ -5,8 +5,8 @@ Status: **crosswalk analítico; não declara continuidade nativa, compatibilidad
 ## Fontes
 
 - `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt`, §09, linha 29.
-- `STATE/PLAN_MASTER_V3.1.txt`: U04 linha 41; U05 linha 44; U20 linha 87; U21 linha 88.
-- Inventários candidatos: `G00_ATOMS_G00_G02_U01_U06_DRAFT.md`, `G00_ATOMS_G09_G11_U19_U24_DRAFT.md`.
+- `STATE/PLAN_MASTER_V3.1.txt`: U04 linha 41; U05 linha 44; U15 linha 74; U17 linha 79; U20 linha 87; U21 linha 88.
+- Inventários candidatos: `G00_ATOMS_G00_G02_U01_U06_DRAFT.md`, `G00_ATOMS_G06_G08_U13_U18_DRAFT.md`, `G00_ATOMS_G09_G11_U19_U24_DRAFT.md`.
 
 ## Crosswalk por obrigação
 

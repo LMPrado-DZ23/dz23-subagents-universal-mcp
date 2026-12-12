@@ -335,6 +335,10 @@ Added `G00_V32_CLAUSE09_SESSIONS_HANDOFF_CROSSWALK_DRAFT.md` and linked it in th
 
 EVIDENCE: parser -> 15 reference expressions, zero absent candidate IDs; comparison against V3.2 §09 line 29 and V3.1 U04/U05/U20/U21. Independent review pending; local gates/CI for this new draft pending.
 
+Initial independent review of §09 found two P2 traceability omissions: the draft uses U15/U17 without listing their V3.1 source lines and containing inventory; the missing-clause reconciliation mentions privacy/consent and untrusted outputs but did not list U20/U21. Added U15 line 74, U17 line 79 and `G00_ATOMS_G06_G08_U13_U18_DRAFT.md` to the crosswalk sources; added U20/U21 source lines and an explicit thematic/non-equivalence caveat to the reconciliation. Follow-up review and CI remain pending.
+
+EVIDENCE: reviewer `Arendt` checked 47 expanded IDs with zero missing and identified only these two source omissions; local diff applies the exact listed source changes. Initial draft CI `49014929780` queued; corrected diff has not yet run gates.
+
 Independent review of §08 found two medium weak-link findings: U15:09–15 could be read as support for task/job state transitions, and G06/U15/U20 did not directly establish pagination, size/volume limits or job-specific retention. Corrected the state row to scope U15 to audit/event metadata only, and labeled those logging/retention relations thematic with no direct V3.1 candidate. The G00 reconciliation now preserves that gap. A focused independent follow-up was requested.
 
 EVIDENCE: reviewer `Erdos` compared §08/source lines and all ranges; no missing IDs and no test/acceptance stated as fact. Local candidate parser found 24 reference expressions, zero absent IDs. At that point follow-up and gates were pending; see follow-up entry below.
