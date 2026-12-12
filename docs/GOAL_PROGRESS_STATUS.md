@@ -33,3 +33,15 @@ Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 ## Release state
 
 `NOT_RELEASE_READY`. Code checkpoint `d167a3f` is committed, pushed and CI-green; documentation is being updated for that result. Overall GOAL remains active.
+
+## Status after the four-batch audit inventory — 2026-12-12
+
+Revalidated matrix roll-up: 0 VERIFIED; 14 G/U rows IN_PROGRESS; 8 H scenarios PARTIAL; 28 NOT_VERIFIED; 4 NOT_STARTED. Thus 0/54 rows are fully closed and 22/54 have partial work (40.7%); the other 32 are pending. The 54-row denominator remains provisional until G00 atomization and crosswalk freeze. Plan §10 is a linked acceptance crosswalk and is not counted as 18 additional rows. The current 823 candidate records are inventory only.
+
+Machine-readable reports enumerate 699 candidate IDs; G00:01–21 have individual decisions in the decision table; 103 G01/G02/U01–U06 records have only thematic review evidence. The G03–G05/U07–U12 JSON now preserves all 271 source-review classifications by ID. All implementation/evidence statuses remain NOT_ASSESSED/NOT_VERIFIED; no report approves requirements or freezes the denominator. Latest audit documentation SHA e34a940e92da6181eca99113372fd0365418ee4e passed CI 48932360318 (13/13); later documentation edits require their own CI.
+
+## Status after per-candidate audits — 2026-12-12
+
+Revalidated matrix roll-up: 0 VERIFIED; 14 G/U rows IN_PROGRESS; 8 H scenarios PARTIAL; 28 NOT_VERIFIED; 4 NOT_STARTED. Thus 0/54 rows are fully closed and 22/54 have partial work (40.7%); the other 32 are pending. The 54-row denominator remains provisional until G00 atomization and crosswalk freeze. Plan §10 is a linked acceptance crosswalk and is not counted as 18 additional rows. The 823 candidate records are inventory only.
+
+Machine-readable reports enumerate 699 IDs and contain source-classification recommendations; G00:01–21 have individual decisions in the audit table. The remaining 103 G01/G02/U01–U06 records still have only thematic review evidence. No report approves implementation or freezes the denominator. The 271-ID detailed review raw/normalized report hashes are recorded in G00_ATOMIZATION_AUDIT_DECISIONS.md.

@@ -141,3 +141,15 @@ local temp storage for inspection.
 - Gates incluem Windows/Linux, Node 22/24/26, MCP Inspector oficial, fixtures de contrato, runtime N-API Linux, prova/build nativo Windows, cobertura e auditoria de arquivos públicos.
 - A execução 48931230419 falhou por hash divergente entre CRLF e blobs LF; não é contada como sucesso. O commit atual normalizou arquivos e hashes para LF e o CI seguinte aprovou.
 - Isto confirma os gates desse SHA; não fecha G00, não congela denominador e não muda o roll-up provisório de 0/54 completos e 22/54 parciais.
+
+## Reconciliation audit inventory — 2026-12-12
+
+The four candidate tables contain 823 globally unique candidate IDs across 36 parent requirements: 124 + 271 + 249 + 179. This is inventory size only and does not define the functional denominator. Per-candidate machine-readable reports enumerate 699 IDs (271 + 249 + 179); 21 more decisions for G00:01–21 are in the audit table. The remaining 103 IDs in G01/G02/U01–U06 have only thematic review evidence. The original grouped review has since been recovered and expanded into per-ID dispositions; 76 distinct, 24 constraints, 36 conditional, 123 subchecks, 3 aggregates and 9 merges. The raw/normalized digests and limits are in G00_ATOMIZATION_AUDIT_DECISIONS.md. See G00_ATOMIZATION_AUDIT_DECISIONS.md.
+
+- gh run view 48932360318 -> SUCCESS, 13/13 jobs, exact SHA e34a940e92da6181eca99113372fd0365418ee4e; this validates the prior documentation checkpoint only.
+
+## Reconciliation audit inventory — 2026-12-12
+
+The four candidate tables contain 823 globally unique candidate IDs across 36 parent requirements: 124 + 271 + 249 + 179. This is inventory size only and does not define the functional denominator. Machine-readable per-candidate reports now cover 699 IDs (271 + 249 + 179); G00:01–21 have individual decisions in the audit table. The remaining 103 IDs in G01/G02/U01–U06 have only thematic review evidence.
+
+The G03–G05/U07–U12 report expands the independent grouped audit to all 271 IDs: 76 distinct, 24 constraints, 36 conditional, 123 subchecks, 3 aggregate gates and 9 merges. These are source-classification recommendations, not implementation verification or approval. Every entry has evidence NOT_VERIFIED, implementation NOT_ASSESSED and denominator_effect NONE. The exact original grouped review is preserved in a separate raw JSON with its own digest. See G00_ATOMIZATION_AUDIT_DECISIONS.md.

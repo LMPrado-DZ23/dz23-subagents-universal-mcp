@@ -117,7 +117,7 @@ Uma revisão read-only adicional dos 271 candidatos não aprovou candidatos nem 
 
 A auditoria read-only dos 249 candidatos G06–G08/U13–U18 produziu C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs\DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json, SHA-256 356F82159ACA989C92D188875C98D92B9E237AB3A1C83FB58406F195BD77D8C7. Disposições: 13 distintos, 74 duplicatas a mesclar, 60 subchecks, 21 condicionais, 43 restrições, 31 agregadores e 7 NOT_VERIFIED. São recomendações, não aprovação final; critérios, vínculos G/U, cobertura A/H e cláusulas normativas precisam ser reconciliados antes do freeze.
 
-Auditoria independente dos 179 candidatos G09–G11/U19–U24: PENDENTE; não usar como evidência até receber e validar o artefato/retorno.
+Auditoria independente dos 179 candidatos G09–G11/U19–U24 concluída; usar como recomendação de crosswalk, não como aprovação de requisitos ou implementação. O artefato e os limites estão registrados abaixo.
 
 ### Auditoria independente G09–G11/U19–U24 — concluída (2026-12-12)
 
@@ -128,3 +128,26 @@ Classificação recomendada: 40 distintos, 31 condicionais, 16 restrições, 5 a
 Achados centrais: critérios YES/UNKNOWN não provam aceite; faltam matrizes congeladas de host/runtime/OS/arquitetura/operação e versões; protocolo reproduzível de avaliação com workload, comparador, baseline, amostra, limiares e falha crítica; cadeia de evidência supply-chain ligada ao SHA; inventário/registry e proveniência dos componentes; política de egress e ciclo verificável de retenção/exportação/exclusão; approval vinculado a ação/escopo/validade e limites de ancestry/depth/fan-out; observabilidade por jornadas e fonte autoritativa de progresso; migração/depreciação/rollback com estados esperados. Candidatos de perfil remoto ficam condicionais; constraints, agregadores e vetores de teste não devem inflar o denominador; revisar duplicações de lifecycle e vetores U24.
 
 Decisão: usar o JSON como crosswalk de auditoria para reconciliação. Não congelar matriz nem denominador até consolidar quatro lotes e referências V3.1/V3.2/A/H; não declarar progresso funcional adicional.
+
+
+## Cobertura e granularidade das auditorias — controle de reconciliação
+
+A extração de IDs das quatro tabelas encontrou 823 registros candidatos com IDs globalmente únicos: 124 + 271 + 249 + 179. Isso é contagem de inventário, não denominador funcional.
+
+| Lote | Candidatos | Evidência de auditoria disponível | Limite atual |
+|---|---:|---|---|
+| G00–G02/U01–U06 | 124 | Síntese independente; decisão individual documentada para G00:01–21 | Os 103 IDs de G01/G02/U01–U06 não têm JSON de decisões individualizado neste checkpoint |
+| G03–G05/U07–U12 | 271 | Relatório independente detalhado expandido para 271 decisões por ID; JSON estruturalmente validado | 76 distintos, 24 restrições, 36 condicionais, 123 subchecks, 3 agregadores, 9 duplicatas; aprovação e evidência de implementação continuam ausentes |
+| G06–G08/U13–U18 | 249 | JSON com 249 decisões e IDs únicos | Recomendações sujeitas a revisão cruzada; não aprovação |
+| G09–G11/U19–U24 | 179 | JSON com 179 decisões e IDs únicos | Recomendações sujeitas a revisão cruzada; não aprovação |
+
+Para os 103 IDs G01/G02/U01–U06, produzir ou recuperar decisões individuais sustentadas continua pendente. Os lotes G03–G05/U07–U12, G06–G08/U13–U18 e G09–G11/U19–U24 têm decisões por ID, mas ainda precisam de reconciliação cruzada. Antes do freeze, reconciliar cada decisão com Plano V3.1, GOAL V3.1 e V3.2, e cruzar relações com §10/A01–A09/H01–H18. ID único e decisão de auditor isolada não provam requisito distinto, aplicabilidade, critério suficiente ou aceitação.
+
+
+### JSON por candidato G03–G05/U07–U12 — revisão independente Carver
+
+Relatório normalizado: C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs\DZ23_AUDITORIA_ATOMIZACAO_G03_G05_U07_U12.json; SHA-256 dabd8d6df02ad27b00bcec4acdfe1b3e8fe95334fd6ecac59539bca93268662a. Fonte independente preservada: DZ23_AUDITORIA_ATOMIZACAO_G03_G05_U07_U12_INDEPENDENTE_BRUTA.json; SHA-256 ddebe000a048a133d4a3c0d4e3c0828b63cea72eee0c0083b5eeece094b2302f.
+
+Verificação: 271 candidatos e 271 IDs únicos do draft foram mapeados exatamente; todas as decisões agrupadas da resposta original foram expandidas sem alterar seu sentido. Disposições resultantes: 76 DISTINCT_REQUIREMENT, 24 CONSTRAINT, 36 CONDITIONAL, 123 SUBCHECK, 3 AGGREGATE_GATE e 9 MERGE_DUPLICATE. O relatório bruto lista lacunas normativas, critérios fracos, ligações e ambiguidades. Para todos os itens, evidência de implementação continua NOT_VERIFIED, implementação NOT_ASSESSED e denominator_effect NONE. Nenhum candidato foi aprovado.
+
+Limite de origem: o documento V3.2 versionado no repositório foi usado. Por decisão do proprietário, essa cópia versionada é a fonte canônica incorporada ao GOAL; não se deve tratar a ausência de um anexo autônomo como bloqueio do requisito normativo.
