@@ -249,6 +249,12 @@ EVIDENCE: revisão read-only das 179 linhas em `docs/G00_ATOMS_G09_G11_U19_U24_D
 
 Com os quatro lotes agora reconciliados por fonte, G00 ainda permanece aberto: falta uma decisão cross-batch por proposição/overlap, critérios observáveis e aplicabilidade por perfil, matriz atômica canônica, estado/evidência por átomo e auditoria independente do SHA final. **823 é total de registros candidatos**, não denominador final. O roll-up 54 (36 G/U + 18 H) permanece provisional.
 
+### Lote G03–G05/U07–U12 — candidatos sem draft focalizado
+
+O diff foi reproduzido por parse dos IDs: 271 candidatos no inventário; união de `G00_G03_U08_RECONCILIATION_DRAFT.md` (61), `G00_G04_U11_RECONCILIATION_DRAFT.md` (48) e `G00_G05_U07_RECONCILIATION_DRAFT.md` (76) cobre 185 IDs do lote; ficam 86, distribuídos em U09=32, U10=29, U12=25. O novo `G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md` preserva por ID origem, classe/recomendação, razão, links brutos e ambiguidade, registra fontes normativas §4 (linhas 56, 59, 65) e mantém aceites/aplicabilidade/duplicidade como `NOT_VERIFIED`. Não foi feita promoção, deduplicação ou alteração do denominador. A recomendação de auditor continua consultiva, e os campos de implementação/evidência permanecem `NOT_ASSESSED`/`NOT_VERIFIED`.
+
+EVIDENCE: parse Python -> 271 IDs no inventário, 185 na união focal, 86 restantes únicos; contagens por pai U09=32/U10=29/U12=25; JSON audit externo -> 271 IDs correspondentes e `candidate_approval=NOT_GRANTED`; SHA-256 do JSON `DABD8D6DF02AD27B00BCEC4ACDFE1B3E8FE95334FD6ECAC59539BCA93268662A`; fonte literal no Plano master, linhas 56/59/65. CI do SHA anterior `e7ce479323e5c02df67a5ab7600ff50e389042ab`: run `49004255581` SUCCESS 13/13; não cobre estas novas alterações.
+
 ### Reconciliação candidata G03/U08 — 2026-12-12
 
 `G00_G03_U08_RECONCILIATION_DRAFT.md` percorre 29 IDs G03 e 32 U08. Propõe separar contrato/backend/recuperação no MemoryStore e filtros/limites/resiliência no roteamento; mantém RPO/RTO como `NOT_MEASURED`, distingue backup de restore e não aceita fixtures como prova operacional. Relaciona A04, H07/H10/H12 e §10.05/.06/.14 como cobertura analítica, sem deduplicar nem alterar o estado canônico.
