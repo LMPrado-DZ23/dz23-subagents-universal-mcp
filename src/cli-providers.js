@@ -7,15 +7,22 @@ import {ConfigError} from './errors.js';
 import {ProviderError} from './provider-errors.js';
 
 // Account providers: official AI CLIs the user logged into with an account or subscription. The server runs them
-// headless, without tools or MCP servers, in an empty temporary folder, with API-key variables removed so a CLI
-// can never fall back to per-token API billing. A CLI is used only when its own status says it is logged in with an
-// account; otherwise the call fails with authentication_failed and a login hint.
+// headless in an empty temporary folder and removes API-key variables to avoid accidental per-token billing.
+// Tool/MCP isolation is provider-specific; this temporary folder is not an OS security sandbox. A CLI is used only
+// when its own status says it is logged in with an account; otherwise the call fails with authentication_failed.
 const HOME = os.homedir();
 const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
 const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
 const exe = name => (process.platform === 'win32' ? `${name}.exe` : name);
 const npmBin = (...parts) => path.join(APPDATA, 'npm', 'node_modules', ...parts);
 const STATUS_TTL_MS = 5 * 60 * 1000;
+// Gemini CLI settings are layered across user/workspace/system scopes. Point its highest-precedence
+// system-settings layer at this per-invocation file so existing user MCP/tools policies cannot widen it.
+const GEMINI_RESTRICTED_SETTINGS = Object.freeze({
+  tools: {core: []},
+  mcp: {allowed: []},
+  admin: {extensions: {enabled: false}, mcp: {enabled: false}, skills: {enabled: false}}
+});
 // Removed from the child environment: provider/API settings that would switch a CLI to per-token billing, this
 // server's own settings, and anything that looks like a credential. The CLI keeps its own login files in the user profile.
 const API_KEY_ENV = /^(?:ANTHROPIC_|OPENAI_|GOOGLE_GENAI|GOOGLE_API|VERTEX|DASHSCOPE_|OPENROUTER_|DZ23_|CLAUDECODE|CLAUDE_CODE_|AWS_|AZURE_)|API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY/i;
@@ -92,7 +99,7 @@ export const CLI_SPECS = Object.freeze({
     label: 'Gemini CLI', tier: 'account', defaultModel: 'default', models: ['default', 'gemini-2.5-pro', 'gemini-2.5-flash'], verified: true,
     login: 'gemini  (choose "Login with Google")',
     locate: env => env.DZ23_CLI_GEMINI_PATH || [npmBin('@google', 'gemini-cli', 'bundle', 'gemini.js')].find(fs.existsSync) || onPath('gemini'),
-    args: model => ['-o', 'json', ...(model && model !== 'default' ? ['-m', model] : []), '-p', ' '],
+    args: model => ['--approval-mode', 'plan', '-o', 'json', ...(model && model !== 'default' ? ['-m', model] : []), '-p', ' '],
     stdin: messages => flatten(messages),
     parse: out => ({content: jsonField(out, ['response']).text, usage: null}),
     status: async () => {
@@ -104,7 +111,7 @@ export const CLI_SPECS = Object.freeze({
     label: 'Qwen Code', tier: 'account', defaultModel: 'default', models: ['default'], verified: false,
     login: 'qwen  (choose Qwen OAuth)',
     locate: env => env.DZ23_CLI_QWEN_CODE_PATH || [npmBin('@qwen-code', 'qwen-code', 'cli-entry.js')].find(fs.existsSync) || onPath('qwen'),
-    args: model => ['-o', 'json', '--auth-type', 'qwen-oauth', ...(model && model !== 'default' ? ['-m', model] : [])],
+    args: model => ['--safe-mode', '--max-tool-calls', '0', '-o', 'json', '--auth-type', 'qwen-oauth', ...(model && model !== 'default' ? ['-m', model] : [])],
     stdin: messages => flatten(messages),
     parse: out => { const {text} = jsonField(out, ['response', 'result']); return {content: text ?? (out.trim() || null), usage: null}; },
     status: async () => {
@@ -154,16 +161,17 @@ export const CLI_SPECS = Object.freeze({
   }
 });
 
-function childEnv(cwd) {
+function childEnv(cwd, overrides = {}) {
   const env = {};
   for (const [name, value] of Object.entries(process.env)) if (!API_KEY_ENV.test(name)) env[name] = value;
   env.TMP = cwd; env.TEMP = cwd; env.NO_COLOR = '1'; env.CI = '1';
+  Object.assign(env, overrides);
   return env;
 }
 
-function spawnCli(bin, args, {cwd = os.tmpdir(), stdin = null, timeoutMs = 60_000, signal} = {}) {
+function spawnCli(bin, args, {cwd = os.tmpdir(), stdin = null, timeoutMs = 60_000, signal, envOverrides} = {}) {
   const node = /\.(?:m?js|cjs)$/i.test(bin);
-  const child = spawn(node ? process.execPath : bin, node ? [bin, ...args] : args, {cwd, env: childEnv(cwd), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
+  const child = spawn(node ? process.execPath : bin, node ? [bin, ...args] : args, {cwd, env: childEnv(cwd, envOverrides), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
   let stdout = '';
   let stderr = '';
   let timedOut = false;
@@ -205,6 +213,11 @@ export async function cliAccountStatus(name, env = process.env, {refresh = false
 }
 
 export function clearCliStatusCache() { statusCache.clear(); }
+export function accountCliToolPolicy(name) {
+  if (name === 'gemini-cli') return {scope: 'system', settings: GEMINI_RESTRICTED_SETTINGS, approvalMode: 'plan'};
+  if (name === 'qwen-code') return {safeMode: true, maxToolCalls: 0};
+  return null;
+}
 
 const slots = new Map();
 async function withSlot(name, limit, fn) {
@@ -254,7 +267,13 @@ export async function callCli(target, messages, {timeoutMs = 90_000, signal} = {
     const ctx = {cwd, outFile: path.join(cwd, 'last-message.txt')};
     try {
       const bin = spec.locate(process.env);
-      const out = await spawnCli(bin, spec.args(model, messages, ctx), {cwd, stdin: spec.stdin(messages), timeoutMs: cliTimeout, signal});
+      const envOverrides = {};
+      if (name === 'gemini-cli') {
+        const settingsFile = path.join(cwd, 'gemini-system-settings.json');
+        await fsp.writeFile(settingsFile, JSON.stringify(GEMINI_RESTRICTED_SETTINGS), {mode: 0o600});
+        envOverrides.GEMINI_CLI_SYSTEM_SETTINGS_PATH = settingsFile;
+      }
+      const out = await spawnCli(bin, spec.args(model, messages, ctx), {cwd, stdin: spec.stdin(messages), timeoutMs: cliTimeout, signal, envOverrides});
       if (signal?.aborted) throw new ProviderError({...meta, kind: 'provider_error', detail: 'request cancelled'});
       if (out.timedOut) throw new ProviderError({...meta, kind: 'provider_timeout'});
       if (out.spawnError) throw new ProviderError({...meta, kind: 'configuration_error', detail: `cannot start ${spec.label}`});

@@ -7,7 +7,7 @@ import {Router} from '../src/core.js';
 import {ProjectMemory} from '../src/memory.js';
 import {providerRegistry, parseTarget} from '../src/providers.js';
 import {eligibleTargets} from '../src/targets.js';
-import {callCli, clearCliStatusCache, cliAccountStatus, retryAfterFromText, selectedAccountProviders} from '../src/cli-providers.js';
+import {accountCliToolPolicy, CLI_SPECS, callCli, clearCliStatusCache, cliAccountStatus, retryAfterFromText, selectedAccountProviders} from '../src/cli-providers.js';
 import {ConfigError} from '../src/errors.js';
 
 // Fake CLIs are small node scripts selected through DZ23_CLI_<NAME>_PATH. They record what the server gave them
@@ -20,7 +20,7 @@ const args = process.argv.slice(2);
 const stdin = fs.readFileSync(0, 'utf8');
 const record = ${JSON.stringify(record)};
 const calls = fs.existsSync(record) ? JSON.parse(fs.readFileSync(record, 'utf8')) : [];
-calls.push({args, stdin, cwd: process.cwd(), pid: process.pid, leaked: Object.keys(process.env).filter(k => /API_KEY|^DZ23_|^CLAUDE_CODE_|^ANTHROPIC_/.test(k))});
+calls.push({args, stdin, cwd: process.cwd(), pid: process.pid, geminiSettings: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH ? fs.readFileSync(process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH, 'utf8') : null, leaked: Object.keys(process.env).filter(k => /API_KEY|^DZ23_|^CLAUDE_CODE_|^ANTHROPIC_/.test(k))});
 fs.writeFileSync(record, JSON.stringify(calls));
 ${body}
 `);
@@ -53,6 +53,50 @@ test('account providers are off unless DZ23_ACCOUNT_PROVIDERS selects them', () 
   assert.equal(on['codex-cli'].tier, 'account');
   assert.equal(on['codex-cli'].defaultModel, 'gpt-x');
   assert.equal(on['codex-cli'].credentialSource, 'cli:account');
+});
+
+test('Gemini and Qwen account CLI profiles deny tool execution for text delegation', () => {
+  const gemini = accountCliToolPolicy('gemini-cli');
+  assert.equal(gemini.scope, 'system');
+  assert.deepEqual(gemini.settings, {tools: {core: []}, mcp: {allowed: []}, admin: {extensions: {enabled: false}, mcp: {enabled: false}, skills: {enabled: false}}});
+  assert.equal(gemini.approvalMode, 'plan');
+  const geminiArgs = CLI_SPECS['gemini-cli'].args('default', [{role: 'user', content: 'hello'}]);
+  assert.ok(geminiArgs.includes('--approval-mode'));
+  assert.equal(geminiArgs[geminiArgs.indexOf('--approval-mode') + 1], 'plan');
+
+  assert.deepEqual(accountCliToolPolicy('qwen-code'), {safeMode: true, maxToolCalls: 0});
+  const qwenArgs = CLI_SPECS['qwen-code'].args('default', [{role: 'user', content: 'hello'}]);
+  assert.ok(qwenArgs.includes('--safe-mode'));
+  assert.equal(qwenArgs[qwenArgs.indexOf('--max-tool-calls') + 1], '0');
+});
+
+test('Gemini and Qwen subprocesses receive their tool-denial settings', async () => {
+  const dir = await tmp();
+  const gemini = await fakeCli(dir, 'gemini', `console.log(JSON.stringify({response: 'gemini response'}));`);
+  const qwen = await fakeCli(dir, 'qwen', `console.log(JSON.stringify({response: 'qwen response'}));`);
+  const geminiStatus = CLI_SPECS['gemini-cli'].status;
+  const qwenStatus = CLI_SPECS['qwen-code'].status;
+  CLI_SPECS['gemini-cli'].status = async () => ({logged_in: true, method: 'test_account'});
+  CLI_SPECS['qwen-code'].status = async () => ({logged_in: true, method: 'test_account'});
+  try {
+    await withEnv({DZ23_CLI_GEMINI_PATH: gemini.file, DZ23_CLI_QWEN_CODE_PATH: qwen.file}, async () => {
+      const geminiResult = await callCli({name: 'gemini-cli', model: 'default'}, [{role: 'user', content: 'hello'}]);
+      assert.equal(geminiResult.content, 'gemini response');
+      const geminiCall = (await gemini.calls()).at(-1);
+      assert.equal(geminiCall.args[geminiCall.args.indexOf('--approval-mode') + 1], 'plan');
+      assert.deepEqual(JSON.parse(geminiCall.geminiSettings), {tools: {core: []}, mcp: {allowed: []}, admin: {extensions: {enabled: false}, mcp: {enabled: false}, skills: {enabled: false}}});
+
+      const qwenResult = await callCli({name: 'qwen-code', model: 'default'}, [{role: 'user', content: 'hello'}]);
+      assert.equal(qwenResult.content, 'qwen response');
+      const qwenCall = (await qwen.calls()).at(-1);
+      assert.ok(qwenCall.args.includes('--safe-mode'));
+      assert.equal(qwenCall.args[qwenCall.args.indexOf('--max-tool-calls') + 1], '0');
+    });
+  } finally {
+    CLI_SPECS['gemini-cli'].status = geminiStatus;
+    CLI_SPECS['qwen-code'].status = qwenStatus;
+    await fs.rm(dir, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
+  }
 });
 
 test('free-first routing puts local models, then accounts, then free-tier APIs', () => {

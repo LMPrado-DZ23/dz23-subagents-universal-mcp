@@ -60,7 +60,7 @@ Statuses below are conservative. Unit/contract fixtures alone never upgrade a ca
 
 - DZ23 remains the mission orchestrator/execution coordinator and independent auditor when configured. AI Bridge remains optional under the existing modular-boundary decision; this addendum does not require repository merger.
 - `openai/codex-plugin-cc` was inspected as a functional reference, not adopted code. The inspected repository declares Apache-2.0 and documents review, adversarial review, rescue, transfer and status/result flows. No superiority claim or benchmark result is made.
-- Official Gemini CLI documentation describes headless execution and JSON output; Qwen Code documentation describes CLI/SDK/ACP and an evolving TypeScript SDK; Codex documents app-server integration. This informs adapter discovery only and does not prove DZ23 compatibility.
+- Official Gemini/Qwen/Codex/Claude interfaces, license-vs-service-term boundaries, and the local provider adapter comparison are recorded in [G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md](./G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md). These sources inform discovery only; they do not prove DZ23 compatibility. Gemini OAuth policy applicability and Claude Code distribution terms must be resolved before advertising the respective integration modes.
 - Locally detected versions: Codex 0.172.0, Claude Code 2.1.332, Gemini CLI 0.71.1, Qwen Code 0.29.1. All are `DETECTED_ONLY`; no authenticated host→runtime task was verified by version output.
 - No reference code was copied; no comparative benchmark was run.
 
