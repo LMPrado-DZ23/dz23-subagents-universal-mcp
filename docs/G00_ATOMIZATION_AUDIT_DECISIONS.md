@@ -6,6 +6,8 @@ Proveniência dos relatórios externos de revisão por ID: [G00_ATOMIZATION_REPO
 
 Reconciliação proposta dos 48 candidatos G04/U11, com relações entre IDs, cenários de teste e vínculos A04/H07/H09, está em [G00_G04_U11_RECONCILIATION_DRAFT.md](G00_G04_U11_RECONCILIATION_DRAFT.md). A proposta não é canônica, não altera `UNASSESSED`/`NOT_VERIFIED` e não congela contagem. Uma revisão read-only apontou correções de fonte, escopo A04 e formulação H09; essas correções foram incorporadas, mas a reconciliação ainda requer validação antes de qualquer decisão de freeze.
 
+Reconciliação candidata do lote G05/U07, com 76 IDs e ligações a A05/H09/H10 e §10.07/.08/.10, está em [G00_G05_U07_RECONCILIATION_DRAFT.md](G00_G05_U07_RECONCILIATION_DRAFT.md). Propostas de relação/capability/target não foram aprovadas, nenhuma chamada real de provider foi usada como evidência, e o inventário/denominador não muda. Revisão independente adicional ainda não ocorreu; cost estimate de DeepSeek/Gemini continua sem limite máximo conhecido, então não foram chamados sob teto de US$0,10.
+
 ## Evidência da revisão independente
 
 Quatro revisões read-only compararam os lotes G00–G11/U01–U24 com o Plano V3.1 e o GOAL V3.1. Não houve confirmação de que os lotes possam servir como denominador.
