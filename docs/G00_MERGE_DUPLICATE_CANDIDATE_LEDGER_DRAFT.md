@@ -13,6 +13,21 @@ Status: **todas as 87 continuam NOT_VERIFIED; nenhum merge foi aprovado ou aplic
 
 EVIDENCE: parser Python dos quatro JSON -> 87 decisões MERGE_DUPLICATE (0/9/74/4); busca de alvos V31:P exatos -> 1 origem, 2 alvos citados; os 87 IDs pertencem aos lotes conforme drafts. IDs e estados existentes não foram alterados.
 
+## Normalização de referências shorthand — identidade do alvo, não equivalência
+
+No lote G03–G05/U07–U12, nove recomendações trazem links shorthand que podem ser normalizados com o prefixo/grupo local e conferidos contra os IDs existentes no draft. A normalização identifica candidatos para comparação; não aprova deduplicação.
+
+| Origem | Link bruto | ID(s) candidato(s) normalizado(s) | Base da normalização | Estado semântico |
+|---|---|---|---|---|
+| V31:P:U10:08–11 | `7` | V31:P:U10:07 | número relativo ao mesmo grupo U10; ID presente no draft | NOT_VERIFIED |
+| V31:P:U11:11 | “reconciliação antes de retry” | V31:P:U11:10 | descrição coincide com o candidato de reconciliação U11:10; conferir texto fonte/aceite | NOT_VERIFIED |
+| V31:P:U12:10–11 | `U12:01, inventário antes de fixar interface` | V31:P:U12:01 | ID abreviado no mesmo grupo U12 | NOT_VERIFIED |
+| V31:P:U12:15–16 | `U12:13-14, requisitos de execução MCP/log` | V31:P:U12:13; V31:P:U12:14 | intervalo abreviado expandido em IDs presentes no draft | NOT_VERIFIED |
+
+EVIDENCE: JSON do segundo lote (`duplicate_links`) -> nove origens em quatro grupos; parse do draft -> todos os IDs-alvo normalizados existem; nenhuma comparação de identidade de obrigação foi considerada concluída.
+
+**Recontagem dos links:** 1 origem já tinha IDs `V31:P:*` exatos no JSON (U16:22, dois alvos); 9 origens agora têm IDs candidatos normalizados por contexto interno; 77/87 ainda não têm alvo candidato exato nem normalizável sem interpretação semântica (73 referências a wildcard/grupo/cláusula e quatro sem links). As 10 origens endereçáveis continuam NOT_VERIFIED quanto a equivalência.
+
 ## Ledger por candidato
 
 | ID | Proposta/átomo | Justificativa do relatório | Fonte indicada | Link bruto proposto | Teste indicado | Decisão local |
