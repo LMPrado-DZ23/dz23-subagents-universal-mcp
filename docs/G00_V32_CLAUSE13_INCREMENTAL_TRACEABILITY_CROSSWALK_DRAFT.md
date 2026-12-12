@@ -1,0 +1,38 @@
+# V3.2 §13 — implementação incremental e rastreabilidade (rascunho G00)
+
+Status: **crosswalk de planejamento.** A01–A09 são subentregas; não substituem G00–G11/U01–U24 nem encerram aceite. Relações A↔G/U indicam organização do trabalho e não provam cobertura ou execução.
+
+## Fontes
+
+- `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt`, §13, linhas 41–42.
+- `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md`, A01–A09.
+- `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md`, mapeamentos A→G/U/H (todos analíticos).
+- Matriz normativa e status derivados: `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md`, `docs/GOAL_PROGRESS_STATUS.md`.
+- Inventários candidatos: `G00_ATOMS_G00_G02_U01_U06_DRAFT.md`, `G00_ATOMS_G03_G05_U07_U12_DRAFT.md`, `G00_ATOMS_G06_G08_U13_U18_DRAFT.md`, `G00_ATOMS_G09_G11_U19_U24_DRAFT.md`.
+- Relações de arquitetura já documentadas em crosswalks §03, §06–§12, G00–G11 e U01–U24; localizar evidência no índice G00 e não replicar estado manualmente.
+
+## Crosswalk de entregas e sequência
+
+| Obrigação §13 | Vínculo candidato | Delta/limite | Aceite/teste proposto | Estado |
+|---|---|---|---|---|
+| A01 baseline/inventário/paridade de referência em G00–G01 | `A01` em `GOAL_V3.2_A_H_CROSSWALK_DRAFT.md`; G00/G01 e U01/U02 na matriz | A01 organiza discovery; não prova baseline reproduzível, paridade funcional ou requisitos atomizados. | SHA baseline, inventário, comandos/versões e estados `NOT_VERIFIED`; comparar paridade por operação com escopo e artefatos observáveis; registrar divergências sem afirmar cobertura por nome de integração. | NOT_VERIFIED |
+| A02 contratos HostAdapter/ModelProvider/AgentRuntime e migrações em G01–G03 | `A02`; G01–G03; crosswalk §03 | A02 não substitui APIs/schema versionados, compatibilidade nem prova de migração/rollback. | Contrato e versão por interface; teste contract/round-trip/migração em dados de fixture; rollback/recovery; não declarar runtime compatível por adapter declarado. | NOT_VERIFIED |
+| A03 políticas/workspace isolado em G02/G08; A04 jobs/leases/sessões/ledger em G03–G06 | `A03`,`A04`; crosswalk §§06,08,09,10; G02–G06/G08 | Crosswalks de componente não provam fatia integrada com fronteiras, efeito externo, persistência e recovery na mesma execução. | Fatia isolada com principal, workspace/base SHA, policy, job durável, reserva/custo, falha e retomada; capturar eventos e estado antes/depois; resultado em runtime com revisão, sem tratar worktree como sandbox. | NOT_VERIFIED |
+| A05 adaptadores P0/autenticação oficial em G05/G09; A06 MCP/CLI/plugins/setup em G07–G09 | `A05`,`A06`; crosswalks §§04,05,10; U02/U07/U09/U12/U13/G09 | Nomes de provider/cliente ou fixtures não provam auth oficial, integração real, compatibilidade por operação nem instalação limpa. | Matriz host/runtime/provider × authn × operação × plataforma; executar operações autorizadas de ponta a ponta em ambientes declarados; distinguir `FIXTURE_ONLY` de `VERIFIED_REAL`; testar instalação/upgrade/rollback sem config global não autorizada. | NOT_VERIFIED |
+| A07 swarm/review/rescue/handoff/integration em G07–G09; fatia vertical host A→DZ23→runtime B→patch isolado→teste→resultado→integração autorizada | `A07`; `V31:P:G07:22`; `V31:P:U02:08–11`; `V31:P:U06:01–05`; `V31:P:U11:08–11`; crosswalk §07 | Crosswalk papéis/delegação não prova fluxo cross-host/runtime real, independência do auditor, isolamento de patch ou integração autorizada no mesmo caminho. | Executar uma tarefa controlada com **host A e runtime B distintos e realmente disponíveis**, atravessando a requisição host→DZ23→execução real no runtime B→patch isolado→teste no SHA resultante→resultado apresentado ao host A. Registrar auth/version/platform/SHA/manifest/diff e prova de cada transição; fixtures, duas APIs de modelo ou duas identidades simuladas não contam. Validar auditor distinto/read-only, approval boundary e integração somente se autorizada; quando o par/capacidade não puder ser exercitado, marcar `NOT_VERIFIED`/`UNSUPPORTED`, sem alegar que a fatia vertical passou. | NOT_VERIFIED |
+| A08 observabilidade, benchmarks, distribuição e supply-chain em G06/G10; A09 homologação/auditoria independente em G11 | `A08`,`A09`; G06/G10/G11; crosswalk §12; `V31:P:U09:22`; H01–H18 | Plano de auditoria ou benchmark não é resultado; supply chain requer verificação de build/dependências/artefatos; homologação exige perfil e matriz anunciados. | Benchmark versionado com baseline/holdout e fonte de dados; artifact provenance/SBOM/assinatura conforme critérios aprovados; auditor externo lê código integrado e evidências; executar H aplicáveis por ambiente e publicar somente após gates e autorização. | NOT_VERIFIED |
+| Matriz requisito→arquivo→teste→evidência→status; ADRs, checkpoints e SHA; preservar mudanças concorrentes; continuar trabalho independente diante de bloqueio | G00 atomization/traceability; `V31:P:U11:08–13`; `V31:P:U15:01–15`; `V31:P:U17:10–12,23–24,30` | V3.1 cobre checkpoints, decisões, eventos, worktrees e tarefas independentes; ainda exige índice canônico consistente e prova de que status deriva de evidência do SHA correto. | Para cada requisito, link bidirecional a fonte, arquivo, teste, evidência, commit/SHA, owner e status; validar ausência de IDs órfãos; checkpoint importado em outro harness preserva estado; conflito ou mudança concorrente aparece como divergência, sem sobrescrever alteração alheia. | NOT_VERIFIED |
+| Após três tentativas sem progresso, reavaliar causa/estratégia, escalar ou registrar bloqueio sem retry infinito | `A01–A09` (governança de fluxo); `V31:P:U17:13–22,30`; `V31:P:U11:08–13` | U17 limita tentativas/níveis e pede bloqueios externos sem parar tarefas independentes, mas a frase §13 “sem progresso” exige sinal/critério observável e ligação à política de escalation, orçamento e approval. | Definir evento de progresso/sem-progresso antes do ciclo; simular três tentativas sem mudança de evidência, confirmar mudança de estratégia/escalada ou bloqueio com causa/owner/próxima ação; respeitar budget/permissions e demonstrar que tarefa independente continua. | NOT_VERIFIED |
+
+## Gaps e regras de uso
+
+- O crosswalk A→G/U/H é mapa de trabalho; preservar a fonte normativa V3.1 e a matriz de critérios de release como autoridade para conclusão.
+- A fatia vertical é um teste de interoperabilidade e execução integrada, não pode ser substituída por providers falsos, fixtures, saída de modelo ou descrição de arquitetura.
+- Definir o resultado observável que conta como progresso e a política de escalation quando três tentativas não mudam evidência; não aumentar custo/privilege implicitamente.
+- Painel de progresso é derivado da matriz canônica e evidências do SHA; não atualizar porcentagem à mão nem contar documentos/commits como requisitos fechados.
+- Preservação de alterações concorrentes deve ser verificada por diff/worktree/ownership; não usar force overwrite nem declarar merge concluído sem autorização e CI.
+- Auditoria independente precisa examinar o código integrado, configurações, gates e testes; revisão do próprio crosswalk não satisfaz A09/H04.
+
+Nenhuma entrega A foi marcada concluída por esta análise. Nenhum status G/U/H, denominador ou release readiness mudou.
+
+EVIDENCE: V3.2 §13 linhas 41–42 comparadas com A01–A09 em `GOAL_V3.2_ADENDUM_TRACEABILITY.md`, A→G/U/H em `GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` e grupos normativos na matriz V3.1. Parser expandiu 59 ocorrências em 48 IDs V31 únicos contra os quatro inventários listados; nenhum ID ausente. Isto demonstra apenas endereçabilidade dos candidatos, não equivalência semântica, execução ou aceite. Todos os aceites permanecem propostas/`NOT_VERIFIED`.

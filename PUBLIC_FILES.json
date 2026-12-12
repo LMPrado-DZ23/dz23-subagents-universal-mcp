@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "7f52cc6416d29000f90be54e6bf25f73a956ad043efd6a6399f6df805518ff97"
+      "sha256": "7cd16dc0f261595b5e9b16ff337c34cb651914e65c40e5e3663c4e142367c97b"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -255,12 +255,16 @@
       "sha256": "419882b17d1f6b28ee95908fa8cacfa03a601a9f87b0f2345f0731648dd871ac"
     },
     {
+      "path": "docs/G00_V32_CLAUSE13_INCREMENTAL_TRACEABILITY_CROSSWALK_DRAFT.md",
+      "sha256": "6d302b43c6c2077cb86760ea8dd752f3d55878fa20ae40a7ae0e879e4680348d"
+    },
+    {
       "path": "docs/G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md",
-      "sha256": "a95187294229695f202a03352b206dcecdfc0b7edb4173a98f37a8c7b1bc8786"
+      "sha256": "48b9ad7a7a9aa0c8d1258f4ae1998f8a85b08999ea5f16e5ed271530163014f8"
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "bb6237c050d2eecc2f439a07800bfeaaefd5760f45f47142f2a31057c31b7c94"
+      "sha256": "ae6121280f8542e0faab8a24e1cfbee17c9c4213fb52dff7cf873fbd29a20ec0"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
