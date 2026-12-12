@@ -265,6 +265,7 @@ EVIDENCE: inspeção direta do Plano master linhas 13–14, 20, 23–28, 32–65
 
 O ledger [G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md](./G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md) agora expande as 87 recomendações por ID a partir dos JSONs locais: 9+74+4; lote 1 sem merge. Só U16:22 aponta a dois IDs canônicos, mas a equivalência segue NOT_VERIFIED porque os alvos são subchecks potencialmente separáveis. Nenhum merge foi aplicado.
 A relação wildcard G07↔U14 recebeu triagem focal em [G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md](./G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md): cinco matches lexicais, quatro relações temáticas e quatro sem alvo específico entre 13 origens G07; todas NOT_VERIFIED.
+G08↔U09/U10/U21 foi analisado em [G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md](./G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md): 17 origens, quatro sem alvo específico, um match lexical e doze relações temáticas, todas NOT_VERIFIED; nenhuma decisão de merge aplicada.
 
 Os 428 IDs G06–G11/U13–U24 tiveram a recomendação independente integrada em campo separado (`independent_audit_recommendation`); a classe original e os estados foram preservados. Verificação consolidada dos quatro drafts e quatro JSONs: 124/124, 271/271, 249/249 e 179/179 IDs e recomendações correspondem; total 823 IDs únicos sem colisão entre lotes. As 75 menções adicionais são quatro referências a subchecks U06:12 e 71 referências de ledger (62 overlap + 9 merge), não registros candidatos adicionais.
 

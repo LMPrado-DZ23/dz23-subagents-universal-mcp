@@ -124,7 +124,10 @@ EVIDENCE: JSON do segundo lote (`duplicate_links`) -> nove origens em quatro gru
 
 A triagem dos 13 links wildcard G07→U14 foi expandida em [G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md](./G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md). O draft identifica candidatos lexicais/temáticos e explicita relações sem alvo, mas mantém todos como `NOT_VERIFIED`; não altera a contagem dos 87 nem aprova merge.
 
-## Critério para eventual aprovação de um merge
+## Crosswalk focal G08↔U09/U10/U21
+
+As 17 recomendações wildcard de G08 receberam triagem em [G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md](./G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md): quatro sem alvo específico, um match lexical e doze relações temáticas; todos `NOT_VERIFIED`.
+
 
 Só aprovar se evidência normativa mostrar que dois registros expressam a mesma obrigação: mesmo objeto/resultado, ator e limites de aplicabilidade, critério mensurável e cobertura de teste. Se um registro for um cenário verificável separado, mantê-lo como subcheck relacionado ao requisito pai, sem contá-lo como capacidade autônoma. Se fonte ou alvo estiver ambíguo, manter `NOT_VERIFIED`. Nenhum dos 87 atende automaticamente esse critério por esta extração.
 
