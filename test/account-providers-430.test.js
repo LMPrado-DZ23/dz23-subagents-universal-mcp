@@ -56,11 +56,17 @@ test('account providers are off unless DZ23_ACCOUNT_PROVIDERS selects them', () 
   const gemini = providerRegistry({DZ23_ACCOUNT_PROVIDERS: 'gemini-cli', DZ23_CLI_GEMINI_PATH: '/fake/gemini'});
   assert.equal(gemini['gemini-cli'].enabled, false);
   assert.equal(gemini['gemini-cli'].credentialSource, 'none');
+  const unverified = providerRegistry({DZ23_ACCOUNT_PROVIDERS: 'copilot-cli,opencode,cursor-agent', DZ23_CLI_COPILOT_PATH: '/fake/copilot', DZ23_CLI_OPENCODE_PATH: '/fake/opencode', DZ23_CLI_CURSOR_AGENT_PATH: '/fake/cursor'});
+  for (const name of ['copilot-cli', 'opencode', 'cursor-agent']) {
+    assert.equal(unverified[name].enabled, false);
+    assert.equal(unverified[name].credentialSource, 'none');
+  }
 });
 
 test('Gemini OAuth CLI policy is blocked; Qwen account profile denies tool execution for text delegation', () => {
   const gemini = accountCliToolPolicy('gemini-cli');
   assert.deepEqual(gemini, {blocked: true, reason: 'third_party_oauth_policy_unresolved'});
+  for (const name of ['copilot-cli', 'opencode', 'cursor-agent']) assert.deepEqual(accountCliToolPolicy(name), {blocked: true, reason: 'tool_isolation_unverified'});
 
   assert.deepEqual(accountCliToolPolicy('qwen-code'), {safeMode: true, maxToolCalls: 0});
   const qwenArgs = CLI_SPECS['qwen-code'].args('default', [{role: 'user', content: 'hello'}]);
@@ -80,7 +86,7 @@ test('Gemini OAuth CLI is blocked before spawn while Qwen subprocess receives it
       assert.equal(geminiStatus.policy_blocked, true);
       assert.equal(geminiStatus.logged_in, false);
       assert.equal(geminiStatus.method, 'third_party_oauth_policy_unresolved');
-      await assert.rejects(callCli({name: 'gemini-cli', model: 'default'}, [{role: 'user', content: 'hello'}]), /blocked until its applicable third-party OAuth policy is resolved/);
+      await assert.rejects(callCli({name: 'gemini-cli', model: 'default'}, [{role: 'user', content: 'hello'}]), /blocked by runtime policy \(third_party_oauth_policy_unresolved\); no subprocess was started/);
       assert.deepEqual(await gemini.calls(), [], 'blocked Gemini OAuth must never start a subprocess or send the prompt');
 
       const qwenResult = await callCli({name: 'qwen-code', model: 'default'}, [{role: 'user', content: 'hello'}]);
@@ -91,6 +97,35 @@ test('Gemini OAuth CLI is blocked before spawn while Qwen subprocess receives it
     });
   } finally {
     CLI_SPECS['qwen-code'].status = qwenStatus;
+    await fs.rm(dir, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
+  }
+});
+
+test('Copilot, OpenCode and Cursor CLIs are blocked before auth checks or subprocess start until tool isolation is verified', async () => {
+  const dir = await tmp();
+  const fakes = {
+    'copilot-cli': await fakeCli(dir, 'copilot', `console.log('should not run');`),
+    opencode: await fakeCli(dir, 'opencode', `console.log('should not run');`),
+    'cursor-agent': await fakeCli(dir, 'cursor', `console.log('should not run');`)
+  };
+  const env = {
+    DZ23_CLI_COPILOT_PATH: fakes['copilot-cli'].file,
+    DZ23_CLI_OPENCODE_PATH: fakes.opencode.file,
+    DZ23_CLI_CURSOR_AGENT_PATH: fakes['cursor-agent'].file
+  };
+  try {
+    await withEnv(env, async () => {
+      for (const name of Object.keys(fakes)) {
+        const status = await cliAccountStatus(name, process.env, {refresh: true});
+        assert.equal(status.installed, true);
+        assert.equal(status.logged_in, false);
+        assert.equal(status.policy_blocked, true);
+        assert.equal(status.method, 'tool_isolation_unverified');
+        await assert.rejects(callCli({name, model: 'default'}, [{role: 'user', content: 'hello'}]), /blocked by runtime policy \(tool_isolation_unverified\); no subprocess was started/);
+        assert.deepEqual(await fakes[name].calls(), [], `${name} must not start while its tool policy is unverified`);
+      }
+    });
+  } finally {
     await fs.rm(dir, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
   }
 });
@@ -194,14 +229,14 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], 'ran anyway');`);
   await fs.rm(dir, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
 });
 
-test('a hung CLI is killed at DZ23_CLI_TIMEOUT_MS and reported as a timeout', async () => {
+test('a hung approved CLI is killed at DZ23_CLI_TIMEOUT_MS and reported as a timeout', async () => {
   const dir = await tmp();
-  const agent = await fakeCli(dir, 'cursor-agent', `
-if (args[0] === 'status') { console.log('Logged in as test user'); process.exit(0); }
+  const agent = await fakeCli(dir, 'claude-code', `
+if (args[0] === 'auth' && args[1] === 'status') { console.log(JSON.stringify({loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'pro'})); process.exit(0); }
 setInterval(() => undefined, 1000);`);
-  await withEnv({DZ23_CLI_CURSOR_AGENT_PATH: agent.file, DZ23_CLI_TIMEOUT_MS: '1500'}, async () => {
+  await withEnv({DZ23_CLI_CLAUDE_CODE_PATH: agent.file, DZ23_CLI_TIMEOUT_MS: '1500'}, async () => {
     const started = Date.now();
-    await assert.rejects(callCli({name: 'cursor-agent', model: 'default'}, [{role: 'user', content: 'hang'}]), error => error.kind === 'provider_timeout');
+    await assert.rejects(callCli({name: 'claude-code', model: 'sonnet'}, [{role: 'user', content: 'hang'}]), error => error.kind === 'provider_timeout');
     assert.ok(Date.now() - started < 15_000);
     const hung = (await agent.calls()).find(call => call.args[0] === '-p');
     let alive = true;

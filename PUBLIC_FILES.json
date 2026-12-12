@@ -204,7 +204,7 @@
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
-      "sha256": "e705a1e0e82858d6518da33134d2b3ef270d5ef5706de9e56158c1b0cd2eb85a"
+      "sha256": "703986af18dfb8c0a1a421fb77b8f3f19bc0eb5804e761097a62b8c953456d78"
     },
     {
       "path": "docs/G00_PARENT_DECOMPOSITION_DRAFT.md",
@@ -276,7 +276,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "b9074a5f4882b108ebd718a4133ee814a3005692739de5f5862ed3fb54c997d7"
+      "sha256": "168ff00f54bab769aa50d30cd9c941ea27daa252d0ff3161a745dbeaf2cecc80"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -512,7 +512,7 @@
     },
     {
       "path": "src/cli-providers.js",
-      "sha256": "1abdd48f563b3b9676633b9ed211ae0995d00fecd8aa259c95bfad39e139fcbd"
+      "sha256": "cb097905bec975ec2edf9bad16a30b0293d41d1541996175c18a89089f0e23ab"
     },
     {
       "path": "src/cli.js",
@@ -592,7 +592,7 @@
     },
     {
       "path": "src/insight-tools.js",
-      "sha256": "a73f9db2a464117653111c6bd06ab012dc1e19dc9b54fcb2cab494551b11bcc4"
+      "sha256": "072bbb8808c1bd395d460191c011d6e07a40b526ce736686f83aca12738c9c46"
     },
     {
       "path": "src/journal.js",
@@ -920,7 +920,7 @@
     },
     {
       "path": "test/account-providers-430.test.js",
-      "sha256": "273f3b6d13afa9f40502da13c81cea10e79bb19e6c85004a28a6c9e1eb93842f"
+      "sha256": "be426e64851867f1680b938f74b72c5d144d0f60c468d9396fa7c74a5f7e289c"
     },
     {
       "path": "test/advanced.test.js",

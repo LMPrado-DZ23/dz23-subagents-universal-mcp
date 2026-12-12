@@ -91,6 +91,7 @@ export const CLI_SPECS = Object.freeze({
   'gemini-cli': {
     label: 'Gemini CLI', tier: 'account', defaultModel: 'default', models: ['default', 'gemini-2.5-pro', 'gemini-2.5-flash'], verified: true,
     policyBlocked: true,
+    policyBlockReason: 'third_party_oauth_policy_unresolved',
     login: 'gemini  (choose "Login with Google")',
     locate: env => env.DZ23_CLI_GEMINI_PATH || [npmBin('@google', 'gemini-cli', 'bundle', 'gemini.js')].find(fs.existsSync) || onPath('gemini'),
     args: model => ['--approval-mode', 'plan', '-o', 'json', ...(model && model !== 'default' ? ['-m', model] : []), '-p', ' '],
@@ -112,6 +113,8 @@ export const CLI_SPECS = Object.freeze({
   },
   'copilot-cli': {
     label: 'GitHub Copilot CLI', tier: 'account', defaultModel: 'default', models: ['default'], verified: false,
+    policyBlocked: true,
+    policyBlockReason: 'tool_isolation_unverified',
     login: 'copilot  (then /login)',
     locate: env => env.DZ23_CLI_COPILOT_PATH || [npmBin('@github', 'copilot', 'npm-loader.js')].find(fs.existsSync) || onPath('copilot'),
     args: model => ['-s', '--no-color', '--stream', 'off', ...(model && model !== 'default' ? ['--model', model] : [])],
@@ -126,6 +129,8 @@ export const CLI_SPECS = Object.freeze({
   },
   opencode: {
     label: 'OpenCode', tier: 'mixed', defaultModel: 'default', models: ['default'], verified: false,
+    policyBlocked: true,
+    policyBlockReason: 'tool_isolation_unverified',
     login: 'opencode auth login',
     locate: env => env.DZ23_CLI_OPENCODE_PATH || onPath('opencode'),
     args: (model, messages) => ['run', '--pure', ...(model && model !== 'default' ? ['-m', model] : []), flatten(messages)],
@@ -139,6 +144,8 @@ export const CLI_SPECS = Object.freeze({
   },
   'cursor-agent': {
     label: 'Cursor Agent', tier: 'account', defaultModel: 'default', models: ['default'], verified: false,
+    policyBlocked: true,
+    policyBlockReason: 'tool_isolation_unverified',
     login: 'cursor-agent login',
     locate: env => env.DZ23_CLI_CURSOR_AGENT_PATH || onPath('cursor-agent'),
     args: (model, messages) => ['-p', '--output-format', 'text', ...(model && model !== 'default' ? ['--model', model] : []), flatten(messages)],
@@ -193,10 +200,16 @@ const statusCache = new Map();
 export async function cliAccountStatus(name, env = process.env, {refresh = false} = {}) {
   const spec = CLI_SPECS[name];
   const bin = spec.locate(env);
-  if (!bin) return {provider: name, label: spec.label, installed: false, logged_in: false, method: spec.policyBlocked ? 'third_party_oauth_policy_unresolved' : 'none',
+  if (!bin) return {provider: name, label: spec.label, installed: false, logged_in: false, method: spec.policyBlocked ? spec.policyBlockReason : 'none',
     policy_blocked: Boolean(spec.policyBlocked), login: spec.login, verified_adapter: spec.verified};
   const cached = statusCache.get(bin);
   if (!refresh && cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.value;
+  if (spec.policyBlocked) {
+    const value = {provider: name, label: spec.label, installed: true, logged_in: false, method: spec.policyBlockReason,
+      policy_blocked: true, login: spec.login, verified_adapter: spec.verified, tier: spec.tier};
+    statusCache.set(bin, {at: Date.now(), value});
+    return value;
+  }
   const run = (b, args) => spawnCli(b, args, {timeoutMs: 20_000});
   const state = await spec.status(bin, run).catch(() => ({logged_in: false, method: 'status_check_failed'}));
   const value = {provider: name, label: spec.label, installed: true, ...state, policy_blocked: Boolean(spec.policyBlocked || state.policy_blocked), login: spec.login, verified_adapter: spec.verified, tier: spec.tier};
@@ -206,7 +219,7 @@ export async function cliAccountStatus(name, env = process.env, {refresh = false
 
 export function clearCliStatusCache() { statusCache.clear(); }
 export function accountCliToolPolicy(name) {
-  if (name === 'gemini-cli') return {blocked: true, reason: 'third_party_oauth_policy_unresolved'};
+  if (CLI_SPECS[name]?.policyBlocked) return {blocked: true, reason: CLI_SPECS[name].policyBlockReason};
   if (name === 'qwen-code') return {safeMode: true, maxToolCalls: 0};
   return null;
 }
@@ -248,7 +261,7 @@ export async function callCli(target, messages, {timeoutMs = 90_000, signal} = {
   if (!spec) throw new ProviderError({...meta, kind: 'configuration_error', detail: 'unknown CLI provider'});
   const status = await cliAccountStatus(name);
   if (!status.installed) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is not installed`});
-  if (status.policy_blocked || spec.policyBlocked) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is blocked until its applicable third-party OAuth policy is resolved`});
+  if (status.policy_blocked || spec.policyBlocked) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is blocked by runtime policy (${status.method}); no subprocess was started`});
   if (!status.logged_in) throw new ProviderError({...meta, kind: 'authentication_failed', detail: `account_login_required: run ${spec.login}`});
   const model = target.model || spec.defaultModel;
   if (!SAFE_MODEL.test(model)) throw new ProviderError({...meta, kind: 'model_not_found', detail: 'model id must start with a letter or digit and use only letters, digits and . _ - / @ :'});
