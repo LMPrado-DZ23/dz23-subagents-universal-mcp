@@ -294,3 +294,10 @@ EVIDENCE: Plano V3.1 §2/U01–U11 linhas 12–62; Adendo V3.2 §03 linha 12; pa
 Criado [G00_V32_CLAUSE04_COMPATIBILITY_CROSSWALK_DRAFT.md](./G00_V32_CLAUSE04_COMPATIBILITY_CROSSWALK_DRAFT.md), relacionando U02/U07 candidatos, eixos host/runtime/provider, capacidades e conflito dos enums V3.1/V3.2. Critério, mapeamento de estado e teste são propostas; compatibilidade real não foi verificada e permanece NOT_VERIFIED.
 
 EVIDENCE: Plano V3.1 §4 U02/U07 e Adendo V3.2 §04 comparados diretamente; IDs U02:01–14 e U07:01–12 confirmados nos drafts.
+
+
+### V3.2 §05 — UX e paridade funcional
+
+Criado [G00_V32_CLAUSE05_UX_PARITY_CROSSWALK_DRAFT.md](./G00_V32_CLAUSE05_UX_PARITY_CROSSWALK_DRAFT.md), ligando os grupos de operações MCP/CLI, agente, review, rescue, transfer, status/result, cancel/pause/resume e budget/explain a candidatos U12/U03/U04/U05/U06/U08/U22 e G05/G07/G09/G11. Mantém slash names como propostas e não afirma compatibilidade por host. Todos os vínculos e testes seguem `NOT_VERIFIED`.
+
+EVIDENCE: Adendo §05 linha 18 comparado com os candidatos listados nos drafts; nenhum runtime/cliente real foi acionado como parte desta análise.

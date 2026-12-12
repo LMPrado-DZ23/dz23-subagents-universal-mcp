@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "62ebec9d146168809a0bbd7202d28f9a7bdc0cf6af199fffc4f4ed06986bc197"
+      "sha256": "8e7d2390ddda1672ad39ff3adb6bfae67107bbd33d4d9aa20f2c86c96d14e599"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -223,12 +223,16 @@
       "sha256": "87060d8cb893d636947a167313db88f719a27552625f138e01aa00ff81669cab"
     },
     {
+      "path": "docs/G00_V32_CLAUSE05_UX_PARITY_CROSSWALK_DRAFT.md",
+      "sha256": "90c89b41b07678f070894dd2db015cadcb30cf65a093157376583c30e316ee67"
+    },
+    {
       "path": "docs/G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md",
-      "sha256": "5f341973c9e4f7e28b23976a607aadb0ace1ee5d0f5f2e82dc245e4f89184268"
+      "sha256": "49c08a5baf5d19a78eb5b4f34c531f4d222dd83d43f41c85c6894594bb7b7e61"
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "6a72d2ac32bc199004b158405934a104544e24f72c2bf6d19b88f18601b813a7"
+      "sha256": "7b0e6a66ddd202c987115372181c638ef01e624f4ca86911486ad809ebb1ef2f"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
