@@ -40,6 +40,6 @@ EVIDENCE: `node --test test/hardening-audit.test.js test/hardening-runtime.test.
 
 Independent review found a P1 cancellation path that still settled estimated usage after dispatch; the code and filesystem/SQLite regressions were corrected. The follow-up read-only review found no remaining P0/P1/P2 in scope.
 
-EVIDENCE: `npm test` -> 523 passed, 0 failed, 1 skipped; `npm run test:gate` -> exit 0 at 93.11% lines / 83.24% branches / 89.00% functions; `npm run check` -> 160 JS, 0 lint; `npm run test:contract` -> 46/46; release/public PASS.
+EVIDENCE: `npm test` -> 523 passed, 0 failed, 1 skipped; `npm run test:gate` -> exit 0 at 93.11% lines / 83.24% branches / 89.00% functions; `npm run check` -> 160 JS, 0 lint; `npm run test:contract` -> 46/46; release/public PASS. CI run `48958166721` -> SUCCESS 13/13 on exact SHA `9c73e9a513b170f500364f58c1b1203595e22edb`.
 
 - Updated by Codex on 2026-12-12.
