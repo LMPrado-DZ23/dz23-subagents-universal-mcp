@@ -322,3 +322,15 @@ EVIDENCE: resposta do agente `Avicenna` localizou Plano V3.1 U03/U04 em `STATE/P
 Follow-up independente sobre a ressalva U08: achado P2 fechado após restringir a referência a U08:19–20 e declarar que custo autorizado não prova orçamento compartilhado entre subdelegações. O revisor não encontrou P2+ remanescente nesse escopo pontual.
 
 EVIDENCE: resposta de follow-up do agente `Cicero` → confirmou ressalva estreita; parser local expandiu 27 expressões e encontrou zero IDs ausentes. GitHub runs `49013264488` e `49013320771` falharam em `check:release` com hash mismatch neste arquivo; `git ls-files --eol` confirmou `i/lf w/mixed`. Normalizei worktree para LF, regenerei `PUBLIC_FILES.json`; `npm run check:release`, `npm run check:public` e `git diff --check` -> PASS. Correção precisa de commit/CI ainda pendente.
+
+## V3.2 §08 durable jobs/recovery crosswalk — 2026-12-12
+
+Added `G00_V32_CLAUSE08_DURABLE_JOBS_RECOVERY_CROSSWALK_DRAFT.md` and linked it from the V3.2 reconciliation. Scope covers durable task/job/attempt state, transition and CAS boundaries, effect uncertainty, retries/DLQ, restart/orphan recovery, pause/cancel truth, logs/retention, authorized background daemon and crash matrix. All links remain candidates; no implementation or requirement closure is asserted. Independent review is in progress.
+
+EVIDENCE: candidate parser -> 24 expressions, zero missing IDs; local `npm run check:release`/`check:public` after manifest regeneration -> PASS; §06 commit CI `49012151552` -> SUCCESS 13/13; normalization repair commit `f9df9e3e5a13ad828ae7d67009e11335d80ef892` CI `49013692339` -> SUCCESS 13/13. Roll-up stays provisional 0/54 closed, 23 partial, 31 pending; `NOT_RELEASE_READY`.
+
+Independent review of §08 found two medium weak-link findings: U15:09–15 could be read as support for task/job state transitions, and G06/U15/U20 did not directly establish pagination, size/volume limits or job-specific retention. Corrected the state row to scope U15 to audit/event metadata only, and labeled those logging/retention relations thematic with no direct V3.1 candidate. The G00 reconciliation now preserves that gap. A focused independent follow-up was requested.
+
+EVIDENCE: reviewer `Erdos` compared §08/source lines and all ranges; no missing IDs and no test/acceptance stated as fact. Local candidate parser found 24 reference expressions, zero absent IDs. At that point follow-up and gates were pending; see follow-up entry below.
+
+Follow-up review completed: both findings closed; 122 candidate references checked against the four inventories, zero missing; no P2+ reported for the corrections. `check:release` and `check:public` passed locally after regenerating `PUBLIC_FILES.json`. Commit and CI for corrected §08 remain pending.
