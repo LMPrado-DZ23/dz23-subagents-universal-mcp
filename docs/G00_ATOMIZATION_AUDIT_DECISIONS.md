@@ -321,4 +321,4 @@ EVIDENCE: resposta do agente `Avicenna` localizou Plano V3.1 U03/U04 em `STATE/P
 
 Follow-up independente sobre a ressalva U08: achado P2 fechado após restringir a referência a U08:19–20 e declarar que custo autorizado não prova orçamento compartilhado entre subdelegações. O revisor não encontrou P2+ remanescente nesse escopo pontual.
 
-EVIDENCE: resposta de follow-up do agente `Cicero` → confirmou ressalva estreita; parser local expandiu 27 expressões e encontrou zero IDs ausentes; `npm run check:release` e `npm run check:public` -> PASS; commit corretivo `624f6ea3d063c6e80938a28c35c3b5c1272e1355` enviado, CI `49013264488` in progress na captura.
+EVIDENCE: resposta de follow-up do agente `Cicero` → confirmou ressalva estreita; parser local expandiu 27 expressões e encontrou zero IDs ausentes. GitHub runs `49013264488` e `49013320771` falharam em `check:release` com hash mismatch neste arquivo; `git ls-files --eol` confirmou `i/lf w/mixed`. Normalizei worktree para LF, regenerei `PUBLIC_FILES.json`; `npm run check:release`, `npm run check:public` e `git diff --check` -> PASS. Correção precisa de commit/CI ainda pendente.
