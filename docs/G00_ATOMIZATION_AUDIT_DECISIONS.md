@@ -306,3 +306,9 @@ EVIDENCE: Adendo §05 linha 18 comparado com os candidatos listados nos drafts; 
 Created `G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md` to map the five execution profiles and cross-cutting workspace/broker controls to V3.1 candidate atoms. The crosswalk distinguishes lexical/topic relationships from implementation evidence and preserves `NOT_VERIFIED` for every acceptance claim. A parser expanded all 34 reference expressions, including numeric ranges, against `G00_ATOMS_*.md`; no referenced candidate ID was absent. This is identifier validation, not semantic equivalence or proof of runtime enforcement. The reconciliation draft now links §06 beside the existing §05 crosswalk.
 
 EVIDENCE: Python candidate-reference parser -> 34 expressions, zero missing IDs; GitHub Actions run `49011714395` -> SUCCESS 13/13 on parent SHA `6d15508d2a2999f89fc0de688eca4212f8238788`; the new draft itself is not part of that CI. Roll-up remains 0/54 closed, 23 partial (42.6%), 31 pending; denominator provisional; `NOT_RELEASE_READY`.
+
+## V3.2 §07 multiagent-orchestration crosswalk — 2026-12-12
+
+Added `G00_V32_CLAUSE07_MULTIAGENT_ORCHESTRATION_CROSSWALK_DRAFT.md` covering mission ownership/fencing, DAG and conflicts, inventory/roles, measured routing, independent audit, bounded debate, and recursion/shared budget. The draft preserves non-equivalence and non-implementation caveats. Candidate references were expanded against the four atom inventories: 28 expressions, zero missing IDs. Reconciliation now links the clause-specific draft.
+
+EVIDENCE: Python candidate-reference parser -> 28 expressions, zero missing candidate IDs; source comparison uses V3.2 §07 line 23 and V3.1 lines 24, 47, 50, 53, 79, 88. Release/public gates and CI for this new §07 document remain `NOT_VERIFIED` at this entry. GOAL roll-up remains 0/54 closed; 23 partial (42.6%); 31 pending; provisional denominator; `NOT_RELEASE_READY`.
