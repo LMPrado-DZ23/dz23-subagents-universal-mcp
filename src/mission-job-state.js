@@ -4,6 +4,7 @@ const LOOP_TO_JOB_STATE = Object.freeze({
   queued: 'queued',
   running: 'running',
   iteration_completed: 'running',
+  retry_wait: 'retry_wait',
   paused: 'paused',
   completed: 'completed',
   awaiting_acceptance: 'awaiting_acceptance',
@@ -15,7 +16,8 @@ const LOOP_TO_JOB_STATE = Object.freeze({
 
 const JOB_TRANSITIONS = Object.freeze({
   queued: new Set(['running', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded']),
-  running: new Set(['running', 'paused', 'completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded']),
+  running: new Set(['running', 'retry_wait', 'paused', 'completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded']),
+  retry_wait: new Set(['retry_wait', 'running', 'completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded']),
   paused: new Set(['cancelled', 'superseded']),
   completed: new Set(['completed']),
   awaiting_acceptance: new Set(['awaiting_acceptance']),

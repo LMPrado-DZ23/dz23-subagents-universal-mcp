@@ -47,6 +47,53 @@ test('appends lifecycle events in order with schema v1 and metadata only', async
   for (const forbidden of ['prompt-secret', 'result-secret', 'credential-secret', 'raw-error-secret']) assert.equal(serialized.includes(forbidden), false);
 });
 
+test('preserves and reads legacy schema v1 events unchanged', async t => {
+  const f = await fixture(t);
+  const legacy = {schema: 1, ...metadata(), project_id: 'project', mission_id: 'mission', state: 'prepared', at: new Date().toISOString()};
+  await f.memory.updateMission('project', 'mission', {provider_attempt_events: [legacy]});
+  const submitted = await append(f, 'submitted');
+  assert.equal(submitted.schema, 1);
+  assert.deepEqual((await f.memory.getMission('project', 'mission')).provider_attempt_events[0], legacy);
+});
+
+test('schema v2 stores strict DAG correlation and rejects incomplete or malformed metadata', async t => {
+  const f = await fixture(t);
+  const correlation = {task_attempt_id: 'd9428888-122b-4a19-a0e2-71e8bfa728a8', task_generation: 2,
+    plan_hash: 'a'.repeat(64), dag_task_id: 'task-a'};
+  const data = metadata(correlation);
+  const prepared = await append(f, 'prepared', data);
+  const submitted = await append(f, 'submitted', data);
+  assert.equal(prepared.schema, 2);
+  assert.deepEqual([prepared.task_attempt_id, prepared.task_generation, prepared.plan_hash, prepared.dag_task_id],
+    [correlation.task_attempt_id, correlation.task_generation, correlation.plan_hash, correlation.dag_task_id]);
+  assert.equal(submitted.schema, 2);
+  for (const invalid of [
+    {task_attempt_id: correlation.task_attempt_id},
+    {...correlation, task_generation: 0},
+    {...correlation, task_generation: Number.MAX_SAFE_INTEGER + 1},
+    {...correlation, task_attempt_id: 'not-a-uuid'},
+    {...correlation, dag_task_id: 'not a DAG id'},
+    {...correlation, plan_hash: 'A'.repeat(64)},
+    {...correlation, plan_hash: 'f'.repeat(63)}
+  ]) {
+    await assert.rejects(append(f, 'prepared', metadata({...invalid, attempt_id: `attempt-invalid-${Math.random()}`})),
+      {code: 'invalid_provider_attempt'});
+  }
+  const mission = await f.memory.getMission('project', 'mission');
+  await f.memory.updateMission('project', 'mission', {provider_attempt_events: mission.provider_attempt_events.map(event =>
+    event.attempt_id === data.attempt_id ? {...event, task_generation: 0} : event)});
+  await assert.rejects(append(f, 'succeeded', data), {code: 'memory_integrity'}, 'persisted schema v2 is revalidated on read');
+});
+
+test('provider-call transitions cannot change DAG logical-attempt correlation', async t => {
+  const f = await fixture(t);
+  const correlation = {task_attempt_id: 'd9428888-122b-4a19-a0e2-71e8bfa728a8', task_generation: 1,
+    plan_hash: 'b'.repeat(64), dag_task_id: 'task-a'};
+  await append(f, 'prepared', metadata(correlation));
+  await assert.rejects(append(f, 'submitted', metadata({...correlation, task_generation: 2})), {code: 'provider_attempt_conflict'});
+  assert.deepEqual((await f.memory.getMission('project', 'mission')).provider_attempt_events.map(event => event.state), ['prepared']);
+});
+
 test('direct-call appends are atomic without a fence while supplied stale fences are rejected', async t => {
   const f = await fixture(t);
   await appendProviderAttemptEvent(f.memory, 'project', 'mission', metadata({attempt_id: 'unfenced-attempt'}), 'prepared');
@@ -130,9 +177,18 @@ test('router records the real dispatch lifecycle and blocks retry/failover after
   assert.equal(f.calls.length, 1);
   const events = (await f.memory.getMission('project', 'mission')).provider_attempt_events;
   assert.deepEqual(events.map(item => item.state), ['prepared', 'submitted', 'unknown']);
+  assert.ok(events.every(item => item.schema === 1 && !Object.hasOwn(item, 'task_attempt_id')));
   const usage = await f.memory.usageRecords('project', 'mission');
   assert.equal(usage.length, 1);
   assert.deepEqual([usage[0].attempt_id, usage[0].provider_call_id], [events[0].attempt_id, events[0].provider_call_id]);
+});
+
+test('Router rejects partial DAG correlation before provider dispatch', async t => {
+  const f = await stack(t);
+  await assert.rejects(f.router.delegate({project_id: 'project', mission_id: 'partial-correlation', prompt: 'do work',
+    task_attempt_id: 'd9428888-122b-4a19-a0e2-71e8bfa728a8'}), {code: 'invalid_request'});
+  assert.equal(f.calls.length, 0);
+  assert.equal((await f.memory.getMission('project', 'partial-correlation'))?.provider_attempt_events, undefined);
 });
 
 test('unfenced direct calls are ledgered and HTTP status alone never proves no effect', async t => {

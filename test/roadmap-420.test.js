@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {stack, entry, waitFor} from './helpers-410.js';
 import {parseRateLimits, RoutingStats} from '../src/routing-stats.js';
-import {validatePlan, planHash, initialDagState, runDag, assertDagTransition, TASK_ATTEMPT_LIMIT} from '../src/mission-dag.js';
+import {validatePlan, planHash, fullPlanHash, initialDagState, runDag, assertDagTransition, TASK_ATTEMPT_LIMIT} from '../src/mission-dag.js';
 import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT} from '../src/mission-task-state.js';
 import {assertJobTransition, jobStateForLoopStatus} from '../src/mission-job-state.js';
 import {ToolError} from '../src/errors.js';
@@ -222,6 +222,46 @@ test('DAG retries only classified transient errors with trusted no-effect proof'
   assert.equal((await s.memory.getMission('p', 'non-retryable-dag')).task_state.tasks.task.state, 'failed');
 });
 
+test('DAG atomically persists retry lifecycle after draining and before retry dispatch', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'retry-lifecycle-callback', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'retry safely', max_attempts: 2}]});
+  const hash = planHash(nodes);
+  const job = {id: 'retry-lifecycle-job', project_id: 'p', mission_id: 'retry-lifecycle-callback', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller: new AbortController(), pauseRequested: false};
+  const lifecycleWrites = [];
+  let calls = 0;
+  job.persistLifecycle = (current, dagPatch) => {
+    const task = dagPatch.task_state.tasks.task;
+    const record = {state: task.state, attempt_id: task.attempt_id, ...(task.next_attempt_at ? {retry_deadline: task.next_attempt_at} : {}),
+      checkpoint_version: dagPatch.task_state.checkpoint_version, dispatches: calls,
+      latest_task_attempt_status: dagPatch.task_attempts?.at(-1)?.status,
+      provider_event_count: dagPatch.provider_attempt_events?.length ?? 0};
+    lifecycleWrites.push(record);
+    return {lifecycle_checkpoint: record};
+  };
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 30, retryAfterCapMs: 100, maxRetries: 0}, random: () => 0,
+    delegate: async () => {
+      calls++;
+      if (calls === 1) throw new ToolError('all_providers_failed', 'safe failure', {attempts: [
+        {provider: 'p1', model: 'm', kind: 'provider_unavailable', retryable: true, effect_outcome: 'failed_before_effect'}
+      ]});
+      const persisted = await s.memory.getMission('p', 'retry-lifecycle-callback');
+      assert.equal(persisted.task_state.tasks.task.state, 'running', 'retry admission is committed before the provider dispatch');
+      return {content: 'done'};
+    }}, stopError: () => new ToolError('cancelled', 'cancelled')});
+  const retryWaitWrites = lifecycleWrites.filter(record => record.state === 'retry_wait');
+  const readyWrite = lifecycleWrites.find(record => record.state === 'ready');
+  assert.equal(result.status, 'nodes_completed', JSON.stringify({result, lifecycleWrites, state: await s.memory.getMission('p', 'retry-lifecycle-callback')}));
+  assert.equal(calls, 2);
+  assert.equal(retryWaitWrites.length, 2, 'retry_wait is persisted on task result and once more after the runner drains');
+  assert.ok(readyWrite && readyWrite.dispatches === 1, 'retry promotion persistence precedes dispatch');
+  assert.equal(readyWrite.retry_deadline, undefined, 'promotion persists a ready task with the retry envelope cleared');
+  assert.equal(retryWaitWrites[1].latest_task_attempt_status, 'error_returned', 'lifecycle callback receives the merged task attempt history');
+  const persisted = await s.memory.getMission('p', 'retry-lifecycle-callback');
+  assert.deepEqual(persisted.lifecycle_checkpoint, lifecycleWrites.at(-1), 'callback fields commit atomically with the DAG checkpoint');
+});
+
 test('DAG persists a bounded not-before retry and records its trusted no-effect outcome', async t => {
   for (const memoryStore of ['filesystem', 'sqlite-wal']) await t.test(memoryStore, async t => {
   const s = await stack(t, {cfg: {memoryStore}});
@@ -314,6 +354,41 @@ test('real router failures with trusted no-effect proof flow into DAG retry_wait
   assert.equal(calls, 3, 'two failed provider targets produce one safe DAG retry');
   assert.ok(state.task_transitions.some(item => item.from_state === 'running' && item.to_state === 'retry_wait'));
   assert.ok(state.task_attempts.find(item => item.status === 'error_returned')?.effect_outcome === 'failed_before_effect');
+});
+
+test('Router and DAG correlate every provider call across failover and logical task retries', async t => {
+  let calls = 0;
+  const s = await stack(t, {registry, cfg: {rotation: ['fast:m', 'slow:m'], maxRetries: 0, retryBaseDelayMs: 1,
+    retryAfterCapMs: 20, missionDeadlineMs: 300_000}, caller: async () => {
+    calls++;
+    if (calls <= 3) throw Object.assign(new Error('temporary provider outage'),
+      {kind: 'provider_unavailable', status: 503, effectOutcome: 'failed_before_effect'});
+    return {content: 'done'};
+  }});
+  s.router.markFailure = () => undefined;
+  const started = await s.tool('mission_start', {project_id: 'p', mission_id: 'correlated-dag-retry', goal: 'execute safely',
+    plan: {nodes: [{id: 'task', prompt: 'retry and fail over safely', max_attempts: 2}]}});
+  await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: started.job_id})).status));
+  const state = await s.memory.getMission('p', 'correlated-dag-retry');
+  assert.ok(Array.isArray(state.provider_attempt_events), JSON.stringify({job: await s.tool('mission_status_job', {job_id: started.job_id}), task_state: state.task_state}));
+  const prepared = state.provider_attempt_events.filter(event => event.state === 'prepared');
+  assert.equal((await s.tool('mission_status_job', {job_id: started.job_id})).status, 'awaiting_acceptance');
+  assert.equal(calls, 4, 'two provider calls in each of two logical task attempts');
+  assert.equal(prepared.length, 4);
+  assert.equal(new Set(prepared.map(event => event.attempt_id)).size, 4, 'provider-call attempt IDs remain independent and unique');
+  assert.ok(prepared.every(event => event.attempt_id !== event.task_attempt_id && event.provider_call_id !== event.task_attempt_id));
+  assert.ok(prepared.every(event => event.schema === 2 && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(event.task_attempt_id)));
+  assert.ok(prepared.every(event => event.plan_hash === fullPlanHash(validatePlan({nodes: [{id: 'task', prompt: 'retry and fail over safely', max_attempts: 2}]})) &&
+    /^[0-9a-f]{64}$/.test(event.plan_hash) && event.task_generation === 1 && event.dag_task_id === 'task'));
+  assert.equal(prepared[0].task_attempt_id, prepared[1].task_attempt_id, 'failover calls share the first logical attempt');
+  assert.equal(prepared[2].task_attempt_id, prepared[3].task_attempt_id, 'retry failover calls share the second logical attempt');
+  assert.notEqual(prepared[0].task_attempt_id, prepared[2].task_attempt_id, 'DAG retry receives a new logical task attempt ID');
+  for (const providerAttempt of prepared) {
+    const lifecycle = state.provider_attempt_events.filter(event => event.attempt_id === providerAttempt.attempt_id);
+    assert.ok(lifecycle.every(event => event.schema === 2 && event.task_attempt_id === providerAttempt.task_attempt_id &&
+      event.task_generation === providerAttempt.task_generation && event.plan_hash === providerAttempt.plan_hash &&
+      event.dag_task_id === providerAttempt.dag_task_id));
+  }
 });
 
 test('invalid retry timing configuration fails the task closed without a second attempt', async t => {

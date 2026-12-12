@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
 import {validatePlan, planHash, runDag, initialDagState, dagSummary} from './mission-dag.js';
+import {missionLifecycleForDag, recoverQueuedMissions, JOB_TRANSITION_LIMIT} from './mission-recovery.js';
+export {missionLifecycleForDag, JOB_TRANSITION_LIMIT} from './mission-recovery.js';
 import {assertMissionFence, claimMissionFence, missionFenceForToken, releaseMissionFence, updateMissionFenced} from './mission-fencing.js';
 import {assertLease, claimMission} from './coordination.js';
 import {assertJobTransition, jobStateForLoopStatus} from './mission-job-state.js';
@@ -14,20 +16,15 @@ const ACTIVE = new Set(['queued', 'running']);
 const TERMINAL = new Set(['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'resumed']);
 const MAX_FINISHED_JOBS = 200;
 const JOB_HISTORY_LIMIT = 5000;
-export const JOB_TRANSITION_LIMIT = 10_000;
 export const MISSION_QUEUE_SPEC_LIMIT_BYTES = 512 * 1024;
-const RECOVERY_BLOCKING_ERRORS = new Set(['invalid_plan', 'invalid_job_transition', 'memory_integrity',
-  'mission_queue_spec_invalid', 'mission_queue_payload_too_large', 'mission_reconciliation_required',
-  'job_history_full', 'job_transition_history_full']);
 const SIMILAR = 0.85;
 const now = () => new Date().toISOString();
-const recovering = new Set();
 
 function missionQueueSpec(job) {
   if (job.externalFence) return null;
   const spec = {schema: 1, goal: job.goal, ...(job.nodes ? {nodes: job.nodes, plan_hash: job.plan_hash, resume_plan: job.resume_plan === true} : {}),
     roles: job.roles, routing_strategy: job.routing_strategy, acceptance_criteria: job.acceptance_criteria,
-    max_iterations: job.max_iterations};
+    max_iterations: job.max_iterations, ...(job.deadline_at ? {deadline_at: job.deadline_at} : {})};
   const bytes = Buffer.byteLength(JSON.stringify(spec));
   if (bytes > MISSION_QUEUE_SPEC_LIMIT_BYTES) {
     throw new ToolError('mission_queue_payload_too_large', 'Mission job cannot be admitted because its recovery payload exceeds the persistent queue limit',
@@ -47,6 +44,10 @@ function validateMissionQueueSpec(spec) {
   }
   if (Buffer.byteLength(JSON.stringify(spec)) > MISSION_QUEUE_SPEC_LIMIT_BYTES) {
     throw new ToolError('mission_queue_payload_too_large', 'Persisted mission queue recovery specification exceeds its size limit');
+  }
+  if (spec.deadline_at !== undefined && (typeof spec.deadline_at !== 'string' ||
+      !Number.isFinite(Date.parse(spec.deadline_at)) || new Date(spec.deadline_at).toISOString() !== spec.deadline_at)) {
+    throw new ToolError('mission_queue_spec_invalid', 'Persisted mission deadline is invalid or unsupported');
   }
   if (spec.nodes === undefined) return null;
   if (typeof spec.plan_hash !== 'string' || typeof spec.resume_plan !== 'boolean') {
@@ -78,13 +79,16 @@ function prune() {
 
 const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
   const updatedAt = now();
-  const loop = {job_id: job.id, iteration: job.iteration, max_iterations: job.max_iterations, strategy: job.routing_strategy, updated_at: updatedAt, ...fields};
+  const loop = {job_id: job.id, iteration: job.iteration, max_iterations: job.max_iterations, strategy: job.routing_strategy,
+    ...(job.plan_hash ? {plan_hash: job.plan_hash} : {}), ...(job.deadline_at ? {deadline_at: job.deadline_at} : {}),
+    updated_at: updatedAt, ...fields};
   const state = jobStateForLoopStatus(fields.status);
   assertJobTransition(job.persistedJobState, state);
   const jobState = {schema: 1, job_id: job.id, state, iteration: job.iteration, max_iterations: job.max_iterations,
     queued_at: job.queued_at || fields.queued_at || job.started_at, started_at: fields.started_at || job.executionStartedAt,
     updated_at: updatedAt, ...(fields.finished_at ? {finished_at: fields.finished_at} : {}),
     ...(fields.reason ? {reason: fields.reason} : {}), ...(job.plan_hash ? {plan_hash: job.plan_hash} : {}),
+    ...(job.deadline_at ? {deadline_at: job.deadline_at} : {}),
     ...(job.resumes_job_id ? {resumes_job_id: job.resumes_job_id} : {}),
     ...(job.fence?.epoch ? {lease_epoch: job.fence.epoch} : {})};
   if (fields.started_at) job.executionStartedAt = fields.started_at;
@@ -139,7 +143,7 @@ const saveLoop = async (memory, job, fields, {releaseFence = false} = {}) => {
         updated_at: updatedAt};
     } else if (priorQueue) {
       queue = {...priorQueue, state: state === 'running' ? 'running' : state, updated_at: updatedAt};
-      if (state !== 'queued') delete queue.spec;
+      if (!['queued', 'running', 'retry_wait'].includes(state)) delete queue.spec;
     }
     const patch = {loop_state: loop, job_state: jobState, ...(queue ? {job_queue: queue} : {}),
       ...(archived ? {job_history: [...history, archived]} : history.length ? {job_history: history} : {}),
@@ -167,7 +171,9 @@ function withDiagnosis(goal, diagnosis) {
 async function execute(job, {router, memory}) {
   const signal = job.controller.signal;
   job.state = 'running';
-  await saveLoop(memory, job, {status: 'running', started_at: job.started_at});
+  // Recovery CAS has already persisted its claim. Keep retry_wait authoritative until
+  // runDag atomically promotes the retry and clears the envelope before its dispatch.
+  if (!job.recoveryClaimed) await saveLoop(memory, job, {status: 'running', started_at: job.started_at});
   if (job.nodes) return executePlan(job, {router, memory});
   while (job.iteration < job.max_iterations) {
     if (signal.aborted) throw stopError(signal);
@@ -208,6 +214,7 @@ async function finishWithEvidence(job, memory) {
 }
 
 /** DAG plan: nodes run through runDag; completion still needs harness test evidence. */
+
 async function executePlan(job, {router, memory}) {
   if (!job.dag) {
     const mission = await memory.getMission(job.project_id, job.mission_id);
@@ -216,6 +223,7 @@ async function executePlan(job, {router, memory}) {
       ? Math.max(0, Number(mission.task_state.checkpoint_version) || 0) : 0;
     job.dag = initialDagState(job.nodes, job.previousTaskState, job.plan_hash);
   }
+  job.persistLifecycle = (current, dagPatch) => missionLifecycleForDag(job, current, dagPatch, validateMissionQueueSpec);
   const result = await runDag(job, {router, memory, parallel: router.cfg?.missionParallelNodes || 3, stopError});
   job.iteration = Object.values(job.dag).filter(n => n.status === 'done').length;
   if (result.status === 'paused') { job.state = 'paused'; await saveLoop(memory, job, {status: 'paused', dag: dagSummary(job.dag)}); return; }
@@ -231,7 +239,8 @@ async function executePlan(job, {router, memory}) {
 
 async function launch(deps, job) {
   const cfg = deps.router?.cfg || {};
-  job.queueSpec = missionQueueSpec(job);
+  job.deadline_at ||= new Date(Date.now() + (cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000)).toISOString();
+  job.queueSpec = job.recoveryQueueSpec || missionQueueSpec(job);
   const active = [...jobs.values()].filter(x => ACTIVE.has(x.state)).length;
   if (active >= (cfg.maxMissionJobs || 2)) throw new ToolError('mission_jobs_busy', 'Too many mission jobs are running; wait or cancel one', {max_jobs: cfg.maxMissionJobs || 2});
   jobs.set(job.id, job);
@@ -244,7 +253,9 @@ async function launch(deps, job) {
     }
     const leaseMs = Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000));
     job.fenceToken ||= crypto.randomUUID();
-    if (job.externalFence) {
+    if (job.recoveryClaimed) {
+      // The scanner acquired the fresh fence and persisted the claim in its CAS.
+    } else if (job.externalFence) {
       const lease = await claimMission(cfg, {project_id: job.project_id, mission_id: job.mission_id, identity: 'mission-job', lease_ms: leaseMs, lease_token: job.fenceToken}, deps.memory);
       job.fenceToken = lease.token;
       job.fence = {epoch: lease.epoch, token: lease.token};
@@ -267,7 +278,7 @@ async function launch(deps, job) {
         return {...current, job_queue: {...current.job_queue, state: 'claimed', updated_at: now()},
           sequence: (current.sequence || 0) + 1, updated_at: now()};
       });
-    } else await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
+    } else if (!job.recoveryClaimed) await saveLoop(deps.memory, job, {status: 'queued', queued_at: job.started_at});
   } catch (error) {
     jobs.delete(job.id);
     if (job.fenceToken && !job.externalFence) await releaseMissionFence(deps.memory, job.project_id, job.mission_id, job.fenceToken).catch(() => undefined);
@@ -287,7 +298,10 @@ async function launch(deps, job) {
     pending.then(() => job.pendingRenewals.delete(pending));
   }, Math.max(10_000, Math.floor(Math.min(3_600_000, Math.max(300_000, cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000)) / 3)));
   leaseTimer.unref?.();
-  const timer = setTimeout(() => job.controller.abort(new DOMException('Mission deadline exceeded', 'TimeoutError')), cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000);
+  const remainingDeadlineMs = job.deadline_at ? Date.parse(job.deadline_at) - Date.now() : null;
+  const timer = setTimeout(() => job.controller.abort(new DOMException('Mission deadline exceeded', 'TimeoutError')),
+    Math.max(1, Math.min(cfg.missionDeadlineMs || cfg.delegateDeadlineMs || 3_600_000,
+      Number.isFinite(remainingDeadlineMs) ? remainingDeadlineMs : Number.MAX_SAFE_INTEGER)));
   timer.unref?.();
   job.settled = execute(job, deps).catch(async error => {
     job.state = ['cancelled', 'deadline_exceeded'].includes(error?.code) ? error.code : 'failed';
@@ -302,48 +316,8 @@ async function launch(deps, job) {
   return {job_id: job.id, project_id: job.project_id, mission_id: job.mission_id, status: job.state, max_iterations: job.max_iterations, lease_token: job.fenceToken};
 }
 
-/** Recover only jobs whose durable queue record proves provider dispatch has not started. */
-export async function missionRecoverQueued(deps) {
-  const memory = deps.memory;
-  const result = {scanned: 0, started: 0, busy: 0, blocked: 0};
-  for (const project_id of await memory.listProjects()) {
-    for (const mission_id of await memory.listMissions(project_id)) {
-      if ([...jobs.values()].filter(job => ACTIVE.has(job.state)).length >= ((deps.router?.cfg?.maxMissionJobs) || 2)) return result;
-      const mission = await memory.getMission(project_id, mission_id);
-      const queue = mission?.job_queue;
-      if (!queue || !['queued', 'claimed'].includes(queue.state) || mission.job_state?.job_id !== queue.job_id ||
-          mission.job_state?.state !== 'queued') continue;
-      result.scanned++;
-      if (queue.recoverable !== true || !queue.spec || jobs.has(queue.job_id)) continue;
-      const key = `${project_id}\0${mission_id}\0${queue.job_id}`;
-      if (recovering.has(key)) continue;
-      recovering.add(key);
-      try {
-        const spec = queue.spec;
-        const nodes = validateMissionQueueSpec(spec);
-        if (nodes && planHash(nodes) !== spec.plan_hash) {
-          await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
-            {...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason: 'plan_hash_mismatch', updated_at: now()}, sequence: (current.sequence || 0) + 1, updated_at: now()});
-          result.blocked++;
-          continue;
-        }
-        await launch(deps, {...(nodes ? {nodes, plan_hash: spec.plan_hash, resume_plan: spec.resume_plan === true} : {}),
-          id: queue.job_id, project_id, mission_id, goal: spec.goal, roles: spec.roles, routing_strategy: spec.routing_strategy,
-          acceptance_criteria: spec.acceptance_criteria, max_iterations: spec.max_iterations, iteration: 0, repeats: 0,
-          state: 'queued', started_at: queue.queued_at, queued_at: queue.queued_at, persistedJobState: 'queued',
-          claimingQueued: true, controller: new AbortController(), pauseRequested: false});
-        result.started++;
-      } catch (error) {
-        if (!(error instanceof ToolError) || !RECOVERY_BLOCKING_ERRORS.has(error.code)) result.busy++;
-        else {
-          result.blocked++;
-          await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
-            {...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason: error instanceof ToolError ? error.code : 'recovery_error', updated_at: now()}, sequence: (current.sequence || 0) + 1, updated_at: now()}).catch(() => undefined);
-        }
-      } finally { recovering.delete(key); }
-    }
-  }
-  return result;
+export function missionRecoverQueued(deps) {
+  return recoverQueuedMissions(deps, {jobs, ACTIVE, launch, validateMissionQueueSpec});
 }
 
 export function startMissionQueueWorker(deps, {logger = {warn() {}, info() {}}, intervalMs = 15_000} = {}) {
@@ -354,7 +328,7 @@ export function startMissionQueueWorker(deps, {logger = {warn() {}, info() {}}, 
     inFlight = (async () => {
       try {
         const result = await missionRecoverQueued(deps);
-        if (result.started || result.blocked) logger.info('mission_queue_recovery', result);
+        if (result.started || result.blocked || result.expired) logger.info('mission_queue_recovery', result);
       } catch (error) {
         logger.warn('mission_queue_scan_failed', {error_name: error?.name});
       }

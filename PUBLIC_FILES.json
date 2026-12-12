@@ -448,7 +448,7 @@
     },
     {
       "path": "src/core.js",
-      "sha256": "582353e813a82ec3f2e6c508eae2b038a5e249e62349787b04140ab338fb3ebe"
+      "sha256": "02d909da269417b331c36b6ef6ff2ab9581fc1a8b72bd3ad3601b08b0921d7dd"
     },
     {
       "path": "src/dashboard.js",
@@ -576,7 +576,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "219a39155568493d52a7a4b62754993c94cd1d2a22b9a03cf8643d53b4ad6872"
+      "sha256": "705af212a6f1fc8f96f2b484d67e824ae289a99d077063351ee705e9af2ab457"
     },
     {
       "path": "src/mission-fencing.js",
@@ -584,11 +584,15 @@
     },
     {
       "path": "src/mission-job-state.js",
-      "sha256": "f232397115a30ebb8f38aaa86c661bc3a90fa25b88a8065d87322171774155cb"
+      "sha256": "048f71e148d57c4a471aeedf0469f1744bd80d3a0c6b921ef2bf4980bf9b875b"
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "48ee057246a8bc683294f1e13eb97a6401c3d9f19f2028dbaa03684c11002d13"
+      "sha256": "629b311c39735df71938bd261523a79e42240b2d97c42c7f2c311c24dcbab972"
+    },
+    {
+      "path": "src/mission-recovery.js",
+      "sha256": "e256dd558ebd647c73915bd14655d890d3e347970d2a196aa26da5e72873f6ba"
     },
     {
       "path": "src/mission-task-state.js",
@@ -612,11 +616,11 @@
     },
     {
       "path": "src/provider-attempt-ledger.js",
-      "sha256": "b01300ddea76905b8821c7998fed93e51934d04f8f66c2d9dc7e8ab280f041b3"
+      "sha256": "07d9cb9b95b49ca993022d997217315c33b9a01a798efce6c8c3430ab4a37126"
     },
     {
       "path": "src/provider-call-attempt.js",
-      "sha256": "528710bf4fb685308677ea1fb7c2b0fe3b5245b47baa4ef035cdb01ae2088229"
+      "sha256": "51e6f77d7bf1c645b9526fcfe3d505fb1ebdd1fa5e57db2358ba16372c3bfec0"
     },
     {
       "path": "src/provider-errors.js",
@@ -764,7 +768,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "cd35de9cbc75cfa78146840c32eec0877a3d826fbfaedbe181acb779c6a4d2fc"
+      "sha256": "71d52d932e699f1c09cd841fab9ecb47aa7f42e2b6391b873c2d1157e236f33f"
     },
     {
       "path": "test/audit-410-tools.test.js",
@@ -912,7 +916,7 @@
     },
     {
       "path": "test/provider-attempt-ledger.test.js",
-      "sha256": "a6886ededf860a0a4f24a2e193c8fbd2589ae77d97c030fe69059fd4accff7ea"
+      "sha256": "17367742babac82929e44021a71e251eef058b87d193d713103d2dab8624d2b4"
     },
     {
       "path": "test/provider-errors.test.js",
@@ -932,7 +936,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "dde4a1fe5e3983572b2022cb1ae7af7aa9dbd633116f47602a1d38ab4137d7ed"
+      "sha256": "1cc6eb7a6e1b379a278f43c99539cddbb97feba4bcc9abd850bcbaba9e134245"
     },
     {
       "path": "test/router.test.js",

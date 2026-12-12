@@ -30,7 +30,7 @@ async function settleFailedAttempt(router, reservation, details, kind, target, l
 
 /** Execute one target's bounded calls while persisting fenced per-call effect outcomes. */
 export async function attemptProviderTarget(router, target, messages,
-  {project_id, mission_id, role, request_id, task_id, log, signal, task_type = taskTypeOf(role), fence}) {
+  {project_id, mission_id, role, request_id, task_id, task_attempt_id, task_generation, plan_hash, dag_task_id, log, signal, task_type = taskTypeOf(role), fence}) {
   const attempts = [];
   const startedAt = router.clock();
   const maxTokens = router.cfg.maxOutputTokens || 4096;
@@ -40,7 +40,8 @@ export async function attemptProviderTarget(router, target, messages,
     const relatedId = typeof request_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(request_id) ? request_id : crypto.randomUUID();
     const providerAttempt = {attempt_id: crypto.randomUUID(), job_id: relatedId,
       task_id: typeof task_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(task_id) ? task_id : mission_id,
-      provider_call_id: crypto.randomUUID(), provider: target.name, model: target.model, role};
+      provider_call_id: crypto.randomUUID(), provider: target.name, model: target.model, role,
+      ...(task_attempt_id !== undefined ? {task_attempt_id, task_generation, plan_hash, dag_task_id} : {})};
     const admission = await router.budget.admit({project_id, mission_id, target, messages, maxOutputTokens: maxTokens,
       attempt_id: providerAttempt.attempt_id, provider_call_id: providerAttempt.provider_call_id});
     if (admission.denied) {
