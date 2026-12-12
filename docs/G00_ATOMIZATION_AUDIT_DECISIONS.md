@@ -2,6 +2,8 @@
 
 Status: **trabalho em andamento; não é matriz canônica e não congela denominador**. As quatro planilhas `G00_ATOMS_*_DRAFT.md` são inventários de registros candidatos. Quantidade de linhas, ID único ou cobertura de temas não prova quantidade de requisitos independentes.
 
+Proveniência dos relatórios externos de revisão por ID: [G00_ATOMIZATION_REPORT_PROVENANCE.md](G00_ATOMIZATION_REPORT_PROVENANCE.md). Os hashes/contagens foram revalidados localmente; as recomendações seguem consultivas e os JSONs não estão versionados no repositório.
+
 ## Evidência da revisão independente
 
 Quatro revisões read-only compararam os lotes G00–G11/U01–U24 com o Plano V3.1 e o GOAL V3.1. Não houve confirmação de que os lotes possam servir como denominador.
@@ -159,3 +161,45 @@ Relatório normalizado: C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs\DZ
 Verificação: 271 candidatos e 271 IDs únicos do draft foram mapeados exatamente; todas as decisões agrupadas da resposta original foram expandidas sem alterar seu sentido. Disposições resultantes: 76 DISTINCT_REQUIREMENT, 24 CONSTRAINT, 36 CONDITIONAL, 123 SUBCHECK, 3 AGGREGATE_GATE e 9 MERGE_DUPLICATE. O relatório bruto lista lacunas normativas, critérios fracos, ligações e ambiguidades. Para todos os itens, evidência de implementação continua NOT_VERIFIED, implementação NOT_ASSESSED e denominator_effect NONE. Nenhum candidato foi aprovado.
 
 Limite de origem: o documento V3.2 versionado no repositório foi usado. Por decisão do proprietário, essa cópia versionada é a fonte canônica incorporada ao GOAL; não se deve tratar a ausência de um anexo autônomo como bloqueio do requisito normativo.
+
+### Reconciliação normativa por fonte — lote G00–G02/U01–U06 — 2026-12-12
+
+Uma revisão independente por lote confrontou as 124 recomendações com as cláusulas primárias do Plano V3.1, GOAL V3.1 e crosswalks. A classificação foi usada como proposta de contagem, não como aprovação ou verificação de implementação.
+
+| Classe mutuamente exclusiva após ajuste | Quantidade | Tratamento provisório |
+|---|---:|---|
+| Potencialmente contável como obrigação independente | 38 | Candidato a átomo, ainda sujeito a aceite e crosswalk global. |
+| Subcheck | 32 | Evidência/parte verificável sob obrigação-pai; não somar automaticamente. |
+| Gate agregado | 7 | Mantém estado/evidência como gate, sem virar função nova. |
+| Restrição transversal | 28 | Obrigatória nos contextos aplicáveis; não duplica capacidades. |
+| Alvo condicional | 12 | Preservar a condição original. |
+| Cenário de teste apenas | 5 | Meio de verificação; não criar requisito funcional separado. |
+| Duplicata semântica exata confirmada | 0 | Overlaps com gates/crosswalks continuam para resolução global. |
+| Não resolvido pela fonte | 2 | Critério ausente; não inferir inclusão/exclusão final. |
+| **Total** | **124** | **124 IDs únicos; sem mudança do denominador funcional.** |
+
+Correção de contagem: os 37 itens que o JSON classificou como `SUBCHECK` incluem os cinco cenários de G01:10 e G02:09,11–13. O recálculo por ID os separa como teste, deixando 32 subchecks. A listagem textual da primeira revisão também colocava G00:04 em subcheck, embora o JSON o classifique como `CONSTRAINT`; esse erro foi corrigido no quadro acima. Os dois `NOT_VERIFIED` (U05:10, U06:06) indicam lacunas no critério-fonte, não status de implementação.
+
+Referências: G00–G02 em Plano §3, linhas 17–19; U01–U06 em Plano §4, linhas 32, 35, 38, 41, 44 e 47. O §10 e os H/A são critérios/crosswalk de aceitação e subentrega; não são duplicatas automáticas. A aplicabilidade de clientes, perfis e ferramentas permanece condicionada ao que a fonte declara.
+
+EVIDENCE: PowerShell `ConvertFrom-Json` no JSON do lote -> 124 registros, classes de origem 38/37/7/28/12/2; ids de teste identificados -> G01:10, G02:09,11–13, todos originalmente `SUBCHECK`; comparação por ID identificou G00:04 como `CONSTRAINT`; recalculado `38+32+7+28+12+5+2=124`, 124 IDs únicos. Fontes: JSON externo e hash em `G00_ATOMIZATION_REPORT_PROVENANCE.md`; draft `G00_ATOMS_G00_G02_U01_U06_DRAFT.md:9–132`; Plano citado acima.
+
+G00 ainda não pode congelar: os outros lotes, overlaps inter-batch, aceites vagos/ausentes, aplicabilidade e revisão do SHA exato da matriz integral permanecem pendentes. O roll-up segue 0/54 fechado, 22/54 parcial e 32 pendentes.
+
+### Reconciliação normativa por fonte — lote G03–G05/U07–U12 — 2026-12-12
+
+Revisão independente comparou os 271 candidatos a Plano V3.1 §§3–4, GOAL V3.1 e adendo V3.2. Classificação mutuamente exclusiva recomendada: 76 potenciais obrigações funcionais distintas; 86 subchecks; 37 cenários de teste; 3 gates agregados (G03/G04/G05); 24 restrições; 36 alvos condicionais; 9 duplicatas/overlaps propostos. Total 271, IDs únicos. Os 123 `SUBCHECK` do JSON englobavam 37 linhas `TEST_CASE_NOT_REQUIREMENT` no draft; foram separados. Os 62 `potential_requirement_group_overlaps` são relações, não 62 IDs duplicados.
+
+219 candidatos têm critério `CRITERION_REQUIRED`; mais aceites permanecem vagos ou condicionais (RPO/RTO, limites, concorrência, procedimentos de restore e critérios recovery/DLQ). Não inventar limiares: o Plano diz defini-los depois de baseline e antes do teste pertinente. U10:08–11 e U12:15–16 retêm provas separadas onde os resultados são independentes. Provedores/clientes condicionais não são dispensados; acesso indisponível pode bloquear verificação sem remover requisito. A04–A09/H07–H12 são rastreabilidade/subentrega/homologação, sem contagem automática nem remoção de G/U.
+
+EVIDENCE: revisão read-only do JSON e draft -> 271 candidatos/271 IDs únicos; mutuamente exclusivo `76+86+37+3+24+36+9=271`; 219 critérios pendentes e 62 relações potenciais. Fontes: Plano §3 G03/G04/G05 nas linhas 20–22 e §4 U07–U12 linhas 49–65; `docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md:9–309`; hash externo em `G00_ATOMIZATION_REPORT_PROVENANCE.md`.
+
+### Reconciliação normativa por fonte — lote G06–G08/U13–U18 — 2026-12-12
+
+Revisão independente confirmou 249 candidatos e 249 IDs únicos. Classificação mutuamente exclusiva: 13 dimensões potencialmente independentes (rastreáveis dentro dos pais, ainda sem aprovação); 60 subchecks; 31 gates agregados; 43 restrições transversais; 21 alvos condicionais; 0 casos de teste como classe autônoma (cenários permanecem subordinados a subchecks/gates); 74 duplicatas/overlaps propostos; 7 não resolvidos. Soma: 249. `retain_distinct` do JSON não cria novos requisitos-pai; `merge_duplicate` preserva cross-reference e requer resolução do crosswalk.
+
+Pontos de aceite pendentes incluem métricas/SLOs e amostra de U14/H16, aplicabilidade/plataformas/RPO/RTO em U13, retenção e redaction em U15, perfis/cliente/matriz real em U16, limites em U17 e aceite por perfil em U18. Não inventar threshold. Overlaps mais relevantes: G06↔U15/U18; G07↔U14/U24/H16; G08↔U09/U10/U21/H11; U13/U16/U18↔G09/G11/H13; U15↔U20; U17↔G00/G04/G05; U18↔G10/G11. Crosswalk A/H é analítico e não funde/remover obrigação.
+
+EVIDENCE: revisão read-only de 249 linhas no draft e 249 decisões no JSON; categorias `13+60+31+43+21+0+74+7=249`; sources Plan §3 G06–G08 linhas 23–25 e §4 U13–U18 linhas 68–83; hash externo em `G00_ATOMIZATION_REPORT_PROVENANCE.md`. Nenhuma implementação foi testada e nenhum candidato foi aprovado.
+
+G00 continua sem freeze: falta reconciliar as relações entre todos os lotes, o quarto lote, §10/A/H, aceites e aplicabilidade, e fazer revisão independente do SHA exato da matriz integral.
