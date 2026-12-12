@@ -80,6 +80,32 @@ function runMigrationCrash(file, targetVersion) {
   });
 }
 
+function runSQLiteCopyCrash(sourceFile, destination, mode) {
+  const fsUrl = 'node:fs/promises';
+  const sqliteMemoryUrl = new URL('../src/sqlite-memory.js', import.meta.url).href;
+  const source = `
+    import fs from ${JSON.stringify(fsUrl)};
+    const link = fs.link.bind(fs);
+    fs.link = async (...args) => { await link(...args); process.exit(86); };
+    const {SQLiteMemory} = await import(${JSON.stringify(sqliteMemoryUrl)});
+    if (process.argv[3] === 'backup') {
+      const memory = new SQLiteMemory(process.argv[1]);
+      await memory.backupTo(process.argv[2]);
+    } else {
+      await SQLiteMemory.restoreBackupTo(process.argv[1], process.argv[2]);
+    }
+  `;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, sourceFile, destination, mode], {stdio: 'ignore'});
+    const timeout = setTimeout(() => {
+      child.kill();
+      reject(new Error(`SQLite ${mode} crash worker timed out for ${destination}`));
+    }, 30_000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    child.once('exit', code => { clearTimeout(timeout); resolve(code); });
+  });
+}
+
 function usageRecord(id, overrides = {}) {
   return {usage_id: id, schema: 1, at: '2026-12-10T12:00:00.000Z', provider: 'local', model: 'test', role: 'worker', status: 'success',
     input_tokens: 10, output_tokens: 5, total_tokens: 15, estimated_cost_usd: 0.001, cost_source: 'configured_price', ...overrides};
@@ -322,6 +348,43 @@ sqliteTest('SQLite backup snapshots WAL state, refuses overwrite, and restores i
   await assert.rejects(SQLiteMemory.restoreBackupTo(backupFile, restoredFile), {code: 'EEXIST'});
   assert.equal((await memory.readJournal('p', 'm')).events.at(-1).type, 'after_backup');
   restored.close();
+  memory.close();
+});
+
+sqliteTest('SQLite backup and restore recover orphaned staging after process death at publication', async t => {
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('crash', 'm', {goal: 'published'});
+  await memory.appendEvent('crash', 'm', 'before_crash');
+  const dir = path.dirname(file);
+  const backupFile = path.join(dir, 'crash-backup.sqlite');
+  const unrelatedEmptyStage = path.join(dir, '.dz23-sqlite-copy-unowned');
+  await fs.mkdir(unrelatedEmptyStage);
+
+  assert.equal(await runSQLiteCopyCrash(file, backupFile, 'backup'), 86);
+  const backup = new SQLiteMemory(backupFile);
+  assert.deepEqual((await backup.readJournal('crash', 'm')).events.map(event => event.type), ['before_crash']);
+  backup.close();
+  const backupStaging = (await fs.readdir(dir)).filter(name => name.startsWith('.dz23-sqlite-copy-') && name !== '.dz23-sqlite-copy-locks');
+  assert.equal(backupStaging.length, 2);
+
+  const restoredFile = path.join(dir, 'crash-restored.sqlite');
+  assert.equal(await runSQLiteCopyCrash(backupFile, restoredFile, 'restore'), 86);
+  const restored = new SQLiteMemory(restoredFile);
+  assert.deepEqual((await restored.readJournal('crash', 'm')).events.map(event => event.type), ['before_crash']);
+  restored.close();
+  const restoreStaging = (await fs.readdir(dir)).filter(name => name.startsWith('.dz23-sqlite-copy-') && name !== '.dz23-sqlite-copy-locks');
+  assert.equal(restoreStaging.length, 2);
+
+  const secondBackup = path.join(dir, 'second-backup.sqlite');
+  const result = await memory.backupTo(secondBackup);
+  assert.equal(result.verified, true);
+  assert.deepEqual((await fs.readdir(dir)).filter(name => name.startsWith('.dz23-sqlite-copy-') && name !== '.dz23-sqlite-copy-locks'),
+    ['.dz23-sqlite-copy-unowned']);
+  assert.equal((await fs.stat(unrelatedEmptyStage)).isDirectory(), true);
+  assert.equal((await fs.readdir(dir)).filter(name => name === '.dz23-sqlite-copy-locks').length, 1);
+  assert.equal((await fs.stat(backupFile)).isFile(), true);
+  assert.equal((await fs.stat(restoredFile)).isFile(), true);
   memory.close();
 });
 

@@ -168,7 +168,7 @@
     },
     {
       "path": "docs/G00_DATA_DESTINATIONS_DRAFT.md",
-      "sha256": "6fe0c4fbbeab89544e05ca424c70d6c34248a1793472c223c72b2b93fe70d1de"
+      "sha256": "c7a8dbb489e253e66f39a17866597d85b3459d0f6febb508f1ea123e8426c27c"
     },
     {
       "path": "docs/G00_PARENT_DECOMPOSITION_DRAFT.md",
@@ -664,7 +664,7 @@
     },
     {
       "path": "src/sqlite-memory-backup.js",
-      "sha256": "eaebcc25c59dad46fd91fa44a639a5d5700749cc754483a508319d2686d1febc"
+      "sha256": "daabc26021e04db28567420ff703f329816f47bfc66fea222ff3445b9f912564"
     },
     {
       "path": "src/sqlite-memory-erasure.js",
@@ -956,7 +956,7 @@
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "c4c74e7134144c8191e721fba5ee425f7374755ae252c5fa77afe1c179387410"
+      "sha256": "fac4bfd50a6bcf041cee74d9d477750e2045f6d09f2a889a5b226033f01266f5"
     },
     {
       "path": "test/system-provider-attempts.test.js",
