@@ -28,6 +28,8 @@ O histórico é append-only e separado dos eventos originais. Filesystem grava s
 
 ## Revisão e CI
 
-Revisor independente read-only encontrou um único P2: incompatibilidade dos IDs longos com ponto entre schema e journal. Corrigido e revalidado. GitHub Actions run `48905585370` -> SUCCESS 13/13 no SHA `c9849a3419ae6cf16b20e5d15d263f044460111b`. O primeiro job de cobertura teve um timeout intermitente num teste de concorrência (474/475); o rerun passou sem mudança no código. A mudança subsequente de teste de recovery ainda precisa de CI no seu novo SHA.
+Revisor independente read-only encontrou um único P2: incompatibilidade dos IDs longos com ponto entre schema e journal. Corrigido e revalidado. GitHub Actions run `48905585370` -> SUCCESS 13/13 no SHA `c9849a3419ae6cf16b20e5d15d263f044460111b`. O primeiro job de cobertura teve um timeout intermitente num teste de concorrência (474/475); o rerun passou sem mudança no código. O teste de recovery foi commitado em `4b1a6c2`; o manifesto LF foi corrigido em `3e3261d` e CI `48906971261` passou 13/13 no SHA exato.
 
 EVIDENCE: comandos e execução CI acima -> resultados registrados; código em `src/system-provider-reconciliations.js`, `src/memory-budget-reservations.js`, adapters SQLite, `src/tools.js`, testes `test/system-provider-attempts.test.js` e `test/http-security.test.js`.
+
+EVIDENCE: gh run view 48906971261 --json status,conclusion,headSha,jobs -> success 13/13 no SHA 3e3261d; teste recovery 9/9 local.

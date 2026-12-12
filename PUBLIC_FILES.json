@@ -144,11 +144,11 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "cdcc71ac4f81485b26e6c4cbb49d0e9e327ecbeef5edfb36c7034308482fb56d"
+      "sha256": "667889edbe191ce77303089f78713e6e260e031de8979fe072a7971a6c066b27"
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "eb83152df0d9cff2af923fb1532991d5915337071496dd96c8e9c595cb440906"
+      "sha256": "5a19ae80841d760bfd30047c61bad7fa6fa30153b0ffbac96fb1247b690f3e18"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -228,7 +228,7 @@
     },
     {
       "path": "docs/decisions/2026-12-12-a04-unresolved-review.md",
-      "sha256": "5cad50c9d2c4f4eb1ae9a07bda674fc9671abc8ef677d6a67e210917e0d9c225"
+      "sha256": "03e81a1014c248ae3584bcb6db98a610dc2c0183c89841f503046203225aa88e"
     },
     {
       "path": "native/workspace-napi-probe/Cargo.lock",
