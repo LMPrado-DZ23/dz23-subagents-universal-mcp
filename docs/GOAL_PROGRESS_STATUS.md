@@ -14,10 +14,11 @@ Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 
 - Validated `docs/G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md` against the candidate atom inventories: 34 reference expressions expanded with zero missing candidate IDs. This verifies link existence only; semantic equivalence, enforcement and implementation remain `NOT_VERIFIED`.
 - Linked §06 crosswalk from the V3.2 missing-clauses reconciliation. Draft covers five execution profiles, broker authority, workspace manifest/SHA/write scope, credential/resource boundaries, network, process-tree cancellation and integration approval.
-- CI run `49011714395` completed SUCCESS, 13/13 jobs on exact SHA `6d15508d2a2999f89fc0de688eca4212f8238788`.
+- CI run `49012151552` completed SUCCESS, 13/13 jobs on exact SHA `12d6e21820942169091a10d06799280b9042e98d`.
+- §07 crosswalk: `docs/G00_V32_CLAUSE07_MULTIAGENT_ORCHESTRATION_CROSSWALK_DRAFT.md` maps 28 reference expressions to existing candidate IDs (zero absent); equivalence and runtime evidence remain `NOT_VERIFIED`. Commit `187b60217bd836e0f2165e21c7596dae145cbdf3` was pushed; CI run `49012524527` is queued.
 - Progress stays **0/54 fully closed; 23/54 partial (42.6%); 31/54 pending**. This is a provisional row-based roll-up, not a functional completion percentage. The §06 document does not close a functional requirement; G00 remains open and release is `NOT_RELEASE_READY`.
 
-EVIDENCE: candidate-reference parser -> 34 expressions, zero absent candidate IDs; `gh run view 49011714395 --json status,conclusion,headSha` -> completed/success on `6d15508`; status matrices parsed above for the 54-row roll-up.
+EVIDENCE: candidate-reference parsers -> §06 34 expressions and §07 28 expressions, zero absent candidate IDs; GitHub run `49012151552` -> completed/success on exact §06 commit; run `49012524527` -> queued on exact §07 commit; status matrices parsed above for the 54-row roll-up.
 
 EVIDENCE: PowerShell parsed `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` rows `Gxx/Uxx` -> 36 rows: 15 `IN_PROGRESS`, 19 `NOT_VERIFIED`, 2 `NOT_STARTED`; parsed `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md` H01–H18 ledger -> 18 rows: 8 `PARTIAL`, 8 `NOT_VERIFIED`, 2 `NOT_STARTED`; totals -> 54 rows, 0 closed, 23 partial, 31 pending. Matrix status definitions say `IN_PROGRESS` means acceptance is not yet proven; denominator remains provisional because G00 atomization is open.
 
