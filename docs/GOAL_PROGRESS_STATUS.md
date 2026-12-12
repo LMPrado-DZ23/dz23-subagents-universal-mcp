@@ -12,7 +12,7 @@ Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 
 ## Latest implementation checkpoint — U01 adapter seam
 
-The `Router` now accepts a versioned replaceable provider adapter while retaining the built-in composition and legacy test injection. Focused and full local tests pass at the recorded checkpoint; an independent review found two P2 issues, which were corrected locally and follow-up found no P0–P3. `npm test` and `npm run test:gate` both pass 583/583; coverage is 93.18% lines / 82.99% branches / 89.78% functions. Commit `c5ceac8` passed GitHub Actions run `49025504160` (13/13). U01 remains `IN_PROGRESS`; no G/U/H row was promoted. CI verifies this commit in the configured matrix but does not provide real host/runtime compatibility or final requirement acceptance. The roll-up remains **0/54 closed, 23/54 partial (42.6%), 31 pending**, provisional, `NOT_RELEASE_READY`.
+The `Router` core now imports only a neutral provider port and parser; CLI and server compose and inject the built-in adapter. A non-enumerable adapter reference on `providerRegistry()` preserves legacy `{registry}` behavior, and explicit `caller`/`discoverer` overrides still take precedence. Full tests pass 585/585, contract tests 46/46, and coverage is 93.25% lines / 83.11% branches / 89.75% functions. Independent review found no P0–P3 after correction. U01 remains `IN_PROGRESS`; no G/U/H row was promoted. Real harness/runtime compatibility and complete adapter add/remove acceptance remain open. The roll-up remains **0/54 closed, 23/54 partial (42.6%), 31 pending**, provisional, `NOT_RELEASE_READY`.
 
 ## Latest update — V3.2 §06 crosswalk and CI
 

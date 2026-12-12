@@ -5,6 +5,7 @@ import {isPrivateEndpoint, privateHostList} from './endpoints.js';
 import {callCli, cliRegistryEntries, listCliModels} from './cli-providers.js';
 import {genericProviderDefs} from './generic-providers.js';
 import {parseProviderTarget} from './provider-target.js';
+import {PROVIDER_ADAPTER_FOR_REGISTRY} from './provider-port.js';
 
 
 export {classifyHttpFailure} from './provider-errors.js';
@@ -99,7 +100,16 @@ function validateBaseURL(raw, name, privateHosts) {
 
 export function providerRegistry(env = process.env) {
   const privateHosts = privateHostList(env.DZ23_PRIVATE_HOSTS);
-  return {...cliRegistryEntries(env, C), ...apiRegistry(env, privateHosts, genericProviderDefs(env))};
+  const registry = {...cliRegistryEntries(env, C), ...apiRegistry(env, privateHosts, genericProviderDefs(env))};
+  Object.defineProperty(registry, PROVIDER_ADAPTER_FOR_REGISTRY, {value: Object.freeze({
+    contractVersion: 1,
+    registry,
+    parseTarget: target => parseTarget(target, registry),
+    call: callProvider,
+    discoverModels,
+    catalogCapabilities
+  })});
+  return registry;
 }
 
 function apiRegistry(env, privateHosts, extraDefs = {}) {

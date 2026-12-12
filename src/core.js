@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {ConcurrencyLimiter} from './concurrency.js';
-import {createDefaultProviderAdapter, assertProviderAdapter} from './provider-adapter.js';
+import {assertProviderAdapter, PROVIDER_ADAPTER_FOR_REGISTRY} from './provider-port.js';
 import {parseProviderTarget} from './provider-target.js';
 import {toProviderError, MAX_RETRY_AFTER_MS} from './provider-errors.js';
 import {ToolError, safeText, abortError, throwIfAborted} from './errors.js';
@@ -14,7 +14,6 @@ import {BudgetLedger} from './budget.js';
 import {runConsensus, runSwarm} from './orchestration.js';
 import {createRoutingStats, taskTypeOf} from './routing-stats.js';
 import {makeSystemProviderAttemptEvent} from './system-provider-attempts.js';
-
 const HEALTH_CHECK_MAX_OUTPUT_TOKENS = 128;
 const VERIFY_MODEL_MAX_OUTPUT_TOKENS = 128;
 const hashTaskPart = value => crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 24);
@@ -24,11 +23,10 @@ function logicalTaskId(requestId, taskId) {
   const run = typeof requestId === 'string' || typeof requestId === 'number' ? hashTaskPart(requestId) : crypto.randomUUID();
   return `run-${run}-${hashTaskPart(taskId ?? 'delegate')}`;
 }
-
 /** Per-target maps accept caller-chosen model names, so they are bounded (oldest entry evicted). */
 const boundedSet = (map, key, value) => { if (!map.has(key) && map.size >= 512) map.delete(map.keys().next().value); map.set(key, value); };
-
 export const rolesDefault = [...SWARM_ROLES];
+const unknownCatalogCapabilities = () => ({text: true, coding: 'model-dependent', reasoning: 'model-dependent', vision: false, tools: false, embeddings: false, streaming: false});
 const allowedRoles = new Set(ROLES);
 const isoNow = () => new Date().toISOString();
 // Only this server's own codes are reported; raw errno codes and messages can carry paths.
@@ -59,19 +57,25 @@ export class Router {
   constructor(cfg, memory, {providerAdapter, caller, registry, discoverer, logger = nullLogger, metrics = null, sleep = realSleep, random = Math.random, clock = Date.now, budget, stats} = {}) {
     this.cfg = cfg;
     this.memory = memory;
-    if (providerAdapter && registry) throw new TypeError('Pass registry through providerAdapter when using the adapter contract');
-    const defaults = providerAdapter || createDefaultProviderAdapter();
-    const activeRegistry = registry || defaults.registry;
+    if (providerAdapter && (registry || caller || discoverer)) throw new TypeError('Pass provider operations through providerAdapter when using the adapter contract');
+    const activeRegistry = registry || providerAdapter?.registry || {};
+    const defaults = providerAdapter || registry?.[PROVIDER_ADAPTER_FOR_REGISTRY] || {
+      contractVersion: 1,
+      registry: activeRegistry,
+      parseTarget: target => parseProviderTarget(target, activeRegistry),
+      call: caller || (async () => { throw new ToolError('provider_unavailable', 'No provider adapter is configured'); }),
+      discoverModels: discoverer || (async () => ({ok: false, models: [], kind: 'adapter_unavailable'})),
+      catalogCapabilities: unknownCatalogCapabilities
+    };
+    const activeCall = caller || defaults.call;
+    const activeDiscoverer = discoverer || defaults.discoverModels;
     this.providerAdapter = assertProviderAdapter({
       ...defaults,
       registry: activeRegistry,
       parseTarget: defaults.parseTarget.bind(defaults),
-      call: defaults.call.bind(defaults),
-      discoverModels: defaults.discoverModels.bind(defaults),
-      catalogCapabilities: defaults.catalogCapabilities.bind(defaults),
-      ...(!providerAdapter && registry ? {parseTarget: target => parseProviderTarget(target, activeRegistry)} : {}),
-      ...(caller ? {call: caller} : {}),
-      ...(discoverer ? {discoverModels: discoverer} : {})
+      call: caller || activeCall.bind(defaults),
+      discoverModels: discoverer || activeDiscoverer.bind(defaults),
+      catalogCapabilities: defaults.catalogCapabilities.bind(defaults)
     });
     this.registry = this.providerAdapter.registry;
     this.logger = logger;

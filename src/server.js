@@ -5,6 +5,7 @@ import {createMcpHandler} from './mcp.js';
 import {createRpcProcessor} from './rpc.js';
 import {startHttp, httpSecurityProblem, unauthenticatedHttpProblem} from './http.js';
 import {parseTarget} from './providers.js';
+import {createDefaultProviderAdapter} from './provider-adapter.js';
 import {startStdio} from './stdio.js';
 import {ConfigError} from './errors.js';
 import {createLogger} from './logger.js';
@@ -52,8 +53,9 @@ export async function serve(argv = []) {
   let router;
   try {
     // Provider registry problems (bad base URL, unreadable secret file, unknown rotation provider) are configuration errors.
-    router = new Router(cfg, memory, {logger, metrics});
-    for (const entry of cfg.rotation) parseTarget(entry, router.registry);
+    const providerAdapter = createDefaultProviderAdapter();
+    router = new Router(cfg, memory, {providerAdapter, logger, metrics});
+    for (const entry of cfg.rotation) parseTarget(entry, providerAdapter.registry);
   } catch (error) {
     logger.error('config_invalid', {message: `invalid provider configuration: ${String(error?.message).slice(0, 200)}; run: dz23-subagents config validate`});
     process.exit(EX_CONFIG);

@@ -12,7 +12,8 @@ import {inspectMemory, repairMemory} from './memory-repair.js';
 import {SERVER_VERSION, SUPPORTED_PROTOCOL_VERSIONS, ID_PATTERN} from './constants.js';
 import {httpSecurityProblem} from './http.js';
 import {sha256Hex} from './auth.js';
-import {providerRegistry, parseTarget} from './providers.js';
+import {parseTarget} from './providers.js';
+import {createDefaultProviderAdapter} from './provider-adapter.js';
 import {targetReport, withRotationOptIn, isEligible, ineligibleReason} from './targets.js';
 import {startDashboard} from './dashboard.js';
 import {cliAccountStatus, selectedAccountProviders} from './cli-providers.js';
@@ -74,10 +75,10 @@ function unauthenticatedHttpProblem(cfg) {
 
 /** Provider registry errors (invalid base URL, unreadable secret file) are configuration errors. */
 async function services(cfg) {
-  let registry;
-  try { registry = providerRegistry(); } catch (error) { throw new ConfigError(error.message); }
+  let providerAdapter;
+  try { providerAdapter = createDefaultProviderAdapter(); } catch (error) { throw new ConfigError(error.message); }
   const memory = await createMemoryStore(cfg);
-  return {memory, router: new Router(cfg, memory, {registry})};
+  return {memory, router: new Router(cfg, memory, {providerAdapter})};
 }
 
 async function doctor(opts, io) {
