@@ -118,3 +118,13 @@ Uma revisão read-only adicional dos 271 candidatos não aprovou candidatos nem 
 A auditoria read-only dos 249 candidatos G06–G08/U13–U18 produziu C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs\DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json, SHA-256 356F82159ACA989C92D188875C98D92B9E237AB3A1C83FB58406F195BD77D8C7. Disposições: 13 distintos, 74 duplicatas a mesclar, 60 subchecks, 21 condicionais, 43 restrições, 31 agregadores e 7 NOT_VERIFIED. São recomendações, não aprovação final; critérios, vínculos G/U, cobertura A/H e cláusulas normativas precisam ser reconciliados antes do freeze.
 
 Auditoria independente dos 179 candidatos G09–G11/U19–U24: PENDENTE; não usar como evidência até receber e validar o artefato/retorno.
+
+### Auditoria independente G09–G11/U19–U24 — concluída (2026-12-12)
+
+Artefato externo: C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs\DZ23_AUDITORIA_ATOMIZACAO_G09_G11_U19_U24.json; SHA-256 6464bbcc63609cf179925cbabac923b1b3835de0ef21916b7fa08e46b2b13dd1. JSON válido, 179 decisões e IDs únicos; draft tem 191 linhas físicas (179 registros). Revisão somente leitura: não aprova candidatos, não verifica implementação e não altera denominador.
+
+Classificação recomendada: 40 distintos, 31 condicionais, 16 restrições, 5 agregadores, 83 subchecks e 4 duplicatas a mesclar. Nenhum NOT_VERIFIED foi necessário na classificação; implementação/evidência permanecem NOT_ASSESSED/NOT_VERIFIED por limite de escopo.
+
+Achados centrais: critérios YES/UNKNOWN não provam aceite; faltam matrizes congeladas de host/runtime/OS/arquitetura/operação e versões; protocolo reproduzível de avaliação com workload, comparador, baseline, amostra, limiares e falha crítica; cadeia de evidência supply-chain ligada ao SHA; inventário/registry e proveniência dos componentes; política de egress e ciclo verificável de retenção/exportação/exclusão; approval vinculado a ação/escopo/validade e limites de ancestry/depth/fan-out; observabilidade por jornadas e fonte autoritativa de progresso; migração/depreciação/rollback com estados esperados. Candidatos de perfil remoto ficam condicionais; constraints, agregadores e vetores de teste não devem inflar o denominador; revisar duplicações de lifecycle e vetores U24.
+
+Decisão: usar o JSON como crosswalk de auditoria para reconciliação. Não congelar matriz nem denominador até consolidar quatro lotes e referências V3.1/V3.2/A/H; não declarar progresso funcional adicional.
