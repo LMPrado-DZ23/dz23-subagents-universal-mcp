@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## G00 — revisão read-only do lote G03–G05/U07–U12 — 2026-12-13
+
+- Auditoria documental por subagente interno não encontrou erro material reproduzível nos IDs sequenciais e nas citações das cláusulas do Plano. A revisão não inspecionou implementação nem comprovou aceites funcionais.
+- Permanecem impedimentos ao freeze: critérios `CRITERION_REQUIRED`/`UNKNOWN` e campos incompletos em vários candidatos; sobreposições G05/U07/U08, G03/G04/U11 e U09/U10 sem decisão átomo a átomo; e relações com V3.2 ainda parciais/`NOT_VERIFIED`.
+- `record_class` e `independent_audit_recommendation` continuam propostas consultivas. Nenhuma classe foi aceita como requisito/critério canônico, nenhuma duplicata foi removida e nenhum item/status/denominador foi promovido.
+- Roll-up não muda: 0/54 linhas fechadas, 23 parciais, 31 pendentes; unidade/denominador oficiais `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: revisor read-only conferiu `docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md:3–5,315,320,324–339,343–349,365` contra `STATE/PLAN_MASTER_V3.1.txt` e `STATE/GOAL_MASTER_V3.1.txt:22`; não reportou erro reproduzível em IDs/citações, mas enumerou as lacunas acima. A revisão foi documental e não alterou arquivos.
+
 ## G01 — inspeção não generativa do Codex CLI — 2026-12-13
 
 - Codex CLI `0.172.0` leu uma configuração MCP em `CODEX_HOME` temporário, com `DZ23_STATE_DIR` separado. `codex mcp list --json` saiu com código 0 e listou o servidor stdio como habilitado e sua configuração.
