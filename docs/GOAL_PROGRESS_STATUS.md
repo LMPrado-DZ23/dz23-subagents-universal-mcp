@@ -796,3 +796,12 @@ CI dos checkpoints G00: run `49119617103` -> `completed/success`, 13/13 jobs, SH
 Conferência local G08: tabela contém 17 origens; no conjunto focal U09/U10/U21 são quatro sem alvo específico, um match lexical (timeout) e 12 relações temáticas. G08:03 aponta U19:16 fora do escopo focal e explica um dos quatro “sem alvo”; a checagem estrutural não é revisão semântica independente.
 
 Complemento analítico G08: o confronto das cláusulas normativas identificou alvos U10 temáticos faltantes: U10:19 (symlink) em G08:08, U10:14 (tool poisoning) em G08:24 e U10:18 (SSRF) em G08:25. Acrescentados como `RELATED_NOT_EQUIVALENT`; threat model não prova enforcement. Revisão independente G08 continua `NOT_VERIFIED`; sem promoção ou efeito no denominador.
+
+### G08↔U10 e CI remoto — 2026-12-13
+
+- Crosswalk G08 adiciona três relações temáticas candidatas: G08:08→U10:19 (symlink), G08:24→U10:14 (tool poisoning) e G08:25→U10:18 (SSRF), todas `RELATED_NOT_EQUIVALENT`. A menção no threat model não comprova prevenção nem enforcement; revisão semântica independente segue `NOT_VERIFIED`.
+- CI `49120713980` passou `completed/success`, 13/13 jobs, SHA `7f6f1d5cce294ca718d212c0b6c2d29c5529013e`, cobrindo a alteração do crosswalk G08.
+- CI `49120484421` passou `completed/success`, 13/13 jobs, SHA `1e233d848ff881585cd52dd664693ec71f7962c9`.
+- Progresso funcional: **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**. Denominador provisório; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49120713980 --json status,conclusion,headSha,jobs` -> completed/success, 13/13, SHA exato; `gh run view 49120484421 --json status,conclusion,headSha,jobs` -> completed/success, 13/13, SHA exato; `docs/G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md` registra as três relações e suas limitações.
