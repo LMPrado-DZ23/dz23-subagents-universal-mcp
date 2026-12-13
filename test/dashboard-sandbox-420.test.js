@@ -7,11 +7,30 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {stack} from './helpers-410.js';
 import {startDashboard} from '../src/dashboard.js';
+import {createCleanupQueue} from '../src/cleanup-queue.js';
 import {classifyDockerProducerExit, dockerEndpointIsLocal, dockerProducerArgs, dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const hasDockerCli = spawnSync('docker', ['--version'], {timeout: 5000}).status === 0;
 const hasDocker = spawnSync('docker', ['info'], {timeout: 15000}).status === 0;
+
+test('Docker cleanup queue retains consumer added after producer EPIPE cleanup began', async () => {
+  const batches = [];
+  let releaseFirst;
+  let startedFirst;
+  const firstStarted = new Promise(resolve => { startedFirst = resolve; });
+  const release = new Promise(resolve => { releaseFirst = resolve; });
+  const cleanup = createCleanupQueue(async names => {
+    batches.push(names);
+    if (batches.length === 1) { startedFirst(); await release; }
+  }, () => {});
+  const epipeCleanup = cleanup(['producer']);
+  await firstStarted;
+  const timeoutCleanup = cleanup(['producer', 'consumer']);
+  releaseFirst();
+  await Promise.all([epipeCleanup, timeoutCleanup]);
+  assert.deepEqual(batches, [['producer'], ['consumer']]);
+});
 
 function request(port, {pathname = '/', method = 'GET', headers = {}} = {}) {
   return new Promise((resolve, reject) => {

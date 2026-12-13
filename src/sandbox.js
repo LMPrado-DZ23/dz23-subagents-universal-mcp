@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {StringDecoder} from 'node:string_decoder';
 import {ToolError} from './errors.js';
+import {createCleanupQueue} from './cleanup-queue.js';
 import {safeRepository, runGit, isProtectedName} from './workspace.js';
 import {maskSecrets} from './privacy.js';
 // Patch validation in a throwaway copy. The original working tree is never written: the repository is
@@ -345,7 +346,6 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
   let producerTerminationRequested = false;
   let cleanupPromise = null;
   let cleanupDone = false;
-  const cleanupNames = new Set();
   const max = cfg.sandboxMaxOutputChars || 65_536;
   const keep = (buffer, chunk) => { const next = buffer + chunk; return next.length > max * 2 ? next.slice(-max) : next; };
   return new Promise(resolve => {
@@ -365,12 +365,7 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
         child.once('close', finishKill);
       } catch { finishKill(); }
     });
-    const terminate = names => {
-      names.forEach(containerName => cleanupNames.add(containerName));
-      if (names.includes(producerName)) producerTerminationRequested = true;
-      if (cleanupPromise) return cleanupPromise;
-      cleanupDone = false;
-      const removeContainer = containerName => new Promise(done => {
+    const removeContainer = containerName => new Promise(done => {
         let finished = false;
         let child;
         const finishRemove = () => { if (finished) return; finished = true; clearTimeout(removeTimer); done(); };
@@ -380,20 +375,18 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
           child.once('error', finishRemove);
           child.once('close', finishRemove);
         } catch { finishRemove(); }
-      });
-      cleanupPromise = (async () => {
-        const cleaned = new Set();
-        while (true) {
-          const pending = [...cleanupNames].filter(containerName => !cleaned.has(containerName));
-          if (!pending.length) break;
-          await Promise.all(pending.map(killContainer));
-          if (pending.includes(producerName) && !producerClosed) killTree(producer);
-          if (pending.includes(name) && !dockerClosed) killTree(docker);
-          await Promise.race([Promise.all([producerProcessClosed, consumerProcessClosed]), new Promise(resolve => setTimeout(resolve, 5000))]);
-          await Promise.all(pending.map(removeContainer));
-          pending.forEach(containerName => cleaned.add(containerName));
-        }
-      })().finally(() => { cleanupDone = true; cleanupPromise = null; finish(); });
+    });
+    const cleanupContainers = createCleanupQueue(async pending => {
+      await Promise.all(pending.map(killContainer));
+      if (pending.includes(producerName) && !producerClosed) killTree(producer);
+      if (pending.includes(name) && !dockerClosed) killTree(docker);
+      await Promise.race([Promise.all([producerProcessClosed, consumerProcessClosed]), new Promise(resolve => setTimeout(resolve, 5000))]);
+      await Promise.all(pending.map(removeContainer));
+    }, () => { cleanupDone = true; cleanupPromise = null; finish(); });
+    const terminate = names => {
+      if (names.includes(producerName)) producerTerminationRequested = true;
+      if (!cleanupPromise) cleanupDone = false;
+      cleanupPromise = cleanupContainers(names);
       return cleanupPromise;
     };
     const finish = () => {

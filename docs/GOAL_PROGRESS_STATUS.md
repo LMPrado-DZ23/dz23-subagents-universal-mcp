@@ -6,6 +6,15 @@ Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 
 O GOAL MASTER define avanço funcional como requisitos obrigatórios `VERIFIED` dividido pelo total obrigatório. No roll-up provisório atual, nenhuma linha-pai/caso de homologação cumpre ainda todos os critérios: **0/54 verificados (0% fechados); 23/54 têm trabalho parcial (42,6% das linhas); 31/54 permanecem pendentes; `NOT_RELEASE_READY`**. Os 42,6% medem somente linhas com evidência parcial e não são percentual de conclusão funcional. O denominador de 54 não está congelado: G00 ainda precisa terminar atomização, deduplicação semântica e revisão independente. Não tratar esta taxa provisória como percentual final do projeto.
 
+## G08 cleanup queue race regression — current local diff (CI pending)
+
+- Extracted the asynchronous cleanup-name queue into `src/cleanup-queue.js`; a later cleanup request can add the consumer while producer-only cleanup is already awaiting, and the active drain processes it before settling. Added deterministic regression `Docker cleanup queue retains consumer added after producer EPIPE cleanup began`.
+- `npm run check` passed: 172 JavaScript files, 0 lint. `node --test test/dashboard-sandbox-420.test.js` passed 15/15. `npm test` passed 602/602. `npm run test:contract` passed 46/46. `npm run test:gate` passed at 93.31% lines / 82.83% branches / 89.69% functions. `npm run check:package` passed with 197 files and offline clean install.
+- Release/public checks must be rerun after adding the new source file and regenerating `PUBLIC_FILES.json`; exact-SHA CI for this current diff is pending. Independent review confirmed the previous implementation's race logic; the helper extraction and deterministic regression are a new diff and still need review at the integrated SHA.
+- This is partial G08/U10 evidence only. The test verifies queue behavior, not full Docker EPIPE/container integration. Host metadata preflight quotas, shared producer-consumer budget, platform/profile acceptance and full security review remain open; no requirement promotion.
+- Functional roll-up remains **0/54 closed; 23 partial; 31 pending**, denominator provisional; `NOT_RELEASE_READY`.
+
+EVIDENCE: `npm run check` -> 172 JavaScript files/0 lint; focused Docker suite -> 15/15; `npm test` -> 602/602; contract -> 46/46; gate -> 93.31% / 82.83% / 89.69%; package smoke -> 197 files. Exact SHA CI for this diff: pending.
 ## G08 continuation — Docker resource-limited Git producer (local checks pass; CI pending)
 
 - Docker-mode `patch_validate` now runs `git rev-list` and `git pack-objects` in a separate resource-limited producer container. The producer receives Git metadata through read-only bind mounts (common Git directory for linked worktrees; common and per-worktree directories separately where required), runs with network disabled, read-only rootfs, dropped capabilities, `no-new-privileges`, CPU/memory/PID limits and a bounded `/tmp`, then streams the pack to the existing resource-limited consumer. The consumer still does not mount the original workspace or producer metadata. Remote/unclassifiable Docker endpoints continue to fail closed.
