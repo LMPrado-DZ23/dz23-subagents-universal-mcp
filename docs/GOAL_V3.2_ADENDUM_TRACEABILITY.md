@@ -2,7 +2,7 @@
 
 **Owner decision (2026-12-11):** incorporate V3.2 into the existing V3.1 execution. This does not create a parallel goal or waive G00–G11/U01–U24. V3.2 prevails only over incompatible delegation details and cannot weaken existing safety, budget, privacy, or release gates.
 
-**Initial traceability checkpoint:** branch `codex/goal-v3.1-g03`, HEAD `499bf4c6387984700b577ce06f7fc0a4fdf95231` when this file was created. This is historical evidence, not the current repository head. **Current checkpoint:** code SHA `66228acb68fa1f084f65b3f2faf7bd594514624a` passed CI `48915533021` 13/13; documentation/manifest follow-up SHA `035a203b3940209c462aea495a2ab2daa9f7e2e1` passed CI `48915961575` 13/13. Neither SHA completes V3.2 or the overall goal.
+**Initial traceability checkpoint:** branch `codex/goal-v3.1-g03`, HEAD `499bf4c6387984700b577ce06f7fc0a4fdf95231` when this file was created. This is historical evidence, not the current repository head. **Latest checkpoint recorded at this update:** code SHA `628ea31603dcfe60cf47a0852133e28a3e0d87d7`; CI run `49143133760` is still in progress, so its final conclusion is pending. Earlier code SHA `66228acb68fa1f084f65b3f2faf7bd594514624a` passed CI `48915533021` 13/13; documentation/manifest follow-up SHA `035a203b3940209c462aea495a2ab2daa9f7e2e1` passed CI `48915961575` 13/13. No listed SHA completes V3.2 or the overall goal.
 
 ## Reconciliation rules
 
@@ -19,7 +19,7 @@
 
 | ID | Requirement and V3.1 linkage | Current status | Acceptance evidence still required |
 |---|---|---|---|
-| A01 | Baseline inventory/reference parity (G00–G01) | PARTIAL: repository/docs inspected; reference audit partial; no comparative benchmark. | Reproducible pinned-SHA baseline; inventory and tested parity claims. |
+| A01 | Baseline inventory/reference parity (G00–G01) | PARTIAL: repository/docs inspected; reference audit partial. Comparative benchmark is not an A01 acceptance condition absent a source clause; benchmark linkage belongs to A08/H16. | Reproducible pinned-SHA baseline; inventory and tested parity claims. |
 | A02 | HostAdapter/ModelProvider/AgentRuntime contracts and migrations (G01–G03) | NOT_VERIFIED as a complete typed boundary. Existing provider/CLI/MCP code does not prove all abstractions or migration compatibility. | Runtime-validated versioned schemas, stable IDs/provenance/error classes, migration and public API tests. |
 | A03 | Execution policies and isolated workspace (G02/G08) | PARTIAL: workspace/sandbox/auth code exists; full OS isolation, brokered execution and adversarial coverage not established. | Enforced profiles; refuse untrusted execution without verified isolation; preserve local changes. |
 | A04 | Durable jobs, leases, sessions and budget ledger (G03–G06) | PARTIAL: persisted TaskState/JobState, fencing, pre-dispatch queue recovery, durable reservations, project/system reservation inspection, system provider-attempt records, and authenticated unresolved/terminal reconciliation now exist. `confirmed_not_applied` releases without usage; `confirmed_applied` atomically records supplied observed usage with the receipt and reservation release in filesystem and SQLite. Local focused tests and CI cover replay, snapshots/import, integrity, and process-death recovery. Running/orphan recovery, retry/backoff, DLQ, mission-effect reconciliation, full A04 parity/acceptance and a whole-goal audit remain open. | Crash/restart and concurrency tests per store; legal transitions; uncertain effects block replay; audit and budget settlement atomic under reconciliation. See `docs/G00_BASELINE_EVIDENCE.md`, `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md`, and CI `48915533021` for current checkpoint evidence. |
@@ -27,7 +27,7 @@
 | A06 | MCP/CLI/plugins/setup (G07–G09) | PARTIAL: MCP/CLI exist; canonical parity, reversible setup/update/uninstall/rollback and per-host docs not fully homologated. | Operation-to-tool/CLI map, MCP regression, idempotent reversible setup, real host checks. Slash commands only where supported. |
 | A07 | Swarm/review/rescue/handoff/integration (G07–G09) | PARTIAL/NOT_VERIFIED for real host/runtime flows; fixtures are not real homologation. | Independent reviewer, seeded defect, isolated patch, conflict swarm, portable handoff and authorized integration. |
 | A08 | Observability/benchmarks/distribution/supply chain (G06/G10) | PARTIAL: release/public checks and SBOM artifacts exist; comparison and final reproducible distribution evidence outstanding. | Freeze benchmark protocol first; raw comparable runs; final SBOM/license/provenance/scans/install artifact. |
-| A09 | Final homologation and independent audit (G11) | NOT_STARTED for final SHA/artifact. | H01–H18 for announced profile; independent review of final SHA and installed artifact; no open critical/high finding. |
+| A09 | Final homologation and independent audit (G11) | NOT_STARTED for final SHA/artifact. | H01–H18 evidence for each claimed/announced profile; the §15 10/10 goal still requires every mandatory criterion in the complete profile, so a partial profile cannot substitute. Independently review final SHA and installed artifact; no open critical/high finding. Record each artifact/evidence path, SHA, criterion and status in the delivery checklist. |
 
 ## H01–H18 homologation ledger
 

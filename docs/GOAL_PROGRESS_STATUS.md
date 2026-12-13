@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## G00 — revisão do crosswalk §10, checkpoints V3.2 e H16 — 2026-12-13
+
+- Revisão independente de todos os 18 critérios confirmou a transcrição literal de §10, mas identificou links apenas a requisitos-pai, sem rastreabilidade atômica/evidência por dimensão; corrigida a semântica dos IDs para escopo candidato, incluída regra explícita de evidência e removida a alegação sem fonte de que todos os limites de escalada já estão definidos.
+- Revisão A/H identificou e corrigiu checkpoint chamado de atual que era histórico; esclareceu que benchmark não é aceite A01 sem cláusula-fonte, perfil parcial não atende a condição §15 de 10/10 do perfil completo e orçamento deve constar como dimensão desconhecida de H16. Sem promoção de status, vínculo, requisito ou denominador.
+- CI run `49143133760` no SHA exato `628ea31603dcfe60cf47a0852133e28a3e0d87d7` terminou com 19/19 jobs `success`. As mudanças documentais desta atualização são posteriores a esse SHA e ainda precisam de sua própria CI.
+- Roll-up real do tracker provisório: **0/54 verificadas (0% das 54 linhas atuais); 23 parciais (42,6% das linhas); 31 pendentes**. O percentual oficial continua `NOT_VERIFIED` até o freeze G00; estado `NOT_RELEASE_READY`.
+
+EVIDENCE: auditoria read-only Darwin the 2nd -> `docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md` versus `STATE/PLAN_MASTER_V3.1.txt:1018–1035`; auditoria read-only Bacon the 2nd -> achados A01/A09/H16 e checkpoint histórico; `gh run view 49143133760` -> completed/success, SHA exato, 19 jobs sem falha; edição documental local -> ainda sem CI próprio.
+
 ## G00 — crosswalk G03↔G04/U11 e DLQ — 2026-12-13
 
 - Auditoria independente read-only encontrou duas lacunas em `G00_G04_U11_RECONCILIATION_DRAFT.md`: cenários de storage G03:17–21 sem crosswalk explícito; cenário genérico de crash ligado a DLQ sem exigir esgotamento de tentativas elegíveis.

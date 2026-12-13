@@ -1,12 +1,10 @@
 # Plano V3.1 §10 — Crosswalk dos 18 critérios de aceite
 
 Status: **crosswalk inicial; G00 ainda não congelado**
-Fonte normativa: Plan Master V3.1, seção 10.
-Regra de contagem: estes 18 critérios são uma fonte de aceite mapeada aos IDs
-canônicos G/U/H; não são somados de novo ao denominador. A regra definitiva de
-deduplicação e o denominador obrigatório ficam pendentes do freeze G00.
+Fonte normativa: `STATE/PLAN_MASTER_V3.1.txt`, §10.01–§10.18 (texto conferido no SHA `628ea31603dcfe60cf47a0852133e28a3e0d87d7`).
+Regra de contagem: estes 18 critérios são gates transversais de aceite. Os IDs abaixo são relações de escopo iniciais, não mapeamentos atômicos comprovados nem IDs canônicos adicionais; não somá-los outra vez ao roll-up provisório. G00 ainda precisa reconciliar cada dimensão com átomos, testes e evidências e congelar a regra e o denominador obrigatório.
 
-| Fonte e critério literal | IDs canônicos | Verificação necessária para fechar o critério | Estado atual | Falta/bloqueio |
+| Fonte e critério literal | IDs-pai / escopo candidato (não equivalência) | Verificação necessária para fechar o critério | Estado atual | Falta/bloqueio |
 | --- | --- | --- | --- | --- |
 | §10.01 — Código, tag, pacote e documentação correspondem ao mesmo SHA. | G00, G10, G11, U18 | Comparar SHA do código, tag, pacote, README/changelog e artefato instalado. | NOT_VERIFIED | `main`/package é 4.4.1, tag mais recente é 4.4.0; npm retorna E404 ambíguo; pacote final não foi publicado nem inspecionado do registry. |
 | §10.02 — Baseline reproduzível em ambiente limpo. | G00, U17 | Checkout limpo com instalação travada, executar suíte e registrar ambiente/SHA/exit codes. | PARTIAL | SHA `main` não tem `package-lock.json`; `npm ci` falha. Suíte 293/293 passou após instalação sem lock e isolamento de `TOGETHER_API_KEY`; lockfile/CI do branch atual passou separadamente. |
@@ -17,7 +15,7 @@ deduplicação e o denominador obrigatório ficam pendentes do freeze G00.
 | §10.07 — Orçamento impede ultrapassagem concorrente. | G05, U08 | Ensaiar limites concorrentes, custos desconhecidos, timeout, quota e reserva/liquidação nos perfis autorizados. | PARTIAL | Ledger e reservas locais são testados; fallback real entre provedores e prova end-to-end de exposição ainda faltam. |
 | §10.08 — Retries, reviewers e escaladas são contabilizados. | G04, G05, G07, U08, U17 | Verificar chamadas/tokens/custo em retry, revisão, fallback e escalada; provar limites e idempotência. | PARTIAL | Contabilização local tem testes; avaliação real de modelos/provedores e orçamento de auditoria não foram homologados. |
 | §10.09 — Auditoria não compartilha o contexto do executor. | G07, U16 | Semear defeito, fornecer contexto independente read-only, verificar isolamento de entradas e detecção. | PARTIAL | Teste de isolamento de delegates existe; auditoria adversarial independente com defeito semeado não está concluída. |
-| §10.10 — Escalada tem limite de custo, tempo e tentativas. | G00, G05, U17 | Falhas repetidas com orçamento, deadline, profundidade e cooldown; conferir parada e registro sem retry ilimitado. | PARTIAL | Limites normativos estão definidos; homologação completa do ciclo de escalation não foi demonstrada. |
+| §10.10 — Escalada tem limite de custo, tempo e tentativas. | G00, G05, U17 | Para cada dimensão aplicável, identificar fonte e valor configurado/aprovado; ensaiar orçamento, deadline, profundidade e cooldown e conferir parada/registro sem retry ilimitado. | PARTIAL | Há limites iniciais de engenharia em U17, mas este crosswalk não demonstra valores normativos aprovados para todas as dimensões nem homologação completa do ciclo. Referenciar a fonte/valor por dimensão antes de alegar limite definido. |
 | §10.11 — Prompt injection e contexto não confiável são testados. | G02, G08, U09, U10, U21 | Casos adversariais com instruções externas maliciosas, tool poisoning, egress e tentativa de elevar escopo. | PARTIAL | Marcadores e algumas proteções têm testes; campanha de runtime/workspace completo continua aberta. |
 | §10.12 — Sandbox não executa comandos fora da política. | G08, U09, U10, U21 | Provar isolamento OS/container/VM, rede, credenciais e filesystem; comandos fora da política devem falhar fechados. | NOT_VERIFIED | Backend nativo é experimental e não distribuído; worktree não prova sandbox nem isolamento contra escritor não confiável. |
 | §10.13 — Logs e traces não vazam segredo ou PII. | G02, G06, U15, U20 | Canários sintéticos em eventos/logs/erros/exports, revisão de correlação e retenção por perfil. | PARTIAL | Redaction e casos sintéticos existem; auditoria integrada de todas as superfícies e política de retenção/export ainda faltam. |
@@ -53,6 +51,10 @@ provisório até o freeze da matriz G00. Os 42.6% representam apenas linhas com
 evidência parcial e não são o percentual funcional. O GOAL MASTER define o
 percentual funcional como requisitos obrigatórios verificados / total
 obrigatório; atualmente há 0/54 linhas totalmente verificadas.
+
+## Evidência por dimensão e semântica do vínculo
+
+Os estados nesta tabela são uma leitura do status agregado do tracker e ainda não têm ledger reproduzível individual por critério. `PARTIAL` só pode ser mantido como estado do tracker quando houver evidência identificável para uma parte nomeada; sem caminho/linha e SHA ou comando/run/resultado, a evidência dessa dimensão é `NOT_VERIFIED`. Um vínculo a G/U/H indica apenas escopo candidato até que o crosswalk atômico mostre requisito-fonte, dimensão coberta, teste e evidência. Lacunas permanecem `NO_DIRECT_MATCH`/`NOT_VERIFIED`; os 18 critérios continuam gates transversais e não alteram o denominador por inferência.
 
 EVIDENCE: leitura literal do Plan Master §10 e comparação com a matriz/traceability
 atuais, corroborada por revisão independente read-only de G00 -> critérios §10
