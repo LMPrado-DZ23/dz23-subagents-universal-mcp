@@ -771,3 +771,11 @@ CI do checkpoint da partição: run `49117740458` -> `completed/success`, 13/13 
 CI da correção aritmética do ledger: run `49118042001` -> `completed/success`, 13/13 jobs, SHA exato `64768dc99a2b05a0173d8a48a23ce570e022211c`. CI do checkpoint desse resultado: run `49118204005` -> `completed/success`, 13/13 jobs, SHA exato `c08fa4d14f0e64553c780374bd4f21c6c50abafb`. São verificações de workflow/documentação, sem promoção de requisitos.
 
 CI do checkpoint dos resultados acima: run `49118508223` -> `completed/success`, 13/13 jobs, SHA exato `f27995599ce29c9919febd32c1aa07d868ccec35`. O CI cobre o estado documental daquele commit e não altera progresso funcional.
+
+### Reconciliação do inventário de links G00 — 2026-12-13
+
+- Alinhado `G00_CROSS_BATCH_INVENTORY_AUDIT.md` com o ledger: 11 links shorthand examinados (9 lote 2 +2 G09→U19); nove endereçáveis (7+2), dois U12 incompatíveis. Com U16:22 explícita são 10 origens endereçáveis; 77 sem alvo válido incluem 71 generalizados, quatro sem links e os dois incompatíveis.
+- G09→U19 continua relação parcial, sem fusão aprovada. O ajuste reconcilia a divergência documental, sem alterar as 87 recomendações ou o tracker funcional.
+- Tracker: **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**; denominador provisório, oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: ledger `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` comparado ao resumo em `G00_CROSS_BATCH_INVENTORY_AUDIT.md`; contagens alinhadas; nenhum merge/status de requisito promovido.

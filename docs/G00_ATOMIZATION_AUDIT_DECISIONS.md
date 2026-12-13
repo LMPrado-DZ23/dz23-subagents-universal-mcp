@@ -539,3 +539,9 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:17–18,35,44,47` comparado aos candidatos
 O ledger anterior podia ser lido como `1 explícita + 9 shorthand + 2 alvos incompatíveis + 77 sem alvo = 89`, pois contava os dois destinos incompatíveis fora do grupo de 77. Corrigido: 1 origem explícita + 9 shorthand válidos = 10 endereçáveis; as 77 sem alvo candidato válido incluem 71 generalizados, 4 sem link e 2 referências incompatíveis U12:15–16. Total permanece 87; nenhum alvo foi validado semanticamente e nenhum merge foi aprovado.
 
 EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` seção “Método e resultado” e linhas da triagem U12:15–16; errata prévia nesta decisão log já indicava 10 endereçáveis +77 sem alvo válido; nova redação torna os grupos disjuntos.
+
+### Reconciliação do resumo de inventário G00 — 2026-12-13
+
+O resumo em `G00_CROSS_BATCH_INVENTORY_AUDIT.md` foi alinhado ao ledger: dos 11 links shorthand examinados (9 no lote 2, dois G09→U19), nove apontam a alvos candidatos endereçáveis (sete do lote 2 + os dois G09). U12:15–16 são incompatíveis. Com U16:22 explícita, total 10 endereçáveis e 77 sem alvo válido (71 generalizados, quatro sem link, duas referências incompatíveis). Os destinos G09→U19 continuam relações parciais, não equivalências. Os totais 823/829 são inventário, não denominador.
+
+EVIDENCE: `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` normalização e errata de partição comparadas a `G00_CROSS_BATCH_INVENTORY_AUDIT.md`; texto do resumo corrigido para consistência, sem aprovar merges ou alterar denominador.
