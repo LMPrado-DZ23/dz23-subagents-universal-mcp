@@ -129,6 +129,27 @@ A triagem dos 13 links wildcard G07→U14 foi expandida em [G00_G07_U14_CANDIDAT
 
 As 17 recomendações wildcard de G08 receberam triagem em [G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md](./G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md): quatro sem alvo específico, um match lexical e doze relações temáticas; todos `NOT_VERIFIED`.
 
+## Triagem semântica dos 12 links explícitos/normalizados
+
+Uma revisão read-only comparou os alvos normalizados com as obrigações atômicas versionadas. Ela avalia a semântica aparente e o impacto de contagem; não substitui cotejo das fontes normativas nem aprova identidade/merge. Nenhum dos 12 vínculos justifica redução de contagem com a evidência atual.
+
+| Origem | Alvo(s) normalizado(s) | Relação observada | Contagem pode ser reduzida? | Evidência que falta | Disposição conservadora |
+|---|---|---|---|---|---|
+| `V31:P:U16:22` | `V31:P:U18:19`; `V31:P:U18:20` | Gate agregado de mínimo de clientes/modos para dois subchecks distintos. | Não. | Comparar escopo/aceite e confirmar tratamento como gate agregado. | Preservar três IDs; manter relação agregado→subchecks, sem deduplicar. |
+| `V31:P:U10:08` | `V31:P:U10:07` | Proibir credenciais em memória compartilhada versus exigir armazenamento protegido. | Não. | Critério e teste por local, demonstrando se armazenamento protegido cobre também a proibição de exposição. | Manter obrigações distintas; link semântico fraco. |
+| `V31:P:U10:09` | `V31:P:U10:07` | Proibir credenciais em prompts versus armazenamento protegido. | Não. | Teste de não exposição em prompt e cobertura pelo armazenamento. | Preservar ambos; não fundir pelo shorthand `7`. |
+| `V31:P:U10:10` | `V31:P:U10:07` | Proibir credenciais em logs versus armazenamento protegido. | Não. | Critério/teste de redaction em logs e prova de cobertura do alvo. | Preservar ambos. |
+| `V31:P:U10:11` | `V31:P:U10:07` | Proibir credenciais em artefatos versus armazenamento protegido. | Não. | Teste de não inclusão em artefatos e cobertura demonstrada. | Preservar ambos. |
+| `V31:P:U11:11` | `V31:P:U11:10` | Restrição “não retry cego” relacionada à reconciliação anterior ao retry; objetos e resultados podem diferir. | Não. | Estado de efeito incerto, regra de retry e teste de contenção integral. | Preservar controle de retry e reconciliação como obrigações distintas. |
+| `V31:P:U12:10` | `V31:P:U12:01` | Definir nomes após inventário versus CLI/configuração guiada; dependência de UX, não equivalência. | Não. | Inventário, comportamento CLI e critérios de aceite distintos. | Preservar ambos até comparação de obrigação e aceite. |
+| `V31:P:U12:11` | `V31:P:U12:01` | Não anunciar comandos antes de verificar versus CLI/configuração guiada; relação de documentação/UX. | Não. | Evidência de inventário e critério para claims sobre comandos. | Preservar ambos. |
+| `V31:P:U12:15` | `V31:P:U12:13`; `V31:P:U12:14` | Stdout MCP limpo/logs versus paths e plataformas. O destino é semanticamente inconsistente. | Não. | Corrigir o destino e definir critérios separados para canais de log, paths e plataformas. | Preservar ambos lados; não usar o link como base de deduplicação. |
+| `V31:P:U12:16` | `V31:P:U12:13`; `V31:P:U12:14` | Logs em stderr/sink versus paths e plataformas; sem equivalência demonstrada. | Não. | Mesmas lacunas do vínculo U12:15. | Manter controles distintos; link inconsistente; `NOT_VERIFIED`. |
+| `V31:P:G09:20` | `V31:P:U19:05`; `V31:P:U19:12`; `V31:P:U19:13` | Upgrade ligado a update incompatível/rollback e remoção, mas ciclo e resultados são parciais. | Não. | Sequência, preservação de dados, condição de incompatibilidade e testes de rollback. | Preservar origem e alvos; tratar como relação parcial. |
+| `V31:P:G09:21` | `V31:P:U19:05`; `V31:P:U19:12`; `V31:P:U19:13` | Desinstalação relacionada à remoção, mas distinta de detecção de incompatibilidade e rollback. | Não. | Política de dados na desinstalação e testes separados de remoção/rollback. | Preservar origem e alvos; não deduplicar o ciclo inteiro. |
+
+**Limite de evidência:** a triagem consultou links normalizados e inventários versionados, mas não relê os quatro JSONs externos. Ela é uma avaliação semântica preliminar `NOT_VERIFIED`, sem aprovação de merge.
+
 
 Só aprovar se evidência normativa mostrar que dois registros expressam a mesma obrigação: mesmo objeto/resultado, ator e limites de aplicabilidade, critério mensurável e cobertura de teste. Se um registro for um cenário verificável separado, mantê-lo como subcheck relacionado ao requisito pai, sem contá-lo como capacidade autônoma. Se fonte ou alvo estiver ambíguo, manter `NOT_VERIFIED`. Nenhum dos 87 atende automaticamente esse critério por esta extração.
 

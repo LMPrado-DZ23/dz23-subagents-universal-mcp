@@ -353,6 +353,13 @@ EVIDENCE: `gh run view 49069719535` -> SUCCESS, 13 jobs, SHA `46e682bc9bece0b34d
 - `git diff --check`, `npm run check:release` (293 arquivos) e `npm run check:public` (294 tracked/293 listed) passaram para as correções locais. Esse SHA ainda não tem CI; o próximo CI será do commit que registrar esses edits.
 - Nenhum requisito foi promovido e nenhum critério V3.2 foi marcado como aceite. Os crosswalks seguem analíticos e `NOT_VERIFIED`.
 - Roll-up funcional permanece **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+
+## Triagem dos 12 links de merge normalizados — 2026-12-13
+
+- Revisão read-only mapeou os 12 vínculos explícitos/normalizados a seus alvos. Nenhum justifica diminuir a contagem com a evidência disponível: quatro controles de credencial U10 distintos do storage, U11:11 distinto da reconciliação U11:10, relações de UX U12:10–11, link inconsistente U12:15–16 e relações parciais G09:20–21. U16:22 é agregado em relação aos subchecks U18:19/20.
+- A tabela foi acrescentada ao `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md`; todos continuam `NOT_VERIFIED`. A triagem não consultou novamente os quatro JSONs externos nem verificou implementação. Nenhum merge aprovado.
+- O commit `b9429f9` / CI `49072537186` passou SUCCESS 13/13; as alterações dessa triagem ainda precisam de checks, commit/push autorizado já concedido e CI no SHA correspondente.
+- Roll-up funcional permanece **0/54 verificados, 23 parciais, 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d001b8fddad51e37f5697e57d`; revisões read-only §§03–04 -> sem issue concreta no follow-up; checks locais listados -> PASS.
 
 ## Revisão do inventário G00 e crosswalk restante U09/U10/U12 — 2026-12-13

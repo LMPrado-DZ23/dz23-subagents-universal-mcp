@@ -275,6 +275,10 @@ Auditoria direta das 87 disposições advisory `MERGE_DUPLICATE`: lotes 2/3/4 t�
 
 EVIDENCE: comparação dos JSONs-fonte aos quatro drafts -> `124/124`, `271/271`, `249/249`, `179/179`; união JSON 823, sem colisão entre lotes; diff G00–G02 JSON↔draft -> seis adições locais G00:22–27; total atual nos drafts 829 IDs únicos. Estados dos 823 registros-fonte UNASSESSED/UNKNOWN/NOT_VERIFIED preservados; parse dos registros MERGE -> 87 (9/74/4), com 1 link V31:P explícito, 11 referências shorthand normalizadas contra IDs presentes nos drafts, e 75 alvos ainda sem ID exato/normalizável; telemetria da consensus -> requested/planned 2 providers/2 models, observed 1 provider/1 model, uma falha DeepSeek sem conteúdo.
 
+Triagem semântica read-only dos 12 destinos explícitos/normalizados (1 origem U16:22, nove shorthand do lote 2 e dois vínculos G09:20/21) foi incorporada ao [ledger MERGE](./G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md). Nenhum link justifica reduzir contagem com evidência disponível; U10:08–11 são restrições distintas da proteção do storage, U11:11 não é automaticamente U11:10, U12:10–11 têm relação de UX e U12:15–16 apontam incorretamente para paths/plataformas; G09:20/21 são relações parciais com ciclo de update/remoção. Todos seguem `NOT_VERIFIED`; sem merge. A triagem não consultou novamente os quatro JSONs externos.
+
+EVIDENCE: revisão read-only dos 12 vínculos normalizados/explícitos e comparação com inventários Markdown versionados -> relações classificadas, zero reduções de contagem justificadas; relatório da revisão registrado no ledger; sem nova verificação de implementação ou critérios/aceites.
+
 ### Reconciliação candidata G03/U08 — 2026-12-12
 
 `G00_G03_U08_RECONCILIATION_DRAFT.md` percorre 29 IDs G03 e 32 U08. Propõe separar contrato/backend/recuperação no MemoryStore e filtros/limites/resiliência no roteamento; mantém RPO/RTO como `NOT_MEASURED`, distingue backup de restore e não aceita fixtures como prova operacional. Relaciona A04, H07/H10/H12 e §10.05/.06/.14 como cobertura analítica, sem deduplicar nem alterar o estado canônico.
