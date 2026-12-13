@@ -616,3 +616,11 @@ Pauli the 2nd encontrou cross-reference interno da linha de inventário apontand
 No follow-up, o auditor pediu evidência para a frase de que autorização já existiria em superfícies locais. Removi a afirmação sem suporte; o auditor confirmou que o draft agora declara apenas que não localiza prova direta de autorização por harness ligada ao dispatch. Não há claim de release, implementação ou aceite funcional.
 
 EVIDENCE: auditoria independente Pauli the 2nd e follow-up -> `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:17–18,32–44,65–66`; fontes `STATE/PLAN_MASTER_V3.1.txt:73–80`, `STATE/GOAL_MASTER_V3.1.txt:22,34–35,40–42`, `docs/MEMORY_STORE_CONTRACT.md:199–233`. Revisão documental sem testes; nenhum requisito/merge/denominador promovido.
+
+### Relações candidatas U15/U17 com §§03–06/10 do Adendo — 2026-12-13
+
+Ramanujan the 2nd confirmou links candidatos para U15/U17 em §§03–06/10: eventos/envelope e capabilities/autorização; capabilities e proveniência de compatibilidade por host; instruções neutras/handoff com registros U15; execução autorizada/workspace com eventos de auditoria; e orçamento de engenharia/limites ligados a custo/roteamento sem substituir ledger/reserva/settlement. Os vínculos foram acrescentados ao índice U15/U17 como hipóteses de compartilhamento de evidência. Limites explícitos: logs não provam autorização ou isolamento, catálogo não prova compatibilidade real, interface não prova retomada, U15 não é critério de UX e orçamento de engenharia não é limite financeiro de produto.
+
+O follow-up confirmou caminho dos cinco links, citações e escopo sem equivalência, implementação ou aceite. Estados permanecem `NOT_VERIFIED`; sem impacto no denominador. CI do SHA anterior `2d4ad737dc1acbb439108824f647d672580f7ea8` terminou `49137395618` SUCCESS 19/19.
+
+EVIDENCE: auditoria independente Ramanujan the 2nd -> `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:54–57,61`; fontes V3.2 §§03/04/05/06/10 e Plano U15/U17; verificação local `Test-Path` -> cinco alvos Markdown existentes; follow-up sem achado material.
