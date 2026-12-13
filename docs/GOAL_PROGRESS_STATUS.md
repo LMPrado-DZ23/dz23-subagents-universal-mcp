@@ -678,6 +678,6 @@ EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboa
 ## G00 — reparo de destino no crosswalk U12 — 2026-12-13
 
 - A auditoria da recomendação U12:16 encontrou destino `U12:13–14` semanticamente errado: esses IDs cobrem paths/plataformas; U12:15–16 cobrem stdout e destino de logs.
-- A fonte normativa apresenta stdout limpo e logs autorizados na mesma cláusula. Registrada hipótese `RELATED/SAME_CONTRACT` com os dois critérios explícitos; sem merge automático ou efeito no denominador.
+- A fonte normativa apresenta stdout limpo e logs autorizados na mesma cláusula. `RELATED` é uma relação possível; `SAME_CONTRACT` é hipótese analítica (não taxonomia canônica). Ambos U12:15–16 têm recomendação bruta MERGE_DUPLICATE, mas classificação e contagem permanecem `NOT_VERIFIED`; sem merge.
 - U10:08–11 mantêm superfícies distintas de divulgação; U11:11 é subcheck relacionado condicionado a manter ambos os controles no aceite.
 - Percentual oficial permanece `NOT_VERIFIED`; roll-up descritivo provisório 0/54 fechados, 23 parciais, 31 pendentes.
