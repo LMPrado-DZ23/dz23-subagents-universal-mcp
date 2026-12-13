@@ -393,3 +393,12 @@ EVIDENCE: `gh run view 49074199437 --json status,conclusion,headSha,jobs` -> suc
 - Updated ledger entries retain all candidates as `NOT_VERIFIED`; no merge or count reduction. Functional metric remains **0/54 verified, 23 partial, 31 pending; denominator provisional; `NOT_RELEASE_READY`**.
 
 EVIDENCE: `DZ23_AUDITORIA_ATOMIZACAO_G09_G11_U19_U24.json` lines 405–434 and 2196–2229 compared with `STATE/PLAN_MASTER_V3.1.txt` lines 21, 26, 65, 86, 88 and V3.2 §§07/10; updated `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` -> distinctions recorded; no merge.
+
+## G00 field-fidelity follow-up — 2026-12-13
+
+- Rechecked an independent review's claimed source-link/citation mismatches against the current 86-row U09/U10/U12 crosswalk and its source JSON. The claimed 29 missing links did not reproduce; raw empty links remain empty and nonempty links, including the inconsistent U12:15/16 destination, are preserved. The crosswalk separates body-line references from the original composite citation.
+- Reproducible UTF-8 comparison: 86 rows, zero mismatches across `draft_line`, `source_clause`, disposition, reason, duplicate links, overlap groups, criterion weakness, and ambiguity. This is field fidelity only; semantic acceptance and implementation remain `NOT_VERIFIED`.
+- Earlier G00:09–12 and U17 coverage findings are already corrected in the current source drafts; no further change to their state.
+- Latest matrix-row documentation SHA `f651cca1682164f405d7cd48b0fe545f7b34fb3f` passed CI `49074901953`, 13/13 jobs. Progress remains **0/54 verified, 23 partial, 31 pending; denominator provisional; `NOT_RELEASE_READY`**.
+
+EVIDENCE: Python UTF-8 comparison against JSON SHA `DABD8D6DF02AD27B00BCEC4ACDFE1B3E8FE95334FD6ECAC59539BCA93268662A` and crosswalk SHA `6305AA4E6B627B5404E0B5AE45C8C16DFADA0C8576733D3CD005D400D5D07F70` -> 86 rows/0 mismatches; `gh run view 49074901953` -> SUCCESS 13/13, exact SHA `f651cca1682164f405d7cd48b0fe545f7b34fb3f`.
