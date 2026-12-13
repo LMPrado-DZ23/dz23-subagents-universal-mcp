@@ -2,6 +2,12 @@
 
 Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
 
+## Latest CI update — bound host staging admission
+
+- GitHub Actions run `49058526801` completed SUCCESS, 13/13 jobs, zero failures, on exact SHA `b5662c6324d3e0c7aa51115e8fbd22d7ea11ecc9`; this includes the Windows Node 26 regression job that was still running in the previous checkpoint.
+- This confirms only configured CI checks on that SHA. The host staging cap remains a preflight estimate, not an OS-enforced disk quota; G08 remains `NOT_VERIFIED` and the functional roll-up does not change.
+- Roll-up remains **0/54 closed, 23/54 partial (42.6%), 31 pending**; denominator provisional; `NOT_RELEASE_READY`.
+
 ## Latest CI update — Docker scratch-copy correction
 
 - Commit `a13f7af85da7ce42a18bbe895eaaa0429d1ee067` replaces `cp -a` with `cp -R` to avoid requesting ownership changes inside the capability-dropped container. GitHub Actions run `49051251346` completed SUCCESS, 13/13 jobs on this exact SHA, including coverage, Linux and Windows Node 22/24/26, native workspace Linux/Windows and MCP Inspector. The previous run `49050628134` failure is resolved for this revision.
