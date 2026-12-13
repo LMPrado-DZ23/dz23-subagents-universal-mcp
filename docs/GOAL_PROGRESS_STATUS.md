@@ -1121,3 +1121,11 @@ Conteio as linhas candidatas principais nos quatro drafts: 829 IDs únicos e 17 
 EVIDENCE: Node inline parser -> 130+271+249+179 = 829 linhas e IDs únicos, todas 17 colunas; contei marcadores por campo, excluindo 4+71 tabelas secundárias; estados de rascunho preservados em 829/829. G00:24 segue aberto; nenhum requisito foi promovido.
 
 Progresso funcional segue **0/54 verificados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**, tracker provisório; oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## G00:25 — sincronização da dependência candidata U13:08 — 2026-12-13
+
+Corrigi a dependência ausente em U13:08 para `G09`, herdada do requisito-pai U13 conforme a regra declarada no cabeçalho do inventário. A correção alinha o campo de rastreabilidade com o Plano e com os demais candidatos U13; não verifica a implementação do teste isolado nem fecha requisito.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:67–68` declara U13 (G09); draft linha U13:08 antes da correção divergia dos vizinhos; comparação pós-edição confirma campo `G09`; `git diff --check` -> PASS; `npm run check:release` -> PASS, 296 arquivos; `npm run check:public` -> PASS, 297 tracked/296 listed.
+
+Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.

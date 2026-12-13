@@ -164,7 +164,7 @@
     },
     {
       "path": "docs/G00_ATOMS_G06_G08_U13_U18_DRAFT.md",
-      "sha256": "700dc37711cf9833c39123200d49ba5f6540b56b4431dd67aaaacddefefcd0c8"
+      "sha256": "679913b1159c27fd768deebf6835c2510796b86bdd6125709c9a45bafeb7a24c"
     },
     {
       "path": "docs/G00_ATOMS_G09_G11_U19_U24_DRAFT.md",
@@ -180,7 +180,7 @@
     },
     {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
-      "sha256": "c44e2e7672a956e059525088ebd88dee1b786bfb582890cf0c2e0584648b7b96"
+      "sha256": "3f4ea47f9cbdd872bb558108e352d9fa4facce6bb3c08713b5b118b316470204"
     },
     {
       "path": "docs/G00_DATA_DESTINATIONS_DRAFT.md",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "da3f77db3cca8ea32494243777ad553a83091c434f262d0f220262d866e7cb4c"
+      "sha256": "f09a707c1d958aa6ace729a4a4e00c4a95ca301e791629ac3c2473de123988ab"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
