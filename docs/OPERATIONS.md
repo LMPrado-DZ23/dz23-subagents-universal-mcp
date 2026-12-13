@@ -166,6 +166,21 @@ saída. Se um limite acumulado já foi atingido, nenhuma chamada ocorre. Negativ
 alvo (`unknown_cost`, `call_cost_limit`, `*_cost_limit`) fazem failover para outro alvo.
 `health_check` e `verify_model` contam no limite diário e por chamada.
 
+Failover entre alvos elegíveis é recuperação operacional para erros permitidos; não é uma
+escalada semântica para um modelo de maior qualidade. Tier de custo, latência/sucesso observado
+e capabilities declaradas no catálogo não demonstram robustez comparável. O operador não deve
+interpretá-los como ranking de inteligência. A seleção automática de modelo mais robusto por
+risco, complexidade ou falha permanece `NOT_VERIFIED` até existir uma política explícita,
+comparável e testada, que também respeite orçamento e classificação de dados.
+
+O limite de profundidade de delegação requerido pelo GOAL também permanece `NOT_VERIFIED` para
+cadeias externas de chamadas MCP: cada chamada recebida é independente e não traz ancestry
+autenticada propagada pelo servidor. O orquestrador interno atual cria chamadas de workers e
+integração; isso não prova nem impõe um limite universal de profundidade para harnesses externos.
+Não aceite metadados fornecidos pelo modelo/cliente como prova de profundidade. Até existir
+contexto de ancestry autenticado e persistido, trate qualquer claim de limite global como não
+suportado.
+
 Cada chamada gera um registro com `input_tokens`, `output_tokens`, `total_tokens`,
 `token_source` (`provider`, `estimated`, `none`), `estimated_cost_usd` e `cost_source`
 (`provider_usage`, `configured_price`, `subscription`, `local`, `unknown`). Preços nunca são

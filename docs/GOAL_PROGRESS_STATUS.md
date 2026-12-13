@@ -1254,3 +1254,13 @@ Nenhum requisito pai foi promovido. Tracker continua **0/54 aceitos, 23/54 parci
 CI exato do SHA 87494a5ce321fd796f06162d5a58b75aa3914a4b: SUCCESS 19/19, failed=0. Cobriu matriz Linux/macOS/Windows, gate de cobertura, Inspector, contratos MCP, auditoria pública e runtime N-API Linux/Windows. Esta checagem confirma os jobs executados nesse SHA, mas não representa homologação do GOAL integral.
 
 EVIDENCE: gh run view 49177997570 --json status,conclusion,headSha,jobs -> completed/success, 19/19, zero falhas, SHA exato 87494a5ce321fd796f06162d5a58b75aa3914a4b.
+
+## U17 — separação entre failover e escalada semântica — 2026-12-13
+
+Auditoria do runtime: `Router.delegate` tenta alvos elegíveis e pode fazer failover após erros permitidos. Isto é tolerância operacional; não existe evidência de que o alvo seguinte seja cognitivamente mais robusto. Tier é política de custo, telemetria de sucesso/latência mede histórico operacional, e capabilities são declarações; nenhum desses sinais, isolado, valida qualidade comparável. Documentação agora proíbe essa inferência e exige política explícita, comparável, com salvaguardas de orçamento e privacidade antes de qualquer claim de escalada por risco/complexidade.
+
+A profundidade universal também não está implementada: chamadas MCP externas independentes não carregam ancestry autenticada propagada pelo servidor. O DAG interno passa correlação de tarefa, mas isso não limita cadeias externas. Metadados do modelo/cliente não podem servir como prova de profundidade. A política documenta este limite como `NOT_VERIFIED`; U17 continua parcial e nenhum requisito pai foi promovido.
+
+EVIDENCE: `src/core.js:397-463` -> delegate forma candidatos e faz failover por erro permitido; `src/targets.js` -> tiers de roteamento; `src/routing-stats.js` -> estatísticas operacionais; `src/providers.js` -> capabilities declaradas; `src/mission-dag.js:252` -> correlação de tarefa interna; `docs/OPERATIONS.md` -> fronteiras e limites documentados; `rg -n -i 'max_depth|delegation_depth|escalation|escalate|complexity' src` -> sem enforcement de depth/escalada semântica.
+
+Tracker permanece **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**, denominador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
