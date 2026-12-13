@@ -75,6 +75,8 @@ const TOOL_ERROR_HTTP_STATUS = {
   sandbox_disabled: 403,
   command_not_allowed: 403,
   patch_denied: 403,
+  sandbox_limit: 413,
+  sandbox_setup_failed: 500,
   patch_rejected: 422,
   sandbox_busy: 429,
   invalid_plan: 400,

@@ -408,6 +408,7 @@ foi de fato feito).
 | `DZ23_SANDBOX_IMAGE` | `node:22-bookworm-slim` | — | Imagem do modo `docker` |
 | `DZ23_SANDBOX_TIMEOUT_MS` | `300000` | 5 000–1 800 000 | Tempo máximo do comando de validação |
 | `DZ23_SANDBOX_MAX_OUTPUT_CHARS` | `65536` | 1 024–1 048 576 | Final de stdout/stderr devolvido |
+| `DZ23_SANDBOX_MAX_STAGING_BYTES` | `805306368` (768 MiB) | 64 MiB–768 MiB | Limite de admissão estimado antes do clone temporário; não é quota de disco do sistema operacional |
 
 ## Missões assíncronas, travas e auditoria (4.1.0)
 

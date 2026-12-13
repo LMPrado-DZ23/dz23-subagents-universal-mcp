@@ -198,6 +198,7 @@ export function config(env = process.env) {
     sandboxImage: env.DZ23_SANDBOX_IMAGE || 'node:22-bookworm-slim',
     sandboxTimeoutMs: int('DZ23_SANDBOX_TIMEOUT_MS', 300_000, 5000, 1_800_000),
     sandboxMaxOutputChars: int('DZ23_SANDBOX_MAX_OUTPUT_CHARS', 65_536, 1024, 1_048_576),
+    sandboxMaxStagingBytes: int('DZ23_SANDBOX_MAX_STAGING_BYTES', 768 * 1024 * 1024, 64 * 1024 * 1024, 768 * 1024 * 1024),
     missionDeadlineMs: int('DZ23_MISSION_DEADLINE_MS', 3_600_000, 10_000, 24 * 3_600_000),
     workspaceRoots: list(env, 'DZ23_WORKSPACE_ROOTS').map(expandHome).map(value => path.resolve(value)),
     workspaceMaxFileBytes: int('DZ23_WORKSPACE_MAX_FILE_BYTES', 256 * 1024, 1024, 5 * 1024 * 1024),

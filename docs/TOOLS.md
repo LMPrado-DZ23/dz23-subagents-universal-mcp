@@ -442,8 +442,10 @@ sem chamar provedores.
 1. recusa comando que não seja exatamente um dos permitidos (`command_not_allowed`) e diff que toque
    `.git`, arquivos protegidos, caminhos absolutos ou `..` (`patch_denied`);
 2. aplica as mesmas checagens de `git_readonly` (repositório dentro da raiz, configuração sem programas);
-3. clona o repositório (`git clone --shared`) numa pasta temporária no commit `HEAD`, verifica e aplica o
-   diff (`patch_rejected` se não aplicar);
+3. mede o armazenamento de objetos Git, os blobs que `HEAD` materializaria e o diff; recusa com
+   `sandbox_limit` quando a estimativa conservadora excede `DZ23_SANDBOX_MAX_STAGING_BYTES` (768 MiB por
+   padrão). Depois clona sem hardlinks numa pasta temporária no commit `HEAD`, verifica e aplica o diff
+   (`patch_rejected` se não aplicar);
 4. roda o comando com ambiente mínimo (sem as chaves de provedor do servidor), `HOME`/`TEMP` na pasta
    temporária e limite `DZ23_SANDBOX_TIMEOUT_MS` (a árvore de processos é encerrada no timeout);
 5. devolve `exit_code`, `passed`, `timed_out`, duração e o final de stdout/stderr (segredos mascarados) e
@@ -451,6 +453,10 @@ sem chamar provedores.
 
 O repositório original nunca é alterado e nada é commitado ou enviado. Uma validação por vez
 (`sandbox_busy`). Diffs que criam ou alteram symlinks ou submódulos são recusados.
+O limite de staging é uma barreira de admissão baseada numa medição anterior ao clone, não uma quota
+imposta pelo sistema de arquivos; ele depende do contrato de que nenhum escritor concorrente não confiável
+altere o repositório durante a operação. O limite tmpfs de `/work` continua sendo a barreira de espaço
+durante a execução no container Docker.
 
 **O diff é código escrito pelo cliente**: o comando de teste executa esse código. Por isso o modo padrão é
 `docker` (`docker run --network none`, sem capabilities e com `no-new-privileges`, raiz do container somente leitura,
@@ -474,6 +480,8 @@ e dados exibidos como texto.
 | --- | --- | --- |
 | `invalid_plan` | Plano com id repetido, dependência inexistente, ciclo ou campo inválido | 400 |
 | `sandbox_disabled` / `command_not_allowed` / `patch_denied` | Sandbox desligado / comando fora da lista / diff em caminho protegido | 403 |
+| `sandbox_limit` | Estimativa de staging excede o limite configurado ou uma varredura excede o limite | 413 |
+| `sandbox_setup_failed` | Medição impossível, conversão Git não suportada ou preparação do sandbox falhou | 500 |
 | `patch_rejected` | O diff não aplica em `HEAD` | 422 |
 | `sandbox_busy` | Outra validação em andamento | 429 |
 | `git_no_commits` / `sandbox_setup_failed` | Repositório sem commit / falha ao copiar | 400 / 500 |

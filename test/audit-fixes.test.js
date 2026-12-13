@@ -87,6 +87,8 @@ test('checkpoint lists and total state size are bounded; the tool response is a 
   const small = new ProjectMemory(dir, {maxStateBytes: 4096});
   await assert.rejects(small.recordCheckpoint('p', 'big', {summary: 'x'.repeat(8000)}), error => error instanceof ToolError && error.code === 'memory_limit_exceeded');
   assert.equal(toolErrorHttpStatus(new ToolError('memory_limit_exceeded', 'x')), 413);
+  assert.equal(toolErrorHttpStatus(new ToolError('sandbox_limit', 'x')), 413);
+  assert.equal(toolErrorHttpStatus(new ToolError('sandbox_setup_failed', 'x')), 500);
   const cfg = config({DZ23_STATE_DIR: dir, DZ23_MAX_CHECKPOINT_LIST_ITEMS: '10', DZ23_MAX_STATE_BYTES: '300000'});
   const wired = new ProjectMemory(dir, cfg);
   assert.deepEqual([wired.maxListItems, wired.maxStateBytes], [10, 300000]);

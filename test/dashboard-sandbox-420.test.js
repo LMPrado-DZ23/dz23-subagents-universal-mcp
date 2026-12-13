@@ -103,14 +103,26 @@ test('patch paths are checked before anything runs', () => {
 test('patch_validate runs an allowlisted command on a copy and never touches the original tree', {skip: !hasGit}, async t => {
   const s0 = await stack(t);
   const {dir, fix, wrong, git} = await repo(s0.root);
-  const commands = ['node check.js', 'node -e "setTimeout(()=>{},60000)"', 'node -e "console.log(process.env.OPENAI_API_KEY||String.fromCharCode(110,111,110,101))"'];
+  const eolCommand = 'node -e "const b=require(\'fs\').readFileSync(\'eol.txt\');process.exit(b.includes(Buffer.from([13,10]))?0:1)"';
+  const slowCommand = 'node -e "setTimeout(()=>{},60000)"';
+  const envCommand = 'node -e "console.log(process.env.OPENAI_API_KEY||String.fromCharCode(110,111,110,101))"';
+  const commands = ['node check.js', eolCommand, slowCommand, envCommand];
   const off = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: false, sandboxCommands: commands}});
   assert.equal((await off.rpc('tools/list')).result.tools.some(x => x.name === 'patch_validate'), false, 'disabled by default');
   const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: commands, sandboxTimeoutMs: 60000, sandboxMode: 'process'}});
+  const limited = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: commands,
+    sandboxMaxStagingBytes: 64, sandboxMode: 'process'}});
+  assert.equal((await limited.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'})).error.code, 'sandbox_limit',
+    'reject an oversized staging estimate before cloning');
   const passed = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
   assert.deepEqual([passed.applied, passed.exit_code, passed.passed, passed.files_changed], [true, 0, true, ['value.txt']]);
   assert.equal((await fs.readFile(path.join(dir, 'value.txt'), 'utf8')).trim(), 'broken', 'original file unchanged');
   assert.equal(git('status', '--porcelain').stdout.trim(), '', 'original repository clean');
+  await fs.writeFile(path.join(dir, 'eol.txt'), 'line one\nline two\n');
+  await fs.writeFile(path.join(dir, '.gitattributes'), 'eol.txt text eol=crlf\n');
+  git('add', 'eol.txt', '.gitattributes'); git('commit', '-qm', 'add checkout conversion fixture');
+  const converted = await s.tool('patch_validate', {workspace: dir, patch: fix, command: eolCommand});
+  assert.equal(converted.passed, true, 'size preflight and checkout accept CRLF materialization');
   const failed = await s.tool('patch_validate', {workspace: dir, patch: wrong, command: 'node check.js'});
   assert.deepEqual([failed.exit_code, failed.passed], [1, false]);
   assert.equal((await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'rm -rf /'})).error.code, 'command_not_allowed');
@@ -118,13 +130,17 @@ test('patch_validate runs an allowlisted command on a copy and never touches the
   assert.equal((await s.tool('patch_validate', {workspace: dir, patch: fix.replace('broken', 'nonexistent line'), command: 'node check.js'})).error.code, 'patch_rejected');
   process.env.OPENAI_API_KEY = ['sk', 'sandbox', 'leak', 'check', '0'.repeat(12)].join('-');
   t.after(() => { delete process.env.OPENAI_API_KEY; });
-  const env = await s.tool('patch_validate', {workspace: dir, patch: fix, command: commands[2]});
+  const env = await s.tool('patch_validate', {workspace: dir, patch: fix, command: envCommand});
   assert.match(env.stdout, /none/, 'provider keys of the server never reach the command');
   const started = Date.now();
-  const slow = await s.tool('patch_validate', {workspace: dir, patch: fix, command: commands[1], timeout_ms: 5000});
+  const slow = await s.tool('patch_validate', {workspace: dir, patch: fix, command: slowCommand, timeout_ms: 5000});
   assert.equal(slow.timed_out, true);
   assert.ok(Date.now() - started < 30000);
   assert.equal((await fs.readdir(path.dirname(dir))).length >= 1, true);
+  await fs.writeFile(path.join(dir, '.gitattributes'), 'eol.txt working-tree-encoding=UTF-16LE\n');
+  git('add', '.gitattributes'); git('commit', '-qm', 'add variable-size checkout attribute');
+  const unsupportedConversion = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+  assert.equal(unsupportedConversion.error.code, 'sandbox_setup_failed', 'reject checkout encodings without a bounded size transform');
 });
 
 test('patch_validate ignores user global Git filters during host-side clone and checkout', {skip: !hasGit}, async t => {
