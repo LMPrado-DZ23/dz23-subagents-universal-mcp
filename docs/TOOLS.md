@@ -471,7 +471,11 @@ sem montar o workspace do host, objetos Git transmitidos por pipe e materializad
 somente leitura, `/tmp` tmpfs de 256 MiB e limites de CPU,
 memória e processos; imagem `DZ23_SANDBOX_IMAGE`, padrão `dz23/sandbox-node22:local`, construída com
 `npm run sandbox:build-image`; dependências precisam estar no repositório ou na imagem). Imagens customizadas
-precisam conter Node, `sh` e Git. Docker documenta que tmpfs requer engine Linux e que seu uso conta contra a
+precisam conter Node, `sh` e Git. Antes de enviar o pack, DZ23 inspeciona o endpoint Docker ativo e recusa
+daemons remotos ou endpoints que não consiga classificar como locais; sockets Unix, named pipes locais e TCP
+IPv4/IPv6 loopback numérico são aceitos. O empacotamento host desativa busca delta e usa uma thread; o timeout
+continua sendo o limite operacional, não uma quota de CPU/memória imposta pelo kernel aos processos Git do host. Docker
+documenta que tmpfs requer engine Linux e que seu uso conta contra a
 memória do container ([tmpfs mounts](https://docs.docker.com/engine/storage/tmpfs/)); em Windows use o engine Linux
 do Docker Desktop. O modo `process`
 só é usado com `DZ23_SANDBOX_MODE=process` explícito: ele roda o código do diff **com o seu usuário, acesso à

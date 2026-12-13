@@ -170,7 +170,8 @@ Chamadas canceladas ou com timeout depois de enviadas ao provider entram no orç
   por isso o padrão é `docker` (`--network none`, capabilities removidas, `no-new-privileges`, raiz somente
   leitura, `/tmp` tmpfs de 256 MiB, além de limites de CPU, memória e processos), e symlinks e submódulos no
   diff são recusados. A imagem padrão local com Git precisa ser criada com `npm run sandbox:build-image`.
-  O container ainda
+  Antes de enviar o pack Git, o endpoint Docker ativo é inspecionado; daemon remoto ou endpoint não classificado
+  como local é recusado para evitar transferir o conteúdo do workspace. O container ainda
   compartilha o kernel do host e não equivale a uma VM; mantenha Docker/host atualizados e não o trate como
   barreira contra vulnerabilidades do kernel ou do daemon.
   **O modo `process` (só com `DZ23_SANDBOX_MODE=process`) não tem isolamento de rede nem de sistema de arquivos**:

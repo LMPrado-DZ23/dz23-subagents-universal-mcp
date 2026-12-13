@@ -1,6 +1,13 @@
 # DZ23 GOAL progress snapshot
 
-Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
+Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
+
+## G08 continuation — refuse remote Docker endpoints before workspace streaming (local, CI pending)
+
+- `patch_validate` now checks the active Docker context endpoint before starting `rev-list`/`pack-objects`. It allows local Unix sockets, Windows local named pipes and numeric IPv4/IPv6 loopback; remote, credential-bearing, path/query-extended or unclassifiable endpoints fail closed without echoing the endpoint. Git pack generation disables delta search and uses one compression thread to reduce host overhead; the timeout remains operational, not a kernel CPU/memory quota.
+- Evidence on the uncommitted diff: `node --test test/dashboard-sandbox-420.test.js` PASS 8/8, including remote `DOCKER_HOST` refusal, error redaction and the capped tmpfs integration; `npm test` PASS 594/594; `npm run test:gate` PASS at 93.29% lines / 82.88% branches / 89.36% functions; `npm run test:contract` PASS 46/46; `npm run check` PASS. Package smoke passed. `check:release` must be rerun after regenerating `PUBLIC_FILES.json` for the matrix/docs changes.
+- Latest completed remote run before this diff: GitHub Actions `49062851775` SUCCESS 13/13 on exact docs SHA `ac4409fb8dee34e561c1839a966a5a128aea65cf`. This new endpoint change is not yet pushed or remotely verified. Paid DeepSeek/Gemini consensus was not called: current estimate returned unknown maximum cost, which fails closed under the US$0.10 cap. A new internal reviewer was unavailable because agent capacity was exhausted and the Chat On Steroids tunnel returned `tunnel_client_not_seen`; this new diff therefore lacks independent review.
+- G08 remains `NOT_VERIFIED`: the host Git processes still have no kernel-enforced CPU/memory quota; trusted-writer policy, full workspace provenance and cross-platform threat boundary remain open. Roll-up unchanged: **0/54 closed, 23/54 partial (42.6%), 31 pending**; denominator provisional; `NOT_RELEASE_READY`.
 
 ## G08 continuation — bounded Docker repository staging (local, not release verified)
 

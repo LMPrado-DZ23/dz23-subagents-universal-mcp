@@ -6,9 +6,10 @@ import http from 'node:http';
 import {spawnSync} from 'node:child_process';
 import {stack} from './helpers-410.js';
 import {startDashboard} from '../src/dashboard.js';
-import {dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
+import {dockerEndpointIsLocal, dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
+const hasDockerCli = spawnSync('docker', ['--version'], {timeout: 5000}).status === 0;
 const hasDocker = spawnSync('docker', ['info'], {timeout: 15000}).status === 0;
 
 function request(port, {pathname = '/', method = 'GET', headers = {}} = {}) {
@@ -33,6 +34,19 @@ test('docker sandbox drops capabilities and mounts a read-only root with bounded
     '-v', 'C:/tmp/dz23-change.diff:/patch/change.diff:ro', '-w', '/work', 'node:test', 'sh', '-c',
     'set -eu; if ! command -v git >/dev/null 2>&1; then printf "%s%s\\n" "$4" git >&2; exit 251; fi; : > /tmp/dz23-gitconfig; if ! output=$(git init -q --object-format="$1" /work/repo 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo index-pack --stdin 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo update-ref refs/heads/dz23 "$2" 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo checkout --quiet --detach "$2" 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo apply --check --whitespace=nowarn /patch/change.diff 2>&1); then printf "%s\\n" "$output" >&2; printf "%s%s\\n" "$4" patch >&2; exit 251; fi; if ! output=$(git -C /work/repo apply --whitespace=nowarn /patch/change.diff 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=patch;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; printf "%s\\n" "$5" >&2; cd /work/repo; exec sh -c "$3"',
     'dz23-sandbox', 'sha1', 'a'.repeat(40), 'npm test', 'DZ23_SETUP:', 'DZ23_READY']);
+});
+
+test('sandbox Docker endpoint policy accepts local engines and rejects remote or credentialed endpoints', () => {
+  for (const endpoint of ['npipe:////./pipe/dockerDesktopLinuxEngine', 'unix:///var/run/docker.sock',
+    'tcp://127.42.0.8:2376', 'tcp://[::1]:2376']) {
+    assert.equal(dockerEndpointIsLocal(endpoint), true, endpoint);
+  }
+  for (const endpoint of ['npipe:////remotehost/pipe/docker_engine', 'tcp://localhost:2375',
+    'tcp://203.0.113.7:2375', 'ssh://builder.example',
+    'tcp://user:password@127.0.0.1:2375', 'tcp://127.0.0.1:2375/path', 'tcp://127.0.0.1:2375?token=x',
+    'unix://', 'tcp://[2001:db8::1]:2375', 'not-an-endpoint', null]) {
+    assert.equal(dockerEndpointIsLocal(endpoint), false, String(endpoint));
+  }
 });
 
 test('dashboard is read-only, loopback-only, token-protected and never exposes secrets', async t => {
@@ -115,6 +129,26 @@ test('patch paths are checked before anything runs', () => {
   const symlink = 'diff --git a/link b/link\nnew file mode 120000\nindex 0000000..e69de29\n--- /dev/null\n+++ b/link\n@@ -0,0 +1 @@\n+/etc/passwd\n';
   assert.throws(() => patchedFiles(symlink), /symbolic link or submodule/);
   assert.throws(() => patchedFiles('diff --git a/sub b/sub\nnew file mode 160000\n--- /dev/null\n+++ b/sub\n'), /symbolic link or submodule/);
+});
+
+test('patch_validate refuses a remote Docker endpoint before staging or command execution', {skip: !hasGit || !hasDockerCli}, async t => {
+  const s0 = await stack(t);
+  const {dir, fix, git} = await repo(s0.root);
+  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js'], sandboxMode: 'docker'}});
+  const previous = process.env.DOCKER_HOST;
+  process.env.DOCKER_HOST = 'tcp://203.0.113.7:2375';
+  try {
+    const context = spawnSync('docker', ['context', 'inspect', '--format', '{{json .Endpoints.docker.Host}}'], {encoding: 'utf8'});
+    assert.equal(context.status, 0, context.stderr);
+    assert.equal(JSON.parse(context.stdout.trim()), process.env.DOCKER_HOST, 'Docker CLI resolves the configured remote endpoint');
+    const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+    assert.equal(out.error?.code, 'sandbox_setup_failed');
+    assert.match(out.error?.message || '', /requires a verifiably local Docker engine/);
+    assert.doesNotMatch(JSON.stringify(out), /203\.0\.113\.7/, 'endpoint addresses are not echoed to tool callers');
+    assert.equal(git('status', '--porcelain').stdout.trim(), '', 'remote endpoint rejection leaves the original checkout unchanged');
+  } finally {
+    if (previous === undefined) delete process.env.DOCKER_HOST; else process.env.DOCKER_HOST = previous;
+  }
 });
 
 test('patch_validate runs an allowlisted command on a copy and never touches the original tree', {skip: !hasGit}, async t => {

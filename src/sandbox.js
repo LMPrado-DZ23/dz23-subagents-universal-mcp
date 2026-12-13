@@ -209,6 +209,62 @@ export function dockerSandboxArgs({name, patchFile, image, command, objectFormat
     'dz23-sandbox', objectFormat, head, command, setupMarker, readyMarker];
 }
 
+export function dockerEndpointIsLocal(endpoint) {
+  if (typeof endpoint !== 'string') return false;
+  const value = endpoint.trim();
+  if (/^npipe:\/\/\/\/\.\/pipe\//i.test(value)) return true;
+  if (/^unix:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      return parsed.hostname === '' && parsed.pathname.startsWith('/') && !parsed.username && !parsed.password && !parsed.search && !parsed.hash;
+    } catch { return false; }
+  }
+  if (!/^tcp:\/\//i.test(value)) return false;
+  try {
+    const parsed = new URL(value.replace(/^tcp:/i, 'http:'));
+    if (parsed.username || parsed.password || parsed.search || parsed.hash || (parsed.pathname !== '/' && parsed.pathname !== '')) return false;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (host === '::1') return true;
+    const octets = host.split('.').map(Number);
+    return octets.length === 4 && octets.every(part => Number.isInteger(part) && part >= 0 && part <= 255) && octets[0] === 127;
+  } catch { return false; }
+}
+
+async function requireLocalDockerEndpoint(home, timeoutMs) {
+  const child = spawn('docker', ['context', 'inspect', '--format', '{{json .Endpoints.docker.Host}}'],
+    {env: dockerCliEnv(home), stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true});
+  await new Promise((resolve, reject) => {
+    let output = '';
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error); else resolve();
+    };
+    const timer = setTimeout(() => {
+      killTree(child);
+      finish(new ToolError('sandbox_setup_failed', 'could not verify that the Docker engine is local'));
+    }, Math.min(timeoutMs, 10_000));
+    child.stdout.on('data', chunk => {
+      output += chunk.toString('utf8');
+      if (output.length > 4096) {
+        killTree(child);
+        finish(new ToolError('sandbox_setup_failed', 'could not verify that the Docker engine is local'));
+      }
+    });
+    child.on('error', () => finish(new ToolError('sandbox_setup_failed', 'could not verify that the Docker engine is local')));
+    child.on('close', code => {
+      if (settled) return;
+      let endpoint;
+      try { endpoint = JSON.parse(output.trim()); } catch { endpoint = null; }
+      if (code !== 0 || !dockerEndpointIsLocal(endpoint)) {
+        finish(new ToolError('sandbox_setup_failed', 'patch validation requires a verifiably local Docker engine'));
+      } else finish();
+    });
+  });
+}
+
 function runProcess(cfg, {command, work, home, timeoutMs}) {
   const child = spawn(command, {cwd: work, shell: true, env: minimalEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
   const max = cfg.sandboxMaxOutputChars || 65_536;
@@ -229,7 +285,8 @@ function runProcess(cfg, {command, work, home, timeoutMs}) {
   });
 }
 
-function runDocker(cfg, {repo, head, objectFormat, patchFile, command, home, timeoutMs}) {
+async function runDocker(cfg, {repo, head, objectFormat, patchFile, command, home, timeoutMs}) {
+  await requireLocalDockerEndpoint(home, timeoutMs);
   const name = `dz23-sandbox-${crypto.randomUUID()}`;
   const setupMarker = `DZ23_SANDBOX_SETUP_${crypto.randomUUID()}:`;
   const readyMarker = `DZ23_SANDBOX_READY_${crypto.randomUUID()}`;
@@ -238,7 +295,8 @@ function runDocker(cfg, {repo, head, objectFormat, patchFile, command, home, tim
   const env = gitEnvironment(cfg);
   const revList = spawn('git', [...['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external='], 'rev-list', head],
     {cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
-  const pack = spawn('git', ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', 'pack-objects', '--stdout', '--revs'],
+  // Disable delta search and keep one compression thread to reduce host-side staging overhead.
+  const pack = spawn('git', ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', 'pack-objects', '--stdout', '--revs', '--window=0', '--threads=1'],
     {cwd: repo, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
   const docker = spawn('docker', args, {env: dockerCliEnv(home), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
   revList.stdout.pipe(pack.stdin);

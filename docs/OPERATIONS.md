@@ -487,4 +487,5 @@ leitura, sistema de arquivos read-only, volume `/state`, limites de memória/CPU
 healthcheck autenticado e hostname fixo, para que um container recriado reconheça os próprios locks
 (com apenas tokens com escopo, aponte `DZ23_HEALTHCHECK_TOKEN_FILE` para um
 deles; `/healthz` não exige escopo). A porta é publicada só em `127.0.0.1`. Não use `docker compose down -v`
-em atualizações: isso apaga a memória. Docker não foi executado no ambiente desta entrega.
+em atualizações: isso apaga a memória. A composição de serviço (`docker compose up`) não foi executada nesta entrega;
+o teste Docker de `patch_validate` foi exercitado separadamente.
