@@ -427,6 +427,12 @@ foi de fato feito).
   invalidar a checagem antes do uso. Não habilite ferramentas de workspace para diretórios graváveis por
   usuários/processos não confiáveis ou compartilhados entre tenants. Restrinja as permissões do sistema
   operacional e desligue `DZ23_WORKSPACE_ROOTS` se não puder confiar nos escritores da raiz.
+- A identidade da leitura é a do processo do servidor, não a identidade MCP nem `project_id`. Cada processo
+  ou usuário com permissão de escrita na raiz é um escritor confiável segundo este perfil; qualquer conteúdo
+  que ele grave poderá ser lido e incluído no contexto enviado ao provedor. Isso abrange ferramentas de
+  execução, agentes, sincronizadores e outros serviços sob a mesma permissão. Em instalação multiusuário,
+  use identidades/ACLs do sistema operacional e raízes distintas por domínio de confiança. A configuração
+  `DZ23_WORKSPACE_ROOTS` sozinha não fornece isolamento de tenant nem prova autoria/integridade do conteúdo.
 - O backend `native` é experimental e precisa do addon compilado localmente. Sem ele, a operação
   protegida falha; não há fallback automático. Sua distribuição npm, suporte macOS e corridas
   concorrentes pela API integrada ainda não foram homologados. O uso de handles reduz escapes de caminho,

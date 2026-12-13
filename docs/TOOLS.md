@@ -231,6 +231,14 @@ aparecem em `tools/list` (e só podem ser chamadas) quando `DZ23_WORKSPACE_ROOTS
   corridas de rename/junction conhecidas; portanto, a validação de raiz não é uma sandbox para diretórios
   controlados por escritores hostis. Configure apenas diretórios locais sob controle de confiança do
   operador e desligue as raízes se usuários/processos não confiáveis puderem alterá-los durante uma chamada.
+- A identidade efetiva para essa leitura é a identidade do processo do servidor e suas permissões no
+  sistema operacional. A autenticação MCP e `project_id` não transformam essa lista global de caminhos em
+  autorização de arquivos por usuário ou tenant. Todo processo/usuário com permissão de escrita na raiz é
+  considerado escritor confiável: seus bytes podem ser lidos por `workspace_read`/`workspace_search` e
+  incluídos no contexto enviado a provedores. Isso inclui comandos, agentes, sincronizadores e outros
+  serviços executados com permissões capazes de alterar a raiz. Para uso multiusuário, separe raízes e
+  permissões por domínio de confiança com identidades/ACLs do SO; se isso não puder ser garantido, desligue
+  as ferramentas de workspace. O backend nativo não muda essa regra nem cria snapshot ou prova autoria.
 - `DZ23_WORKSPACE_BACKEND=native` seleciona um protótipo experimental de leitura por handles; não é o
   padrão, não acompanha o pacote npm e não habilita `git_readonly` nem patch. O protótipo reduz traversal
   por links, mas não cria snapshot imutável nem prova a procedência de conteúdo hardlinked. No Linux,

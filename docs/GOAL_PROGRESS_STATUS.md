@@ -818,3 +818,13 @@ EVIDENCE: `gh run view 49120713980 --json status,conclusion,headSha,jobs` -> com
 EVIDENCE: revisor read-only Copernicus the 2nd -> JSON G08, `STATE/PLAN_MASTER_V3.1.txt:25,56,58–59,88`, crosswalk atual; `gh run view 49121144594` -> SUCCESS 13/13 no SHA exato.
 
 CI da auditoria independente G08: run `49121646979` -> `completed/success`, 13/13 jobs no SHA `0012aa6f4d25bcd4d447d93414ea5e48d40a72b7`. CI do checkpoint documental anterior: run `49121591896` -> `completed/success`, 13/13 no SHA `b1edc7393a1d7d7cacbbd8ab770e240f325fecc2`. Ambos validam seus commits e gates configurados; não fecham requisito funcional nem a trilha U10.
+
+### U10 — fronteira operacional de confiança do workspace esclarecida — 2026-12-13
+
+- A política documental agora distingue autenticação/autorização MCP da permissão de filesystem: leitura usa a identidade do processo servidor, e qualquer identidade capaz de escrever na raiz configurada é tratada como writer confiável; o conteúdo que ela introduzir pode ser lido e enviado em contexto a provedores.
+- `DZ23_WORKSPACE_ROOTS` permanece allowlist local/global de caminhos, não autorização por projeto, principal ou tenant. Para operação multiusuário, a orientação exige raízes e ACLs/identidades de SO separadas por domínio de confiança; se a separação não puder ser garantida, desabilitar ferramentas de workspace.
+- Registrado que o addon nativo não altera a fronteira de confiança, não cria snapshot e não comprova autoria/integridade. Isso define a precondição operacional do perfil documentado, mas não prova seu enforcement nem fecha U10/G08.
+- Auditoria read-only Noether the 2nd confirmou as garantias/limites nos backends e apontou que docs anteriores não nomeavam explicitamente escritor, identidade MCP/tenant e inclusão de conteúdo no contexto. Documentação e matriz foram atualizadas em resposta; nenhum requisito foi promovido.
+- Tracker segue **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: Noether the 2nd -> revisão read-only de `src/workspace.js`, `src/native-workspace.js`, addon Rust, `docs/TOOLS.md`, `docs/OPERATIONS.md` e `STATE/PLAN_MASTER_V3.1.txt`; docs agora declaram identidade de SO, quem é writer confiável e limite multi-tenant; `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` mantém U10 `IN_PROGRESS` e requisitos de enforcement/distribuição/revisão independente ainda pendentes. CI `49121998010` estava em andamento, 10/13 no SHA anterior `33d88e3` (não cobre esta atualização).
