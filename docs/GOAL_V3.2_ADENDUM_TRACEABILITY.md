@@ -2,7 +2,7 @@
 
 **Owner decision (2026-12-11):** incorporate V3.2 into the existing V3.1 execution. This does not create a parallel goal or waive G00–G11/U01–U24. V3.2 prevails only over incompatible delegation details and cannot weaken existing safety, budget, privacy, or release gates.
 
-**Initial traceability checkpoint:** branch `codex/goal-v3.1-g03`, HEAD `499bf4c6387984700b577ce06f7fc0a4fdf95231` when this file was created. This is historical evidence, not the current repository head. **Latest checkpoint recorded at this update:** code SHA `628ea31603dcfe60cf47a0852133e28a3e0d87d7`; CI run `49143133760` is still in progress, so its final conclusion is pending. Earlier code SHA `66228acb68fa1f084f65b3f2faf7bd594514624a` passed CI `48915533021` 13/13; documentation/manifest follow-up SHA `035a203b3940209c462aea495a2ab2daa9f7e2e1` passed CI `48915961575` 13/13. No listed SHA completes V3.2 or the overall goal.
+**Initial traceability checkpoint:** branch `codex/goal-v3.1-g03`, HEAD `499bf4c6387984700b577ce06f7fc0a4fdf95231` when this file was created. This is historical evidence, not the current repository head. **Most recent verified checkpoint at this update:** SHA `f44945c78eba8686344177210c6ed95ce1b32708` passed CI run `49143727786`, 19/19 jobs. Earlier code SHA `66228acb68fa1f084f65b3f2faf7bd594514624a` passed CI `48915533021` 13/13; documentation/manifest follow-up SHA `035a203b3940209c462aea495a2ab2daa9f7e2e1` passed CI `48915961575` 13/13. No listed SHA completes V3.2 or the overall goal.
 
 ## Reconciliation rules
 
