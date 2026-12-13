@@ -1163,3 +1163,9 @@ Apliquei a regra explícita do draft: candidatos U01–U06 herdam o campo `deps`
 EVIDENCE: Plano §4 U02 em `STATE/PLAN_MASTER_V3.1.txt:34–35` declara G01/G09; cabeçalho do draft G00–G02/U01–U06 define deps como o campo do pai; campo U02:14 corrigido; `npm run check:release` -> PASS 296; `npm run check:public` -> PASS 297/296; `git diff --check` -> PASS.
 
 Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## G00 — correção de proveniência do crosswalk §10 — 2026-12-13
+
+Corrigi a referência no cabeçalho de `GOAL_V3.1_18_CRITERIA_CROSSWALK.md`: o texto do Plan Master havia sido atribuído ao commit `628ea316`, mas `STATE/` é ignorado por `.gitignore` e aquele commit não contém a fonte. O crosswalk agora identifica o arquivo master de entrada deste GOAL pelo SHA-256 e declara explicitamente que a cópia em `STATE` é local e não versionada. Os bytes da cópia local e do arquivo master em `outputs` têm hashes idênticos. Revisão independente read-only não encontrou erro material na correção; observou que hash comprova igualdade de conteúdo, não a origem externa, que é registrada separadamente na entrada do GOAL. Nenhum critério §10, requisito pai ou denominador foi alterado; G00 continua sem freeze.
+
+EVIDENCE: `Get-FileHash -Algorithm SHA256` -> master em `outputs` e `STATE/PLAN_MASTER_V3.1.txt` ambos `164A71476F9F1A1C89205BCDC89CF976A56698DF3FA235A729ACB22242905D66`; `git check-ignore -v STATE/PLAN_MASTER_V3.1.txt` -> `.gitignore:14`; `git cat-file -e 628ea31603dcfe60cf47a0852133e28a3e0d87d7:STATE/PLAN_MASTER_V3.1.txt` -> caminho ausente. Progresso funcional permanece **0/54 verificados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**, denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.

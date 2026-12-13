@@ -1,7 +1,7 @@
 # Plano V3.1 §10 — Crosswalk dos 18 critérios de aceite
 
 Status: **crosswalk inicial; G00 ainda não congelado**
-Fonte normativa: `STATE/PLAN_MASTER_V3.1.txt`, §10.01–§10.18 (texto conferido no SHA `628ea31603dcfe60cf47a0852133e28a3e0d87d7`).
+Fonte normativa: arquivo master V3.1 de entrada deste GOAL, identificado pelo SHA-256 `164A71476F9F1A1C89205BCDC89CF976A56698DF3FA235A729ACB22242905D66`; a cópia local está em `STATE/PLAN_MASTER_V3.1.txt`. Essa pasta é ignorada por `.gitignore`, portanto o arquivo-fonte não existe no commit `628ea31603dcfe60cf47a0852133e28a3e0d87d7`; a referência anterior a esse commit como proveniência do texto foi incorreta. A cópia local e o arquivo de entrada foram conferidos com o mesmo hash.
 Regra de contagem: estes 18 critérios são gates transversais de aceite. Os IDs abaixo são relações de escopo iniciais, não mapeamentos atômicos comprovados nem IDs canônicos adicionais; não somá-los outra vez ao roll-up provisório. G00 ainda precisa reconciliar cada dimensão com átomos, testes e evidências e congelar a regra e o denominador obrigatório.
 
 | Fonte e critério literal | IDs-pai / escopo candidato (não equivalência) | Verificação necessária para fechar o critério | Estado atual | Falta/bloqueio |
