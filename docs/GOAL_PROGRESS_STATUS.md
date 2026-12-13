@@ -779,3 +779,5 @@ CI do checkpoint dos resultados acima: run `49118508223` -> `completed/success`,
 - Tracker: **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**; denominador provisório, oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
 
 EVIDENCE: ledger `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` comparado ao resumo em `G00_CROSS_BATCH_INVENTORY_AUDIT.md`; contagens alinhadas; nenhum merge/status de requisito promovido.
+
+CI desta reconciliação de inventário: run `49119215705` -> `completed/success`, 13/13 jobs, SHA exato `6763970fc52cc3827da7d3c9c8fa13483f4fd1e0`. Valida o estado documental do commit, sem promover requisito ou denominador.
