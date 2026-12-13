@@ -1248,3 +1248,9 @@ Suíte completa: 622/622. Gate cobertura: exit 0, 93,22% linhas, 82,84% branches
 EVIDENCE: src/config.js:192, src/mission-manager.js:249, .env.example, docs/OPERATIONS.md, docs/TOOLS.md -> default/fallback/documentação 2; test/cli-diagnostics.test.js -> default 2 e override 5; test/audit-410-missions.test.js -> fallback ausente, 3 nós, pico observado 2; npm test -> 622/622; npm run test:gate -> exit 0, 93,22/82,84/89,65; contrato 47/47; npm run check -> 173/0; package/release/public PASS; auditor Russell -> P2 de cobertura corrigido e follow-up confirmou resolução; auditor Laplace -> tier não é capacidade/robustez; CI 49175187294 -> SUCCESS 19/19 no SHA exato.
 
 Nenhum requisito pai foi promovido. Tracker continua **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; denominador provisório, oficial NOT_VERIFIED; NOT_RELEASE_READY. Profundidade de delegação 3, escalada automática, progresso material por tarefa e budgets de engenharia/produto continuam pendentes.
+
+## CI 49177997570 — limite default de concorrência DAG — 2026-12-13
+
+CI exato do SHA 87494a5ce321fd796f06162d5a58b75aa3914a4b: SUCCESS 19/19, failed=0. Cobriu matriz Linux/macOS/Windows, gate de cobertura, Inspector, contratos MCP, auditoria pública e runtime N-API Linux/Windows. Esta checagem confirma os jobs executados nesse SHA, mas não representa homologação do GOAL integral.
+
+EVIDENCE: gh run view 49177997570 --json status,conclusion,headSha,jobs -> completed/success, 19/19, zero falhas, SHA exato 87494a5ce321fd796f06162d5a58b75aa3914a4b.
