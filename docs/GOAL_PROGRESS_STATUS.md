@@ -345,3 +345,12 @@ EVIDENCE: `gh run view 49068358973` -> SUCCESS, 13 jobs, SHA `f46f59ce0102cfdeb0
 - Esses ajustes não mudam obrigações, matriz canônica, percentual ou estado de release. Próximo commit aguardará CI própria.
 - Roll-up funcional segue **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49069719535` -> SUCCESS, 13 jobs, SHA `46e682bc9bece0b34d7b26564b2936b2d7c03bbd`; `git diff --check`, `npm run check:release`, `npm run check:public` -> PASS antes do commit.
+
+## CI e revisão independente dos crosswalks V3.2 §§03–04 — 2026-12-13
+
+- CI `49070093369` concluiu SUCCESS 13/13 no SHA exato `c602d60997d2b36d001b8fddad51e37f5697e57d`.
+- Revisões independentes localizaram falhas de caminho, rastreabilidade de stores e compatibilidade/migração no §03; e precisão de provider, estados, prioridade host/runtime e IDs U07 no §04. Correções foram aplicadas aos dois drafts; os follow-ups finais não encontraram issues concretas restantes.
+- `git diff --check`, `npm run check:release` (293 arquivos) e `npm run check:public` (294 tracked/293 listed) passaram para as correções locais. Esse SHA ainda não tem CI; o próximo CI será do commit que registrar esses edits.
+- Nenhum requisito foi promovido e nenhum critério V3.2 foi marcado como aceite. Os crosswalks seguem analíticos e `NOT_VERIFIED`.
+- Roll-up funcional permanece **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d001b8fddad51e37f5697e57d`; revisões read-only §§03–04 -> sem issue concreta no follow-up; checks locais listados -> PASS.
