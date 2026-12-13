@@ -473,3 +473,15 @@ CI do checkpoint G00: o commit `b7745c9738b786ecfc1739be0db3e4f6d3f9ef84` passou
 EVIDENCE: script local Node `JSON.candidates`↔primeira tabela de `G00_ATOMS_G03_G05_U07_U12_DRAFT.md` -> 271/271 IDs, 0 ausentes/extras, 0 divergências nos campos comparados; script local Node `JSON.decisions`↔`G00_ATOMS_G09_G11_U19_U24_DRAFT.md` -> 179/179 IDs, 0 ausentes/extras, 0 divergências de texto de origem; revisão read-only independente de ambos os lotes -> sem mudanças e sem promoção. GitHub Actions `49079428806` -> SUCCESS 13/13 no SHA `c952d5cc9425b2de8b0d100615a9c3ca7af615d7`.
 
 Checkpoint documental subsequente: commit `4d45579fd2ef3f712b75598b16f10ed8e1d34ab0` passou GitHub Actions run `49079879121`, **SUCCESS, 13/13 jobs** no SHA exato. O CI não resolve pendências semânticas do inventário nem altera o roll-up funcional.
+
+## G00 — revisão do inventário G00–G02/U01–U06 e correção dos vínculos §07 — 2026-12-13
+
+- Revisor independente read-only conferiu Plan/Goal Master, adendo V3.2, JSON-fonte e draft. A fonte contém 124 IDs; o draft tem esses 124 mais seis candidatos locais G00:22–27. A correção G00:18 `AGGREGATE_GATE`→`DISTINCT_REQUIREMENT` segue a recomendação do JSON e a fonte §3 G00, que identifica “matriz de requisitos” como artefato próprio; critérios de completude e relações permanecem em `NOT_VERIFIED`.
+- Validação local: JSON de SHA-256 `e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad` e primeira tabela do draft -> 124 IDs/124 classes recomendadas, 0 faltantes, 0 divergências de classe; seis IDs extras G00:22–27 são adições locais identificadas como tal.
+- Corrigi vínculos analíticos do adendo §07 que atribuíam a U06:12 (quatro testes negativos) coberturas semânticas de DAG, paralelização, auditoria independente, debate/convergência e ancestry/fan-out/orçamento. U06:12.d agora fica explicitamente limitado ao cenário de teste de profundidade; obrigações sem candidato direto permanecem abertas/`NOT_VERIFIED` nos crosswalks. Nenhum requisito ou merge foi promovido.
+- Pendências explícitas: critérios esperados para cada negativo U06:12.a–d; decisão/classificação de G00:22–27 fora do JSON-fonte; crosswalk de §07 por cláusula e alvo continua incompleto; aplicabilidade condicional permanece sem freeze.
+- Roll-up inalterado: **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: revisor independente read-only -> recomendou mudar G00:18 conforme fonte/JSON e identificou sobre-extensão dos links U06:12; Node `JSON.decisions`↔primeira tabela de `G00_ATOMS_G00_G02_U01_U06_DRAFT.md` -> 124/124 IDs/classes recomendadas, seis adicionais locais, zero mismatch; `git diff --check` -> PASS; sem testes de runtime, promoção ou mudança do denominador.
+
+CI do commit documental anterior `4c59a2ee090221c71e9dd36df95e01179118aff1`: GitHub Actions `49080182320` concluiu `SUCCESS`, 13/13 jobs. Isso não valida o diff atual ainda não integrado.
