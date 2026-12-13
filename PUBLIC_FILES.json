@@ -28,11 +28,11 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "246f2aafe591006965bd20395363f72c8ce7dbcba279ca2f82ede6800af5d727"
+      "sha256": "0bb0de9df1797a0f6dd384b180949e84134a72a01f05af921482cba0d06b6ec5"
     },
     {
       "path": ".github/workflows/release.yml",
-      "sha256": "ee64dc2bf3b94b00a7a4b64d947d57ffe27cdcdfbf3cd82e44f7b607dfa1cef0"
+      "sha256": "b681fedc5e83466024fd37314eb4f34a832521caaae63c8bac7e71fad8f7d9d0"
     },
     {
       "path": ".gitignore",
