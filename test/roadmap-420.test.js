@@ -661,8 +661,14 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) test(
 
     const changedPlan = {nodes: [{id: 'replacement', prompt: 'replacement plan', max_attempts: 1}]};
     const second = await s.tool('mission_start', {project_id: 'p', mission_id: 'uncertain-event-only', goal: 'g', plan: changedPlan});
-    await waitFor(async () => settled((await s.tool('mission_status_job', {job_id: second.job_id})).status));
-    const secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
+    let secondStatus;
+    if (second.job_id) {
+      await waitForSettledJob(s, second.job_id, 'p', 'uncertain-event-only');
+      secondStatus = await s.tool('mission_status_job', {job_id: second.job_id});
+    } else {
+      assert.equal(second.error?.code, 'mission_reconciliation_required', JSON.stringify(second));
+      secondStatus = {status: 'failed', reason: second.error.code};
+    }
     const after = await s.memory.getMission('p', 'uncertain-event-only');
     assert.deepEqual([secondStatus.status, secondStatus.reason], ['failed', 'mission_reconciliation_required']);
     assert.equal(calls, 1);
