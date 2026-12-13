@@ -1,5 +1,15 @@
 # DZ23 GOAL progress snapshot
 
+## G00 — crosswalk atômico candidato U08↔G05/U07 — 2026-12-13
+
+- Auditoria independente read-only mostrou que o ledger de overlaps remetia U08:01–09 em blocos a G05/U07 e deixava U08:10–23 sem relações atômicas; U08:24–32 era ligado em bloco a casos G05:34–41, sem correlação individual.
+- Acrescentei ao draft G05/U07 um crosswalk por propriedade, separando relação temática, possível evidência compartilhada e obrigações sem correspondente direto demonstrado. U08:25 (401), :29 (saída inválida) e :30 (falha de stream) continuam sem teste G05 equivalente demonstrado; :14 (backoff) permanece obrigação própria até prova em contrário.
+- A auditoria de follow-up detectou e corrigi quatro vínculos imprecisos: U07:28 era usado indevidamente para disponibilidade/quota; G05:09 (modelo/versionamento) para quota observada/estimada foi substituído por G05:16 (quotas); G05:34 (teste de concorrência) saiu da lista de obrigações normativas de U08:12/13 e ficou apenas no crosswalk de testes; G05:27/33 (reserva/bloqueio financeiro) foram removidos como alvos de U08:10 (privacidade do fallback), separada de U08:23 (invariante geral de política). A revisão read-only final confirmou as três correções do primeiro passe e a separação do alvo de privacidade; sem novo defeito material nesta seção.
+- O texto é analítico e não canônico: não aprova merge, não altera a fonte JSON, status de requisitos, aplicabilidade ou denominador. Critérios quantitativos, perfil, implementação e aceites seguem `NOT_VERIFIED`.
+- Roll-up mantém 0/54 linhas fechadas, 23 parciais, 31 pendentes; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: auditorias read-only Hume the 2nd compararam átomos U08 `docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md:149–180,402–435`, crosswalk `docs/G00_G05_U07_RECONCILIATION_DRAFT.md:86–112`, `STATE/PLAN_MASTER_V3.1.txt:22,49–53` e Adendo V3.2 §§13–14; a primeira rodada identificou e o executor corrigiu quatro relações sem suporte/escopo impreciso; follow-up final -> as quatro correções estão presentes, nenhum outro defeito material reproduzível na seção. Sem alteração de contagens/classes/estados ou JSON-fonte.
+
 ## U23 — teste de compatibilidade macOS — 2026-12-13
 
 - A matriz Node 22/24/26 executou em `macos-15` ARM64 e `macos-15-intel` x64. O CI do commit `2349902244ad8cadb582ccbdbd1e24e15da913a7` terminou `SUCCESS`, 19/19 jobs; os seis pares macOS passaram.

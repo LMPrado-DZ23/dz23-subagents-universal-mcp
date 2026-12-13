@@ -584,3 +584,19 @@ EVIDENCE: `src/mcp.js:133–144`, `src/auth.js` criação de principal primário
 A configuração scoped agora falha fechada se uma credencial com `workspace:read` ou `git:read` lista mais de um `project_id`; os testes mantêm permitido token multi-projeto sem esses escopos. `httpSecurityProblem` repete a restrição para configuração direta, além da validação de `loadScopedTokens`, protegendo bind HTTP remoto. Isso vincula o conjunto de raízes por identidade a um único projeto sem alterar as chamadas dos tools. O token primário continua administrativo e pode acessar roots globais; isolá-lo é parte da gestão de credenciais. Testes focados aprovados; U10 permanece `IN_PROGRESS` devido a writer boundary, hardlink/proveniência, distribuição N-API e matriz/aceite de segurança ainda abertos.
 
 EVIDENCE: `src/auth.js` valida multiplicidade de `project_ids` para scopes workspace/Git; `src/http.js:httpSecurityProblem` aplica o mesmo gate; `test/http-security.test.js` inclui caso negativo scoped multi-projeto + workspace, caso de memória multi-projeto aceito e configuração HTTP inválida. `node --test test/http-security.test.js` -> 17/17; `npm run check` -> 173 JS, lint 0. Percentual/denominador sem alteração.
+
+### Crosswalk independente U08↔G05/U07 — 2026-12-13
+
+Hume the 2nd apontou que `duplicate_links` em nível de pai não demonstravam correspondência átomo a átomo: faltavam relações U08:10–23 e critérios/assertions individuais para U08:24–32. O crosswalk proposto em `G00_G05_U07_RECONCILIATION_DRAFT.md` agora distingue elegibilidade, capacidade, acesso, privacidade, ranking, latência, custo, rate/concurrency, reserva, backoff, breaker/cooldown, reconciliação, explicação de rota e resultados sem candidato. Casos 429/5xx/timeout/quota/custo incerto têm links candidatos G05/H09/H10; 401/saída inválida/falha de stream preservados sem par G05 equivalente demonstrado.
+
+Classificação e limite: análise de rastreabilidade (`RELATED_NOT_EQUIVALENT`/evidência possivelmente compartilhada), não autorização de merge. O texto-fonte de U08 e os requisitos G05/U07 permanecem distintos; evidência comum só serve se tiver assertions separadas. `NOT_VERIFIED`; não altera JSON-fonte, status, requisito, merge ou denominador.
+
+EVIDENCE: revisão read-only Hume the 2nd contra `STATE/PLAN_MASTER_V3.1.txt:22,49–53`, átomos U08 `docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md:149–180` e ledger bruto `:402–435`; proposta escrita em `docs/G00_G05_U07_RECONCILIATION_DRAFT.md`, seção “Crosswalk independente U08↔G05/U07”.
+
+### Follow-up independente do crosswalk U08↔G05/U07 — 2026-12-13
+
+A revisão detectou quatro erros de escopo/link e o draft foi corrigido: U07:28 não serve de evidência para disponibilidade/quota; G05:09 é modelo/versionamento, então quota aponta tematicamente a G05:16; G05:34 é cenário de teste e saiu da lista de requisitos para concorrência/reserva; G05:27/33 são reserva/bloqueio financeiro e não sustentam a privacidade de U08:10. O mapa U08:10 agora está separado do invariante amplo U08:23; U08:22 também foi separado e mantido apenas como relação temática com routing_explain G05:25.
+
+O revisor independente de follow-up confirmou que as três correções anteriores e a separação da privacidade ficaram corretas e não encontrou outro defeito material reproduzível na seção. Isso valida apenas o crosswalk proposto, não aceita qualquer merge ou requisito. Estados, JSON-fonte e denominador continuam inalterados; G00 segue aberto.
+
+EVIDENCE: revisão read-only Hume the 2nd -> `docs/G00_G05_U07_RECONCILIATION_DRAFT.md:89,94–108`; comparação a `STATE/PLAN_MASTER_V3.1.txt:22,49–53` e átomos G05:09/16, U08:04/06/10/12/13/18/23. Follow-up final afirmou não restar os quatro problemas, sem novo defeito material.
