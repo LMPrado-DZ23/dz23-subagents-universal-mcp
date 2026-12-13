@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "afc1683cca13eb5a07cb41436980c38c901a895002fb2095f75fdf719c1cc38b"
+      "sha256": "307eef0fd9657fd6255703ffc67a98cfa0ec0268e6431f679dde13aea5721566"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -292,7 +292,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "5243c024742074ced22dacb06615e723d0b1eac14d31b53fd7652b08c06fafef"
+      "sha256": "ebef26fceff7253e93c92b34ab3c8a80f3e4fe08a7bf2422cd1ac1f053a1e772"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -432,7 +432,7 @@
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
-      "sha256": "00868c4265902b5ff02fe228390ba35ef88d50f81e21da2e5ca6baf7d2050dff"
+      "sha256": "3e4fd4bdadf15da3de1822e2ad8b4cdd63f463fab44e96a514b23094eeac5874"
     },
     {
       "path": "native/workspace-napi/src/lib.rs",

@@ -32,7 +32,6 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   parentPort.postMessage({state: 'ready'});
   await new Promise(resolve => parentPort.once('message', resolve));
   const activity = new Int32Array(workerData.activityBuffer);
-  const betweenCalls = new Int32Array(new SharedArrayBuffer(4));
   let reads = 0;
   let listings = 0;
   let leakedRead = false;
@@ -131,9 +130,12 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
       Atomics.notify(activity, 7);
     }
     if (leakedRead || leakedListing) break;
-    // Leave a short scheduling window for Windows to close directory handles
-    // between calls so the parent can exercise the rename/reparse-point swaps.
-    Atomics.wait(betweenCalls, 0, 0, 10);
+    // Pause only after each API call has returned and released its handles.
+    // The parent swaps the directory for a junction, then releases one full
+    // read/list/search round while that junction is installed.
+    Atomics.store(activity, 8, 1);
+    Atomics.notify(activity, 8);
+    while (Atomics.load(activity, 8) === 1) Atomics.wait(activity, 8, 1);
   }
   parentPort.postMessage({state: 'done', reads, listings, activeReads, activeListings, apiReads, apiListings, apiSearches,
     activeApiReads, activeApiListings, activeApiSearches, leakedRead, leakedListing});
@@ -226,7 +228,7 @@ else if (first === '--worker') {
   const racePath = path.join(third, 'race');
   fs.mkdirSync(racePath);
   fs.writeFileSync(path.join(racePath, 'inside.txt'), 'inside-race-marker');
-  const activityBuffer = new SharedArrayBuffer(32);
+  const activityBuffer = new SharedArrayBuffer(40);
   const activity = new Int32Array(activityBuffer);
   const reader = new Worker(script, {workerData: {mode: 'race-reader', addonPath: path.resolve(second), rootDir: third,
     rootIdentity: identity, activityBuffer, maxIterations: 1_000_000}});
@@ -262,6 +264,14 @@ else if (first === '--worker') {
       }
     }
   };
+  const waitForWorkerPause = () => {
+    const deadline = Date.now() + 5000;
+    while (Atomics.load(activity, 8) !== 1) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error('N-API reader did not reach its handle-free synchronization point');
+      Atomics.wait(activity, 8, 0, remaining);
+    }
+  };
   try {
     assert.deepEqual(await message('ready'), {state: 'ready'});
     fs.renameSync(racePath, `${racePath}-held`);
@@ -285,28 +295,32 @@ else if (first === '--worker') {
     fs.renameSync(`${racePath}-held`, racePath);
     Atomics.store(activity, 0, 1);
     reader.postMessage('continue');
+    waitForWorkerPause();
     let attempts = 0;
     while (swaps < 20 && attempts < 20_000) {
       attempts++;
       let moved = false;
       let linked = false;
       try {
+        const readsBefore = Atomics.load(activity, 2);
+        const listingsBefore = Atomics.load(activity, 3);
+        const apiReadsBefore = Atomics.load(activity, 5);
+        const apiListingsBefore = Atomics.load(activity, 6);
+        const apiSearchesBefore = Atomics.load(activity, 7);
         fs.renameSync(racePath, `${racePath}-held`);
         moved = true;
         try {
           fs.symlinkSync(outsideDir, racePath, process.platform === 'win32' ? 'junction' : 'dir');
           linked = true;
-          const readsBefore = Atomics.load(activity, 2);
-          const listingsBefore = Atomics.load(activity, 3);
-          const apiReadsBefore = Atomics.load(activity, 5);
-          const apiListingsBefore = Atomics.load(activity, 6);
-          const apiSearchesBefore = Atomics.load(activity, 7);
           Atomics.store(activity, 1, 1);
+          Atomics.store(activity, 8, 0);
+          Atomics.notify(activity, 8);
           waitForCounter(2, readsBefore);
           waitForCounter(3, listingsBefore);
           waitForCounter(5, apiReadsBefore);
           waitForCounter(6, apiListingsBefore);
           waitForCounter(7, apiSearchesBefore);
+          waitForWorkerPause();
           fs.unlinkSync(racePath);
           linked = false;
         } finally {
@@ -328,6 +342,8 @@ else if (first === '--worker') {
       }
     }
     Atomics.store(activity, 0, 0);
+    Atomics.store(activity, 8, 0);
+    Atomics.notify(activity, 8);
     raceResult = await message('done');
   } finally {
     await reader.terminate();

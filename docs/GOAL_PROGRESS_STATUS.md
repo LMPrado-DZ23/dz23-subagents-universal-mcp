@@ -1057,3 +1057,12 @@ O run `49150512579` (SHA documental `cd561f84d46466682bb34fad540fd344292a1170`) 
 EVIDENCE: `gh run view 49150512579 --job 151196087898` -> Ubuntu/Node 24, Regression tests failure; `gh run view --log-failed --job 151196087898` -> `test/provider-adapter.test.js:59`, subprocess timeout 15,000 ms, 614 pass/1 fail/1 skip; `node --test --test-name-pattern="injected adapter when built-in provider modules are absent" test/provider-adapter.test.js` -> 1/1; novo `npm run test:gate` -> exit 0, 93.22/82.83/89.65.
 
 Progresso funcional permanece **0/54 verificadas; 23 parciais (42,6%); 31 pendentes**, denominador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+## CI 49151895802 — barreira no fixture concorrente Windows — 2026-12-13
+
+O CI exato `49151895802` no SHA `1b82d9e918c079eb08b09c4a8d9d177f2152f57d` terminou 18/19. O Windows N-API falhou na asserção do fixture com 7/20 swaps após 20.000 tentativas; log contou 5.347 `EBUSY` e 14.646 `EPERM`. Investigação mostrou que o worker continuava executando leituras enquanto o processo principal renomeava diretórios, sem handshake para indicar que os handles do ciclo haviam sido liberados.
+
+O smoke agora adiciona barreira via `SharedArrayBuffer`: o worker pausa após uma rodada completa e só retoma quando o pai instala o junction. O pai aguarda read/list/search de addon e APIs do produto sob junction, espera o worker alcançar pausa novamente e então restaura o diretório. Mantém 20 swaps e asserts para chamadas ativas e zero conteúdo/nomes externos. `node --check native/workspace-napi/runtime-smoke.mjs`, `npm run check` (173 JS/0 lint), release/public e `git diff --check` passaram localmente. Não foi possível executar addon nativo Windows localmente (link.exe não instalado); exato-SHA CI para a barreira é necessário.
+
+EVIDENCE: `gh run view 49151895802 --job 151200450729` -> Windows proof failed na etapa de runtime; `gh run view --log-failed --job 151200450729` -> 7 swaps, 5.347 EBUSY, 14.646 EPERM; diff de `native/workspace-napi/runtime-smoke.mjs` -> handshake `activity[8]`; `node --check` e gates locais acima -> PASS.
+
+Tracker permanece 0/54 verificadas, 23 parciais (42,6%), 31 pendentes; denominador provisório; oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
