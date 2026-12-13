@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## G00 — crosswalk G03↔G04/U11 e DLQ — 2026-12-13
+
+- Auditoria independente read-only encontrou duas lacunas em `G00_G04_U11_RECONCILIATION_DRAFT.md`: cenários de storage G03:17–21 sem crosswalk explícito; cenário genérico de crash ligado a DLQ sem exigir esgotamento de tentativas elegíveis.
+- Acrescentei tabela de cenários G03↔G04/U11 com possível evidência compartilhada e assertions separadas para storage e job. Corrupção sintética/migração interrompida permanecem sem alvo direto comprovado; links são condicionais quando o mesmo armazenamento/arquivo estiver envolvido.
+- Corrigi a tabela de testes: DLQ G04:09/U11:14 só entra quando um cenário separado comprova esgotamento das tentativas elegíveis e terminalização durável; um crash isolado não basta. `U11:18` disco cheio agora liga a `G03:20` apenas como cenário compartilhado, com aceites distintos.
+- Auditoria independente Hume the 2nd validou os limites dos vínculos G03, a distinção A04 e a separação de crash/DLQ. Apontou uma lacuna material no redrive; acrescentei reconciliação atual, revalidação de autorização no ponto de execução, CAS de versão/geração com chave de uso único e fencing/idempotência. O follow-up considerou a lacuna fechada como critério proposto e recomendou manter os nomes de resultado explicitamente semânticos, não enums canônicos; isso foi incorporado. Nada foi promovido a critério canônico, estado, merge ou denominador. Progresso permanece 0/54 fechados, 23 parciais, 31 pendentes; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: revisões read-only Hume the 2nd -> `docs/G00_G04_U11_RECONCILIATION_DRAFT.md:51,59,61,65,75–81`; comparação com `STATE/PLAN_MASTER_V3.1.txt:20–21,62` e adendo A04/H07/H09; follow-up considerou suficiente a revalidação/CAS/chave/fencing como critério proposto e pediu explicitar nomes semânticos, agora rotulados como não canônicos. Revisão documental; sem verificação de implementação/testes.
+
 ## G00 — crosswalk atômico candidato U08↔G05/U07 — 2026-12-13
 
 - Auditoria independente read-only mostrou que o ledger de overlaps remetia U08:01–09 em blocos a G05/U07 e deixava U08:10–23 sem relações atômicas; U08:24–32 era ligado em bloco a casos G05:34–41, sem correlação individual.

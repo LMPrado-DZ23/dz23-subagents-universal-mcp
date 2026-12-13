@@ -48,7 +48,7 @@ Os IDs a seguir são cenários de verificação obrigatórios das propriedades a
 
 | IDs de origem | Cenário | Cobertura de requisito a vincular |
 |---|---|---|
-| V31:P:G04:18 + V31:P:U11:17 | crash antes/depois de efeito; crash durante commit | G04:03/08/09/12/17; U11:10/11/12/13/14, conforme fronteira do crash |
+| V31:P:G04:18 + V31:P:U11:17 | crash antes/depois de efeito; crash durante commit | G04:03/08/12/17; U11:10/11/12/13, conforme fronteira/efeito. G04:09/U11:14 (DLQ) somente no cenário separado abaixo; crash isolado não prova esgotamento. |
 | V31:P:G04:19 + V31:P:U11:16 | worker órfão / restart | G04:03/05/06/12; U11:05/06/13/23; não repetir efeito incerto |
 | V31:P:G04:20 + V31:P:U11:19 | lease expirado / lock expirado | G04:05/06; U11:06; takeover + writer antigo bloqueado |
 | V31:P:G04:21 | duplicidade | G04:07/15/16; U11:07/22 |
@@ -56,14 +56,29 @@ Os IDs a seguir são cenários de verificação obrigatórios das propriedades a
 | V31:P:G04:23 | cancelamento | G04:10/11; U11:04 |
 | V31:P:G04:24 | restart | G04:03/12/17; U11:12/13/23 |
 | V31:P:U11:15 | dois harnesses e múltiplos workers | H07 / U11:02/06/08/09/13/23; executar hosts reais do perfil anunciado, não fixtures apenas |
-| V31:P:U11:18 | disco cheio | U11:12; exigir falha observável e estado anterior consistente, sem declarar aceite sem política de storage cheia |
+| V31:P:U11:18 | disco cheio | G03:20 e U11:12 podem compartilhar injeção de disco cheio; asserts separados: invariantes da store G03 e atomicidade do checkpoint/job U11. Exigir falha observável e estado anterior consistente, sem declarar aceite sem política de storage cheia. |
 | V31:P:U11:20 | conflito de merge | U11:08/09; preservar alterações, interromper integração e manter resultado reproduzível |
+| V31:P:G04:09 + V31:P:U11:14 | retries elegíveis esgotados | Aplicar a política configurada até esgotar tentativas elegíveis; verificar estado terminal durável e consultável e ausência de novo dispatch automático. Antes do redrive, uma reconciliação atual deve confirmar ausência de efeito (resultados semânticos candidatos: failed_before_effect ou confirmed_not_applied, não enums canônicos); revalidar autorização no ponto de execução e, se ela puder mudar durante a operação, vincular a decisão ao redrive ou invalidá-la. Fazer CAS da versão/geração do job e consumir a chave de redrive de uso único atomicamente, com fencing/idempotência contra redrives concorrentes ou obsoletos. Efeito incerto não pode ser redriven. Limites não são fixados neste draft; as propriedades exigem critério e teste por store.
 
 ## Relações com V3.2 sem dupla contagem automática
 
-- **A04** mapeia jobs duráveis, leases, sessões e ledger em G03–G06. A fonte também exige rastreabilidade `requisito→arquivo→teste→evidência→status`, ADRs, checkpoints e SHA. Este recorte liga apenas evidências técnicas G04/U11; não verifica o cumprimento completo dessas obrigações de processo, do ledger em G05/G06 nem a cobertura de G03–G06.
+- **A04** mapeia jobs duráveis, leases, sessões e ledger em G03–G06. A fonte exige rastreabilidade (requisito, arquivo, teste, evidência e status), ADRs, checkpoints e SHA. Este parágrafo trata apenas das relações A04 com G04/U11; a tabela de storage abaixo é um crosswalk de cenários G03↔G04/U11. Nenhum dos dois comprova A04 completo, obrigações de processo, ledger em G05/G06 ou cobertura integral de G03–G06.
 - **H07** cobre jornada de background/status/result/pause/resume/cancel/restart/orphan reconciliation. É um cenário end-to-end de homologação ligado aos critérios G04/U11 e à seção 10; não colapsar seus subpassos num requisito novo por cada verbo.
 - **H09 — texto da fonte:** fallback por quota/timeout/indisponibilidade sem duplicar efeitos. **Proposta de evidência:** fault injection dessas três classes, verificação da rota selecionada e ausência de dispatch duplicado. O crosswalk V3.2 registra providers, efeitos e fault matrix como desconhecidos. Chamada real de provider e sua aplicabilidade ao perfil anunciado são decisão de homologação separada; não são acrescentadas aqui como texto normativo H09.
+
+### Crosswalk de cenários de storage G03↔G04/U11 — proposta
+
+O rascunho G04/U11 inicialmente não apontava G03:17–21. Acrescento links analíticos para compartilhar apenas o cenário/artefato quando houver asserts separados; os átomos G03 de storage e os critérios de estado/recuperação de jobs mantêm aceites distintos.
+
+| Cenário G03 | Relações G04/U11 para possível evidência compartilhada | Limite do crosswalk |
+|---|---|---|
+| G03:17 processos concorrentes | G04:13/14 (admissão/limites), G04:22 e U11:02/03 (paralelismo/limite por recurso); U11:12 se a disputa atingir publicação de checkpoint | Testar filesystem/SQLite e corrida de storage não prova por si só admissão correta de jobs; afirmar as propriedades e o store em cada assert. U11:15 de dois harnesses é cenário adicional, não requisito igual. |
+| G03:18 crash | G04:03/17/18; U11:10/12/13/17 conforme fronteira; ligar a G04:08/U11:11 só se o resultado incerto e a prova de ausência de efeito forem exercitados | Evidência comum de crash/restart pode cobrir consistência da store e estado de job separadamente. Não inferir retry seguro ou DLQ sem a condição própria. |
+| G03:19 corrupção sintética | Nenhum átomo G04/U11 equivalente demonstrado; se o armazenamento de job for corrompido, o mesmo fixture pode ser relacionado a G04:03/17 e U11:12/13 | Detecção/reparo e integridade do MemoryStore continuam aceites G03; job fail-closed/recovery é critério distinto. Relação apenas condicional ao alvo e semântica corrompidos. |
+| G03:20 disco cheio | U11:18 (mesmo cenário); U11:12 (checkpoint transacional) | Um teste pode compartilhar a injeção, mas prova separadamente tratamento de storage geral e atomicidade do checkpoint. G04:13 backpressure de jobs não equivale a filesystem cheio. |
+| G03:21 migração interrompida | Nenhum átomo G04/U11 diretamente equivalente demonstrado | Se dados de job estiverem no esquema migrado, evidência pode ser relacionada a G04:03/17 e U11:12/13 com asserts próprios; não reduzir migração de backend a recovery de job. |
+
+Critério de revisão: não converter esses links de cenário em `SAME_REQUIREMENT`/merge; falta confirmar por store/arquivo se cada execução realmente atinge ambas as camadas. Migração/corrupção permanecem G03 sem alvo direto por enquanto.
 
 ## Relações analíticas com Plano V3.1 §10
 

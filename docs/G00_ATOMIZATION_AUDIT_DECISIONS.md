@@ -4,11 +4,19 @@ Status: **trabalho em andamento; não é matriz canônica e não congela denomin
 
 Proveniência dos relatórios externos de revisão por ID: [G00_ATOMIZATION_REPORT_PROVENANCE.md](G00_ATOMIZATION_REPORT_PROVENANCE.md). Os hashes/contagens foram revalidados localmente; as recomendações seguem consultivas e os JSONs não estão versionados no repositório.
 
-Reconciliação proposta dos 48 candidatos G04/U11, com relações entre IDs, cenários de teste e vínculos A04/H07/H09, está em [G00_G04_U11_RECONCILIATION_DRAFT.md](G00_G04_U11_RECONCILIATION_DRAFT.md). A proposta não é canônica, não altera `UNASSESSED`/`NOT_VERIFIED` e não congela contagem. Uma revisão read-only apontou correções de fonte, escopo A04 e formulação H09; essas correções foram incorporadas, mas a reconciliação ainda requer validação antes de qualquer decisão de freeze.
+Reconciliação proposta dos 48 candidatos G04/U11, com relações entre IDs, cenários de teste e vínculos A04/H07/H09, está em [G00_G04_U11_RECONCILIATION_DRAFT.md](G00_G04_U11_RECONCILIATION_DRAFT.md). A proposta não é canônica, não altera `UNASSESSED`/`NOT_VERIFIED` e não congela contagem. Revisões read-only corrigiram fonte/escopo A04 e esclareceram H09; o follow-up G03↔G04/U11 foi aprovado somente como crosswalk analítico. Critérios por store, execução e decisão de freeze ainda permanecem pendentes.
 
 Reconciliação candidata do lote G05/U07, com 76 IDs e ligações a A05/H09/H10 e §10.07/.08/.10, está em [G00_G05_U07_RECONCILIATION_DRAFT.md](G00_G05_U07_RECONCILIATION_DRAFT.md). Propostas de relação/capability/target não foram aprovadas, nenhuma chamada real de provider foi usada como evidência, e o inventário/denominador não muda. Revisão independente adicional ainda não ocorreu; cost estimate de DeepSeek/Gemini continua sem limite máximo conhecido, então não foram chamados sob teto de US$0,10.
 
 ## Evidência da revisão independente
+
+### Follow-up independente do crosswalk G03↔G04/U11 — 2026-12-13
+
+Hume the 2nd confirmou que os links G03:17–21 são relações de cenário condicionais, com assertions G03 e job separadas; o parágrafo A04 não afirma cobertura completa. A revisão identificou uma lacuna material no critério DLQ: “prova de no-effect” não detalhava revalidação nem exclusão de redrives concorrentes/obsoletos. O critério candidato foi refinado para exigir reconciliação atual com resultado semântico de ausência de efeito, revalidação de autorização no ponto de execução, CAS de versão/geração com consumo atômico de chave de uso único e fencing/idempotência. O auditor confirmou o follow-up como suficiente para fechar a lacuna sem introduzir requisito literal novo, desde que `failed_before_effect` e `confirmed_not_applied` permaneçam exemplos semânticos e não enums canônicos; isso está explícito no draft.
+
+A revisão é somente documental. Mecanismos específicos são propostas de prova, não mandato normativo. Nenhuma implementação, suite ou aceite por store foi verificado; nada foi promovido a requisito, estado, merge ou denominador. Roll-up permanece 0/54 fechados, 23 parciais e 31 pendentes, denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: auditoria Hume the 2nd -> draft `docs/G00_G04_U11_RECONCILIATION_DRAFT.md:51,61,65,75–81`; fontes `STATE/PLAN_MASTER_V3.1.txt:20–21,62` e adendo A04/H07/H09; follow-up considerou revalidação/CAS/chave/fencing suficiente, com ressalva dos nomes semânticos incorporada.
 
 Quatro revisões read-only compararam os lotes G00–G11/U01–U24 com o Plano V3.1 e o GOAL V3.1. Não houve confirmação de que os lotes possam servir como denominador.
 
