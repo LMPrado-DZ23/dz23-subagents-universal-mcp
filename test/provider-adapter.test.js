@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs, {readFile} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import readline from 'node:readline';
 import os from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {ProjectMemory} from '../src/memory.js';
 import {Router} from '../src/core.js';
 import {createDefaultProviderAdapter, assertProviderAdapter} from '../src/provider-adapter.js';
@@ -19,6 +22,58 @@ test('provider adapter contract rejects incomplete implementations', () => {
 test('Router core has no static dependency on provider composition or provider implementation', async () => {
   const source = await readFile(new URL('../src/core.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /from\s+['"].*\/(?:providers|provider-adapter)\.js['"]/);
+});
+
+test('standalone stdio MCP starts and serves without provider credentials or CLI executables', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-standalone-mcp-'));
+  const env = {
+    PATH: '',
+    ...(process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}),
+    ...(process.env.WINDIR ? {WINDIR: process.env.WINDIR} : {}),
+    TEMP: root,
+    TMP: root,
+    HOME: root,
+    USERPROFILE: root,
+    DZ23_STATE_DIR: path.join(root, 'state'),
+    DZ23_LOG_LEVEL: 'error',
+    DZ23_SHUTDOWN_GRACE_MS: '0'
+  };
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url)), '--stdio'], {cwd: root, env});
+  const closed = new Promise(resolve => child.once('close', (code, signal) => resolve({code, signal})));
+  const lines = readline.createInterface({input: child.stdout});
+  const pending = new Map();
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  lines.on('line', line => {
+    let message;
+    try { message = JSON.parse(line); } catch { return; }
+    if (message.id !== undefined) pending.get(message.id)?.(message);
+  });
+  const request = (id, method, params = {}) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`MCP ${method} timed out; stderr=${stderr.slice(-500)}`)); }, 10_000);
+    pending.set(id, message => { clearTimeout(timer); pending.delete(id); resolve(message); });
+    child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', id, method, params})}\n`);
+  });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM');
+      const stopped = await Promise.race([closed.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 5000))]);
+      if (!stopped) { child.kill('SIGKILL'); await closed; }
+    }
+    lines.close();
+    await fs.rm(root, {recursive: true, force: true, maxRetries: 20, retryDelay: 100});
+  });
+  child.once('error', error => { for (const resolve of pending.values()) resolve({error: {message: error.message}}); });
+
+  const initialized = await request(1, 'initialize', {protocolVersion: '2025-11-25', capabilities: {}, clientInfo: {name: 'isolated-test', version: '1'}});
+  assert.ok(initialized.result?.serverInfo, `standalone server returned ${JSON.stringify(initialized)}; stderr=${stderr.slice(-1000)}; stdout=${stdout.slice(-1000)}`);
+  child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', method: 'notifications/initialized'})}\n`);
+  const listed = await request(2, 'tools/list');
+  assert.ok(listed.result?.tools.some(tool => tool.name === 'provider_inventory'));
+  assert.ok(listed.result?.tools.some(tool => tool.name === 'list_models'));
+  assert.equal(child.exitCode, null, 'stdio server remains available after handshake and tools/list');
 });
 
 test('Router rejects a separately supplied registry with an adapter to prevent parser/registry drift', async () => {
