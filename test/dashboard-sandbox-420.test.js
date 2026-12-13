@@ -14,17 +14,80 @@ import {classifyDockerProducerExit, directoryBytes, dockerEndpointIsLocal, docke
 
 test('Git metadata size scan streams directory entries and stops at the global cap', async () => {
   let yielded = 0;
+  const openExactlyAtLimit = async () => ({
+    async *[Symbol.asyncIterator]() {
+      while (yielded < 200_000) {
+        yielded++;
+        yield {name: 'file', isSymbolicLink: () => false, isDirectory: () => false, isFile: () => true};
+      }
+    },
+  });
+  assert.equal(await directoryBytes('git-objects', Number.MAX_SAFE_INTEGER, 1, openExactlyAtLimit, async () => ({size: 0})), 200_000,
+    'scanner accepts exactly the configured entry count');
+  yielded = 0;
   const openDirectory = async () => ({
     async *[Symbol.asyncIterator]() {
       while (true) {
         yielded++;
-        yield {name: 'subdir', isSymbolicLink: () => false, isDirectory: () => true, isFile: () => false};
+        yield {name: 'file', isSymbolicLink: () => false, isDirectory: () => false, isFile: () => true};
       }
     },
   });
-  await assert.rejects(directoryBytes('git-objects', Number.MAX_SAFE_INTEGER, 4096, openDirectory), error =>
+  await assert.rejects(directoryBytes('git-objects', Number.MAX_SAFE_INTEGER, 1, openDirectory, async () => ({size: 0})), error =>
     error.code === 'sandbox_limit' && error.message.includes('entry limit'));
   assert.equal(yielded, 200_001, 'scanner stops immediately when the entry cap is exceeded');
+});
+
+test('Git metadata size scan bounds queued directory path memory', async () => {
+  let yielded = 0;
+  const exactOpenDirectory = async current => ({
+    async *[Symbol.asyncIterator]() {
+      if (current === 'x') {
+        for (let i = 0; i < 1024; i++) {
+          yield {name: 'dd', isSymbolicLink: () => false, isDirectory: () => true, isFile: () => false};
+        }
+      }
+    },
+  });
+  assert.equal(await directoryBytes('x', 64 * 1024, 1, exactOpenDirectory), 1024,
+    'scanner accepts exactly the 4096-byte path budget');
+  const openDirectory = async () => ({
+    async *[Symbol.asyncIterator]() {
+      while (true) {
+        yielded++;
+        yield {name: 'd'.repeat(240), isSymbolicLink: () => false, isDirectory: () => true, isFile: () => false};
+      }
+    },
+  });
+  await assert.rejects(directoryBytes('x', 64 * 1024, 1, openDirectory), error =>
+    error.code === 'sandbox_limit' && error.message.includes('queue budget'));
+  assert.ok(yielded < 100, 'scanner refuses before retaining an unbounded breadth of paths');
+});
+
+test('Git metadata size scan bounds the number of queued directories', async () => {
+  let yielded = 0;
+  const exactOpenDirectory = async current => ({
+    async *[Symbol.asyncIterator]() {
+      if (current === 'x') {
+        for (let i = 0; i < 4096; i++) {
+          yield {name: 'a', isSymbolicLink: () => false, isDirectory: () => true, isFile: () => false};
+        }
+      }
+    },
+  });
+  assert.equal(await directoryBytes('x', 64 * 1024 * 1024, 1, exactOpenDirectory), 4096,
+    'scanner accepts exactly the pending-directory count cap');
+  const openDirectory = async () => ({
+    async *[Symbol.asyncIterator]() {
+      while (true) {
+        yielded++;
+        yield {name: 'a', isSymbolicLink: () => false, isDirectory: () => true, isFile: () => false};
+      }
+    },
+  });
+  await assert.rejects(directoryBytes('x', 64 * 1024 * 1024, 1, openDirectory), error =>
+    error.code === 'sandbox_limit' && error.message.includes('queue budget'));
+  assert.equal(yielded, 4097, 'scanner enforces the independent pending-directory count cap');
 });
 
 const hasGit = spawnSync('git', ['--version']).status === 0;

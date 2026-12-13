@@ -51,12 +51,18 @@ function dockerCliEnv(home) {
   return env;
 }
 const tail = (text, max) => maskSecrets(text.length > max ? `…${text.slice(-max)}` : text);
-export async function directoryBytes(root, limit, blockBytes, openDirectory = fs.opendir) {
+const MAX_PENDING_DIRECTORY_PATH_BYTES = 8 * 1024 * 1024;
+const MAX_PENDING_DIRECTORY_COUNT = 4096;
+export async function directoryBytes(root, limit, blockBytes, openDirectory = fs.opendir, readFileStat = fs.lstat) {
   let total = 0;
   let entriesSeen = 0;
+  const pendingPathLimit = Math.min(MAX_PENDING_DIRECTORY_PATH_BYTES, Math.floor(limit / 16));
+  let pendingPathBytes = Buffer.byteLength(root);
+  if (pendingPathBytes > pendingPathLimit) throw new ToolError('sandbox_limit', 'Git object store exceeds the staging scan queue budget');
   const pending = [root];
   while (pending.length) {
     const current = pending.pop();
+    pendingPathBytes -= Buffer.byteLength(current);
     const directory = await openDirectory(current);
     for await (const entry of directory) {
       if (++entriesSeen > 200_000) throw new ToolError('sandbox_limit', 'Git object store exceeds the staging scan entry limit');
@@ -65,10 +71,15 @@ export async function directoryBytes(root, limit, blockBytes, openDirectory = fs
       if (entry.isDirectory()) {
         total += blockBytes;
         if (total > limit) return total;
+        const pendingPathSize = Buffer.byteLength(file);
+        if (pending.length >= MAX_PENDING_DIRECTORY_COUNT || pendingPathBytes + pendingPathSize > pendingPathLimit) {
+          throw new ToolError('sandbox_limit', 'Git object store exceeds the staging scan queue budget');
+        }
+        pendingPathBytes += pendingPathSize;
         pending.push(file);
       }
       else if (entry.isFile()) {
-        const size = (await fs.lstat(file)).size;
+        const size = (await readFileStat(file)).size;
         total += Math.max(blockBytes, Math.ceil(size / blockBytes) * blockBytes);
         if (total > limit) return total;
       } else throw new ToolError('sandbox_setup_failed', 'Git object store contains an unsupported filesystem entry');

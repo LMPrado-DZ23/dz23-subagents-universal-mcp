@@ -646,3 +646,13 @@ EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboa
 - Nenhum requisito promovido. Roll-up funcional permanece **0/54 fechados (0%); 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: `gh run view 49102824391 --json status,conclusion,headSha,jobs` -> `completed/success`, SHA exato `4691d2d25515144ca677fda0bb258618a6c3097d`, 13/13 jobs.
+
+## G08 — orçamento da fila de paths no preflight — 2026-12-13
+
+- Uma revisão read-only encontrou que o orçamento de bytes UTF-8 dos paths não cobria a quantidade de referências/overhead da fila. Corrigido com dois limites independentes: máximo de 8 MiB somados para paths pendentes e máximo de 4.096 diretórios pendentes. Ambos recusam excedente com `sandbox_limit`; entram em uso ainda o limite total de 200.000 entradas e o limite de staging em bytes.
+- Três testes determinísticos cobrem valor exato e excedente dos limites de 200.000 entradas, bytes agregados de caminhos e 4.096 diretórios. O contador de bytes cobre apenas texto codificado, não o heap total do V8; o limite independente de quantidade torna overhead das referências finito, mas isto não é quota OS de RAM nem prova de consumo máximo preciso.
+- Revisão independente de acompanhamento confirmou o achado médio resolvido e não identificou P0–P2 no diff atual. `npm run check` passou (173 JavaScript, 0 lint); `npm run test:contract` 46/46; testes focados dos três limites 3/3.
+- A execução local completa `npm test` terminou 610/611; apenas `test/workspace.test.js:68` falhou. O mesmo teste passou isoladamente; causa da diferença em execução paralela continua não determinada. No commit anterior, CI completo passou 13/13. Nenhum requisito promovido; G08/U10 permanece aberto.
+- Roll-up atual: **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboard-sandbox-420.test.js` -> 3/3, inclusive exatos 200.000, 4.096 bytes, 4.096 diretórios e rejeição do item seguinte; `npm run check` -> 173 JS/0 lint; `npm run test:contract` -> 46/46; `npm test` -> 610 pass/1 fail na asserção `test/workspace.test.js:68`; `node --test --test-name-pattern="Git stdout and stderr share one output cap" test/workspace.test.js` -> PASS 1/1; revisor independente -> achado médio resolvido, sem P0–P2.
