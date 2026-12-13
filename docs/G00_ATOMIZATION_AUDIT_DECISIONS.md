@@ -608,3 +608,11 @@ A revisão detectou quatro erros de escopo/link e o draft foi corrigido: U07:28 
 O revisor independente de follow-up confirmou que as três correções anteriores e a separação da privacidade ficaram corretas e não encontrou outro defeito material reproduzível na seção. Isso valida apenas o crosswalk proposto, não aceita qualquer merge ou requisito. Estados, JSON-fonte e denominador continuam inalterados; G00 segue aberto.
 
 EVIDENCE: revisão read-only Hume the 2nd -> `docs/G00_G05_U07_RECONCILIATION_DRAFT.md:89,94–108`; comparação a `STATE/PLAN_MASTER_V3.1.txt:22,49–53` e átomos G05:09/16, U08:04/06/10/12/13/18/23. Follow-up final afirmou não restar os quatro problemas, sem novo defeito material.
+
+### Follow-up independente do crosswalk U15/U17 — 2026-12-13
+
+Pauli the 2nd encontrou cross-reference interno da linha de inventário apontando à linha 17 em vez da 18; obrigações combinadas em U17 (harness-neutral, descoberta/capabilities, autorização; replanejamento/orçamento versus checkpoint/retomada) e em GOAL §10/U15/U17; origem dos targets RPO/RTO sem referência direta ao trecho delegado; e relações §§14–15 descritas tematicamente sem dizer que são hipóteses. Corrigi a referência, desdobrei as linhas por aceite, citei `MEMORY_STORE_CONTRACT.md:199–211` para os alvos delegados e rotulei §§14–15 como hipóteses temáticas, mantendo os estados `NOT_VERIFIED`.
+
+No follow-up, o auditor pediu evidência para a frase de que autorização já existiria em superfícies locais. Removi a afirmação sem suporte; o auditor confirmou que o draft agora declara apenas que não localiza prova direta de autorização por harness ligada ao dispatch. Não há claim de release, implementação ou aceite funcional.
+
+EVIDENCE: auditoria independente Pauli the 2nd e follow-up -> `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:17–18,32–44,65–66`; fontes `STATE/PLAN_MASTER_V3.1.txt:73–80`, `STATE/GOAL_MASTER_V3.1.txt:22,34–35,40–42`, `docs/MEMORY_STORE_CONTRACT.md:199–233`. Revisão documental sem testes; nenhum requisito/merge/denominador promovido.
