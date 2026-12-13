@@ -78,6 +78,7 @@ async function readAuthorizedFile(file, allowedRoot, maxBytes) {
   try {
     const opened = await handle.stat();
     if (!opened.isFile()) throw new ToolError('workspace_denied', 'only regular files and directories can be read');
+    if (opened.nlink !== 1) throw new ToolError('workspace_denied', 'hard-linked workspace files are not permitted');
     const current = await fs.realpath(file);
     if (!within(current, allowedRoot)) throw new ToolError('workspace_denied', 'path is outside the workspace');
     const currentStat = await fs.stat(current);

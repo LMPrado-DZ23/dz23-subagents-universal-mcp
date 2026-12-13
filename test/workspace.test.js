@@ -23,6 +23,21 @@ test('workspace reader accepts only configured roots and blocks protected files'
   await assert.rejects(() => readWorkspace(cfg, {workspace:root, path:'../'}), /outside the workspace/);
 });
 
+test('JavaScript workspace reader refuses hard-linked files', async t => {
+  if (process.env.DZ23_WORKSPACE_BACKEND === 'native') return t.skip('the JavaScript path backend is not selected');
+  const root = await fixture();
+  const external = `${root}.external`;
+  t.after(async () => {
+    await fs.rm(root, {recursive: true, force: true});
+    await fs.rm(external, {force: true});
+  });
+  await fs.writeFile(external, 'external-marker');
+  await fs.link(external, path.join(root, 'linked.txt'));
+  const cfg = {workspaceRoots:[root], workspaceMaxEntries:50, workspaceMaxFileBytes:10000};
+  await assert.rejects(() => readWorkspace(cfg, {workspace:root, path:'linked.txt'}),
+    error => error.code === 'workspace_denied' && /hard-linked/.test(error.message));
+});
+
 test('workspace search never follows symlinks and returns bounded line evidence', async () => {
   const root = await fixture();
   await fs.symlink('/tmp', path.join(root, 'link')).catch(() => undefined);
@@ -61,13 +76,13 @@ test('Git stdout and stderr share one output cap and incomplete read-only output
   assert.ok(limited.stdout.length + limited.stderr.length <= 256);
   assert.equal(gitCommandComplete(limited), false);
 
-  const timeoutAlias = '!sleep 1; printf alive > timeout-child-sentinel';
+  const timeoutAlias = '!sleep 5; printf alive > timeout-child-sentinel';
   assert.equal(run(['config', '--local', 'alias.waitabit', timeoutAlias]).status, 0);
   const timed = await runGit({workspaceCommandTimeoutMs: 300, workspaceMaxOutputChars: 256}, root, ['waitabit']);
   assert.equal(timed.timed_out, true);
   assert.equal(typeof timed.termination_failed, 'boolean');
   assert.equal(gitCommandComplete(timed), false);
-  await new Promise(resolve => setTimeout(resolve, 1200));
+  await new Promise(resolve => setTimeout(resolve, 5500));
   await assert.rejects(fs.stat(path.join(root, 'timeout-child-sentinel')), {code: 'ENOENT'});
 
   const defaults = await runGit({}, root, ['rev-parse', '--show-toplevel']);

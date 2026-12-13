@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "4a44138d8267a7a16cb3ce12d9a72deb8c16470cd9a115ee751cc04451e3eb59"
+      "sha256": "1cbd1460001b82e3b6f22623a6cff9ffa218242632340da409c28fb382363bb8"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -292,7 +292,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "677079caab1c6ebb9a0eb70f4169e90f52de62e60e426217ec37e47015b79093"
+      "sha256": "9efc041ca4d7ce907f1e8bd62de8d9cb31161f4659e507ec1f8e2e95c9aa2c68"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -448,7 +448,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "7c3b21478b45e0f1bc486c9dfc8c2906ce7986aebfa6eaf1603ef0e53509165c"
+      "sha256": "e422704748c290ccfd4fa91565e3a2e8140b6b56fbfe640584337d00fbb3556c"
     },
     {
       "path": "scripts/audit-public-files.mjs",
@@ -904,7 +904,7 @@
     },
     {
       "path": "src/workspace.js",
-      "sha256": "97d2ab31f1b46b5e72b0c33f9ed587f74e83f7face6b06414b4e1b695d1b78fa"
+      "sha256": "b36552ca9ee512aab55183241c31ef70960f4771f232cf7e89d93eab4f2eb54c"
     },
     {
       "path": "test-fixtures/budget-reservation-worker.mjs",
@@ -1008,7 +1008,7 @@
     },
     {
       "path": "test/dashboard-sandbox-420.test.js",
-      "sha256": "9ab3f927279e2d9a61266deecf63685eb627f77bf2deca9ae717da778d8ce73c"
+      "sha256": "820dc052c6979c8bbe2ad29ffeef4a2ff5c6362120202728f6094c55b6620ce6"
     },
     {
       "path": "test/generic-providers.test.js",
@@ -1180,7 +1180,7 @@
     },
     {
       "path": "test/workspace.test.js",
-      "sha256": "134d297b2e0c25f83634916354a3ceeb8bb79afed31f2d8405a35e890ded3383"
+      "sha256": "c37e019f3262b5acfd34f660f1a77865d13950406042349e3629a140410fa59e"
     }
   ]
 }

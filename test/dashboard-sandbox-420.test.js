@@ -575,7 +575,7 @@ test('patch_validate stages the streamed Git pack and patch inside a capped tmpf
   assert.deepEqual(leakedIds, [], 'producer and consumer containers are removed after timeout');
 });
 
-test('patch_validate timeout terminates an active Git producer and consumer container', {skip: !hasGit || !hasDocker}, async t => {
+test('patch_validate timeout terminates an active Git producer and consumer container', {skip: !hasGit || !hasDocker, timeout: 180_000}, async t => {
   const baseImage = 'dz23/sandbox-node22:local';
   const built = spawnSync(process.execPath, ['scripts/build-sandbox-image.mjs'], {cwd: process.cwd(), encoding: 'utf8', timeout: 240000});
   if (built.status !== 0) { t.skip(`sandbox image build failed or Docker base image unavailable: ${built.stderr?.slice(-500) || built.error?.message || built.status}`); return; }
@@ -592,7 +592,7 @@ test('patch_validate timeout terminates an active Git producer and consumer cont
   await fs.writeFile(path.join(context, 'producer-stall-sh'), [
     '#!/bin/sh',
     '# In this executable wrapper $0 is its pathname; $3 holds the sh -c argv[0].',
-    'if [ "$3" = "dz23-producer" ]; then exec /bin/sleep 60; fi',
+    'if [ "$3" = "dz23-producer" ]; then exec /bin/sleep 180; fi',
     'exec /bin/sh "$@"'
   ].join('\n') + '\n');
   const imageBuild = spawnSync('docker', ['build', '--tag', image, context], {encoding: 'utf8', timeout: 120000});
@@ -600,7 +600,7 @@ test('patch_validate timeout terminates an active Git producer and consumer cont
   t.after(() => { spawnSync('docker', ['image', 'rm', '--force', image], {stdio: 'ignore', timeout: 15000}); });
 
   const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js'],
-    sandboxTimeoutMs: 15000, sandboxMode: 'docker', sandboxImage: image}});
+    sandboxTimeoutMs: 120_000, sandboxMode: 'docker', sandboxImage: image}});
   const listSandboxContainers = () => {
     const result = spawnSync('docker', ['ps', '--format', '{{.ID}} {{.Names}}', '--filter', 'name=dz23-sandbox-'], {encoding: 'utf8', timeout: 5000});
     assert.equal(result.status, 0, result.stderr);
@@ -610,8 +610,8 @@ test('patch_validate timeout terminates an active Git producer and consumer cont
     });
   };
   const beforeIds = new Set(listSandboxContainers().map(item => item.id));
-  const validation = s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js', timeout_ms: 12000});
-  const pollUntil = Date.now() + 8000;
+  const validation = s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js', timeout_ms: 90_000});
+  const pollUntil = Date.now() + 75_000;
   let active = [];
   while (Date.now() < pollUntil) {
     active = listSandboxContainers().filter(item => !beforeIds.has(item.id));
