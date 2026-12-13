@@ -554,3 +554,9 @@ EVIDENCE: `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` normalização e errat
 - Nenhuma equivalência ou requisito foi aprovado; tudo `NOT_VERIFIED`, efeito no denominador `NONE`.
 
 EVIDENCE: revisão read-only independente G07/U14; `STATE/PLAN_MASTER_V3.1.txt:24,71`; candidatos `G00_ATOMS_G06_G08_U13_U18_DRAFT.md:48,50,142`; crosswalk atualizado; sem promoção.
+
+### Conferência local da estrutura do crosswalk G08 — 2026-12-13
+
+A releitura local das 17 linhas G08 confirmou a partição estrutural do quadro: quatro sem alvo específico no conjunto focal U09/U10/U21 (inclui G08:03, que só aponta à relação externa U19:16), um match de termo (timeout) e 12 relações temáticas. Isso é checagem de consistência do próprio crosswalk, não revisão semântica independente; os alvos permanecem `NOT_VERIFIED`.
+
+EVIDENCE: `Select-String '^\| V31:P:G08:' docs/G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md` -> 17 linhas; relação/escopo conferidos contra `STATE/PLAN_MASTER_V3.1.txt:25,56,59,88`; nenhum estado/denominador alterado.
