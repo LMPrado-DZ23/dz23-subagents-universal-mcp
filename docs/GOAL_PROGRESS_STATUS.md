@@ -328,3 +328,12 @@ EVIDENCE: `gh run view 49067787376 --json status,conclusion,headSha,jobs` -> `su
 - A alteração registra a execução `49067787376`; o novo CI valida manifesto público, suites, coverage, runtime nativo e integrações previstas pelo workflow para o SHA documental.
 - Roll-up funcional inalterado: **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49068076106 --json status,conclusion,headSha,jobs` -> `success`, 13 jobs concluídos, SHA `8e66ade0c954d02dc7868f7b396c8c7ed4657d3b` (`docs/GOAL_PROGRESS_STATUS.md`).
+
+## CI e reconciliação independente de crosswalks — 2026-12-13
+
+- CI `49068358973` concluiu SUCCESS 13/13 no SHA `f46f59ce0102cfdeb089349bf87a2c144bd38c6e`.
+- CI `49068716961` concluiu SUCCESS 13/13 no SHA `05a82169ebab2608e010f0cdf6fe47b407ddf025`.
+- No commit `05a8216`, revisões read-only independentes corrigiram os crosswalks G07/U14 e G08/U09/U10/U21 (§06/U19). Nenhuma equivalência foi aceita; todos os links permanecem temáticos/`NOT_VERIFIED`.
+- Novos achados U15/U17 e V3.2 corrigidos localmente: U17 agora decomposto; RTO não rastreável deixou de ser alegado; dez lacunas (§§03–12) separadas dos suplementos (§13–15/retention); síntese §03 passou a incluir `JobStore` e `BudgetLedger`. Esses edits seguem sem aceitação funcional.
+- Roll-up funcional continua **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+EVIDENCE: `gh run view 49068358973` -> SUCCESS, 13 jobs, SHA `f46f59ce0102cfdeb089349bf87a2c144bd38c6e`; `gh run view 49068716961` -> SUCCESS, 13 jobs, SHA `05a82169ebab2608e010f0cdf6fe47b407ddf025`; `git diff --check`, `npm run check:release`, `npm run check:public` -> PASS para alterações documentais subsequentes antes de commit.
