@@ -856,3 +856,12 @@ EVIDENCE: `node --test test/http-security.test.js` -> 17 pass, 0 fail; `npm run 
 
 EVIDENCE: revisão read-only Chandrasekhar -> findings P3 em `src/http.js` e lacunas de caso de teste; diff atual adiciona `distinctProjectCount`/mensagem e cinco novos asserts; saída local dos comandos acima. Nenhum requisito foi fechado.
 
+
+### Confirmação do follow-up do revisor — 2026-12-13
+
+- Chandrasekhar the 2nd reportou possível incompatibilidade da regex com a mensagem. Reproduzi o caso: `node --test test/http-security.test.js` passou 17/17; `/only one project_id per token/` já casava com a mensagem completa e não havia falha executável.
+- Para tornar a intenção explícita, fortaleci a asserção para exigir a frase completa `Workspace/Git-scoped tokens may authorize only one project_id per token`; o mesmo teste voltou a passar 17/17. Os casos Array duplicado e Set unitário/múltiplo, além de `git:read`, passam.
+- `npm run check` -> 173 JS, lint 0. O CI `49123859530` do commit anterior `1c9a149` está em andamento, 5/13 no SHA `1c9a1498c50cb231ab16b828d4001711b7a437ac`; a mudança atual ainda não tem CI.
+- Roll-up funcional continua **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: `node --test test/http-security.test.js` -> 17 pass/0 fail antes e depois de fortalecer regex; `npm run check` -> “Syntax checked: 173 JavaScript files. Lint: 0 problems.”; revisão Chandrasekhar no diff, finding não reproduzido no runtime.

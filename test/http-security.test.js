@@ -120,7 +120,7 @@ test('insecure HTTP binds are refused', () => {
   assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a']}]}), null);
   assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a'], scopes: ['workspace:read']}]}), /require explicit workspace_roots/);
   assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a'], scopes: ['workspace:read'], workspaceRoots: ['/work']}]}), null);
-  assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a', 'project-b'], scopes: ['workspace:read'], workspaceRoots: ['/work']}]}), /only one project_id per token/);
+  assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a', 'project-b'], scopes: ['workspace:read'], workspaceRoots: ['/work']}]}), /Workspace\/Git-scoped tokens may authorize only one project_id per token/);
   assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a', 'project-a'], scopes: ['workspace:read'], workspaceRoots: ['/work']}]}), null);
   assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: new Set(['project-a']), scopes: ['git:read'], workspaceRoots: ['/work']}]}), null);
   assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: new Set(['project-a', 'project-b']), scopes: ['git:read'], workspaceRoots: ['/work']}]}), /Workspace\/Git-scoped tokens/);
