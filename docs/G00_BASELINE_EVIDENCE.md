@@ -165,3 +165,13 @@ EVIDENCE: validação JSON e comparação dos IDs dos drafts -> 124/124 primeiro
 Os hashes locais do Plan e do GOAL Master foram recalculados antes da continuidade da auditoria G00; ambos correspondem à tabela de proveniência acima.
 
 EVIDENCE: `Get-FileHash -Algorithm SHA256` -> Plan `164A71476F9F1A1C89205BCDC89CF976A56698DF3FA235A729ACB22242905D66`; GOAL `981CDB3657F31AA5C49207084E32D1C7F322BFEAF190AEB4E055C3ADB06521DF` (match).
+
+## G00 continuation — raw merge targets and current documentary CI — 2026-12-13
+
+- The source JSON inventories contain 823 IDs; current Markdown drafts contain 829 unique IDs after six local G00 additions. These are candidate inventories, not the functional denominator.
+- The 87 `MERGE_DUPLICATE` records remain `NOT_VERIFIED`. Twelve have explicit or context-normalized candidate targets; 75 source links remain without exact/normalizable targets. Six further G07/U14 and G08/U09 crosswalk pairs are analytical candidates only.
+- Independent read-only triage of raw U14/U15/U17/U21 links found no canonical target IDs. Broad section/group references do not select an atom. No merges or requirement promotions were made.
+- Commit `99eba80dfee5705c127a0b94048027d8012be243`; GitHub Actions run `49074199437` -> SUCCESS, 13/13 jobs, exact SHA. Local release/public checks passed (293 allowlisted; 294 tracked/293 listed).
+- G00 remains open: full G/U/§10/A/H reconciliation, semantic disposition, atomic matrix freeze, and independent review of that exact matrix are still required. Functional roll-up is 0/54 verified, 23 partial, 31 pending; provisional denominator; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49074199437 --json status,conclusion,headSha,jobs` -> completed/success, 13 jobs, exact SHA; `npm run check:release` -> PASS/293; `npm run check:public` -> PASS/294 tracked/293 listed; `git diff --check` -> PASS before commit.

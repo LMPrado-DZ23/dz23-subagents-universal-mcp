@@ -376,3 +376,12 @@ EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d00
 - Correções documentais feitas em `G00_ATOMIZATION_AUDIT_DECISIONS.md`, `G00_ATOMIZATION_REPORT_PROVENANCE.md` e `G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`. Revisão independente encontrou o link inconsistente de U12:15–16. Depois da correção, um follow-up independente não conseguiu abrir o draft exato neste checkout; por isso não atribuo PASS independente à revisão final. Comparação local campo-a-campo do JSON contra as 86 linhas encontrou 0 divergências nos campos de fonte sincronizados; isso verifica fidelidade estrutural, não a decisão semântica/aceite das recomendações.
 - `git diff --check`, `npm run check:release` (293 arquivos) e `npm run check:public` (294 tracked/293 listed) passaram após as correções.
 - Roll-up funcional permanece **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+
+## G00 documentary reconciliation — 2026-12-13
+
+- Independent read-only review of source links U14/U15/U17/U21 found no canonical atom IDs in those raw references; group/section references remain unresolved. Analytical crosswalk pairs remain hypotheses, not source links or accepted merges.
+- The ledger continues to contain 87 unapproved `MERGE_DUPLICATE` recommendations, with 12 explicit/normalizable origins and 75 raw links without exact/normalizable targets. No requirement was promoted.
+- Commit `99eba80dfee5705c127a0b94048027d8012be243` passed CI run `49074199437`, SUCCESS 13/13 jobs.
+- Functional metric unchanged: **0/54 verified (0% closed), 23 partial (42.6% of provisional rows), 31 pending; provisional denominator; `NOT_RELEASE_READY`**.
+
+EVIDENCE: `gh run view 49074199437 --json status,conclusion,headSha,jobs` -> success, 13/13, exact SHA; independent source-link triage and updated G00 ledger -> no merge/promotion.

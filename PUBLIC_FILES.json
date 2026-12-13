@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
-      "sha256": "e85f63b5c9b1d723915b08f04edfa8bec773d26a680180f2c2818c347c492b31"
+      "sha256": "6bf5da85b43e51f5cd8600cca8a98c5c811ca692d8e212f3911145441f0a2493"
     },
     {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "baf33a2e48680398d718da56d1835d2c9a844cc84897eb53f0549d6bce38f030"
+      "sha256": "95aa5dec4ce336ab75518ab9e25d7147065284a53ac879af196943403ca84778"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -292,7 +292,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "2cd959a1db0e1e87c85fdd02f7f0f94d92044b705ab50a287545002e5ebcf522"
+      "sha256": "eb75848a3c3dc50115f5070f317c2e83d7a03188b140ed6f82542b5e0176af57"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
