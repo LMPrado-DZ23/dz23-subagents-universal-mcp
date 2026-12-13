@@ -1100,7 +1100,7 @@
     },
     {
       "path": "test/provider-adapter.test.js",
-      "sha256": "62396e99c7ad84331d3e0ba7be555c7e925e49c710a3c452bb216f69a51b652e"
+      "sha256": "72546ed9e3c864523d5922f3f1820d7bd98098fb7cbde3dc0546177249f3b628"
     },
     {
       "path": "test/provider-attempt-ledger.test.js",

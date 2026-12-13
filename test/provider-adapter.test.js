@@ -110,10 +110,21 @@ test('Router runs with an injected adapter when built-in provider modules are ab
   child.stdout.on('data', chunk => { stdout += chunk; });
   child.stderr.on('data', chunk => { stderr += chunk; });
   const result = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { child.kill(); reject(new Error(`isolated adapter process timed out; stderr=${stderr.slice(-1000)}`)); }, 15_000);
-    child.once('error', error => { clearTimeout(timer); reject(error); });
-    child.once('close', (code, signal) => { clearTimeout(timer); resolve({code, signal}); });
+    let timedOut = false;
+    let killTimer;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+      killTimer = setTimeout(() => child.kill('SIGKILL'), 1000);
+    }, 15_000);
+    child.once('error', error => { clearTimeout(timer); clearTimeout(killTimer); reject(error); });
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      clearTimeout(killTimer);
+      resolve({code, signal, timedOut});
+    });
   });
+  assert.equal(result.timedOut, false, `isolated adapter process timed out; stderr=${stderr.slice(-1000)}`);
   assert.equal(result.code, 0, `isolated adapter process failed (${result.signal}); stderr=${stderr}; stdout=${stdout}`);
   assert.match(stdout, /INJECTED_ADAPTER_WITHOUT_BUILTINS=PASS/);
 });
