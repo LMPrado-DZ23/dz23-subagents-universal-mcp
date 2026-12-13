@@ -807,3 +807,12 @@ Complemento analítico G08: o confronto das cláusulas normativas identificou al
 EVIDENCE: `gh run view 49120713980 --json status,conclusion,headSha,jobs` -> completed/success, 13/13, SHA exato; `gh run view 49120484421 --json status,conclusion,headSha,jobs` -> completed/success, 13/13, SHA exato; `docs/G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md` registra as três relações e suas limitações.
 
 - CI do commit documental `e5ceeffc9cee6355cf018dcd6c19c315591a71a8`: run `49121144594` -> `completed/success`, 13/13 jobs. Resultado confirma os gates configurados para esse SHA, sem promover requisito funcional nem fechar G00/U10.
+
+### Auditoria independente G08 concluída — 2026-12-13
+
+- Copernicus the 2nd revisou as 17 decisões G08 de origem e o crosswalk focal. Não achou omissões ou divergências concretas nos vínculos G08:08→U10:19, G08:24→U10:14 e G08:25→U10:18.
+- Conferiu a partição 4 sem alvo focal + 1 lexical + 12 temáticas = 17. Nenhum candidato virou equivalência ou requisito aprovado; evidência do JSON e das cláusulas não prova implementação.
+- CI `49121144594` passou `completed/success`, 13/13, SHA `e5ceeffc9cee6355cf018dcd6c19c315591a71a8`.
+- Progresso funcional segue **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: revisor read-only Copernicus the 2nd -> JSON G08, `STATE/PLAN_MASTER_V3.1.txt:25,56,58–59,88`, crosswalk atual; `gh run view 49121144594` -> SUCCESS 13/13 no SHA exato.

@@ -566,3 +566,9 @@ EVIDENCE: `Select-String '^\| V31:P:G08:' docs/G00_G08_U09_U10_U21_CANDIDATE_REL
 A releitura de U10 mostrou três relações temáticas ausentes no crosswalk focal: G08:08 (symlink)→U10:19, G08:24 (injection)→U10:14 (tool poisoning) e G08:25 (rede)→U10:18 (SSRF). Acrescentadas como `RELATED_NOT_EQUIVALENT`, pois U10 só nomeia ameaças; isso não prova prevenção, enforcement ou identidade dos aceites G08. A classificação interna e o denominador permanecem inalterados; nenhuma promoção independente foi obtida para G08.
 
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:25,59` -> G08 exige symlink/injection/rede; U10 nomeia tool poisoning, SSRF e symlink no threat model; IDs `U10:14,18,19` em `G00_ATOMS_G03_G05_U07_U12_DRAFT.md`; crosswalk recebe relações limitadas, sem mudança de status.
+
+### Revisão read-only independente do crosswalk G08↔U10 — 2026-12-13
+
+O revisor Copernicus the 2nd comparou as 17 decisões G08 do JSON de origem, as cláusulas G08/U09/U10/U21 e o draft. Não encontrou divergência concreta nos vínculos G08:08→U10:19 (symlink), G08:24→U10:14 (tool poisoning) e G08:25→U10:18 (SSRF), nem omissões nesses três pares. Confirmou 17 origens: quatro sem alvo focal específico, uma lexical (timeout) e 12 temáticas. As relações seguem `RELATED_NOT_EQUIVALENT`; citação de ameaça no threat model não comprova prevenção, enforcement ou identidade do aceite. Nenhum requisito foi promovido, nenhuma equivalência foi aceita e o denominador não mudou.
+
+EVIDENCE: revisor read-only Copernicus the 2nd -> JSON `DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json:1091+`, `STATE/PLAN_MASTER_V3.1.txt:25,56,58–59,88`, draft `G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md:16–36`; contagem 4+1+12=17; revisão sem escrita.
