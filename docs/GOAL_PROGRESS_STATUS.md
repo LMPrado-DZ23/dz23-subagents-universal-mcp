@@ -21,12 +21,12 @@ The `Router` core imports a neutral provider port and parser; CLI/server composi
 - Local checks on this documentation slice: `node scripts/update-manifest.mjs` -> 290 allowlisted files; `npm run check:release` -> PASS; `npm run check:public` -> PASS (291 tracked / 290 listed); `git diff --check` -> PASS. Runtime tests were not rerun locally because no runtime code changed. CI `49047079652` -> SUCCESS, 13/13 jobs on exact SHA `ba011eee707f1e5973dda99e93b19b129b8d8f3f`, including Windows/Linux native workspace runtime jobs and Node 22/24/26 test matrix.
 - Functional row roll-up is unchanged: **0/54 closed, 23/54 partial (42.6%), 31 pending**; provisional denominator; `NOT_RELEASE_READY`.
 
-## Latest implementation update — G08 Docker sandbox hardening (local, CI pending)
+## Latest implementation update — G08 Docker sandbox hardening and CI
 
 - `src/sandbox.js` now configures Docker patch execution with `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--read-only`, `--network none`, existing CPU/memory/process limits, and a size-bounded `/tmp` tmpfs. The only writable bind is the throwaway `/work` clone; the host workspace remains unmounted.
 - Unit test fixes the generated argument vector. Docker integration test verifies in a real local container: no network, `CapEff=0`, `NoNewPrivs=1`, root filesystem write fails with `EROFS`, `/tmp` write succeeds, and the allowlisted test command exits 0. Local `test/dashboard-sandbox-420.test.js` -> 5/5 with Docker; `npm test` -> 591/591; contract -> 46/46; `npm run check` -> 170 JavaScript / 0 lint; release/public/package gates -> PASS; `git diff --check` -> PASS after manifest refresh.
 - Limitations: Docker shares the host kernel; writable `/work` has no enforced disk quota; Linux-style capability verification ran on this local platform only; no independent reviewer was available because the subagent thread limit was reached. This does not verify hostile-workspace-writer isolation or close G08.
-- No requirement row changed status. Roll-up remains **0/54 closed, 23/54 partial (42.6%), 31 pending**, denominator provisional; `NOT_RELEASE_READY`. CI for this implementation is pending until commit/push.
+- CI `49048428533` -> SUCCESS, 13/13 jobs on exact SHA `be1219546b6bc0a7c996333d9335fb554cc865e9`, including Windows/Linux and Node 22/24/26 test matrices plus both native workspace jobs. No requirement row changed status. Roll-up remains **0/54 closed, 23/54 partial (42.6%), 31 pending**, denominator provisional; `NOT_RELEASE_READY`.
 
 ## Latest update — V3.2 §06 crosswalk and CI
 
