@@ -165,6 +165,23 @@ Além dos 12 links explícitos/normalizados acima, uma triagem dos crosswalks G0
 
 EVIDENCE: crosswalk G07↔U14 linhas 16–26 e G08↔U09/U10/U21 linha 29 -> seis pares com IDs específicos; as próprias análises preservam critérios/escopos distintos e `NOT_VERIFIED`. Sem alteração de denominador ou merge.
 
+## Auditoria independente dos links brutos U14/U15/U17/U21
+
+Uma revisão read-only dos quatro JSONs de origem, inventários e crosswalks focais verificou a diferença entre o destino declarado pelo relatório e relações propostas posteriormente na análise:
+
+| Origens | Alvos expressos em IDs canônicos no link bruto | Interpretação permitida | Estado |
+|---|---|---|---|
+| `U14:*` | Nenhum | O JSON cita grupos/seções G07, G10 e U24 sob condições temáticas; não escolhe átomos. Relações G07↔U14 no crosswalk são hipóteses analíticas separadas. | `NOT_VERIFIED` |
+| `U15:*` | Nenhum | O JSON cita G06 e §12; não escolhe átomos individuais. O crosswalk §12 registra relação temática, sem equivalência. | `NOT_VERIFIED` |
+| `U17:*` | Nenhum | O JSON cita GOAL §§4–8, U05/U11 e Adendo §§07–10/13; não escolhe átomos individuais. | `NOT_VERIFIED` |
+| `U21:06–07` | Nenhum | Ambos citam G04 e V3.2 §§07/10. A justificativa permite registrar relação analítica entre irmãos sobre profundidade/fan-out, não um destino declarado nem equivalência. | `NOT_VERIFIED` |
+
+Os vínculos brutos permanecem sem resolução normativa por ID. Os seis pares G07↔U14/G08↔U09 já listados acima continuam candidatos descobertos pelos crosswalks, não alvos recuperados do JSON. A triagem não altera os 87 registros `MERGE_DUPLICATE`, os 75 links-fonte sem destino exato/normalizável, nem qualquer contagem de requisitos. Nenhum merge ou promoção foi feito.
+
+**Confiança e limite:** alta para a ausência de IDs canônicos nos campos de link dos quatro relatórios consultados; média para a abrangência além desses arquivos e dos crosswalks examinados. A triagem não prova equivalência nem substitui o cotejo das fontes normativas.
+
+EVIDENCE: revisão read-only dos JSONs U14/U15/U17/U21 e dos inventários/crosswalks citados -> nenhum link bruto contém alvo canônico; U21:06/07 apenas compartilham relação analítica; sem mudança de contagem.
+
 
 Só aprovar se evidência normativa mostrar que dois registros expressam a mesma obrigação: mesmo objeto/resultado, ator e limites de aplicabilidade, critério mensurável e cobertura de teste. Se um registro for um cenário verificável separado, mantê-lo como subcheck relacionado ao requisito pai, sem contá-lo como capacidade autônoma. Se fonte ou alvo estiver ambíguo, manter `NOT_VERIFIED`. Nenhum dos 87 atende automaticamente esse critério por esta extração.
 
