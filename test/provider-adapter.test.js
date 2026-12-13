@@ -26,6 +26,9 @@ test('Router core has no static dependency on provider composition or provider i
 
 test('standalone stdio MCP starts and serves without provider credentials or CLI executables', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-standalone-mcp-'));
+  const pkg = path.join(root, 'package');
+  await fs.cp(fileURLToPath(new URL('../src', import.meta.url)), path.join(pkg, 'src'), {recursive: true});
+  await fs.copyFile(fileURLToPath(new URL('../package.json', import.meta.url)), path.join(pkg, 'package.json'));
   const env = {
     PATH: '',
     ...(process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}),
@@ -38,7 +41,7 @@ test('standalone stdio MCP starts and serves without provider credentials or CLI
     DZ23_LOG_LEVEL: 'error',
     DZ23_SHUTDOWN_GRACE_MS: '0'
   };
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url)), '--stdio'], {cwd: root, env});
+  const child = spawn(process.execPath, [path.join(pkg, 'src', 'index.js'), '--stdio'], {cwd: root, env});
   const closed = new Promise(resolve => child.once('close', (code, signal) => resolve({code, signal})));
   const lines = readline.createInterface({input: child.stdout});
   const pending = new Map();
