@@ -540,14 +540,16 @@ mod platform {
             let mut parts = components(relative)?;
             let leaf = parts.pop().ok_or_else(|| err("file path required"))?;
             let parent = walk_dir(self.inner.root.as_raw_fd(), &parts)?;
-            let filefd = openat2(
+            // O_PATH pins the directory entry without opening a FIFO/device for I/O.
+            // Validate its type first so N-API cannot block on a FIFO or trigger a device open.
+            let pinned = openat2(
                 parent.as_raw_fd(),
                 &leaf,
-                libc::O_RDONLY | libc::O_NOFOLLOW,
+                libc::O_PATH | libc::O_NOFOLLOW,
                 RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV,
             )?;
             let mut st: libc::stat = unsafe { std::mem::zeroed() };
-            if unsafe { libc::fstat(filefd.as_raw_fd(), &mut st) } != 0 {
+            if unsafe { libc::fstat(pinned.as_raw_fd(), &mut st) } != 0 {
                 return Err(err("fstat workspace file failed"));
             }
             if st.st_mode & libc::S_IFMT != libc::S_IFREG {
@@ -558,6 +560,28 @@ mod platform {
             }
             if st.st_size < 0 || st.st_size as u64 > max_bytes as u64 {
                 return Err(err("workspace file size limit exceeded"));
+            }
+            // Reopen the pinned inode through procfs. The generated fd path cannot be
+            // influenced by the workspace; fail closed if procfs is unavailable.
+            let proc_path = CString::new(format!("/proc/self/fd/{}", pinned.as_raw_fd()))
+                .map_err(|_| err("invalid pinned workspace descriptor"))?;
+            let readable = unsafe {
+                libc::open(
+                    proc_path.as_ptr(),
+                    libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NONBLOCK,
+                )
+            };
+            if readable < 0 {
+                return Err(err("cannot reopen validated workspace file"));
+            }
+            let filefd = unsafe { OwnedFd::from_raw_fd(readable) };
+            let mut opened: libc::stat = unsafe { std::mem::zeroed() };
+            if unsafe { libc::fstat(filefd.as_raw_fd(), &mut opened) } != 0
+                || opened.st_mode & libc::S_IFMT != libc::S_IFREG
+                || opened.st_dev != st.st_dev
+                || opened.st_ino != st.st_ino
+            {
+                return Err(err("validated workspace file changed during open"));
             }
             let file = unsafe { File::from_raw_fd(filefd.as_raw_fd()) };
             let _ = std::mem::ManuallyDrop::new(filefd);

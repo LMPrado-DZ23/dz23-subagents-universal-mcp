@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -72,6 +72,26 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   }
   parentPort.postMessage({state: 'done', reads, listings, activeReads, activeListings, leakedRead, leakedListing});
   parentPort.close();
+}
+
+else if (first === '--fifo-probe') {
+  assert.equal(process.platform, 'linux');
+  const require = createRequire(import.meta.url);
+  const {WorkspaceRoot} = require(path.resolve(second));
+  const identity = rootIdentity(third);
+  const workspace = new WorkspaceRoot(third, identity.device, identity.inode);
+  assert.throws(() => workspace.read('fifo-probe', 64), /only regular files may be read/);
+  process.env.DZ23_WORKSPACE_BACKEND = 'native';
+  process.env.DZ23_WORKSPACE_NATIVE_ADDON = path.resolve(second);
+  const {readWorkspace, searchWorkspace} = await import('../../src/workspace.js');
+  const cfg = {workspaceRoots: [third], workspaceMaxEntries: 32, workspaceMaxFileBytes: 4096,
+    workspaceMaxFiles: 100, workspaceMaxLineChars: 200, workspaceMaxOutputChars: 4096,
+    workspaceCommandTimeoutMs: 1000};
+  await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'fifo-probe'}),
+    error => error.code === 'workspace_denied');
+  const found = await searchWorkspace(cfg, {workspace: third, query: 'fifo-content'});
+  assert.deepEqual(found.results, [], 'workspace search skips non-regular entries');
+  console.log('NAPI_WORKSPACE_FIFO=PASS direct_read=denied workspace_read=denied workspace_search=skipped');
 }
 
 else if (first === '--worker') {
@@ -264,6 +284,15 @@ else if (first === '--worker') {
   fs.symlinkSync(outsideDir, path.join(rootDir, 'jump'), linkType);
   fs.symlinkSync(outsideDir, path.join(fixture, 'root-alias'), linkType);
   try {
+    if (process.platform === 'linux') {
+      const fifoPath = path.join(rootDir, 'fifo-probe');
+      execFileSync('mkfifo', [fifoPath]);
+      const fifo = spawnSync(process.execPath, [script, '--fifo-probe', path.resolve(addonPath), rootDir],
+        {encoding: 'utf8', timeout: 5000});
+      assert.equal(fifo.error, undefined, `FIFO read probe exceeded its deadline: ${fifo.error?.message || ''}`);
+      assert.equal(fifo.status, 0, fifo.stderr || fifo.stdout);
+      assert.match(fifo.stdout, /NAPI_WORKSPACE_FIFO=PASS/);
+    }
     execFileSync(process.execPath, [script, '--worker', path.resolve(addonPath), rootDir], {stdio: 'inherit'});
   } finally {
     // Run cleanup only after the worker exits and its pinned root handles are closed.
