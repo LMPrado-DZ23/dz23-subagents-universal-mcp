@@ -1089,6 +1089,14 @@ A leitura conjunta do ledger e do inventário revelou texto contraditório: a de
 EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` -> decisão integradora Goodall e distinção entre rejeição do merge e aceite individual; `docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md` -> decisão registrada, classificação individual pendente; `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` -> aceite G00 atualizado; `npm run check:release` -> PASS/296; `npm run check:public` -> PASS/297 tracked/296 listed; `git diff --check` -> PASS. CI `49156883722` no SHA anterior `5be8ecb57071c67324cfe4b4507ec360f8627430` estava `in_progress` (15/19 jobs concluídos, zero falhas observadas); não valida estas alterações locais.
 
 Progresso recalculado pelo tracker provisório: **0/54 verificados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**. O denominador 54 é provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## G00 — revalidação de baseline e correção da identidade da tag — 2026-12-13
+
+Reconsultei as refs remotas sem alterá-las. `main` permanece no SHA de baseline `57233db61b4317b9678e217c326d8f7db9fbdb5f`, com versão 4.4.1 e sem `package-lock.json`. O inventário completo remoto não tem tag v4.4.1; v4.4.0 é anotada: `9b11cb3…` é o objeto tag e o commit resolvido é `85a60ea…`, cujo package declara 4.4.0. Corrigi os registros do baseline/crosswalk que confundiam o objeto tag com o commit. Consulta explícita ao registry público npm retorna E404, cuja mensagem também aceita falta de permissão; disponibilidade permanece `NOT_VERIFIED`.
+
+EVIDENCE: `git ls-remote --tags origin` -> lista até v4.4.0, objeto `9b11cb3…`, peeled commit `85a60ea…`; `git cat-file -t refs/tags/v4.4.0` -> `tag`; `git cat-file -t 'refs/tags/v4.4.0^{}'` -> `commit`; `git show refs/tags/v4.4.0:package.json` -> 4.4.0; `git show origin/main:package.json` -> 4.4.1; `git cat-file -e origin/main:package-lock.json` -> ausente; `npm view @dz23/subagents-universal-mcp version dist-tags --json --registry=https://registry.npmjs.org/` -> E404 ambíguo. Nenhum requisito foi promovido e nenhuma ref foi alterada.
+
+Progresso continua **0/54 verificados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**, base provisória; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 ## CI 49151895802 — barreira no fixture concorrente Windows — 2026-12-13
 
 O CI exato `49151895802` no SHA `1b82d9e918c079eb08b09c4a8d9d177f2152f57d` terminou 18/19. O Windows N-API falhou na asserção do fixture com 7/20 swaps após 20.000 tentativas; log contou 5.347 `EBUSY` e 14.646 `EPERM`. Investigação mostrou que o worker continuava executando leituras enquanto o processo principal renomeava diretórios, sem handshake para indicar que os handles do ciclo haviam sido liberados.

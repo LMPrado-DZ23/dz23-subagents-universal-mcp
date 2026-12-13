@@ -1,7 +1,7 @@
 # G00 — Baseline evidence register
 
 Status: **IN_PROGRESS; not frozen and not accepted**
-Updated: 2026-12-12
+Updated: 2026-12-13
 
 This register records evidence for G00 without treating it as a replacement for
 the normative Plan or GOAL. It captures the initial source comparison and the
@@ -15,9 +15,9 @@ reproducible baseline currently available. Open items remain visible below.
 | GOAL Master V3.1 | SHA-256 `981CDB3657F31AA5C49207084E32D1C7F322BFEAF190AEB4E055C3ADB06521DF` | Normative source of execution and state. |
 | Official GitHub `main` | `57233db61b4317b9678e217c326d8f7db9fbdb5f` | Clean baseline source commit; package version 4.4.1. |
 | User ZIP | `dz23-subagents-universal-mcp-main.zip`, SHA-256 `2102EC93184C31F6D6540EEE2BCE0BA4811E52C207D0A756C377DA07238A94F5` | All 150 file blobs match the Git tree at `main` (150/150). This identifies the ZIP as a snapshot of `main`, not of the later working branch. |
-| Latest Git tag | `v4.4.0` -> commit `9b11cb3bad7051b10da4ab2aaba7f4691d1a19b9` | The tagged commit's package version is 4.4.0; no `v4.4.1` tag was present in the local tag inventory. |
+| Latest Git tag | annotated tag `v4.4.0` object `9b11cb3bad7051b10da4ab2aaba7f4691d1a19b9` -> commit `85a60eaa6463783200dd063e533df7daf357ab7a` | The peeled commit's package version is 4.4.0; full remote tag inventory has no `v4.4.1` ref. |
 | Authorized working branch | `codex/goal-v3.1-g03`, docs SHA `035a203b3940209c462aea495a2ab2daa9f7e2e1`; code checkpoint `66228acb68fa1f084f65b3f2faf7bd594514624a` | `package.json` version 4.4.1. Code CI `48915533021` and docs CI `48915961575` each passed 13/13 on their exact SHAs. |
-| npm registry | `npm view @dz23/subagents-universal-mcp version dist-tags --json` -> E404 | `NOT_VERIFIED`: this response does not distinguish a missing package from access restrictions. No publish, tag mutation or registry change was attempted. |
+| npm registry | `npm view @dz23/subagents-universal-mcp version dist-tags --json --registry=https://registry.npmjs.org/` -> E404 | `NOT_VERIFIED`: this response does not distinguish a missing package from access restrictions. No publish, tag mutation or registry change was attempted. |
 
 The package/tag mismatch and npm registry result are recorded as unresolved
 release-parity risks. README changed on the working branch to describe the
@@ -26,6 +26,14 @@ unverified npm availability. `CHANGELOG.md` has the same Git blob as `main`; it
 lists 4.4.1 dated 2026-11-08. The README corrections are documented in the
 branch history; they do not establish npm availability or create a matching
 Git tag.
+
+Revalidation on 2026-12-13 confirms the remote `main` remains at the baseline
+SHA and tag inventory still ends at v4.4.0. `git ls-remote --tags origin`
+distinguishes the annotated tag object (`9b11cb3…`) from the peeled commit
+(`85a60ea…`); the latter contains package version 4.4.0. Querying the explicit
+public npm registry still yields an E404 whose text allows either missing
+package or insufficient permission, so publication/visibility remains
+`NOT_VERIFIED`.
 
 ## Clean-checkout baseline on `main`
 
