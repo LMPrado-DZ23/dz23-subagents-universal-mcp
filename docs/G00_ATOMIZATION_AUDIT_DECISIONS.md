@@ -432,6 +432,14 @@ A aparente divergência de citação decorre de duas colunas com funções difer
 
 Outros pontos de revisões anteriores já estão no estado atual: G00:09–11 tratam os comandos nomeados como obrigatórios e G00:12 mantém “se existente”; o crosswalk G00/U15/U17 inclui linhas específicas de U17. Os achados anteriores não justificam reabrir esses itens sem nova divergência reproduzível. Todos os candidatos permanecem nos estados previamente registrados; nenhuma promoção ou mudança de denominador.
 
+## Revisão independente de G00:22–27 — 2026-12-13
+
+Uma revisão read-only comparou as seis adições locais com o JSON-fonte (124 IDs; SHA-256 `e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad`), Plano §3 e GOAL §§5/8/10. Nenhuma das seis pode ser contada como requisito distinto com a evidência atual: G00:22–24 são subchecks da matriz/campos/rastreabilidade de G00:18; G00:25–27 decompõem as três evidências do gate G00:19. As seis ficam fora do JSON-fonte e devem permanecer explicitamente marcadas como adições locais/subchecks até revisão do inventário completo.
+
+G00:26 tem suporte normativo para registrar risco e para documentar causa/impacto/responsável/ação mínima de bloqueio. As citações atuais não exigem que todo risco tenha origem, dependência, mitigação e condição de retomada; esses campos são uma proposta operacional, não critério normativo confirmado. Ajustado o rascunho para distinguir os campos propostos dos exigidos. Teste/aceite específico de G00:22–27 segue `NOT_VERIFIED`; nenhuma promoção, aprovação de merge ou alteração do denominador.
+
+EVIDENCE: revisor read-only independente citou `G00_ATOMS_G00_G02_U01_U06_DRAFT.md:32–37`, `GOAL_MASTER_V3.1.txt:22–24,34–35,41–42`, `PLAN_MASTER_V3.1.txt:17` e `G00_ATOMIZATION_AUDIT_DECISIONS.md:128–134`; verificação local dessas linhas -> as classificações atuais já indicam SUBCHECK e o aceite ampliado G00:26 era candidato; JSON SHA acima contém 124 IDs sem G00:22–27; sem promoção ou mudança do denominador.
+
 EVIDENCE: parser UTF-8 sobre JSON SHA `DABD8D6DF02AD27B00BCEC4ACDFE1B3E8FE95334FD6ECAC59539BCA93268662A` e crosswalk SHA `6305AA4E6B627B5404E0B5AE45C8C16DFADA0C8576733D3CD005D400D5D07F70` -> 86 registros, 0 divergências nos oito campos listados; `STATE/PLAN_MASTER_V3.1.txt` linhas 55–65 confirma referências de cabeçalho versus corpo.
 
 ## Relações candidatas §10↔U — revisão independente — 2026-12-13

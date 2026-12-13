@@ -7,13 +7,11 @@ import {StringDecoder} from 'node:string_decoder';
 import {ToolError} from './errors.js';
 import {safeRepository, runGit, isProtectedName} from './workspace.js';
 import {maskSecrets} from './privacy.js';
-
 // Patch validation in a throwaway copy. The original working tree is never written: the repository is
 // cloned into a temporary folder, the diff is applied there and one command from the operator's allowlist
 // runs in a bounded Docker tmpfs with a minimal environment and timeout. Off unless DZ23_SANDBOX_ENABLED.
 let busy = false;
 const GIT_LONG = cfg => ({...cfg, workspaceCommandTimeoutMs: Math.max(cfg.workspaceCommandTimeoutMs || 10_000, 120_000), workspaceMaxOutputChars: 1024 * 1024});
-
 /** Paths a unified diff touches; refuses absolute paths, parent segments, .git and protected names. */
 export function patchedFiles(patch) {
   const files = new Set();
@@ -39,27 +37,22 @@ export function patchedFiles(patch) {
   if (!files.size) throw new ToolError('invalid_request', 'patch must be a unified diff');
   return [...files];
 }
-
 function minimalEnv(home) {
   const env = {CI: '1', HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, TEMP: home, TMP: home, TMPDIR: home};
   for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'windir', 'ComSpec', 'COMSPEC', 'LANG']) if (process.env[name]) env[name] = process.env[name];
   return env;
 }
-
 /** Environment of the docker CLI on the host: its own configuration, never the server's provider keys (not forwarded into the container). */
 function dockerCliEnv(home) {
   const env = minimalEnv(home);
   for (const name of ['HOME', 'USERPROFILE', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_CERT_PATH', 'DOCKER_TLS_VERIFY']) if (process.env[name]) env[name] = process.env[name];
   return env;
 }
-
 function killTree(child) {
   if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {windowsHide: true, stdio: 'ignore'});
   else try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
 }
-
 const tail = (text, max) => maskSecrets(text.length > max ? `…${text.slice(-max)}` : text);
-
 async function directoryBytes(root, limit, blockBytes) {
   let total = 0;
   let entriesSeen = 0;
@@ -84,14 +77,12 @@ async function directoryBytes(root, limit, blockBytes) {
   }
   return total;
 }
-
 function gitEnvironment(cfg) {
   const env = {GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', LC_ALL: 'C'};
   for (const name of ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP']) if (process.env[name]) env[name] = process.env[name];
   if (cfg.gitConfigGlobalPath) env.GIT_CONFIG_GLOBAL = cfg.gitConfigGlobalPath;
   return env;
 }
-
 async function checkoutBytes(cfg, cwd, limit, blockBytes) {
   const args = ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', '--no-pager', 'ls-tree', '-r', '-l', '-z', 'HEAD'];
   return new Promise((resolve, reject) => {
@@ -141,7 +132,6 @@ async function checkoutBytes(cfg, cwd, limit, blockBytes) {
     });
   });
 }
-
 async function enforceStagingLimit(cfg, repo, patchBytes) {
   const max = cfg.sandboxMaxStagingBytes || 768 * 1024 * 1024;
   const unsupportedAttributes = await runGit(cfg, repo, ['grep', '-I', '-q', '-E', '-e', '(^|[[:space:]])[-!]?(working-tree-encoding|ident)(=|[[:space:]]|$)',
@@ -158,7 +148,14 @@ async function enforceStagingLimit(cfg, repo, patchBytes) {
   const gitDirPath = await runGit(cfg, repo, ['rev-parse', '--absolute-git-dir']);
   const commonDirPath = await runGit(cfg, repo, ['rev-parse', '--git-common-dir']);
   if (gitDirPath.code !== 0 || commonDirPath.code !== 0) throw new ToolError('sandbox_setup_failed', 'could not locate Git metadata for staging estimate');
-  const metadata = [...new Set([gitDirPath.stdout.trim(), commonDirPath.stdout.trim()].map(value => path.resolve(repo, value)))];
+  const unresolvedGitDir = path.resolve(repo, gitDirPath.stdout.trim());
+  const unresolvedCommonDir = path.resolve(repo, commonDirPath.stdout.trim());
+  for (const candidate of new Set([unresolvedGitDir, unresolvedCommonDir])) {
+    if ((await fs.lstat(candidate)).isSymbolicLink()) throw new ToolError('sandbox_setup_failed', 'Git metadata directory must not be a symbolic link');
+  }
+  const gitDir = await fs.realpath(unresolvedGitDir);
+  const commonDir = await fs.realpath(unresolvedCommonDir);
+  const metadata = [...new Set([unresolvedGitDir, unresolvedCommonDir])];
   const canonical = [];
   for (const candidate of metadata) {
     const real = await fs.realpath(candidate);
@@ -182,9 +179,43 @@ async function enforceStagingLimit(cfg, repo, patchBytes) {
   const estimated = Math.ceil((metadataBytes + checkout + patchBytes) * 1.25) + 16 * 1024 * 1024;
   if (estimated > max) throw new ToolError('sandbox_limit', 'repository staging estimate exceeds DZ23_SANDBOX_MAX_STAGING_BYTES',
     {estimated_bytes: estimated, max_bytes: max});
-  return estimated;
+  return {estimated, gitDir, commonDir};
 }
-
+export function dockerProducerArgs({name, image, commonDir, gitDir, head}) {
+  const unsafeMountPath = value => typeof value !== 'string' || value.includes(',') || /[\r\n\0]/.test(value);
+  if (unsafeMountPath(commonDir) || unsafeMountPath(gitDir)) {
+    throw new ToolError('sandbox_setup_failed', 'Git metadata path cannot be mounted safely into the Docker producer');
+  }
+  const relative = path.relative(commonDir, gitDir);
+  const gitDirWithinCommon = relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  const gitDirInContainer = gitDirWithinCommon
+    ? (relative ? `/source/${relative.split(path.sep).join('/')}` : '/source')
+    : '/source-git';
+  const marker = 'DZ23_PRODUCER:';
+  const script = [
+    'set -eu',
+    'if ! command -v git >/dev/null 2>&1; then printf "%s%s\\n" "$3" git >&2; exit 251; fi',
+    ': > /tmp/dz23-gitconfig',
+    'mkfifo /tmp/dz23-revs',
+    'git --git-dir="$1" rev-list "$2" > /tmp/dz23-revs 2>/dev/null & rev_pid=$!',
+    'if git --git-dir="$1" -c core.fsmonitor=false -c core.pager=cat -c core.hooksPath= -c diff.external= pack-objects --stdout --revs --window=0 --threads=1 < /tmp/dz23-revs; then pack_status=0; else pack_status=$?; fi',
+    'if wait "$rev_pid"; then rev_status=0; else rev_status=$?; fi',
+    'if [ "$rev_status" -ne 0 ] || [ "$pack_status" -ne 0 ]; then printf "%s%s\\n" "$3" git >&2; exit 252; fi',
+  ].join('; ');
+  return ['run', '-i', '--rm', '--name', name, '--network', 'none', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
+    '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=64m', '--cpus', '2', '--memory', '2g', '--pids-limit', '512',
+    '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp', '-e', 'GIT_CONFIG_NOSYSTEM=1', '-e', 'GIT_CONFIG_GLOBAL=/tmp/dz23-gitconfig',
+    '-e', 'GIT_TERMINAL_PROMPT=0', '-e', 'GIT_OPTIONAL_LOCKS=0',
+    ...(gitDirWithinCommon ? ['--mount', `type=bind,source=${commonDir},target=/source,readonly`]
+      : ['-e', 'GIT_COMMON_DIR=/source-common', '--mount', `type=bind,source=${gitDir},target=/source-git,readonly`,
+        '--mount', `type=bind,source=${commonDir},target=/source-common,readonly`]),
+    image, 'sh', '-c', script, 'dz23-producer', gitDirInContainer, head, marker];
+}
+export function classifyDockerProducerExit(code, {timedOut = false, terminationRequested = false} = {}) {
+  if (code === 0 || code === null || timedOut || terminationRequested) return null;
+  // 137 is SIGKILL-style termination, not proof that a Docker resource limit caused it.
+  return code === 137 ? 'terminated' : 'setup';
+}
 export function dockerSandboxArgs({name, patchFile, image, command, objectFormat = 'sha1', head,
   stagingLimitBytes = 768 * 1024 * 1024, setupMarker, readyMarker}) {
   const stageScript = [
@@ -208,7 +239,6 @@ export function dockerSandboxArgs({name, patchFile, image, command, objectFormat
     '-v', `${patchFile}:/patch/change.diff:ro`, '-w', '/work', image, 'sh', '-c', stageScript,
     'dz23-sandbox', objectFormat, head, command, setupMarker, readyMarker];
 }
-
 export function dockerEndpointIsLocal(endpoint) {
   if (typeof endpoint !== 'string') return false;
   const value = endpoint.trim();
@@ -229,7 +259,6 @@ export function dockerEndpointIsLocal(endpoint) {
     return octets.length === 4 && octets.every(part => Number.isInteger(part) && part >= 0 && part <= 255) && octets[0] === 127;
   } catch { return false; }
 }
-
 async function requireLocalDockerEndpoint(env, timeoutMs) {
   const child = spawn('docker', ['context', 'inspect', '--format', '{{json .Endpoints.docker.Host}}'],
     {env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true});
@@ -264,7 +293,6 @@ async function requireLocalDockerEndpoint(env, timeoutMs) {
     });
   });
 }
-
 function runProcess(cfg, {command, work, home, timeoutMs}) {
   const child = spawn(command, {cwd: work, shell: true, env: minimalEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
   const max = cfg.sandboxMaxOutputChars || 65_536;
@@ -284,30 +312,27 @@ function runProcess(cfg, {command, work, home, timeoutMs}) {
     child.on('close', code => { clearTimeout(timer); resolve({exit_code: code, timed_out: timedOut, duration_ms: Date.now() - started, stdout: tail(stdout, max), stderr: tail(stderr, max)}); });
   });
 }
-
-async function runDocker(cfg, {repo, head, objectFormat, patchFile, command, home, timeoutMs}) {
+async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile, command, home, timeoutMs}) {
   const dockerEnv = dockerCliEnv(home);
   await requireLocalDockerEndpoint(dockerEnv, timeoutMs);
   const name = `dz23-sandbox-${crypto.randomUUID()}`;
+  const producerName = `${name}-producer`;
   const setupMarker = `DZ23_SANDBOX_SETUP_${crypto.randomUUID()}:`;
   const readyMarker = `DZ23_SANDBOX_READY_${crypto.randomUUID()}`;
   const args = dockerSandboxArgs({name, patchFile, image: cfg.sandboxImage, command, objectFormat, head,
     stagingLimitBytes: cfg.sandboxMaxStagingBytes || 768 * 1024 * 1024, setupMarker, readyMarker});
-  const env = gitEnvironment(cfg);
-  const revList = spawn('git', [...['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external='], 'rev-list', head],
-    {cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
-  // Disable delta search and keep one compression thread to reduce host-side staging overhead.
-  const pack = spawn('git', ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', 'pack-objects', '--stdout', '--revs', '--window=0', '--threads=1'],
-    {cwd: repo, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+  const producerArgs = dockerProducerArgs({name: producerName, image: cfg.sandboxImage, commonDir, gitDir, head});
   const docker = spawn('docker', args, {env: dockerEnv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
-  revList.stdout.pipe(pack.stdin);
-  pack.stdout.pipe(docker.stdin);
-  let revCode;
-  let packCode;
-  let revSpawnError = null;
-  let packSpawnError = null;
-  let revError = '';
-  let packError = '';
+  const producer = spawn('docker', producerArgs, {env: dockerEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+  producer.stdout.pipe(docker.stdin);
+  const producerProcessClosed = new Promise(resolve => producer.once('close', resolve));
+  const consumerProcessClosed = new Promise(resolve => docker.once('close', resolve));
+  let dockerCode = null;
+  let producerCode = null;
+  let dockerSpawnError = null;
+  let producerSpawnError = null;
+  let producerFailure = null;
+  let producerMarker = '';
   let stdout = '';
   let stderr = '';
   let markerBuffer = '';
@@ -316,57 +341,99 @@ async function runDocker(cfg, {repo, head, objectFormat, patchFile, command, hom
   let timedOut = false;
   let settled = false;
   let dockerClosed = false;
-  let revClosed = false;
-  let packClosed = false;
-  let tryFinish = () => {};
+  let producerClosed = false;
+  let producerTerminationRequested = false;
+  let cleanupPromise = null;
+  let cleanupDone = false;
+  const cleanupNames = new Set();
   const max = cfg.sandboxMaxOutputChars || 65_536;
   const keep = (buffer, chunk) => { const next = buffer + chunk; return next.length > max * 2 ? next.slice(-max) : next; };
-  revList.stderr.on('data', chunk => { revError = keep(revError, chunk.toString('utf8')); });
-  pack.stderr.on('data', chunk => { packError = keep(packError, chunk.toString('utf8')); });
-  pack.stdin.on('error', error => { if (error.code !== 'EPIPE') packError = keep(packError, error.message); });
-  docker.stdout.on('data', chunk => { stdout = keep(stdout, chunk.toString('utf8')); });
-  docker.stderr.on('data', chunk => {
-    const text = chunk.toString('utf8');
-    stderr = keep(stderr, text);
-    markerBuffer = (markerBuffer + text).slice(-4096);
-    for (const line of markerBuffer.split(/\r?\n/)) {
-      if (line.startsWith(setupMarker)) stageFailure = line.slice(setupMarker.length);
-      if (line === readyMarker) stageReady = true;
-    }
-  });
-  // Docker can reject an incompatible image before consuming the streamed pack.
-  docker.stdin.on('error', error => { if (error.code !== 'EPIPE') packError = keep(packError, error.message); });
-  revList.on('error', error => { revSpawnError = error.code || 'spawn_failed'; });
-  pack.on('error', error => { packSpawnError = error.code || 'spawn_failed'; });
-  revList.on('close', code => { revCode = code; revClosed = true; tryFinish(); });
-  pack.on('close', code => { packCode = code; packClosed = true; tryFinish(); });
   return new Promise(resolve => {
     const started = Date.now();
     const timer = setTimeout(() => {
       timedOut = true;
-      spawn('docker', ['kill', name], {stdio: 'ignore', windowsHide: true});
-      killTree(docker);
-      killTree(revList);
-      killTree(pack);
+      void terminate([producerName, name]);
     }, timeoutMs);
-    let dockerCode = null;
-    let dockerSpawnError = null;
+    const killContainer = containerName => new Promise(done => {
+      let finished = false;
+      let child;
+      const finishKill = () => { if (finished) return; finished = true; clearTimeout(killTimer); done(); };
+      const killTimer = setTimeout(() => { if (child) killTree(child); finishKill(); }, 5000);
+      try {
+        child = spawn('docker', ['kill', containerName], {env: dockerEnv, stdio: 'ignore', windowsHide: true});
+        child.once('error', finishKill);
+        child.once('close', finishKill);
+      } catch { finishKill(); }
+    });
+    const terminate = names => {
+      names.forEach(containerName => cleanupNames.add(containerName));
+      if (names.includes(producerName)) producerTerminationRequested = true;
+      if (cleanupPromise) return cleanupPromise;
+      cleanupDone = false;
+      const removeContainer = containerName => new Promise(done => {
+        let finished = false;
+        let child;
+        const finishRemove = () => { if (finished) return; finished = true; clearTimeout(removeTimer); done(); };
+        const removeTimer = setTimeout(() => { if (child) killTree(child); finishRemove(); }, 5000);
+        try {
+          child = spawn('docker', ['rm', '-f', containerName], {env: dockerEnv, stdio: 'ignore', windowsHide: true});
+          child.once('error', finishRemove);
+          child.once('close', finishRemove);
+        } catch { finishRemove(); }
+      });
+      cleanupPromise = (async () => {
+        const cleaned = new Set();
+        while (true) {
+          const pending = [...cleanupNames].filter(containerName => !cleaned.has(containerName));
+          if (!pending.length) break;
+          await Promise.all(pending.map(killContainer));
+          if (pending.includes(producerName) && !producerClosed) killTree(producer);
+          if (pending.includes(name) && !dockerClosed) killTree(docker);
+          await Promise.race([Promise.all([producerProcessClosed, consumerProcessClosed]), new Promise(resolve => setTimeout(resolve, 5000))]);
+          await Promise.all(pending.map(removeContainer));
+          pending.forEach(containerName => cleaned.add(containerName));
+        }
+      })().finally(() => { cleanupDone = true; cleanupPromise = null; finish(); });
+      return cleanupPromise;
+    };
     const finish = () => {
-      if (settled) return;
-      if (!dockerClosed || !revClosed || !packClosed) return;
+      if (settled || !dockerClosed || !producerClosed || (cleanupPromise && !cleanupDone)) return;
       settled = true;
       clearTimeout(timer);
-      const producerError = Boolean(revSpawnError || packSpawnError) || revCode !== 0 || packCode !== 0;
-      resolve({exit_code: dockerCode, timed_out: timedOut, spawn_error: dockerSpawnError || revSpawnError || packSpawnError, duration_ms: Date.now() - started,
-        stdout: tail(stdout, max), stderr: tail([stderr, revError, packError].filter(Boolean).join('\n'), max),
-        stage_failure: stageFailure, stage_ready: stageReady, producer_error: producerError});
+      if (!producerFailure) producerFailure = classifyDockerProducerExit(producerCode, {timedOut, terminationRequested: producerTerminationRequested});
+      resolve({exit_code: dockerCode, timed_out: timedOut, spawn_error: dockerSpawnError || producerSpawnError, duration_ms: Date.now() - started,
+        stdout: tail(stdout, max), stderr: tail(stderr, max), stage_failure: stageFailure, stage_ready: stageReady, producer_failure: producerFailure});
     };
-    tryFinish = finish;
+    producer.stderr.on('data', chunk => {
+      producerMarker = (producerMarker + chunk.toString('utf8')).slice(-1024);
+      if (producerMarker.split(/\r?\n/).includes('DZ23_PRODUCER:git')) producerFailure = 'git';
+    });
+    producer.on('error', error => { producerSpawnError = error.code || 'spawn_failed'; });
+    producer.on('close', code => {
+      producerCode = code;
+      producerClosed = true;
+      finish();
+    });
+    docker.stdout.on('data', chunk => { stdout = keep(stdout, chunk.toString('utf8')); });
+    docker.stderr.on('data', chunk => {
+      const text = chunk.toString('utf8');
+      stderr = keep(stderr, text);
+      markerBuffer = (markerBuffer + text).slice(-4096);
+      for (const line of markerBuffer.split(/\r?\n/)) {
+        if (line.startsWith(setupMarker)) stageFailure = line.slice(setupMarker.length);
+        if (line === readyMarker) stageReady = true;
+      }
+    });
+    docker.stdin.on('error', error => { if (error.code === 'EPIPE' && !producerClosed) void terminate([producerName]); });
     docker.on('error', error => { dockerSpawnError = error.code || 'spawn_failed'; });
-    docker.on('close', code => { dockerCode = code; dockerClosed = true; finish(); });
+    docker.on('close', code => {
+      dockerCode = code;
+      dockerClosed = true;
+      if (!producerClosed && !cleanupPromise) void terminate([producerName]);
+      finish();
+    });
   });
 }
-
 export async function patchValidate(cfg, {workspace, patch, command, timeout_ms} = {}) {
   if (!cfg.sandboxEnabled) throw new ToolError('sandbox_disabled', 'patch validation is disabled; set DZ23_SANDBOX_ENABLED=true and DZ23_SANDBOX_COMMANDS');
   if (!(cfg.sandboxCommands || []).includes(command)) throw new ToolError('command_not_allowed', 'command must match one entry of DZ23_SANDBOX_COMMANDS exactly', {allowed: cfg.sandboxCommands || []});
@@ -386,7 +453,8 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
     const head = await runGit(sandboxCfg, toplevel, ['rev-parse', 'HEAD']);
     if (head.code !== 0) throw new ToolError('git_no_commits', 'the repository has no commit to validate against');
     const long = GIT_LONG(sandboxCfg);
-    const stagingEstimateBytes = await enforceStagingLimit(long, toplevel, patchBytes);
+    const staging = await enforceStagingLimit(long, toplevel, patchBytes);
+    const stagingEstimateBytes = staging.estimated;
     const patchFile = path.join(tmp, 'change.diff');
     await fs.writeFile(patchFile, patch.endsWith('\n') ? patch : `${patch}\n`);
     const timeoutMs = Math.min(timeout_ms || cfg.sandboxTimeoutMs || 300_000, cfg.sandboxTimeoutMs || 300_000);
@@ -404,15 +472,17 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
       if (objectFormat.code !== 0 || !['sha1', 'sha256'].includes(objectFormat.stdout.trim())) {
         throw new ToolError('sandbox_setup_failed', 'unsupported Git object format for Docker staging');
       }
-      result = await runDocker(long, {repo: toplevel, head: head.stdout.trim(), objectFormat: objectFormat.stdout.trim(), patchFile,
+      result = await runDocker(long, {commonDir: staging.commonDir, gitDir: staging.gitDir, head: head.stdout.trim(), objectFormat: objectFormat.stdout.trim(), patchFile,
         command, home, timeoutMs});
-      if (result.producer_error) throw new ToolError('sandbox_setup_failed', 'Git could not start or stream repository objects to the Docker sandbox', {detail: result.spawn_error || tail(result.stderr, 1000)});
+      if (result.timed_out && !result.stage_ready) throw new ToolError('sandbox_setup_failed', 'Docker repository staging timed out');
+      if (result.producer_failure === 'terminated') throw new ToolError('sandbox_setup_failed', 'Docker Git producer was terminated; the cause is not confirmed as a resource limit');
+      if (result.producer_failure === 'git') throw new ToolError('sandbox_setup_failed', 'Docker producer could not read the repository Git objects');
+      if (result.producer_failure) throw new ToolError('sandbox_setup_failed', 'Docker producer could not prepare the repository pack');
       if (result.spawn_error) throw new ToolError('sandbox_setup_failed', 'Docker could not start patch validation', {detail: result.spawn_error});
       if (result.stage_failure === 'limit') throw new ToolError('sandbox_limit', 'repository staging exceeded the Docker tmpfs limit', {detail: tail(result.stderr, 1000)});
       if (result.stage_failure === 'patch') throw new ToolError('patch_rejected', 'the patch does not apply to HEAD', {detail: tail(result.stderr, 2000)});
       if (result.stage_failure === 'git') throw new ToolError('sandbox_setup_failed', 'Docker sandbox image must include Git', {detail: 'Build the default image with npm run sandbox:build-image or choose an image with Git.'});
       if (result.stage_failure) throw new ToolError('sandbox_setup_failed', 'Docker could not prepare the bounded repository staging', {detail: tail(result.stderr, 1000)});
-      if (result.timed_out && !result.stage_ready) throw new ToolError('sandbox_setup_failed', 'Docker repository staging timed out');
     }
     const {stage_failure: _stageFailure, stage_ready: _stageReady, producer_error: _producerError, ...runResult} = result;
     return {mode: cfg.sandboxMode === 'process' ? 'process' : 'docker', network: cfg.sandboxMode === 'process' ? 'not_isolated' : 'none',
