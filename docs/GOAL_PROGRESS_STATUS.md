@@ -757,3 +757,11 @@ EVIDENCE: `gh run view 49116505597` e `49116809192` -> completed/success, 13 job
 CI posterior do checkpoint: run `49117147411` -> `completed/success`, 13/13 jobs, SHA exato `a95d34a815578425466c3b8dd0a945564f3cad46`. Esse CI cobre a conferência textual condicional e o status documental do commit; não aprova os candidatos nem congela o denominador.
 
 CI do registro do checkpoint: run `49117451345` -> `completed/success`, 13/13 jobs, SHA exato `9dd9164b114d660e999abdf28dd451264a490f20`. Não altera o resultado funcional nem fecha requisito.
+
+### G00 — partição aritmética do ledger MERGE_DUPLICATE — 2026-12-13
+
+- Corrigida ambiguidade de contagem: 10 origens endereçáveis (1 explícita + 9 shorthand) e 77 sem alvo candidato válido = 87. As duas citações U12:15–16 com destinos incompatíveis fazem parte das 77, junto a 71 generalizadas e quatro sem link.
+- O ledger continua consultivo; os 87 IDs permanecem `NOT_VERIFIED`, nenhum merge foi aprovado e não há efeito no denominador de requisitos.
+- Tracker descritivo permanece **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**, denominador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` seção “Método e resultado”; contagem corrigida coincide com errata `G00_ATOMIZATION_AUDIT_DECISIONS.md`; total 10+77=87, sem mudança em IDs/status.

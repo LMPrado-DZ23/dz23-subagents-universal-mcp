@@ -7,7 +7,7 @@ Status: **todas as 87 continuam NOT_VERIFIED; nenhum merge foi aprovado ou aplic
 - Foram lidos os quatro relatórios JSON locais referenciados na proveniência; seleção por `recommended_disposition`/`decision = MERGE_DUPLICATE` e comparação com IDs do inventário.
 - Resultado: 87 registros (0 no lote 1; 9 no lote 2; 74 no lote 3; 4 no lote 4).
 - Link candidato exato explícito: 1 registro (`V31:P:U16:22` → `V31:P:U18:19` e `V31:P:U18:20`). Mesmo nesse caso, os dois destinos são subchecks possivelmente separáveis; equivalência não demonstrada.
-- Dos outros 86, nove têm links shorthand com alvos válidos normalizados por contexto/prefixo e IDs presentes no draft; dois links textuais citam IDs existentes, mas com alvos semanticamente incompatíveis (U12:15–16); 77 ficam sem alvo candidato válido exato/normalizável. Nenhuma das nove normalizações prova equivalência.
+- Dos outros 86, nove têm links shorthand com alvos válidos normalizados por contexto/prefixo e IDs presentes no draft. As 77 origens restantes não têm alvo candidato válido exato/normalizável; **duas dessas 77** (U12:15–16) citam IDs existentes com destino semanticamente incompatível. A composição é 71 links generalizados, quatro sem link e dois incompatíveis. Somando as nove origens shorthand válidas e a origem explícita U16:22, há 10 origens endereçáveis + 77 sem alvo válido = 87. Nenhuma normalização prova equivalência.
 - Decisão atual para cada linha: `NOT_VERIFIED`; não remover, fundir, descontar do inventário nem alterar requisito pai até validação lado a lado de obrigação, ator/objeto, comportamento, condição/perfil, aceite e teste.
 - A avaliação de risco/aceite aqui é de atomização: risco principal é subcontagem por fundir obrigações com resultados ou aplicabilidade distintos. Esforço: revisão semântica individual com fonte normativa; dependência: matriz canônica V3.1/V3.2 e critérios observáveis.
 
@@ -152,7 +152,7 @@ Uma revisão read-only comparou os alvos normalizados com as obrigações atômi
 
 ## Relações candidatas adicionais descobertas nos crosswalks focais
 
-Além das dez origens endereçáveis e duas recomendações com alvos incompatíveis acima, uma triagem dos crosswalks G07↔U14 e G08↔U09/U10/U21 encontrou seis pares com origem e alvo atômicos específicos entre as recomendações cujos links brutos não tinham alvo exato. Estes são destinos candidatos descobertos na análise versionada, não alvos recuperados do JSON bruto; não alteram a contagem de dez origens endereçáveis nem as 77 sem alvo candidato válido. Todos permanecem `NOT_VERIFIED`.
+Além das dez origens endereçáveis e das duas referências incompatíveis (incluídas nas 77 origens sem alvo válido), uma triagem dos crosswalks G07↔U14 e G08↔U09/U10/U21 encontrou seis pares com origem e alvo atômicos específicos entre recomendações cujos links brutos não tinham alvo exato. Estes são destinos candidatos descobertos na análise versionada, não alvos recuperados do JSON bruto; não alteram a partição 10 endereçáveis + 77 sem alvo válido. Todos permanecem `NOT_VERIFIED`.
 
 | Origem | Alvo candidato | Relação observada | Contagem pode ser reduzida? | Evidência que falta | Disposição |
 |---|---|---|---|---|---|

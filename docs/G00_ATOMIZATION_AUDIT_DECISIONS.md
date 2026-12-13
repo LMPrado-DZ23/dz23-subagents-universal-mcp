@@ -533,3 +533,9 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:19,21,41,94` -> G02 agrega gate/negativos,
 Conferência direta (não apresentada como revisão independente) confirmou que as condições do texto-fonte são localizadas e não devem ampliar ou dispensar obrigações vizinhas: G00:16 só dispara correção/regressão se a contaminação ambiental for identificada; G01:08 aplica autorização/disponibilidade a Codex/Claude e G01:09 condiciona o terceiro cliente ao acesso; U02:14 limita o inventário/teste real a outros clientes pertinentes; U05:12 aplica o serviço transacional autorizado quando houver hosts distintos; U06:09 condiciona a integração ao arsenal DZ23 autorizado, mantendo licença/origem/risco como verificações explícitas. Os candidatos permanecem `NOT_VERIFIED`; esta leitura do texto não define aplicabilidade factual nem fecha aceite.
 
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:17–18,35,44,47` comparado aos candidatos G00:16/G01:08–09/U02:14/U05:12/U06:09 em `G00_ATOMS_G00_G02_U01_U06_DRAFT.md`; sem alteração de classe aprovada ou do denominador (`NONE`).
+
+### Correção aritmética no ledger das 87 recomendações — 2026-12-13
+
+O ledger anterior podia ser lido como `1 explícita + 9 shorthand + 2 alvos incompatíveis + 77 sem alvo = 89`, pois contava os dois destinos incompatíveis fora do grupo de 77. Corrigido: 1 origem explícita + 9 shorthand válidos = 10 endereçáveis; as 77 sem alvo candidato válido incluem 71 generalizados, 4 sem link e 2 referências incompatíveis U12:15–16. Total permanece 87; nenhum alvo foi validado semanticamente e nenhum merge foi aprovado.
+
+EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` seção “Método e resultado” e linhas da triagem U12:15–16; errata prévia nesta decisão log já indicava 10 endereçáveis +77 sem alvo válido; nova redação torna os grupos disjuntos.
