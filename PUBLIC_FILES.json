@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "89ff222ab9d305033b1f62edf87120cbbe816fe436aaf003e41d6e9fb110598b"
+      "sha256": "dd988706937a895f3e83e6c47dbe7d8ce8c6d17c40c2414e432d1823607b2590"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -812,7 +812,7 @@
     },
     {
       "path": "src/sandbox.js",
-      "sha256": "d554b0770490607da40a99c7791268bfc71b0b764df7c7414a4b97eed0962692"
+      "sha256": "15d6739713a5f4be7ed5742df8c7e720cdfe0be65e8b2adab3244471c8f6200b"
     },
     {
       "path": "src/schema.js",
@@ -904,7 +904,7 @@
     },
     {
       "path": "src/workspace.js",
-      "sha256": "d73bf3b45a6ad605bbd909ad2cd2024ec5ba5f11a7ae648b489e585a437e765d"
+      "sha256": "97d2ab31f1b46b5e72b0c33f9ed587f74e83f7face6b06414b4e1b695d1b78fa"
     },
     {
       "path": "test-fixtures/budget-reservation-worker.mjs",
@@ -1180,7 +1180,7 @@
     },
     {
       "path": "test/workspace.test.js",
-      "sha256": "826a3a791bd8e6b52c5667e81d7a6b5fb8b63853c5727d12dc49ad65066fb8ae"
+      "sha256": "5882ea251a7553733d89a48f9d0b21b8dd16eb268dd4e7b07e9679e07471e6bd"
     }
   ]
 }

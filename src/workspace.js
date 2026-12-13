@@ -2,7 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {Worker} from 'node:worker_threads';
+import {StringDecoder} from 'node:string_decoder';
 import {ToolError} from './errors.js';
+import {killProcessTree} from './process-tree.js';
 import {maskSecrets} from './privacy.js';
 import {nativeEntries, nativeWorkspaceEnabled, openNativeWorkspace, resolveNativeWorkspace} from './native-workspace.js';
 
@@ -19,6 +21,12 @@ const UNC = /^(?:\\\\|\/\/)/;
 const SKIP_DIRS = new Set(['node_modules']);
 const RISKY_GIT_CONFIG = /^(?:filter\..+\.(?:clean|smudge|process)|diff\..+\.(?:textconv|command)|diff\.external|merge\..+\.driver|core\.(?:fsmonitor|pager|sshcommand|hookspath|askpass|editor|gitproxy)|gpg\..*program|credential\..*helper|pager\..+|sequence\.editor|include\.path|includeif\..+)$/i;
 const REGEX_FILE_TIMEOUT_MS = 1000;
+const gitOutputLimit = cfg => Number.isSafeInteger(cfg?.workspaceMaxOutputChars) && cfg.workspaceMaxOutputChars > 0 ? cfg.workspaceMaxOutputChars : 256 * 1024;
+function boundedTextSlice(text, max) {
+  let end = Math.min(text.length, max);
+  if (end > 0 && end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1]) && /[\uDC00-\uDFFF]/.test(text[end])) end--;
+  return text.slice(0, end);
+}
 
 const fold = value => (process.platform === 'win32' ? value.toLowerCase() : value);
 const within = (file, root) => fold(file) === fold(root) || fold(file).startsWith(`${fold(root)}${path.sep}`);
@@ -231,15 +239,72 @@ export function runGit(cfg, cwd, args) {
   if (cfg.gitConfigGlobalPath) env.GIT_CONFIG_GLOBAL = cfg.gitConfigGlobalPath;
   const hardened = ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', '-c', 'log.showSignature=false', '--no-pager'];
   return new Promise((resolve, reject) => {
-    const child = spawn('git', [...hardened, ...args], {cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+    const child = spawn('git', [...hardened, ...args], {cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
+    const max = gitOutputLimit(cfg);
+    const timeoutMs = Number.isSafeInteger(cfg?.workspaceCommandTimeoutMs) && cfg.workspaceCommandTimeoutMs > 0 ? cfg.workspaceCommandTimeoutMs : 10_000;
+    const stdoutDecoder = new StringDecoder('utf8');
+    const stderrDecoder = new StringDecoder('utf8');
     let stdout = '';
     let stderr = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), cfg.workspaceCommandTimeoutMs);
-    child.stdout.on('data', d => { stdout += d; if (stdout.length > cfg.workspaceMaxOutputChars) child.kill('SIGKILL'); });
-    child.stderr.on('data', d => { stderr += d; });
-    child.on('error', () => { clearTimeout(timer); reject(new ToolError('git_unavailable', 'git is not installed or not on PATH')); });
-    child.on('close', code => { clearTimeout(timer); resolve({code, stdout, stderr}); });
+    let totalChars = 0;
+    let timedOut = false;
+    let outputLimitExceeded = false;
+    let terminationPromise = null;
+    let terminationFailed = false;
+    let settled = false;
+    const stop = () => {
+      if (!terminationPromise) {
+        terminationPromise = Promise.resolve().then(() => killProcessTree(child)).then(success => {
+          terminationFailed = !success;
+        }, () => { terminationFailed = true; });
+      }
+      return terminationPromise;
+    };
+    const collect = (current, decoder, chunk) => {
+      const text = decoder.write(chunk);
+      const remaining = max - totalChars;
+      if (text.length > remaining) {
+        outputLimitExceeded = true;
+        stop();
+        totalChars = max;
+        return current + boundedTextSlice(text, Math.max(0, remaining));
+      }
+      totalChars += text.length;
+      return current + text;
+    };
+    const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
+    child.stdout.on('data', d => { stdout = collect(stdout, stdoutDecoder, d); });
+    child.stderr.on('data', d => { stderr = collect(stderr, stderrDecoder, d); });
+    child.on('error', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new ToolError('git_unavailable', 'git is not installed or not on PATH'));
+    });
+    child.on('close', code => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const appendTail = (current, tailText) => {
+        const remaining = max - totalChars;
+        if (tailText.length > remaining) {
+          outputLimitExceeded = true;
+          stop();
+        }
+        const appended = boundedTextSlice(tailText, Math.max(0, remaining));
+        totalChars += appended.length;
+        return current + appended;
+      };
+      stdout = appendTail(stdout, stdoutDecoder.end());
+      stderr = appendTail(stderr, stderrDecoder.end());
+      Promise.resolve(terminationPromise).then(() => resolve({code, stdout, stderr, timed_out: timedOut,
+        output_limit_exceeded: outputLimitExceeded, termination_failed: terminationFailed}));
+    });
   });
+}
+
+export function gitCommandComplete(result) {
+  return result?.code === 0 && !result.timed_out && !result.output_limit_exceeded && !result.termination_failed;
 }
 
 /** Resolves a workspace inside the allowed roots whose repository starts inside the root and cannot run programs. */
@@ -247,11 +312,14 @@ export async function safeRepository(cfg, workspace) {
   if (nativeWorkspaceEnabled()) throw new ToolError('workspace_backend_unsupported', 'git and patch operations are unavailable with the native workspace backend');
   const target = await resolveWorkspace(cfg, workspace);
   const top = await runGit(cfg, target.real, ['rev-parse', '--show-toplevel']);
-  if (top.code !== 0) throw new ToolError('git_not_repository', 'workspace is not inside a git repository');
+  if (!gitCommandComplete(top)) throw new ToolError('git_not_repository', 'workspace is not inside a Git repository or its metadata could not be read completely');
   const toplevel = await fs.realpath(path.resolve(top.stdout.trim())).catch(() => '');
   if (!toplevel || !within(toplevel, target.root)) throw new ToolError('git_repository_outside_root', 'the git repository starts outside the configured workspace root');
   // Repository-local configuration is untrusted: refuse settings that make git run programs.
   const local = await runGit(cfg, target.real, ['config', '--local', '--includes', '--name-only', '--list']);
+  if (!gitCommandComplete(local)) {
+    throw new ToolError('git_config_inspection_failed', 'could not safely inspect repository Git configuration');
+  }
   const risky = local.stdout.split(/\r?\n/).filter(name => RISKY_GIT_CONFIG.test(name.trim()));
   if (risky.length) throw new ToolError('git_config_unsafe', 'repository configuration can execute programs; refusing to run git', {keys: [...new Set(risky)].slice(0, 20)});
   return {...target, toplevel};
@@ -263,6 +331,9 @@ export async function gitReadonly(cfg, {workspace, operation = 'status'} = {}) {
   const args = {status: ['status', '--short'], diff: ['diff', '--no-ext-diff', '--no-textconv', '--'], log: ['log', '-n', '20', '--oneline'],
     show: ['show', '--stat', '--oneline', '--no-ext-diff', '--no-textconv', 'HEAD']}[operation];
   const out = await runGit(cfg, target.real, args);
-  if (out.code !== 0) throw new ToolError('git_readonly_failed', 'git readonly command failed', {operation, exit_code: out.code});
-  return {operation, output: maskSecrets(out.stdout.slice(0, cfg.workspaceMaxOutputChars)), ...(out.stdout.length > cfg.workspaceMaxOutputChars ? {truncated: true} : {})};
+  if (!gitCommandComplete(out)) throw new ToolError('git_readonly_failed', 'Git read-only command failed or returned incomplete output', {
+    operation, exit_code: out.code, timed_out: out.timed_out, output_limit_exceeded: out.output_limit_exceeded,
+    termination_failed: out.termination_failed});
+  const output = maskSecrets(out.stdout);
+  return {operation, output: boundedTextSlice(output, gitOutputLimit(cfg)), ...(output.length > gitOutputLimit(cfg) ? {truncated: true} : {})};
 }

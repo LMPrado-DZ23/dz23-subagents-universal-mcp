@@ -7,7 +7,7 @@ import {StringDecoder} from 'node:string_decoder';
 import {ToolError} from './errors.js';
 import {createCleanupQueue, removeDockerContainer, runDockerCleanupControl} from './cleanup-queue.js';
 import {killProcessTree as killTree} from './process-tree.js';
-import {safeRepository, runGit, isProtectedName} from './workspace.js';
+import {safeRepository, runGit, gitCommandComplete, isProtectedName} from './workspace.js';
 import {maskSecrets} from './privacy.js';
 // Patch validation in a throwaway copy. The original working tree is never written: the repository is
 // cloned into a temporary folder, the diff is applied there and one command from the operator's allowlist
@@ -134,10 +134,13 @@ async function enforceStagingLimit(cfg, repo, patchBytes) {
   const max = cfg.sandboxMaxStagingBytes || 768 * 1024 * 1024;
   const unsupportedAttributes = await runGit(cfg, repo, ['grep', '-I', '-q', '-E', '-e', '(^|[[:space:]])[-!]?(working-tree-encoding|ident)(=|[[:space:]]|$)',
     'HEAD', '--', ':(glob)**/.gitattributes']);
+  if (unsupportedAttributes.timed_out || unsupportedAttributes.output_limit_exceeded || unsupportedAttributes.termination_failed) {
+    throw new ToolError('sandbox_setup_failed', 'could not completely inspect Git checkout attributes');
+  }
   if (unsupportedAttributes.code === 0) throw new ToolError('sandbox_setup_failed', 'Git checkout attributes with unbounded size conversion are not supported');
   if (unsupportedAttributes.code !== 1) throw new ToolError('sandbox_setup_failed', 'could not inspect Git checkout attributes');
   const objectsPath = await runGit(cfg, repo, ['rev-parse', '--git-path', 'objects']);
-  if (objectsPath.code !== 0) throw new ToolError('sandbox_setup_failed', 'could not locate Git object store');
+  if (!gitCommandComplete(objectsPath)) throw new ToolError('sandbox_setup_failed', 'could not locate Git object store');
   const unresolvedObjects = path.resolve(repo, objectsPath.stdout.trim());
   if ((await fs.lstat(unresolvedObjects)).isSymbolicLink()) throw new ToolError('sandbox_setup_failed', 'Git object store must not be a symbolic link');
   const objects = await fs.realpath(unresolvedObjects);
@@ -145,7 +148,7 @@ async function enforceStagingLimit(cfg, repo, patchBytes) {
   if (alternates.trim()) throw new ToolError('sandbox_setup_failed', 'Git object alternates are not supported by bounded staging');
   const gitDirPath = await runGit(cfg, repo, ['rev-parse', '--absolute-git-dir']);
   const commonDirPath = await runGit(cfg, repo, ['rev-parse', '--git-common-dir']);
-  if (gitDirPath.code !== 0 || commonDirPath.code !== 0) throw new ToolError('sandbox_setup_failed', 'could not locate Git metadata for staging estimate');
+  if (!gitCommandComplete(gitDirPath) || !gitCommandComplete(commonDirPath)) throw new ToolError('sandbox_setup_failed', 'could not locate Git metadata for staging estimate');
   const unresolvedGitDir = path.resolve(repo, gitDirPath.stdout.trim());
   const unresolvedCommonDir = path.resolve(repo, commonDirPath.stdout.trim());
   for (const candidate of new Set([unresolvedGitDir, unresolvedCommonDir])) {
@@ -435,7 +438,7 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
     const sandboxCfg = {...cfg, gitConfigGlobalPath};
     const {toplevel} = await safeRepository(sandboxCfg, workspace);
     const head = await runGit(sandboxCfg, toplevel, ['rev-parse', 'HEAD']);
-    if (head.code !== 0) throw new ToolError('git_no_commits', 'the repository has no commit to validate against');
+    if (!gitCommandComplete(head)) throw new ToolError('git_no_commits', 'the repository has no readable commit to validate against');
     const long = GIT_LONG(sandboxCfg);
     const staging = await enforceStagingLimit(long, toplevel, patchBytes);
     const stagingEstimateBytes = staging.estimated;
@@ -445,15 +448,15 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
     let result;
     if (cfg.sandboxMode === 'process') {
       const work = path.join(tmp, 'work');
-      if ((await runGit(long, tmp, ['clone', '--no-hardlinks', '--no-checkout', '--quiet', toplevel, work])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not copy the repository');
-      if ((await runGit(long, work, ['checkout', '--quiet', '--detach', head.stdout.trim()])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not check out HEAD');
+      if (!gitCommandComplete(await runGit(long, tmp, ['clone', '--no-hardlinks', '--no-checkout', '--quiet', toplevel, work]))) throw new ToolError('sandbox_setup_failed', 'could not copy the repository');
+      if (!gitCommandComplete(await runGit(long, work, ['checkout', '--quiet', '--detach', head.stdout.trim()]))) throw new ToolError('sandbox_setup_failed', 'could not check out HEAD');
       const check = await runGit(long, work, ['apply', '--check', '--whitespace=nowarn', patchFile]);
-      if (check.code !== 0) throw new ToolError('patch_rejected', 'the patch does not apply to HEAD', {detail: tail(check.stderr || check.stdout, 2000)});
-      if ((await runGit(long, work, ['apply', '--whitespace=nowarn', patchFile])).code !== 0) throw new ToolError('patch_rejected', 'the patch could not be applied');
+      if (!gitCommandComplete(check)) throw new ToolError('patch_rejected', 'the patch does not apply to HEAD', {detail: tail(check.stderr || check.stdout, 2000)});
+      if (!gitCommandComplete(await runGit(long, work, ['apply', '--whitespace=nowarn', patchFile]))) throw new ToolError('patch_rejected', 'the patch could not be applied');
       result = await runProcess(cfg, {command, work, home, timeoutMs});
     } else {
       const objectFormat = await runGit(sandboxCfg, toplevel, ['rev-parse', '--show-object-format']);
-      if (objectFormat.code !== 0 || !['sha1', 'sha256'].includes(objectFormat.stdout.trim())) {
+      if (!gitCommandComplete(objectFormat) || !['sha1', 'sha256'].includes(objectFormat.stdout.trim())) {
         throw new ToolError('sandbox_setup_failed', 'unsupported Git object format for Docker staging');
       }
       result = await runDocker(long, {commonDir: staging.commonDir, gitDir: staging.gitDir, head: head.stdout.trim(), objectFormat: objectFormat.stdout.trim(), patchFile,

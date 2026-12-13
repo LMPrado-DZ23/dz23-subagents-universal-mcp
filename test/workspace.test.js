@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {readWorkspace, searchWorkspace, gitReadonly} from '../src/workspace.js';
+import {spawnSync} from 'node:child_process';
+import {readWorkspace, searchWorkspace, gitReadonly, gitCommandComplete, runGit, safeRepository} from '../src/workspace.js';
 import {attachProjectContext} from '../src/context-attachment.js';
 
 async function fixture() {
@@ -35,6 +36,63 @@ test('git readonly rejects unsupported operation before spawning commands', asyn
   const root = await fixture();
   const cfg = {workspaceRoots:[root], workspaceCommandTimeoutMs:1000, workspaceMaxOutputChars:1000};
   await assert.rejects(() => gitReadonly(cfg, {workspace:root, operation:'commit'}), /unsupported git readonly operation/);
+});
+
+test('repository safety check fails closed when Git configuration output exceeds its cap', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-git-output-limit-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const run = args => spawnSync('git', args, {cwd: root, encoding: 'utf8', windowsHide: true});
+  assert.equal(run(['init', '-q']).status, 0);
+  await fs.appendFile(path.join(root, '.git', 'config'), `\n[test]\n${'  setting = value\n'.repeat(100)}`);
+  const cfg = {workspaceRoots: [root], workspaceCommandTimeoutMs: 5000, workspaceMaxOutputChars: 512};
+  await assert.rejects(safeRepository(cfg, root), {code: 'git_config_inspection_failed'});
+});
+
+test('Git stdout and stderr share one output cap and incomplete read-only output is rejected', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-git-output-budget-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const run = args => spawnSync('git', args, {cwd: root, encoding: 'utf8', windowsHide: true});
+  assert.equal(run(['init', '-q']).status, 0);
+  const alias = `!printf '${'o'.repeat(200)}'; printf '${'e'.repeat(200)}' >&2`;
+  assert.equal(run(['config', '--local', 'alias.burst', alias]).status, 0);
+  const limited = await runGit({workspaceCommandTimeoutMs: 5000, workspaceMaxOutputChars: 256}, root, ['burst']);
+  assert.equal(limited.output_limit_exceeded, true);
+  assert.ok(limited.stdout.length > 0 && limited.stderr.length > 0);
+  assert.ok(limited.stdout.length + limited.stderr.length <= 256);
+  assert.equal(gitCommandComplete(limited), false);
+
+  const timeoutAlias = '!sleep 1; printf alive > timeout-child-sentinel';
+  assert.equal(run(['config', '--local', 'alias.waitabit', timeoutAlias]).status, 0);
+  const timed = await runGit({workspaceCommandTimeoutMs: 300, workspaceMaxOutputChars: 256}, root, ['waitabit']);
+  assert.equal(timed.timed_out, true);
+  assert.equal(timed.termination_failed, false);
+  assert.equal(gitCommandComplete(timed), false);
+  await new Promise(resolve => setTimeout(resolve, 1200));
+  await assert.rejects(fs.stat(path.join(root, 'timeout-child-sentinel')), {code: 'ENOENT'});
+
+  const defaults = await runGit({}, root, ['rev-parse', '--show-toplevel']);
+  assert.equal(defaults.code, 0, 'partial config uses bounded fallback values');
+
+  assert.equal(run(['config', '--local', 'alias.unicodeburst', "!printf '😀x'"]).status, 0);
+  const unicode = await runGit({workspaceCommandTimeoutMs: 5000, workspaceMaxOutputChars: 1}, root, ['unicodeburst']);
+  assert.equal(unicode.output_limit_exceeded, true);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(unicode.stdout + unicode.stderr));
+
+  const statusRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-git-readonly-limit-'));
+  t.after(() => fs.rm(statusRoot, {recursive: true, force: true}));
+  const statusGit = args => spawnSync('git', args, {cwd: statusRoot, encoding: 'utf8', windowsHide: true});
+  assert.equal(statusGit(['init', '-q']).status, 0);
+  for (let i = 0; i < 30; i++) await fs.writeFile(path.join(statusRoot, `untracked-${String(i).padStart(2, '0')}.txt`), 'x');
+  await assert.rejects(gitReadonly({workspaceRoots: [statusRoot], workspaceCommandTimeoutMs: 5000, workspaceMaxOutputChars: 256},
+    {workspace: statusRoot, operation: 'status'}), {code: 'git_readonly_failed'});
+
+  const defaultRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-git-readonly-default-'));
+  t.after(() => fs.rm(defaultRoot, {recursive: true, force: true}));
+  assert.equal(spawnSync('git', ['init', '-q'], {cwd: defaultRoot, encoding: 'utf8', windowsHide: true}).status, 0);
+  await fs.writeFile(path.join(defaultRoot, 'visible.txt'), 'x');
+  const defaultOutput = await gitReadonly({workspaceRoots: [defaultRoot], workspaceCommandTimeoutMs: 5000},
+    {workspace: defaultRoot, operation: 'status'});
+  assert.match(defaultOutput.output, /visible\.txt/);
 });
 
 test('context attachment is nonce marked and explicitly untrusted', async () => {

@@ -1,5 +1,15 @@
 # DZ23 GOAL progress snapshot
 
+## G08/U10 — limitar saída e falha da inspeção Git local — 2026-12-13
+
+- `runGit` limita conjuntamente stdout e stderr usando o teto configurado (com decoder UTF-8), espera o resultado de encerramento da árvore em timeout/excesso de saída e reporta sinais explícitos. `safeRepository`, `gitReadonly` e os consumidores em `sandbox.js` recusam saída incompleta/timeout/encerramento não confirmado. O corte preserva pares substitutos Unicode; configs parciais recebem um limite fallback explícito.
+- Testes cobrem configuração local acima do teto, burst combinado stdout+stderr, rejeição de `git status` incompleto, saída Unicode truncada sem substituto isolado, fallback quando falta `workspaceMaxOutputChars` e timeout que impede processo-filho de gravar sentinel depois do retorno.
+- Duas revisões independentes read-only: Poincare identificou três P2 e um P3; correções integradas. Follow-up Hegel não encontrou P0–P2 remanescentes e confirmou os dois ajustes finais. A revisão foi estática; execução de testes foi feita localmente pelo executor.
+- Isto melhora contenção de memória e integridade da inspeção Git. **Não** estabelece quotas de CPU/RAM/processos do Git host, não fecha G08/U10 e não promove linhas-pai. Gemini/DeepSeek não foram usados: o estimate atual não informa limite máximo de custo para Gemini e, assim, não comprova respeito ao teto de US$0,10 autorizado.
+- Métrica funcional inalterada: **0/54 fechados (0%); 23 parciais; 31 pendentes**; denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `node --test test/workspace.test.js` -> 7/7 no Windows; `npm test` -> 608/608; `npm run test:contract` -> 46/46; `npm run test:gate` exit 0 -> 93.23% linhas, 82.80% branches, 89.70% funções (thresholds 90/75/80); `npm run check` -> 173 JS, 0 lint; `git diff --check` -> PASS. Revisão read-only de Poincare -> 3 P2/1 P3 identificados; follow-up Hegel -> sem P0–P2 remanescentes após correções. Release/public e CI do SHA desta mudança serão registrados após atualizar o manifesto e enviar o checkpoint à branch autorizada.
+
 Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
 
 ## Métrica oficial de avanço funcional
