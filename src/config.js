@@ -166,7 +166,7 @@ export function config(env = process.env) {
     allowedHosts: list(env, 'DZ23_ALLOWED_HOSTS'),
     allowedOrigins: list(env, 'DZ23_ALLOWED_ORIGINS'),
     policy: ['free-first', 'rotation-order'].includes(routingPolicy) ? routingPolicy : 'free-first',
-    maxConcurrency: int('DZ23_MAX_CONCURRENCY', 7, 1, 8),
+    maxConcurrency: int('DZ23_MAX_CONCURRENCY', 2, 1, 8),
     maxWorkersPerTarget: int('DZ23_MAX_WORKERS_PER_TARGET', 4, 1, 7),
     maxQueue: int('DZ23_MAX_QUEUE', 32, 1, 128),
     timeoutMs: providerTimeoutMs,

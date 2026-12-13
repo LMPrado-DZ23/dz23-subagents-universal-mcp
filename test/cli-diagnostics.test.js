@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {config} from '../src/config.js';
 
 // 4.0.0 diagnostics: target eligibility, cost policy, ignored generic credentials and unauthenticated HTTP.
 // Child processes get an explicit environment, so provider variables of the test host never leak in.
@@ -13,6 +14,11 @@ import {fileURLToPath} from 'node:url';
 const source = fileURLToPath(new URL('../', import.meta.url));
 const FAKE = 'diagnostics-fake-credential-value-0000';
 const TOKEN = 'diagnostics-http-token-value-000000000';
+
+test('default worker concurrency follows GOAL V3.1 and allows a bounded override', () => {
+  assert.equal(config({}).maxConcurrency, 2);
+  assert.equal(config({DZ23_MAX_CONCURRENCY: '5'}).maxConcurrency, 5);
+});
 
 async function fixture(t) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-diag-'));

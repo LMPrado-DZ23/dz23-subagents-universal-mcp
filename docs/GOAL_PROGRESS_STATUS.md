@@ -25,6 +25,14 @@ EVIDENCE: auditoria read-only Volta the 2nd no SHA `af302fbdd0ecbc511b91eebae753
 
 EVIDENCE: `npm run` -> inventário atual de scripts na branch `fd0779be4c5cb6cfdc4807fdf68ec4c67b3e00fa`; `npm run check` -> 173 JavaScript/0 lint; `npm run check:release` -> PASS/296; `npm run check:public` -> PASS/297 tracked/296 listed; CI `49166821095` -> SUCCESS 19/19 no SHA exato; auditor Avicenna the 2nd -> nenhum átomo G00:01–27 `VERIFIED`; diff documental segue pendente de seu próprio CI.
 
+## U17/G00:25 — default de concorrência alinhado ao GOAL — 2026-12-13
+
+- GOAL V3.1 §5/U17 fixa 2 workers concorrentes como default reversível. A configuração do produto estava em 7 (`DZ23_MAX_CONCURRENCY`) e `.env.example`/`OPERATIONS.md` também ensinavam 7.
+- Alterei o fallback para 2 e atualizei os dois documentos. Overrides configurados continuam limitados a 1–8. Acrescentei regressão que confirma default 2 e override 5.
+- A suíte focal `test/cli-diagnostics.test.js` passou 8/8; `npm run check` passou com 173 JS/0 lint. Profundidade, escalation, deadline por missão e orçamento acumulado continuam sem prova de enforcement; U17/G00:25 não foram fechados e nenhum status de requisito foi promovido.
+
+EVIDENCE: `STATE/GOAL_MASTER_V3.1.txt:24`; `src/config.js`; `.env.example`; `docs/OPERATIONS.md`; `node --test test/cli-diagnostics.test.js` -> 8/8; `npm run check` -> 173 JavaScript/0 lint; diff ainda local após SHA `893e89d`.
+
 ## G00 — mapa de evidências dos 27 candidatos de baseline — 2026-12-13
 
 - Criado `G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md`, relacionando G00:01–27 à prova existente e à lacuna remanescente, incluindo SHA/ZIP/tag/registry, checkout/lockfile, scripts/testes, contaminação, matriz, rastreabilidade, limites, riscos e auditoria.

@@ -367,7 +367,7 @@ foi de fato feito).
 | `DZ23_HTTP_MAX_CONNECTIONS` | `128` | 1–10 000 | Conexões TCP simultâneas |
 | `DZ23_HTTP_SOCKET_TIMEOUT_MS` | `900000` | 10 000–3 600 000 | Inatividade máxima de uma conexão já em uso |
 | `DZ23_RATE_LIMIT_ENABLED` | `true` | — | Liga o rate limit HTTP |
-| `DZ23_MAX_CONCURRENCY` | `7` | 1–8 | Chamadas a providers em paralelo no processo; padrão de workers do `swarm_run` |
+| `DZ23_MAX_CONCURRENCY` | `2` | 1–8 | Chamadas a providers em paralelo no processo e workers do `swarm_run`; default conforme GOAL V3.1 U17 |
 | `DZ23_MAX_WORKERS_PER_TARGET` | `4` | 1–7 | Chamadas simultâneas por `provider:model` |
 | `DZ23_PROVIDER_TIMEOUT_MS` | `90000` | 1000–600 000 | Timeout de cada chamada de delegação |
 | `DZ23_HEALTH_TIMEOUT_MS` | `15000` | 1000–120 000 | Timeout de `health_check` por alvo |

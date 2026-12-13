@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "a08dc2c3865c39bcf582062f4ac99fedd75153be59628fb402b38e3c4b449a49"
+      "sha256": "80239235db05e0f1a3cd5a052764ed816f9c71f2a904b46ba08796e63e1e1119"
     },
     {
       "path": ".gitattributes",
@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md",
-      "sha256": "4a79be7d42e606b3331de36dca5b72915c60f025bbba3ecae8bbf0a3b630ac2b"
+      "sha256": "0ea24462eecda379f9faa65323970c748b4e255f85e0017411d88b772d08dfb3"
     },
     {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "1b4cc54b17ba787001b8dec3217430545b8065fb9e26372d96c5762fa4e790c4"
+      "sha256": "5039614c6d6a9e9a9adc335951ae42d763dbf3e925eb6f63ac94fdd47a479a1a"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "b560c9d617a47ba9c3defaba964055c96cfd7f9299bb393e7926cdf29c9e0772"
+      "sha256": "869a3f01840ba26cc5d6d350deceff96c2ef6fe528b1c78aebcc86d955a6c698"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -544,7 +544,7 @@
     },
     {
       "path": "src/config.js",
-      "sha256": "2c1fe79414d7c4a3aa01c01d494d19fd177e8a1109076ee2c7cce4e4c9b9e614"
+      "sha256": "52ddf5305c4ad23b6985f43b502640ffe77bbd04fdbc903a109661812d422de8"
     },
     {
       "path": "src/consensus.js",
@@ -1000,7 +1000,7 @@
     },
     {
       "path": "test/cli-diagnostics.test.js",
-      "sha256": "3c5bc2c877af28d8be2986089a117c126b6901a4c21e074337eb94b974a84332"
+      "sha256": "b55b2b82ff8cfe5d4757deb8d66bd9f74d698bd39acb30bbf87d92393ac27e0f"
     },
     {
       "path": "test/cli.test.js",
