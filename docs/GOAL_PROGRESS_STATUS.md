@@ -42,6 +42,14 @@ EVIDENCE: `docs/G00_ATOMIZATION_AUDIT_DECISIONS.md:278,415,429`; `docs/G00_MERGE
 
 EVIDENCE: PowerShell comparou JSON `DZ23_AUDITORIA_ATOMIZACAO_G03_G05_U07_U12.json` aos campos brutos do crosswalk -> 61 linhas U09/U10, 0 diferenças em `source_clause`; `gh api .../actions/runs/49093557023` -> attempt 2 `success` no SHA `72560d1`; `gh run view 49093704646` -> `success`, 13 jobs, SHA `548e68ae0fe7efb09d082da8d46133a3f2fa913e`.
 
+## G08 — diagnóstico da falha intermitente de cleanup
+
+- Após uma falha isolada no CI de Ubuntu/Node 22 durante limpeza Docker, registrei classes de erro limitadas (`docker_cleanup_rm_exit_nonzero`, `docker_container_removal_in_progress`, `docker_child_process_close_timeout`) e incluí a causa classificada em `ToolError.details`; o caminho continua falhando fechado quando remoção ou fechamento de subprocessos não é confirmado.
+- O teste de integração agora verifica ausência de containers vazados antes de exigir que a mensagem identifique o timeout de staging. A falha não foi reproduzida localmente: suíte focada anterior 18/18; após a nova classificação, o teste específico do controle de cleanup passou 1/1. A suíte completa 605/605 passou antes dessa última asserção adicional. CI do código atual ainda pendente.
+- Esse diagnóstico não prova isolamento nem estabilidade em todos os engines; G08/U10 continuam `NOT_VERIFIED`, sem promoção.
+
+EVIDENCE: primeira tentativa CI `49093557023`/Ubuntu Node 22 -> `patch_validate timeout terminates...` falhou porque cleanup reportou falha; rerun attempt 2 -> SUCCESS. Mudanças atuais: `src/cleanup-queue.js`, `src/sandbox.js`, `test/dashboard-sandbox-420.test.js`; `npm run check` -> 173 JS/0 lint; cleanup-control case -> 1/1; `npm test` no diff funcional -> 605/605; release/public -> PASS (295; 296 tracked/295 listed).
+
 ## G08 cleanup failure reporting and bounded process termination — code CI passed
 
 - `src/cleanup-queue.js` now reports cleanup callback failures and continues to process subsequently requested containers. Docker control commands reject spawn errors, failed exit codes and timeouts; a missing container response is accepted only as already removed. `src/process-tree.js` awaits Windows `taskkill` with a bounded timeout and reports whether tree termination was confirmed. Docker cleanup records a failure when child processes do not close within the bound or `docker rm` fails; `patch_validate` returns `sandbox_setup_failed` when cleanup is unreliable.

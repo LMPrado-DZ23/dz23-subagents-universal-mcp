@@ -328,6 +328,7 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
   let dockerCode = null;
   let producerCode = null;
   let cleanupFailure = false;
+  let cleanupFailureReason = null;
   let dockerSpawnError = null;
   let producerSpawnError = null;
   let producerFailure = null;
@@ -361,10 +362,18 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
       if (pending.includes(producerName) && !producerClosed) await killTree(producer);
       if (pending.includes(name) && !dockerClosed) await killTree(docker);
       const processesClosed = await Promise.race([Promise.all([producerProcessClosed, consumerProcessClosed]).then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 5000))]);
-      const removeFailed = (await Promise.allSettled(pending.map(removeContainer))).some(result => result.status === 'rejected');
-      const failed = !processesClosed || removeFailed;
-      if (failed) throw new Error('process tree termination failed');
-    }, error => { cleanupFailure ||= Boolean(error); cleanupDone = true; cleanupPromise = null; finish(); });
+      const removeResults = await Promise.allSettled(pending.map(removeContainer));
+      const reasons = removeResults.filter(result => result.status === 'rejected')
+        .map(result => result.reason?.cleanupFailureKind || 'docker_cleanup_remove_failed');
+      if (!processesClosed) reasons.push('docker_child_process_close_timeout');
+      if (reasons.length) throw new Error(reasons.join(','));
+    }, error => {
+      cleanupFailure ||= Boolean(error);
+      cleanupFailureReason = error?.message?.slice(0, 300) || null;
+      cleanupDone = true;
+      cleanupPromise = null;
+      finish();
+    });
     const terminate = names => {
       if (names.includes(producerName)) producerTerminationRequested = true;
       if (!cleanupPromise) cleanupDone = false;
@@ -378,7 +387,7 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
       if (!producerFailure) producerFailure = classifyDockerProducerExit(producerCode, {timedOut, terminationRequested: producerTerminationRequested});
       resolve({exit_code: dockerCode, timed_out: timedOut, spawn_error: dockerSpawnError || producerSpawnError, duration_ms: Date.now() - started,
         stdout: tail(stdout, max), stderr: tail(stderr, max), stage_failure: stageFailure, stage_ready: stageReady,
-        producer_failure: producerFailure, cleanup_failed: cleanupFailure});
+        producer_failure: producerFailure, cleanup_failed: cleanupFailure, cleanup_error: cleanupFailureReason});
     };
     producer.stderr.on('data', chunk => {
       producerMarker = (producerMarker + chunk.toString('utf8')).slice(-1024);
@@ -450,7 +459,8 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
       }
       result = await runDocker(long, {commonDir: staging.commonDir, gitDir: staging.gitDir, head: head.stdout.trim(), objectFormat: objectFormat.stdout.trim(), patchFile,
         command, home, timeoutMs});
-      if (result.cleanup_failed) throw new ToolError('sandbox_setup_failed', 'Docker sandbox container cleanup did not complete reliably');
+      if (result.cleanup_failed) throw new ToolError('sandbox_setup_failed', 'Docker sandbox container cleanup did not complete reliably', {
+        cleanup_error: result.cleanup_error || 'docker_cleanup_unclassified', timed_out: result.timed_out});
       if (result.timed_out && !result.stage_ready) throw new ToolError('sandbox_setup_failed', 'Docker repository staging timed out');
       if (result.producer_failure === 'terminated') throw new ToolError('sandbox_setup_failed', 'Docker Git producer was terminated; the cause is not confirmed as a resource limit');
       if (result.producer_failure === 'git') throw new ToolError('sandbox_setup_failed', 'Docker producer could not read the repository Git objects');

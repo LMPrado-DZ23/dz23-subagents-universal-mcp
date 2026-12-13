@@ -55,11 +55,15 @@ test('Docker cleanup control rejects failed CLI commands but accepts an already 
     return child;
   };
   await assert.rejects(runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => childWithResult(1, 'daemon unavailable'),
-    killProcessTree: () => {}, allowMissing: /no such container/i}), /exited with code 1/);
+    killProcessTree: () => {}, allowMissing: /no such container/i}), error => error.message.includes('exited with code 1') &&
+      error.cleanupFailureKind === 'docker_cleanup_rm_exit_nonzero' && error.cleanupOperation === 'rm');
+  await assert.rejects(runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => childWithResult(1, 'removal of container is already in progress'),
+    killProcessTree: () => {}, allowMissing: /no such container/i}), error => error.cleanupFailureKind === 'docker_container_removal_in_progress');
   await runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => childWithResult(1, 'No such container: box'),
     killProcessTree: () => {}, allowMissing: /no such container/i});
   await assert.rejects(runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => { throw new Error('spawn failed'); },
-    killProcessTree: () => {}, allowMissing: /no such container/i}), /spawn failed/);
+    killProcessTree: () => {}, allowMissing: /no such container/i}), error => error.message === 'spawn failed' &&
+      error.cleanupFailureKind === 'docker_cleanup_spawn_failed' && error.cleanupOperation === 'rm');
 });
 
 test('Windows process-tree cleanup reports taskkill failure and timeout', async () => {
@@ -512,8 +516,8 @@ test('patch_validate timeout terminates an active Git producer and consumer cont
   const sawActivePair = active.length === 2 && producer && active.some(item => item.name === producer.name.slice(0, -'-producer'.length));
   const result = await validation;
   assert.equal(sawActivePair, true, `expected active producer and consumer before timeout; saw ${JSON.stringify(active)}`);
-  assert.equal(result.error?.code, 'sandbox_setup_failed', JSON.stringify(result));
-  assert.match(result.error?.message || '', /repository staging timed out/);
   const leaked = listSandboxContainers().filter(item => !beforeIds.has(item.id));
   assert.deepEqual(leaked, [], 'active producer and consumer containers are removed after timeout');
+  assert.equal(result.error?.code, 'sandbox_setup_failed', JSON.stringify(result));
+  assert.match(result.error?.message || '', /repository staging timed out/, JSON.stringify(result));
 });
