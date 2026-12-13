@@ -19,6 +19,15 @@ EVIDENCE: `codex --version` -> `codex-cli 0.172.0`; `codex mcp list --json` sob 
 
 EVIDENCE: `node -e` comparando SHA, IDs e linhas de cláusula do JSON/draft/Plano -> 124/124 alinhados ao corpo no draft, 0 erro; `mcp__dz23_subagents__cost_estimate(consensus, models=2)` -> custo máximo desconhecido; `mcp__ai_bridge__bridge_health` e `bridge_list_agents` -> execução desabilitada, 0 executáveis; revisão independente read-only -> três recomendações com condicionalidade ampliada.
 
+## G01 — Claude Code read-only connection smoke — 2026-12-13
+
+- Com o código do servidor no SHA `20db1a72b6fe61af678849b96e56e2f984e35d59`, Claude Code `2.1.332` foi configurado via `claude mcp add-json --scope local` dentro de diretório temporário, com `DZ23_STATE_DIR` isolado. `claude mcp list` saiu com código 0 e exibiu `dz23-smoke` como `Connected`: evidência de conexão/health-check MCP real do Claude Code com este servidor. Não houve `tools/call`, pedido generativo nem validação de todo o catálogo/capabilities.
+- O comando também enumerou e health-checkou servidores já configurados globalmente; o teste não foi totalmente isolado. Removi o servidor local com `claude mcp remove --scope local`, removi o registro temporário vazio de projeto da configuração do Claude e apaguei o diretório/estado temporário. O worktree permaneceu limpo.
+- CI do commit de documentação anterior `20db1a7` terminou `SUCCESS` 13/13 no SHA exato (`49113980279`). Esta CI valida aquele checkpoint; a observação de Claude é um smoke manual local.
+- G01 permanece `IN_PROGRESS`: falta chamada real de ferramenta e completar matriz mínima de três clientes. Progresso funcional oficial permanece `NOT_VERIFIED`; roll-up provisório 0/54 linhas verificadas, 23 parciais, 31 pendentes; `NOT_RELEASE_READY`.
+
+EVIDENCE: `claude --version` -> `2.1.332`; `claude mcp list` -> `dz23-smoke ... Connected`, exit 0; `claude mcp remove --scope local dz23-smoke` -> servidor removido; verificação de configuração temporária -> sem referência de servidor e projeto temporário vazio removido; CI `49113980279` -> SUCCESS 13/13, SHA `20db1a72b6fe61af678849b96e56e2f984e35d59`.
+
 ## Atualização do checkpoint G08 — 2026-12-13
 
 - O commit `fd5785ba5dca52c9ccff328b6f7f5736b478645a` passou GitHub Actions run `49105672377`: `SUCCESS`, 13/13 jobs. A matriz Windows/Linux, cobertura, Inspector, contratos, auditoria pública e runtimes nativos passaram.
