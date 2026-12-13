@@ -6,13 +6,47 @@ export function createCleanupQueue(clean, onComplete) {
     if (active) return active;
     const completed = new Set();
     active = (async () => {
-      while (true) {
-        const pending = [...requested].filter(name => !completed.has(name));
-        if (!pending.length) break;
-        await clean(pending);
-        pending.forEach(name => completed.add(name));
+      let failure = null;
+      try {
+        while (true) {
+          const pending = [...requested].filter(name => !completed.has(name));
+          if (!pending.length) break;
+          try { await clean(pending); } catch (error) { failure ||= error; }
+          pending.forEach(name => completed.add(name));
+        }
+      } finally {
+        try { onComplete(failure); } catch (error) { failure ||= error; }
+        active = null;
       }
-    })().finally(() => { active = null; onComplete(); });
+      return failure;
+    })();
     return active;
   };
+}
+
+export function runDockerCleanupControl(args, {env, spawnProcess, killProcessTree, allowMissing}) {
+  return new Promise((resolve, reject) => {
+    let child;
+    let stderr = '';
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error); else resolve();
+    };
+    const timer = setTimeout(() => {
+      Promise.resolve(child ? killProcessTree(child) : true).then(() => finish(new Error('Docker cleanup command timed out')),
+        () => finish(new Error('Docker cleanup command timed out')));
+    }, 5000);
+    try {
+      child = spawnProcess('docker', args, {env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true});
+      child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString('utf8')).slice(-4096); });
+      child.once('error', error => finish(error));
+      child.once('close', code => {
+        if (code === 0 || (allowMissing && allowMissing.test(stderr))) finish();
+        else finish(new Error(`Docker cleanup ${args[0]} exited with code ${code}`));
+      });
+    } catch (error) { finish(error); }
+  });
 }

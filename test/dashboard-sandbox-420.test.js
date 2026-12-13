@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
+import {EventEmitter} from 'node:events';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {stack} from './helpers-410.js';
 import {startDashboard} from '../src/dashboard.js';
-import {createCleanupQueue} from '../src/cleanup-queue.js';
+import {createCleanupQueue, runDockerCleanupControl} from '../src/cleanup-queue.js';
+import {killProcessTree} from '../src/process-tree.js';
 import {classifyDockerProducerExit, dockerEndpointIsLocal, dockerProducerArgs, dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
@@ -30,6 +32,50 @@ test('Docker cleanup queue retains consumer added after producer EPIPE cleanup b
   releaseFirst();
   await Promise.all([epipeCleanup, timeoutCleanup]);
   assert.deepEqual(batches, [['producer'], ['consumer']]);
+});
+
+test('Docker cleanup queue reports failure after attempting later container cleanup', async () => {
+  const attempted = [];
+  let failureReported;
+  const cleanup = createCleanupQueue(async names => {
+    attempted.push(...names);
+    if (names.includes('producer')) throw new Error('simulated process-tree failure');
+  }, error => { failureReported = error; });
+  const result = await cleanup(['producer', 'consumer']);
+  assert.ok(result instanceof Error);
+  assert.equal(failureReported, result);
+  assert.deepEqual(attempted, ['producer', 'consumer']);
+});
+
+test('Docker cleanup control rejects failed CLI commands but accepts an already removed container', async () => {
+  const childWithResult = (code, stderrText) => {
+    const child = new EventEmitter();
+    child.stderr = new EventEmitter();
+    process.nextTick(() => { child.stderr.emit('data', Buffer.from(stderrText)); child.emit('close', code); });
+    return child;
+  };
+  await assert.rejects(runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => childWithResult(1, 'daemon unavailable'),
+    killProcessTree: () => {}, allowMissing: /no such container/i}), /exited with code 1/);
+  await runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => childWithResult(1, 'No such container: box'),
+    killProcessTree: () => {}, allowMissing: /no such container/i});
+  await assert.rejects(runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => { throw new Error('spawn failed'); },
+    killProcessTree: () => {}, allowMissing: /no such container/i}), /spawn failed/);
+});
+
+test('Windows process-tree cleanup reports taskkill failure and timeout', async () => {
+  const childWithClose = code => {
+    const child = new EventEmitter();
+    child.stderr = new EventEmitter();
+    process.nextTick(() => child.emit('close', code));
+    return child;
+  };
+  const target = {pid: 42, exitCode: null, signalCode: null, killed: false, kill() { this.killed = true; return true; }};
+  assert.equal(await killProcessTree(target, {platform: 'win32', spawnProcess: () => childWithClose(0)}), true);
+  assert.equal(await killProcessTree(target, {platform: 'win32', spawnProcess: () => childWithClose(1)}), false);
+  assert.equal(target.killed, true);
+  const hungTarget = {pid: 43, exitCode: null, signalCode: null, killed: false, kill() { this.killed = true; return true; }};
+  assert.equal(await killProcessTree(hungTarget, {platform: 'win32', spawnProcess: () => new EventEmitter(), timeoutMs: 10}), false);
+  assert.equal(hungTarget.killed, true);
 });
 
 function request(port, {pathname = '/', method = 'GET', headers = {}} = {}) {

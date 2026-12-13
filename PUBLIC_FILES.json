@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "a5a92edf34ba47ddf50efe28cba1835a51de947be37b846710e8fb6ffa5ac513"
+      "sha256": "d4156a08471794d8aa65262e32e7e4aa8ee9c059e3108b67f1454de7f3e9d48d"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -524,7 +524,7 @@
     },
     {
       "path": "src/cleanup-queue.js",
-      "sha256": "9cb277ebff3afd39fc323d26d65b70bc8a8e21cb7ba012d4f97d0d73fafd9789"
+      "sha256": "be5d8e41b896d31eb5ca1ead0da605535b4bf5fc55355204b8b688333f3f7571"
     },
     {
       "path": "src/cli-providers.js",
@@ -755,6 +755,10 @@
       "sha256": "5376cfd8a9671b0b3a68c87cbf466a3e76b1d9d60053f7268b571355f7296e5d"
     },
     {
+      "path": "src/process-tree.js",
+      "sha256": "9834d256256caf9da816c572a22d376872ae9d91bb267290bc5c59016dbfc28c"
+    },
+    {
       "path": "src/prompts.js",
       "sha256": "6bc7ffd13f6fa3742a1bee3188e6e62b4d79f902d9198078998723a9419f09d1"
     },
@@ -808,7 +812,7 @@
     },
     {
       "path": "src/sandbox.js",
-      "sha256": "58320781976bf18c1a9881869569cef7a31aa0047c6e442063dea3b83de3ae8b"
+      "sha256": "e989f3231afa49f87a22bce44e1ee6be944e8b198f4231d3a2ce21f89a509e84"
     },
     {
       "path": "src/schema.js",
@@ -1004,7 +1008,7 @@
     },
     {
       "path": "test/dashboard-sandbox-420.test.js",
-      "sha256": "b929000c4ed678ee41b56ac2b79827699f4197b5c7e9cb533ae2128688234269"
+      "sha256": "f18943d8e36792375f445e2e39d73af6692438191191b057278a64143bc3a663"
     },
     {
       "path": "test/generic-providers.test.js",

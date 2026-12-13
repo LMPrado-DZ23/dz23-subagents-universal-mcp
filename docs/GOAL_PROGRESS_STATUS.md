@@ -6,6 +6,15 @@ Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 
 O GOAL MASTER define avanço funcional como requisitos obrigatórios `VERIFIED` dividido pelo total obrigatório. No roll-up provisório atual, nenhuma linha-pai/caso de homologação cumpre ainda todos os critérios: **0/54 verificados (0% fechados); 23/54 têm trabalho parcial (42,6% das linhas); 31/54 permanecem pendentes; `NOT_RELEASE_READY`**. Os 42,6% medem somente linhas com evidência parcial e não são percentual de conclusão funcional. O denominador de 54 não está congelado: G00 ainda precisa terminar atomização, deduplicação semântica e revisão independente. Não tratar esta taxa provisória como percentual final do projeto.
 
+## G08 cleanup failure reporting and bounded process termination — latest local diff
+
+- `src/cleanup-queue.js` now reports cleanup callback failures and continues to process subsequently requested containers. Docker control commands reject spawn errors, failed exit codes and timeouts; a missing container response is accepted only as already removed. `src/process-tree.js` awaits Windows `taskkill` with a bounded timeout and reports whether tree termination was confirmed. Docker cleanup records a failure when child processes do not close within the bound or `docker rm` fails; `patch_validate` returns `sandbox_setup_failed` when cleanup is unreliable.
+- Verification on the current diff: `npm run check` -> 173 JavaScript files / 0 lint; focused Docker suite -> 18/18; `npm test` -> 605/605; `npm run test:contract` -> 46/46; `npm run test:gate` -> PASS, 93.32% lines / 82.89% branches / 89.68% functions; `npm run check:package` -> PASS, 198 files, offline clean install.
+- Independent read-only review of this final process termination diff found no P1/P2 remaining. `npm run check:release` and `npm run check:public` need a final pass after manifest regeneration; exact-SHA CI for these latest changes is pending.
+- This remains partial G08/U10 evidence. It verifies cleanup control paths and bounded child-process handling, not the complete approved workspace trust model, all platforms/filesystems/engines, shared resource budgets, remaining threat-model tests, or whole-goal acceptance. No requirement is promoted.
+- Functional roll-up remains **0/54 closed; 23 partial; 31 pending**, denominator provisional; `NOT_RELEASE_READY`.
+
+EVIDENCE: test:focus 18/18; full suite 605/605; contract 46/46; check 173 JS/0 lint; test:gate 93.32% / 82.89% / 89.68%; package smoke 198 files; reviewer static audit -> no P1/P2 in latest cleanup scope. Current exact-SHA CI: pending.
 ## G08 cleanup queue race regression — current local diff (CI pending)
 
 - Extracted the asynchronous cleanup-name queue into `src/cleanup-queue.js`; a later cleanup request can add the consumer while producer-only cleanup is already awaiting, and the active drain processes it before settling. Added deterministic regression `Docker cleanup queue retains consumer added after producer EPIPE cleanup began`.
