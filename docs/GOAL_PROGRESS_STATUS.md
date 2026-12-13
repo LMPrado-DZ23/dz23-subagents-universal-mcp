@@ -10,7 +10,7 @@ EVIDENCE: extração PowerShell das linhas da matriz `GOAL_V3.1_REQUIREMENTS_MAT
 
 ## G00 — reconciliação independente do crosswalk U10
 
-- Auditoria read-only independente conferiu os 29 candidatos U10. Foram corrigidas citações compostas para o corpo de V3.2 §11; U10:06 também aponta §09; H11 foi ligado a U10:12–27 somente como rastreabilidade analítica; a ressalva de perfil remoto ficou limitada a U10:04–05.
+- Auditoria read-only independente conferiu os 29 candidatos U10. As citações compostas brutas do JSON foram mantidas; a revisão verificou o corpo de V3.2 §11 L36 e §09 L30 para U10:06. H11 foi registrado como relação analítica para U10:12–27; a ressalva de perfil remoto ficou limitada a U10:04–05.
 - U10:08–11 continuam quatro provas distintas de não divulgação. O link bruto para U10:07 não prova equivalência e nenhum merge foi aplicado. As 29 decisões permanecem `NOT_VERIFIED`; critérios de aceite e implementação continuam sem aprovação.
 - Isso melhora a qualidade do inventário G00, sem fechar requisito nem alterar a métrica funcional provisória.
 
@@ -22,7 +22,7 @@ EVIDENCE: `gh run view 49092886008 --json headSha,status,conclusion,jobs` -> hea
 
 ## G00 — conferência direta dos candidatos U09
 
-- A fonte U09 foi reconferida contra o Plano Master. A coluna de apoio agora cita o corpo de V3.2 §11 L36, mantendo intacta a citação bruta original do JSON. A decisão G00 prévia de que U09:02–09 são campos do registry foi preservada.
+- A fonte U09 foi reconferida contra o Plano Master. A citação composta original do JSON foi preservada, e a revisão checou o corpo de V3.2 §11 L36 (a linha 35 citada é o título). A decisão G00 prévia de que U09:02–09 são campos do registry foi preservada.
 - A disponibilidade condicional de adaptadores e a natureza de U09:26–31 como cenários de teste foram explicitadas; H11 aparece só como relação analítica em U09:26–30. Os 32 candidatos permanecem `NOT_VERIFIED`.
 - Isso é reconciliação do inventário; não comprova implementação/aceite nem altera a métrica funcional.
 
@@ -34,6 +34,13 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:56`; `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGEN
 - Os estados de aceitação continuam `NOT_VERIFIED`; a correção só remove uma contradição na justificativa do crosswalk.
 
 EVIDENCE: `docs/G00_ATOMIZATION_AUDIT_DECISIONS.md:278,415,429`; `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` triagem U12:15–16; candidatos U12 atuais em `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`.
+
+## Fidelidade das citações e CI do crosswalk G00
+
+- Comparação atual por ID das citações compostas originais no JSON externo versus crosswalk U09/U10: 61/61 iguais após manter separados os comentários analíticos de auditoria; os dados-fonte não foram reescritos.
+- No commit `72560d1`, a primeira tentativa CI teve uma falha Ubuntu/Node 22 no teste Docker de timeout/limpeza; o erro reportado foi `Docker sandbox container cleanup did not complete reliably` onde o teste esperava `repository staging timed out`. O rerun da tentativa 2 passou. O SHA subsequente `548e68a`, sem mudança de código entre ambos, passou CI 13/13. Registra-se como falha intermitente observada, sem alegar correção de runtime; G08/U10 continuam abertos.
+
+EVIDENCE: PowerShell comparou JSON `DZ23_AUDITORIA_ATOMIZACAO_G03_G05_U07_U12.json` aos campos brutos do crosswalk -> 61 linhas U09/U10, 0 diferenças em `source_clause`; `gh api .../actions/runs/49093557023` -> attempt 2 `success` no SHA `72560d1`; `gh run view 49093704646` -> `success`, 13 jobs, SHA `548e68ae0fe7efb09d082da8d46133a3f2fa913e`.
 
 ## G08 cleanup failure reporting and bounded process termination — code CI passed
 
