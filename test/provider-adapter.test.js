@@ -19,9 +19,29 @@ test('provider adapter contract rejects incomplete implementations', () => {
   assert.throws(() => assertProviderAdapter({contractVersion: 1, registry: {}}), /Provider adapter must implement contractVersion 1/);
 });
 
-test('Router core has no static dependency on provider composition or provider implementation', async () => {
-  const source = await readFile(new URL('../src/core.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /from\s+['"].*\/(?:providers|provider-adapter)\.js['"]/);
+test('Router core import graph excludes provider composition and implementation modules', async () => {
+  const entry = fileURLToPath(new URL('../src/core.js', import.meta.url));
+  const pending = [entry];
+  const visited = new Set();
+  const specifierPatterns = [
+    /\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]/g,
+    /\bimport\s*['"](\.{1,2}\/[^'"]+)['"]/g,
+    /\bimport\s*\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g
+  ];
+  while (pending.length) {
+    const current = pending.pop();
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const source = await readFile(current, 'utf8');
+    const specifiers = new Set(specifierPatterns.flatMap(pattern => [...source.matchAll(pattern)].map(match => match[1])));
+    for (const specifier of specifiers) {
+      const dependency = path.resolve(path.dirname(current), specifier);
+      if (!visited.has(dependency)) pending.push(dependency);
+    }
+  }
+  const forbidden = [...visited].filter(file => /[\\/](?:providers|provider-adapter)\.js$/i.test(file));
+  assert.deepEqual(forbidden, [], `Router dependency graph reached provider composition modules: ${forbidden.join(', ')}`);
+  assert.ok(visited.size > 1, 'the assertion must inspect transitive local modules');
 });
 
 test('standalone stdio MCP starts and serves without provider credentials or CLI executables', async t => {
