@@ -1222,3 +1222,11 @@ O teste confirma que o default cumulativo de tokens bloqueia a chamada antes do 
 EVIDENCE: `src/config.js` -> defaults 1.000.000 tokens/1.000 chamadas e faixas numéricas; `src/budget.js` -> fallback do Router alinhado; `.env.example` e `docs/OPERATIONS.md` -> defaults e escopo documentados; `test/budget.test.js` -> default, override e bloqueio pré-dispatch; `npm test` -> 621/621 PASS; `npm run test:gate` -> exit 0, 93,17/82,72/89,65; revisão read-only Einstein -> nenhum P0–P3 concreto, static-only.
 
 Progresso funcional continua **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes** no tracker provisório; oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## CI 49174254335 — defaults de orçamento cumulativo — 2026-12-13
+
+CI exato no commit `c4cc33ff377c03ccd999452b9ebff010112cba7f`: SUCCESS, 19/19 jobs. Passaram a matriz Linux/macOS/Windows, gate de cobertura, auditoria pública, contratos MCP e provas de runtime N-API Linux e Windows. Resultado comprova o SHA e os gates executados; não fecha U17, G00, o denominador de release nem valida a política contra telemetria de uso em produção.
+
+EVIDENCE: `gh run view 49174254335 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, failed=0, SHA exato `c4cc33ff377c03ccd999452b9ebff010112cba7f`.
+
+Tracker continua **0/54 aceitos, 23 parciais (42,6%), 31 pendentes** no contador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
