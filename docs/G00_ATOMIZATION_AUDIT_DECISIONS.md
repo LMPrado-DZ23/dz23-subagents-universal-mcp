@@ -527,3 +527,9 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:19,41` -> ressalva SSRF restrita e paralel
 - Todas as relações permanecem hipóteses de rastreabilidade `NOT_VERIFIED`; não mudam escopo, status ou denominador (`NONE`).
 
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:19,21,41,94` -> G02 agrega gate/negativos, G04 e U04 têm cláusulas distintas e dependências declaradas; auditorias independentes read-only G02:01–16 e U04:01–11; drafts G04/U11 e U04 inspecionados; nenhum critério ou implementação promovido.
+
+### Verificação de fronteiras condicionais no lote G00–U06 — 2026-12-13
+
+Conferência direta (não apresentada como revisão independente) confirmou que as condições do texto-fonte são localizadas e não devem ampliar ou dispensar obrigações vizinhas: G00:16 só dispara correção/regressão se a contaminação ambiental for identificada; G01:08 aplica autorização/disponibilidade a Codex/Claude e G01:09 condiciona o terceiro cliente ao acesso; U02:14 limita o inventário/teste real a outros clientes pertinentes; U05:12 aplica o serviço transacional autorizado quando houver hosts distintos; U06:09 condiciona a integração ao arsenal DZ23 autorizado, mantendo licença/origem/risco como verificações explícitas. Os candidatos permanecem `NOT_VERIFIED`; esta leitura do texto não define aplicabilidade factual nem fecha aceite.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:17–18,35,44,47` comparado aos candidatos G00:16/G01:08–09/U02:14/U05:12/U06:09 em `G00_ATOMS_G00_G02_U01_U06_DRAFT.md`; sem alteração de classe aprovada ou do denominador (`NONE`).

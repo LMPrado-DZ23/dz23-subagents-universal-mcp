@@ -744,3 +744,12 @@ EVIDENCE: Node child_process -> 3 blobs no `git rev-list --all`; SHA-256 do blob
 - Progresso descritivo: **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
 
 EVIDENCE: CI `gh run view 49116096945 --json status,conclusion,headSha,jobs` -> completed/success, 13 jobs, SHA exato; revisões read-only G02/U04 comparadas a `STATE/PLAN_MASTER_V3.1.txt:19,21,41,94`; crosswalks candidatos em `G00_ATOMIZATION_AUDIT_DECISIONS.md` e `G00_G04_U11_RECONCILIATION_DRAFT.md`.
+
+### CI de G02/U04 e reconferência de condições — 2026-12-13
+
+- CI `49116505597` passou 13/13 no SHA `e1999c26357d516107bd14042c8435e77b19957d`; CI `49116809192` passou 13/13 no SHA `20ab4a1c4e55271b826a939808c9d71aa25b07cb`.
+- Revisão read-only adicional do texto-fonte delimitou as condições G00:16, G01:08–09, U02:14, U05:12 e U06:09; as ressalvas não dispensam controles vizinhos nem transformam a condição em aceite cumprido.
+- G02:15 segue explicitamente subcheck de G02:14 no draft, sem promoção.
+- Progresso descritivo: **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49116505597` e `49116809192` -> completed/success, 13 jobs cada, SHAs exatos acima; `STATE/PLAN_MASTER_V3.1.txt:17–18,35,44,47` comparado ao draft; resultado sem mudança no denominador.
