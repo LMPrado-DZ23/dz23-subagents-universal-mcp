@@ -89,3 +89,9 @@ EVIDENCE: parse schema-aware dos quatro JSONs -> 87 IDs únicos, 0+9+74+4; audit
 O draft de atomização define que dependências dos candidatos U13–U18 vêm das dependências declaradas nos títulos do Plano. O pai U13 declara `(G09)`, e U13:08 (“testar em ambiente isolado”) era o único dos candidatos U13:01–26 sem esse valor; os vizinhos U13:07 e U13:09–26 usam `G09`. Corrigi a célula de dependência de U13:08 para `G09`, sincronizando-a com a dependência normativa do pai. Isto corrige apenas metadado de rastreabilidade; não demonstra que o teste exista, não promove o candidato e não altera o denominador.
 
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:67–68` -> U13 depende de G09; cabeçalho de `docs/G00_ATOMS_G06_G08_U13_U18_DRAFT.md:9` -> dependências de U13–U18 são as declaradas no Plano; comparação das linhas U13:01–26 -> U13:08 era o único valor ausente; linha corrigida `docs/G00_ATOMS_G06_G08_U13_U18_DRAFT.md`.
+
+## U02:14 — dependências conforme o esquema do lote — 2026-12-13
+
+O cabeçalho do inventário G00–G02/U01–U06 define `deps` como as dependências declaradas no título do requisito-pai. O pai U02 declara `(G01, G09)`; U02:14 continha somente `G01`, embora a descrição seja mais estreita (“outros clientes MCP pertinentes”). Corrigi o campo para `G01, G09` conforme o esquema de origem. A correção não afirma que G09 seja uma dependência causal individual do recorte, nem promove o candidato: apenas restaura a regra uniforme de herança de deps declarados para o lote.
+
+EVIDENCE: Plano U02 em `STATE/PLAN_MASTER_V3.1.txt:34–35` -> `(G01, G09)`; cabeçalho do draft G00–G02/U01–U06 -> deps é dependência do pai; comparação pós-edição confirma U02:14=`G01, G09`.

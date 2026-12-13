@@ -1129,3 +1129,11 @@ Corrigi a dependência ausente em U13:08 para `G09`, herdada do requisito-pai U1
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:67–68` declara U13 (G09); draft linha U13:08 antes da correção divergia dos vizinhos; comparação pós-edição confirma campo `G09`; `git diff --check` -> PASS; `npm run check:release` -> PASS, 296 arquivos; `npm run check:public` -> PASS, 297 tracked/296 listed.
 
 Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## G00:26 — sincronização do campo de dependências U02:14 — 2026-12-13
+
+Apliquei a regra explícita do draft: candidatos U01–U06 herdam o campo `deps` do pai, ainda que o fragmento de texto seja mais estreito. U02:14 agora registra `G01, G09`, igual ao pai U02; mantive o estado de aceitação/evidência como `UNASSESSED`/`NOT_VERIFIED`.
+
+EVIDENCE: Plano §4 U02 em `STATE/PLAN_MASTER_V3.1.txt:34–35` declara G01/G09; cabeçalho do draft G00–G02/U01–U06 define deps como o campo do pai; campo U02:14 corrigido; `npm run check:release` -> PASS 296; `npm run check:public` -> PASS 297/296; `git diff --check` -> PASS.
+
+Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
