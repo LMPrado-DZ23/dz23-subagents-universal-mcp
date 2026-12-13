@@ -418,3 +418,12 @@ EVIDENCE: `GOAL_V3.1_18_CRITERIA_CROSSWALK.md` supplement compared to Plan U01/U
 - Focused verification passed `node --test test/provider-adapter.test.js` -> 8/8. U01 remains `IN_PROGRESS`: this proves one domain/adapter path, not all required ports, server packaging profiles, real harnesses, or full invariants. Functional roll-up remains 0/54 verified; 23 partial; 31 pending.
 
 EVIDENCE: `node --test test/provider-adapter.test.js` -> 8/8; new test physically excludes the two built-in provider composition files before importing/running Router; GOAL matrix U01 updated with limits.
+
+## CI da correção de timeout e errata G00 — 2026-12-13
+
+- A revisão independente do subprocesso U01 encontrou uma condição de limpeza em timeout. `test/provider-adapter.test.js` agora aguarda o evento `close` antes de remover os arquivos temporários e força encerramento após um segundo adicional. A suíte focada segue 8/8.
+- Run GitHub Actions `49077287791` no commit `7e9c264c…` terminou `SUCCESS`, 13/13 jobs. A execução verifica o teste de arquitetura sem os módulos provider embutidos em Linux/Windows e nos runtimes configurados.
+- A errata de G00 em `G00_CROSS_BATCH_INVENTORY_AUDIT.md` registra as quatro faixas inconsistentes do relatório JSON G06–G08/U13–U18, corrige a contagem para 74 linhas de merge e não adota os 45 candidatos independentes não reproduzidos.
+- CI do commit documental `1c717a7da8f7df30912c964f1a83da04fa38c0eb` também concluiu `SUCCESS`, 13/13 jobs. Nenhum requisito ou merge foi promovido; denominator e progresso funcional não mudaram.
+
+EVIDENCE: GitHub Actions run `49077287791` -> 13/13 `success`, SHA `7e9c264`; `gh api repos/LMPrado-DZ23/dz23-subagents-universal-mcp/commits/1c717a7/check-runs` -> 13/13 `success`, SHA `1c717a7`; `G00_CROSS_BATCH_INVENTORY_AUDIT.md` registra a triagem independente e mantém candidatos `NOT_VERIFIED`.
