@@ -5,9 +5,11 @@
 - Codex CLI `0.172.0` leu uma configuração MCP em `CODEX_HOME` temporário, com `DZ23_STATE_DIR` separado. `codex mcp list --json` saiu com código 0 e listou o servidor stdio como habilitado e sua configuração.
 - A saída não apresentou estado de conexão nem catálogo de ferramentas; o diretório temporário de estado DZ23 permaneceu vazio. Portanto, esta checagem comprova somente leitura da configuração pelo CLI. Não comprova inicialização do servidor, handshake MCP, `tools/list` ou `tools/call`. Nenhuma solicitação generativa foi feita.
 - A matriz G01 foi atualizada para distinguir esta observação de um smoke real. G01/U02 continuam `IN_PROGRESS`/`NOT_VERIFIED`; dependem de chamadas reais e matriz com três clientes prioritários.
+- Cliente independente adicional: `npm run check:inspector` com cache npm isolado concluiu `INSPECTOR_CHECK=PASS 7/7`; o Inspector oficial fez `tools/list`, `tools/call memory_checkpoint`, `resources/list/read` e `prompts/list/get`. A primeira tentativa no cache npm global falhou porque o diretório npx existente não tinha `package.json`; repetir em cache novo passou. Isso prova o contrato MCP por um terceiro cliente real, sem inferência de modelo, mas não substitui homologação de três harnesses nem cobre stdout, cancelamento e negociação/degradação de capabilities.
 - Progresso funcional oficial continua `NOT_VERIFIED`. Roll-up descritivo permanece 0/54 linhas fechadas, 23 parciais e 31 pendentes; `NOT_RELEASE_READY`. A contagem corrigida do inventário de links de merge também foi sincronizada no registro G00; não há aceites ou merges novos.
 
 EVIDENCE: `codex --version` -> `codex-cli 0.172.0`; `codex mcp list --json` sob `CODEX_HOME` temporário -> código 0, configuração stdio habilitada, sem conexão/catálogo na saída; diretório `DZ23_STATE_DIR` temporário -> 0 arquivos; `gh run view 49110794145` -> SUCCESS 13/13 no SHA anterior `70cd6de0a91cd1525eb1367f80775af680a5a14c`; tracker G00 permanece provisório.
+EVIDENCE: `npm_config_cache=C:\Users\lmpra\AppData\Local\Temp\dz23-inspector-npm-cache-20261213 npm run check:inspector` -> `INSPECTOR_CHECK=PASS 7/7`, incluindo chamada MCP real `memory_checkpoint`; execução em servidor/estado temporários e sem credenciais de provedor.
 
 
 ## G00 — revisão de atomização e citações G01/U01–U06 — 2026-12-13
