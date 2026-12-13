@@ -755,3 +755,5 @@ EVIDENCE: CI `gh run view 49116096945 --json status,conclusion,headSha,jobs` -> 
 EVIDENCE: `gh run view 49116505597` e `49116809192` -> completed/success, 13 jobs cada, SHAs exatos acima; `STATE/PLAN_MASTER_V3.1.txt:17–18,35,44,47` comparado ao draft; resultado sem mudança no denominador.
 
 CI posterior do checkpoint: run `49117147411` -> `completed/success`, 13/13 jobs, SHA exato `a95d34a815578425466c3b8dd0a945564f3cad46`. Esse CI cobre a conferência textual condicional e o status documental do commit; não aprova os candidatos nem congela o denominador.
+
+CI do registro do checkpoint: run `49117451345` -> `completed/success`, 13/13 jobs, SHA exato `9dd9164b114d660e999abdf28dd451264a490f20`. Não altera o resultado funcional nem fecha requisito.
