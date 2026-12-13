@@ -7,7 +7,7 @@ Status: **todas as 87 continuam NOT_VERIFIED; nenhum merge foi aprovado ou aplic
 - Foram lidos os quatro relatórios JSON locais referenciados na proveniência; seleção por `recommended_disposition`/`decision = MERGE_DUPLICATE` e comparação com IDs do inventário.
 - Resultado: 87 registros (0 no lote 1; 9 no lote 2; 74 no lote 3; 4 no lote 4).
 - Link candidato exato explícito: 1 registro (`V31:P:U16:22` → `V31:P:U18:19` e `V31:P:U18:20`). Mesmo nesse caso, os dois destinos são subchecks possivelmente separáveis; equivalência não demonstrada.
-- Dos outros 86, 11 têm links shorthand normalizáveis por contexto/prefixo e presença no draft; 75 seguem sem alvo candidato exato/normalizável sem interpretação semântica. Os 11 normalizados continuam sem equivalência aprovada.
+- Dos outros 86, nove têm links shorthand com alvos válidos normalizados por contexto/prefixo e IDs presentes no draft; dois links textuais citam IDs existentes, mas com alvos semanticamente incompatíveis (U12:15–16); 77 ficam sem alvo candidato válido exato/normalizável. Nenhuma das nove normalizações prova equivalência.
 - Decisão atual para cada linha: `NOT_VERIFIED`; não remover, fundir, descontar do inventário nem alterar requisito pai até validação lado a lado de obrigação, ator/objeto, comportamento, condição/perfil, aceite e teste.
 - A avaliação de risco/aceite aqui é de atomização: risco principal é subcontagem por fundir obrigações com resultados ou aplicabilidade distintos. Esforço: revisão semântica individual com fonte normativa; dependência: matriz canônica V3.1/V3.2 e critérios observáveis.
 
@@ -15,7 +15,7 @@ EVIDENCE: parser Python dos quatro JSON -> 87 decisões MERGE_DUPLICATE (0/9/74/
 
 ## Normalização de referências shorthand — identidade do alvo, não equivalência
 
-No lote G03–G05/U07–U12, nove recomendações trazem links shorthand que podem ser normalizados com o prefixo/grupo local e conferidos contra os IDs existentes no draft. A normalização identifica candidatos para comparação; não aprova deduplicação.
+No lote G03–G05/U07–U12, sete recomendações trazem links shorthand que podem ser normalizados com o prefixo/grupo local e conferidos contra os IDs existentes no draft. A normalização identifica candidatos para comparação; não aprova deduplicação.
 
 | Origem | Link bruto | ID(s) candidato(s) normalizado(s) | Base da normalização | Estado semântico |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ No lote G03–G05/U07–U12, nove recomendações trazem links shorthand que pod
 
 EVIDENCE: JSON do segundo lote (`duplicate_links`) -> onze origens em cinco grupos; parse do draft -> todos os IDs-alvo normalizados existem; nenhuma comparação de identidade de obrigação foi considerada concluída.
 
-**Recontagem dos links:** 1 origem já tinha IDs `V31:P:*` exatos no JSON (U16:22, dois alvos); 11 origens agora têm IDs candidatos normalizados por contexto/prefixo, incluindo G09:20–21→U19:05/12/13; 75/87 ainda não têm alvo candidato exato nem normalizável sem interpretação semântica (71 referências a wildcard/grupo/cláusula e quatro sem links). As 12 origens endereçáveis continuam NOT_VERIFIED quanto a equivalência.
+**Recontagem dos links:** 1 origem já tinha IDs `V31:P:*` exatos no JSON (U16:22, dois alvos); nove origens agora têm IDs candidatos normalizados por contexto/prefixo, incluindo G09:20–21→U19:05/12/13; 77/87 ainda não têm alvo candidato válido exato nem normalizável sem interpretação semântica (71 referências a wildcard/grupo/cláusula, quatro sem links e dois links com alvos semanticamente incompatíveis). As dez origens endereçáveis continuam NOT_VERIFIED quanto a equivalência.
 
 ## Ledger por candidato
 
@@ -129,9 +129,9 @@ A triagem dos 13 links wildcard G07→U14 foi expandida em [G00_G07_U14_CANDIDAT
 
 As 17 recomendações wildcard de G08 receberam triagem em [G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md](./G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md): quatro sem alvo específico, um match lexical e doze relações temáticas; todos `NOT_VERIFIED`.
 
-## Triagem semântica dos 12 links explícitos/normalizados
+## Triagem semântica das 10 origens endereçáveis e 2 recomendações com alvos incompatíveis
 
-Uma revisão read-only comparou os alvos normalizados com as obrigações atômicas versionadas. Ela avalia a semântica aparente e o impacto de contagem; não substitui cotejo das fontes normativas nem aprova identidade/merge. Nenhum dos 12 vínculos justifica redução de contagem com a evidência atual.
+Uma revisão read-only comparou os alvos normalizados com as obrigações atômicas versionadas. Ela avalia a semântica aparente e o impacto de contagem; não substitui cotejo das fontes normativas nem aprova identidade/merge. Nenhuma das 12 recomendações justifica redução de contagem com a evidência atual.
 
 | Origem | Alvo(s) normalizado(s) | Relação observada | Contagem pode ser reduzida? | Evidência que falta | Disposição conservadora |
 |---|---|---|---|---|---|
@@ -152,7 +152,7 @@ Uma revisão read-only comparou os alvos normalizados com as obrigações atômi
 
 ## Relações candidatas adicionais descobertas nos crosswalks focais
 
-Além dos 12 links explícitos/normalizados acima, uma triagem dos crosswalks G07↔U14 e G08↔U09/U10/U21 encontrou seis pares com origem e alvo atômicos específicos entre as recomendações cujos links brutos não tinham alvo exato. Estes são destinos candidatos descobertos na análise versionada, não alvos recuperados do JSON bruto; não alteram a contagem de 12 links de origem normalizados nem os 75 links-fonte sem alvo exato/normalizável. Todos permanecem `NOT_VERIFIED`.
+Além das dez origens endereçáveis e duas recomendações com alvos incompatíveis acima, uma triagem dos crosswalks G07↔U14 e G08↔U09/U10/U21 encontrou seis pares com origem e alvo atômicos específicos entre as recomendações cujos links brutos não tinham alvo exato. Estes são destinos candidatos descobertos na análise versionada, não alvos recuperados do JSON bruto; não alteram a contagem de dez origens endereçáveis nem as 77 sem alvo candidato válido. Todos permanecem `NOT_VERIFIED`.
 
 | Origem | Alvo candidato | Relação observada | Contagem pode ser reduzida? | Evidência que falta | Disposição |
 |---|---|---|---|---|---|
@@ -176,7 +176,7 @@ Uma revisão read-only dos quatro JSONs de origem, inventários e crosswalks foc
 | `U17:*` | Nenhum | O JSON cita GOAL §§4–8, U05/U11 e Adendo §§07–10/13; não escolhe átomos individuais. | `NOT_VERIFIED` |
 | `U21:06–07` | Nenhum | Ambos citam G04 e V3.2 §§07/10. A justificativa permite registrar relação analítica entre irmãos sobre profundidade/fan-out, não um destino declarado nem equivalência. | `NOT_VERIFIED` |
 
-Os vínculos brutos permanecem sem resolução normativa por ID. Os seis pares G07↔U14/G08↔U09 já listados acima continuam candidatos descobertos pelos crosswalks, não alvos recuperados do JSON. A triagem não altera os 87 registros `MERGE_DUPLICATE`, os 75 links-fonte sem destino exato/normalizável, nem qualquer contagem de requisitos. Nenhum merge ou promoção foi feito.
+Os vínculos brutos permanecem sem resolução normativa por ID. Os seis pares G07↔U14/G08↔U09 já listados acima continuam candidatos descobertos pelos crosswalks, não alvos recuperados do JSON. A triagem não altera os 87 registros `MERGE_DUPLICATE`, as 77 origens sem alvo candidato válido exato/normalizável, nem qualquer contagem de requisitos. Nenhum merge ou promoção foi feito.
 
 **Confiança e limite:** alta para a ausência de IDs canônicos nos campos de link dos quatro relatórios consultados; média para a abrangência além desses arquivos e dos crosswalks examinados. A triagem não prova equivalência nem substitui o cotejo das fontes normativas.
 
