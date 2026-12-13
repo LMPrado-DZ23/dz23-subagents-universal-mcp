@@ -739,6 +739,7 @@ EVIDENCE: Node child_process -> 3 blobs no `git rev-list --all`; SHA-256 do blob
 - Revisão G02 confirmou G02:10 e destacou que G02:14 (“zero achados altos/críticos abertos”) é gate agregado; G02:15 (“testes negativos comprovados”) deve ser tratado como subcheck/evidência para evitar dupla contagem sem aceite próprio.
 - Revisão U04 relacionou U04:01–11 individualmente aos candidatos G04 pertinentes, distinguindo relações parciais, cenário compartilhado e ausência de correspondência direta. U04:10 segue gate agregado; G04:25 continua gate distinto. A coluna `dependencies` U04 representa dependências normativas, não sobreposição.
 - Crosswalks foram registrados como análises `NOT_VERIFIED`, sem alterar critérios-fonte, promover requisito ou recalcular denominador.
+- A linha candidata G02:15 agora explicita relação `SUBCHECK de G02:14` e pede rastreio dos resultados negativos ao perfil/achados do gate; ambos mantêm `NOT_VERIFIED`.
 - Commit anterior `6acf087939e91107a95a914a7f40478378d50cec`, CI `49116096945`: `completed/success`, 13/13 jobs. Incluía os ajustes G02:10/U04:03, não os crosswalks acrescentados após esse CI.
 - Progresso descritivo: **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
 
