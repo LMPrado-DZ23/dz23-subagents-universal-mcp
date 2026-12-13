@@ -9,13 +9,13 @@ Status: **triagem read-only; nenhuma recomendação MERGE_DUPLICATE aprovada**. 
 - `NO_TARGET_IDENTIFIED`: os alvos normativos nomeados não fornecem um átomo específico defensável.
 - Todas as propostas permanecem `NOT_VERIFIED`; nenhum denominador muda.
 
-## As 17 recomendações MERGE_DUPLICATE originadas em G08
+## 17 candidatos G08 com recomendação MERGE_DUPLICATE
 
 | Origem | Proposta G08 | Alvo(s) U candidato(s) | Tipo de relação | Justificativa/risco | Próxima verificação |
 |---|---|---|---|---|---|
 | V31:P:G08:01 | inventariar arsenal DZ23 | V31:P:U09:01 | RELATED_NOT_EQUIVALENT | Inventário do arsenal pode ser evidência para registry, mas um inventário é mais amplo que a obrigação do registry de tools. | Comparar escopo de inventário, registro persistido e critério de cobertura. |
 | V31:P:G08:02 | ferramentas existentes | V31:P:U09:01; V31:P:U09:10–16 | RELATED_NOT_EQUIVALENT | Ferramentas existentes podem alimentar registry/adapters; U09:10–16 são condicionais a disponibilidade/autorização/capacidade. | Definir inventário da base e perfil aplicável; provar quais adaptadores estão suportados. |
-| V31:P:G08:03 | validar licença | nenhum U09/U10/U21 específico | NO_TARGET_IDENTIFIED | Licença não aparece como átomo próprio nos candidatos consultados; não equiparar automaticamente à revisão de dependências. | Confirmar texto integral e eventual subcheck de supply chain §10/G10. |
+| V31:P:G08:03 | validar licença | V31:P:U19:16 (fora do escopo de destinos U09/U10/U21) | RELATED_NOT_EQUIVALENT | U19:16 exige inventariar licenças do arsenal DZ23; relaciona-se à validação, mas inventário de licenças e gate de validação/compatibilidade não são automaticamente a mesma obrigação. | Comparar política de validação, lista de componentes/arsenal, aceite e supply-chain G10/§10; preservar ambos até provar identidade. |
 | V31:P:G08:04 | validar capacidade antes de incorporar | V31:P:U09:02–09 | RELATED_NOT_EQUIVALENT | Campos de registry descrevem schema/efeitos/permissões/risco/timeout/idempotência; validar capacidade de integração não é necessariamente o mesmo comportamento. | Comparar contrato de capability discovery e critério de integração real. |
 | V31:P:G08:05 | patch/worktree isolados | V31:P:U21:04 | RELATED_NOT_EQUIVALENT | Isolamento de alteração no repo pode ser diferente de isolamento de processo de ferramenta. | Definir limites do workspace versus OS/processo e testar cada fronteira. |
 | V31:P:G08:06 | diff | nenhum U09/U10/U21 específico | NO_TARGET_IDENTIFIED | A revisão de diff pode pertencer ao workflow de execução/revisão, sem átomo equivalente nomeado nos U alvos. | Conferir GOAL e §10; não contar simples menção a revisão como o mesmo aceite. |
@@ -33,8 +33,13 @@ Status: **triagem read-only; nenhuma recomendação MERGE_DUPLICATE aprovada**. 
 
 ## Resultado desta triagem
 
-- Dos 17 links wildcard G08, quatro não têm alvo candidato específico identificado; um tem match de termo timeout, e doze têm relações temáticas que não podem ser promovidas a equivalência com a evidência atual.
+- O relatório marca 17 IDs G08 como `MERGE_DUPLICATE`; esta tabela apresenta os 17 itens individualmente, não 17 links wildcard. Quatro não têm alvo candidato específico em U09/U10/U21, um tem match de termo timeout, e doze têm relações temáticas que não podem ser promovidas a equivalência com a evidência atual. G08:03 também se relaciona a U19:16, fora do conjunto de destinos focal deste quadro.
+- O V3.2 §06 aparece como dimensão de rastreabilidade suplementar, não como coluna inferida da recomendação do auditor. Seu crosswalk por obrigação e IDs candidatos está em `G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md`: perfis e write scope em G08:05–07/11; execução isolada, controles de rede/host/recursos e efeitos em G08:12–21/24–29. Esses destinos são temáticos e todos permanecem `NOT_VERIFIED`; o vínculo não prova equivalência nem implementação.
 - A classificação é orientativa e pode ser refutada pelo confronto literal das cláusulas V3.1/V3.2 e dos critérios finais. IDs originais preservados; nenhum merge efetivado.
 - Risco maior: tratar nomes parecidos como autorização para apagar barreiras distintas (ex.: sandbox/worktree, path traversal/symlink, timeout de tool/processo, restrições de rede/egress).
 
-EVIDENCE: relatório JSON lote G06–G08 -> 17 decisões MERGE_DUPLICATE em G08 com links U09/U10/U21/§06; drafts candidatos contêm os IDs-alvo citados; classes de relação são análise semântica preliminar, portanto NOT_VERIFIED.
+## Revisão read-only independente — 2026-12-13
+
+A revisão apontou (a) confusão entre 17 IDs individuais e links wildcard, corrigida no título e no resumo; (b) falta do destino U19:16 para a obrigação de licenças em G08:03, agora registrado como relação temática fora do conjunto U09/U10/U21; e (c) ausência de destinos V3.2 §06 na tabela temática, corrigida por referência explícita aos IDs e perfis em `G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md`. Nenhum vínculo foi promovido a equivalência ou implementação; permanece `NOT_VERIFIED`.
+
+EVIDENCE: `docs/G00_ATOMIZATION_REPORT_PROVENANCE.md` -> relatório externo `DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json`, SHA-256 `356f82159aca989c92d188875c98d92b9e237ab3a1c83fb58406f195bd77d8c7`, 17 IDs G08 `MERGE_DUPLICATE`; `G00_ATOMS_G09_G11_U19_U24_DRAFT.md` -> U19:16 (licenças do arsenal); `G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md` -> destinos candidatos por perfil/obrigação; Plan Master §3 G08 (linha 25), §4 U09/U10, §5 U19/U21 e V3.2 §06. Não se assume equivalência nem promoção; tudo permanece `NOT_VERIFIED`.

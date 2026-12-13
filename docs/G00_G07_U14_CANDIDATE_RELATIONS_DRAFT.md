@@ -9,7 +9,7 @@ Status: **análise lexical/semântica preliminar; nenhuma relação aprovada com
 - `NO_TARGET_IDENTIFIED`: o wildcard amplo do relatório não foi suficiente para escolher um átomo U14 específico.
 - Estado de todas as linhas: `NOT_VERIFIED`; preservar ambos os IDs e obrigações até comparar cláusulas, aceites e testes.
 
-## G07:01–22 com recomendação MERGE_DUPLICATE
+## 13 origens G07 marcadas MERGE_DUPLICATE pelo relatório
 
 | Origem G07 | Proposta G07 | Alvo(s) U14 candidato(s) | Relação | Por que não é merge aceito | Próxima evidência necessária |
 |---|---|---|---|---|---|
@@ -43,13 +43,21 @@ G07:03, G07:12, G07:16–19 e G07:20–22 não receberam `MERGE_DUPLICATE` no re
 | V31:P:U14:17 | V31:P:G07:08 | LEXICAL_MATCH | NOT_VERIFIED; custo medido pode ter escopos diferentes. |
 | V31:P:U14:21 | V31:P:G07:03 | RELATED_NOT_EQUIVALENT | Amostra humana e intervenção humana são conceitos distintos. |
 | V31:P:U14:30 | V31:P:G07:20 | RELATED_NOT_EQUIVALENT | Ausência de regressão crítica é parte potencial do gate de superar baseline sem regressão crítica. |
-| V31:P:U14:03,06–12,18–20,22–29,31–32 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Links do auditor incluem também G10/U24 e cláusulas gerais; resolver com os respectivos drafts sem presumir equivalência G07. |
+| V31:P:U14:12 | V31:P:G07:20 | RELATED_NOT_EQUIVALENT | Medir sucesso se relaciona ao gate de superar baseline sem regressão crítica; sucesso da tarefa e critério de promoção não têm necessariamente a mesma definição. |
+| V31:P:U14:18–20 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Tokens, throughput e recuperação não aparecem como dimensões explícitas no texto G07; manter como dimensões distintas em U14/G10. |
+| V31:P:U14:27 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Proibir alegação geral a partir de uma amostra é mais amplo que a regra de G07:12 contra tratar consenso como evidência. |
+| V31:P:U14:28 | V31:P:G07:12 | RELATED_NOT_EQUIVALENT | Não usar voto de modelos como evidência relaciona-se à regra de consenso de G07:12; a restrição contra alegação geral por amostra em U14:27 continua separada. |
+| V31:P:U14:03,06–11,22–26,29,31–32 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Links do auditor incluem também G10/U24 e cláusulas gerais; resolver com os respectivos drafts sem presumir equivalência G07. |
 
 ## Resultado e limites
 
-- 13 das 87 recomendações de merge têm origem em G07; este rascunho identifica cinco correspondências lexicais diretas, quatro relações temáticas candidatas e quatro origens sem alvo U14 específico.
+- 13 das 87 recomendações de merge têm origem em G07; este rascunho lista explicitamente as 13 origens e identifica cinco correspondências lexicais diretas, quatro relações temáticas candidatas e quatro origens G07 sem alvo U14 específico. A tabela inversa também triou U14:12, U14:18–20 e U14:27–28 sem convertê-los em equivalências.
 - Nenhuma das 13 foi aprovada ou aplicada. A relação textual isolada não fecha o aceite nem permite remover registro do inventário.
 - Risco: falso merge pode apagar dimensão ou teste independente; falso não-merge pode supercontar. Decisão depende do objeto, comportamento, perfil, critério/teste e fonte normativa.
 - Esforço: revisão lado a lado dos textos V3.1/V3.2, comparação com U14/G10/U24 e aceite mensurável.
 
-EVIDENCE: JSON `DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json` -> 13 linhas G07 marcadas `merge_duplicate` e seus links wildcard; draft e JSON -> IDs/rótulos G07/U14; inspeção comparativa lexical local -> cinco correspondências nominais diretas, quatro relações temáticas candidatas, quatro sem alvo específico. Classificações são propostas do ledger, não fatos de equivalência.
+## Revisão read-only independente — 2026-12-13
+
+A revisão apontou (a) cabeçalho ambíguo sobre G07:01–22, corrigido para declarar as 13 origens listadas; (b) falta de triagem inversa para U14:12 e U14:27–28, agora mapeados como relações temáticas distintas ou sem alvo; (c) U14:18–20 não identificados como dimensões explícitas de G07, agora listados como sem alvo G07; e (d) evidência insuficiente sobre fontes, corrigida com caminho/hash do relatório em `G00_ATOMIZATION_REPORT_PROVENANCE.md` e referências aos Masters. A revisão não propôs merge comprovado; todos os itens ficam `NOT_VERIFIED`.
+
+EVIDENCE: `docs/G00_ATOMIZATION_REPORT_PROVENANCE.md` -> arquivo JSON externo `DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json`, SHA-256 `356f82159aca989c92d188875c98d92b9e237ab3a1c83fb58406f195bd77d8c7`, 249 IDs e 74 recomendações `merge_duplicate`; Plan Master §3 G07 (linha 24) e §4 U14 (linha 71), GOAL Master matriz (linha 29); draft `G00_ATOMS_G06_G08_U13_U18_DRAFT.md` -> IDs candidatos. Crosswalk local lista 13 origens G07, cinco correspondências lexicais, quatro relacionadas e quatro sem alvo U14; U14:12/18–20/27–28 triados na direção inversa. Classificações são propostas analíticas, não fatos de equivalência.
