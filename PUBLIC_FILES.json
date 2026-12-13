@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "94609af5523c2303c3663c8b35f827d95cf9a59d49b4ce8070f73ef4225edf3e"
+      "sha256": "afc1683cca13eb5a07cb41436980c38c901a895002fb2095f75fdf719c1cc38b"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -292,7 +292,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "fa1ce8440e890e8df2dd713d55414436d0bbd1350641978dd9afa2acdf35fbaa"
+      "sha256": "5243c024742074ced22dacb06615e723d0b1eac14d31b53fd7652b08c06fafef"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -1108,7 +1108,7 @@
     },
     {
       "path": "test/provider-adapter.test.js",
-      "sha256": "1c19c462d3c739c8cc678c87ea6162204c6b9f74a702a9c79853bc589bfb3744"
+      "sha256": "a099e367317d7f47ea3b0cba1f937780467183b65a95804ec3100615bc98f82c"
     },
     {
       "path": "test/provider-attempt-ledger.test.js",

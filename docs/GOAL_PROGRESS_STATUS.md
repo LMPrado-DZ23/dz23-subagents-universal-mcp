@@ -1050,3 +1050,10 @@ Commit `fe41a1154b1e6ddb3ae7ceeac7394d015ef7b36b` enviado à branch autorizada `
 EVIDENCE: `gh run view 49150059043 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, SHA exato `fe41a1154b1e6ddb3ae7ceeac7394d015ef7b36b`; `git status --short` antes do commit -> limpo.
 
 Progresso funcional: **0/54 verificadas — 0% do tracker provisório; 23 parciais (42,6%); 31 pendentes**. Percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+## CI checkpoint documental — falha temporal e correção de espera — 2026-12-13
+
+O run `49150512579` (SHA documental `cd561f84d46466682bb34fad540fd344292a1170`) terminou 18/19: Ubuntu/Node 24 falhou em `test/provider-adapter.test.js:59`, com o subprocesso de importação isolada excedendo a espera de 15 s durante `npm test`; o relatório final foi 614 pass, 1 fail, 1 skipped. O mesmo teste direcionado local passou em 2,6 s. A espera do filho foi aumentada a 60 s, preservando a mesma asserção de saída/código e a proteção contra processo que não termina. O teste direcionado passou 1/1; o gate local subsequente passou em 93,22% linhas / 82,83% branches / 89,65% funções. Correção ainda aguarda CI exato; o run 49150512579 permanece falho e não é substituído retroativamente.
+
+EVIDENCE: `gh run view 49150512579 --job 151196087898` -> Ubuntu/Node 24, Regression tests failure; `gh run view --log-failed --job 151196087898` -> `test/provider-adapter.test.js:59`, subprocess timeout 15,000 ms, 614 pass/1 fail/1 skip; `node --test --test-name-pattern="injected adapter when built-in provider modules are absent" test/provider-adapter.test.js` -> 1/1; novo `npm run test:gate` -> exit 0, 93.22/82.83/89.65.
+
+Progresso funcional permanece **0/54 verificadas; 23 parciais (42,6%); 31 pendentes**, denominador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.

@@ -117,7 +117,7 @@ test('Router runs with an injected adapter when built-in provider modules are ab
       timedOut = true;
       child.kill();
       killTimer = setTimeout(() => child.kill('SIGKILL'), 1000);
-    }, 15_000);
+    }, 60_000);
     child.once('error', error => {
       processError ??= error;
       if (!child.pid) clearTimeout(timer);
