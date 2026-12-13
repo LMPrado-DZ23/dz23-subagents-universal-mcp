@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {stack} from './helpers-410.js';
 import {startDashboard} from '../src/dashboard.js';
-import {createCleanupQueue, runDockerCleanupControl} from '../src/cleanup-queue.js';
+import {createCleanupQueue, removeDockerContainer, runDockerCleanupControl} from '../src/cleanup-queue.js';
 import {killProcessTree} from '../src/process-tree.js';
 import {classifyDockerProducerExit, dockerEndpointIsLocal, dockerProducerArgs, dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
 
@@ -64,6 +64,35 @@ test('Docker cleanup control rejects failed CLI commands but accepts an already 
   await assert.rejects(runDockerCleanupControl(['rm', '-f', 'box'], {env: {}, spawnProcess: () => { throw new Error('spawn failed'); },
     killProcessTree: () => {}, allowMissing: /no such container/i}), error => error.message === 'spawn failed' &&
       error.cleanupFailureKind === 'docker_cleanup_spawn_failed' && error.cleanupOperation === 'rm');
+});
+
+test('Docker cleanup waits for an automatic container removal already in progress', async () => {
+  const calls = [];
+  let inspections = 0;
+  const childWithResult = (code, stderrText = '', stdoutText = '') => {
+    const child = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.stdout = new EventEmitter();
+    process.nextTick(() => {
+      if (stdoutText) child.stdout.emit('data', Buffer.from(stdoutText));
+      if (stderrText) child.stderr.emit('data', Buffer.from(stderrText));
+      child.emit('close', code);
+    });
+    return child;
+  };
+  await removeDockerContainer('box', {env: {}, pollMs: 1, spawnProcess: (_exe, args) => {
+    calls.push(args);
+    if (args[0] === 'rm') return childWithResult(1, 'removal of container is already in progress');
+    inspections++;
+    if (inspections === 1) return childWithResult(0, '', 'box is still visible');
+    return childWithResult(1, 'Error: No such object: box');
+  }, killProcessTree: () => {}});
+  assert.deepEqual(calls.map(args => args[0]), ['rm', 'inspect', 'inspect']);
+
+  await assert.rejects(removeDockerContainer('box', {env: {}, timeoutMs: 25, pollMs: 2, spawnProcess: (_exe, args) => {
+    if (args[0] === 'rm') return childWithResult(1, 'removal of container is already in progress');
+    return childWithResult(0);
+  }, killProcessTree: () => {}}), error => error.cleanupFailureKind === 'docker_container_removal_wait_timeout');
 });
 
 test('Windows process-tree cleanup reports taskkill failure and timeout', async () => {

@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {StringDecoder} from 'node:string_decoder';
 import {ToolError} from './errors.js';
-import {createCleanupQueue, runDockerCleanupControl} from './cleanup-queue.js';
+import {createCleanupQueue, removeDockerContainer, runDockerCleanupControl} from './cleanup-queue.js';
 import {killProcessTree as killTree} from './process-tree.js';
 import {safeRepository, runGit, isProtectedName} from './workspace.js';
 import {maskSecrets} from './privacy.js';
@@ -355,8 +355,7 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
     }, timeoutMs);
     const killContainer = containerName => runDockerCleanupControl(['kill', containerName], {env: dockerEnv, spawnProcess: spawn,
       killProcessTree: killTree, allowMissing: /no such container|not running/i});
-    const removeContainer = containerName => runDockerCleanupControl(['rm', '-f', containerName], {env: dockerEnv, spawnProcess: spawn,
-      killProcessTree: killTree, allowMissing: /no such container/i});
+    const removeContainer = containerName => removeDockerContainer(containerName, {env: dockerEnv, spawnProcess: spawn, killProcessTree: killTree});
     const cleanupContainers = createCleanupQueue(async pending => {
       await Promise.allSettled(pending.map(killContainer));
       if (pending.includes(producerName) && !producerClosed) await killTree(producer);
