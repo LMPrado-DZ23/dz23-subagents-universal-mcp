@@ -790,3 +790,5 @@ CI desta reconciliação de inventário: run `49119215705` -> `completed/success
 - Tracker: 0/54 fechado, 23 parcial, 31 pendente; denominador provisório; percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
 
 EVIDENCE: revisão read-only contra Plano §3 G07 (`STATE/PLAN_MASTER_V3.1.txt:24`) e §4 U14 (`:71`); draft/crosswalk atualizados; CI anterior `49119215705` SUCCESS 13/13 no SHA `6763970fc52cc3827da7d3c9c8fa13483f4fd1e0` (não cobre estas alterações).
+
+CI dos checkpoints G00: run `49119617103` -> `completed/success`, 13/13 jobs, SHA `6e6e0c02a6dc493129024bf2573382f674562abb`; run `49119897675` -> `completed/success`, 13/13 jobs, SHA `e64db00f4d554ea39fc37a066368072e4293cc1a`. O primeiro valida a reconciliação do inventário; o segundo valida o crosswalk G07:04/U14:06 e o estado documental. Nenhum requisito foi promovido.
