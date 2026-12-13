@@ -481,3 +481,23 @@ EVIDENCE: Node `git rev-list --all` + `git show <sha>:docs/G00_ATOMS_G03_G05_U07
 - Os JSONs externos preservam suas `source_clause` originais como evidência bruta; o crosswalk/ledger versionado agora aponta para linhas verificadas e não altera texto normativo nem recomendação.
 
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:58–65` -> U10 title 58/body59, U11 title61/body62, U12 title64/body65; `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:26–27,35–36` -> §08 body27 and §11 body36. `rg` after correction -> no U10 line58, U11 line61, or U12 line64 shorthand references remain in G00 crosswalks.
+
+
+### Revisão G01/U02/U06: condicionalidade delimitada — 2026-12-13
+
+Uma revisão independente read-only apontou três classificações `CONDITIONAL` excessivamente amplas no lote G00–G02/U01–U06. A conferência direta da fonte normativa confirma:
+
+- G01:15 — Plano §3, linha 18, exige incluir na matriz os clientes efetivamente usados pelo DZ23; a condição de autorização/disponibilidade refere-se a Codex/Claude em G01:08, e o acesso ao terceiro cliente independente está em G01:09. A classificação candidata foi ajustada de `CONDITIONAL` para `CONSTRAINT`.
+- U02:01 — Plano §4, linha 35, exige inventariar os clientes nomeados mesmo que suporte varie por operação e acesso. A classificação candidata foi ajustada de `CONDITIONAL` para `SUBCHECK`; as células de suporte continuam podendo ser `UNSUPPORTED`/`NOT_VERIFIED`.
+- U06:08 — Plano §4, linha 47, condiciona explicitamente frontend/UX quando aplicável, não os demais papéis mínimos. A classificação candidata foi ajustada de `CONDITIONAL` para `SUBCHECK`, separando a lista obrigatória da aplicabilidade de frontend/UX.
+
+As alterações refinam recomendações de atomização; não aceitam implementação, não mudam estado `NOT_VERIFIED`, não aprovam deduplicação e não congelam nem alteram o denominador. O JSON-fonte é preservado sem alterações.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:18,35,47` -> texto condicional limitado a Codex/Claude, terceiro cliente e frontend/UX; auditoria read-only independente -> os três achados acima; draft `G00_ATOMS_G00_G02_U01_U06_DRAFT.md` -> classes atualizadas, aceitação `NOT_VERIFIED`, `denominator_effect=NONE`.
+
+
+#### Follow-up independente das três classificações
+
+A segunda revisão read-only confirmou as classes `CONSTRAINT` (G01:15) e `SUBCHECK` (U02:01/U06:08), mas refinou os limites de aceite: G01:15 exige que clientes DZ23 já usados apareçam na matriz, sem exigir teste real de todos; smoke real vale para o conjunto prioritário do gate e demais alvos permanecem best-effort. U02:01 exige inventário de todos os alvos nomeados, sem estender o gate real a cada um. Para U06:08, a regra de aplicabilidade frontend/UX continua uma proposta pendente, não uma exigência aprovada pelo Plano. O draft foi ajustado; todos seguem `NOT_VERIFIED` e `denominator_effect=NONE`.
+
+EVIDENCE: follow-up independente read-only contra `STATE/PLAN_MASTER_V3.1.txt:18,35,47` -> classes confirmadas e fronteiras de teste/aplicabilidade acima; draft rows G01:15/U02:01/U06:08 atualizadas, sem alteração de estado/denominador.

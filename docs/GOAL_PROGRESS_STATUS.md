@@ -8,6 +8,17 @@
 - Progresso funcional oficial continua `NOT_VERIFIED`. Roll-up descritivo permanece 0/54 linhas fechadas, 23 parciais e 31 pendentes; `NOT_RELEASE_READY`. A contagem corrigida do inventário de links de merge também foi sincronizada no registro G00; não há aceites ou merges novos.
 
 EVIDENCE: `codex --version` -> `codex-cli 0.172.0`; `codex mcp list --json` sob `CODEX_HOME` temporário -> código 0, configuração stdio habilitada, sem conexão/catálogo na saída; diretório `DZ23_STATE_DIR` temporário -> 0 arquivos; `gh run view 49110794145` -> SUCCESS 13/13 no SHA anterior `70cd6de0a91cd1525eb1367f80775af680a5a14c`; tracker G00 permanece provisório.
+
+
+## G00 — revisão de atomização e citações G01/U01–U06 — 2026-12-13
+
+- Revisão independente e comparação direta com o Plano levaram a estreitar três recomendações `CONDITIONAL`: G01:15 → `CONSTRAINT`; U02:01 e U06:08 → `SUBCHECK`. Permanecem rascunhos `NOT_VERIFIED`; nenhum requisito foi aceito ou contado. Follow-up confirmou as classes e limitou smoke ao conjunto prioritário; clientes extras DZ23 são inventariados/best-effort, e aplicabilidade frontend/UX fica proposta `NOT_VERIFIED`.
+- Revalidação reproduzível: SHA-256 do Plano externo e de `STATE/PLAN_MASTER_V3.1.txt` coincide; 124/124 IDs únicos do JSON-fonte aparecem no draft; texto exato da cláusula encontra uma linha única para 124/124. No JSON original, 53 referências já apontavam ao corpo e 71 à linha de cabeçalho anterior; o draft versionado aponta ao corpo normativo em 124/124 casos. O draft tem 130 IDs únicos (124 fonte + seis adições G00:22–27) e 134 linhas porque U06:12 inclui quatro subchecks suplementares.
+- Tentativa de revisão externa DeepSeek/Gemini não executada: estimativa para dois revisores retornou `max_total_cost_usd=null`/preço desconhecido; AI Bridge reportou `execution_enabled=false` e zero agentes executáveis. Não há base para garantir o teto autorizado de US$0,10.
+- Percentual funcional oficial segue `NOT_VERIFIED`; roll-up provisório 0/54 linhas verificadas, 23 parciais, 31 pendentes; `NOT_RELEASE_READY`.
+
+EVIDENCE: `node -e` comparando SHA, IDs e linhas de cláusula do JSON/draft/Plano -> 124/124 alinhados ao corpo no draft, 0 erro; `mcp__dz23_subagents__cost_estimate(consensus, models=2)` -> custo máximo desconhecido; `mcp__ai_bridge__bridge_health` e `bridge_list_agents` -> execução desabilitada, 0 executáveis; revisão independente read-only -> três recomendações com condicionalidade ampliada.
+
 ## Atualização do checkpoint G08 — 2026-12-13
 
 - O commit `fd5785ba5dca52c9ccff328b6f7f5736b478645a` passou GitHub Actions run `49105672377`: `SUCCESS`, 13/13 jobs. A matriz Windows/Linux, cobertura, Inspector, contratos, auditoria pública e runtimes nativos passaram.
