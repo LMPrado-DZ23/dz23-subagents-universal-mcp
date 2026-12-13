@@ -313,3 +313,11 @@ EVIDENCE: `node --test test/account-providers-430.test.js` -> 12/12; `npm test` 
 O CI `49064760537` terminou com falha em sete verificações de manifesto/release, todas relacionadas ao hash de `src/sandbox.js` divergente em `PUBLIC_FILES.json`. Os testes de regressão do workflow e os jobs não relacionados ao manifesto passaram; não se conclui daí que todos os gates do SHA passaram. O manifesto foi regenerado no worktree atual (`node scripts/update-manifest.mjs`), e as verificações locais de release e arquivos públicos passam. A falha do CI é evidência de que o SHA publicado não passou; a correção local ainda precisa de suíte, revisão do diff, commit/push autorizado e novo CI exato. Nenhum requisito foi promovido, pois a fatia G08/U10 continua parcial e sem revisão independente.
 
 EVIDENCE: `gh run view 49064760537 --job 150924359288 --log-failed` -> `Integrity mismatch: src/sandbox.js`; `gh run view 49064760537 --json jobs` -> 7 jobs de release/public falharam pelo manifesto; `node scripts/update-manifest.mjs` -> 292 arquivos; `npm run check:release` -> PASS/292; `npm run check:public` -> PASS, 293 tracked/292 listed. Roll-up provisório: 0/54 fechados, 23/54 parciais (42,6%), 31 pendentes; `NOT_RELEASE_READY`.
+
+## CI do checkpoint documental G00 — 2026-12-13
+
+- Commit `0da47dd9663427636e9108c7a25134ff06a97bef` (`docs: reconcile G00 progress and V3.2 crosswalks`) foi validado pela GitHub Actions run `49067787376`: **SUCCESS, 13/13 jobs** no SHA exato.
+- Cobertura desse commit: auditoria do manifesto público, runtime nativo Linux/Windows, contratos MCP, Inspector oficial Linux/Windows, suíte e coverage em Linux/Windows com Node 22/24/26 conforme a matriz do workflow.
+- Resultado de CI comprova apenas os gates configurados nesse SHA; não homologa host real externo, requisitos G00, cruzamentos V3.2 ou release final.
+- Roll-up inalterado: **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+EVIDENCE: `gh run view 49067787376 --json status,conclusion,headSha,jobs` -> `success`, 13 jobs concluídos, SHA `0da47dd9663427636e9108c7a25134ff06a97bef` (`docs/GOAL_PROGRESS_STATUS.md`).
