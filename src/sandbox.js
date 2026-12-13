@@ -259,7 +259,7 @@ async function requireLocalDockerEndpoint(env, timeoutMs) {
       let endpoint;
       try { endpoint = JSON.parse(output.trim()); } catch { endpoint = null; }
       if (code !== 0 || !dockerEndpointIsLocal(endpoint)) {
-        finish(new ToolError('sandbox_setup_failed', 'patch validation requires a verifiably local Docker engine'));
+        finish(new ToolError('sandbox_setup_failed', 'patch validation requires a Docker endpoint classified as local'));
       } else finish();
     });
   });

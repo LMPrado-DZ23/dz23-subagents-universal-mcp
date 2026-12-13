@@ -143,7 +143,7 @@ test('patch_validate refuses a remote Docker endpoint before staging or command 
     assert.equal(JSON.parse(context.stdout.trim()), process.env.DOCKER_HOST, 'Docker CLI resolves the configured remote endpoint');
     const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
     assert.equal(out.error?.code, 'sandbox_setup_failed');
-    assert.match(out.error?.message || '', /requires a verifiably local Docker engine/);
+    assert.match(out.error?.message || '', /requires a Docker endpoint classified as local/);
     assert.doesNotMatch(JSON.stringify(out), /203\.0\.113\.7/, 'endpoint addresses are not echoed to tool callers');
     assert.equal(git('status', '--porcelain').stdout.trim(), '', 'remote endpoint rejection leaves the original checkout unchanged');
   } finally {
