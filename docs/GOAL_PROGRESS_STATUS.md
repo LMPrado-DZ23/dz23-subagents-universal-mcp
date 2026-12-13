@@ -733,3 +733,13 @@ EVIDENCE: Node child_process -> 3 blobs no `git rev-list --all`; SHA-256 do blob
 - O ledger contava indevidamente U12:15–16 entre os links normalizados, embora seus links brutos apontem a U12:13–14 (paths/plataformas), alvos semanticamente incompatíveis.
 - Contagem corrigida: 9 alvos shorthand válidos + 1 origem com IDs explícitos (U16:22) = 10 origens endereçáveis; 77/87 sem alvo candidato válido (71 generalizados, 4 sem links, 2 semanticamente incompatíveis). Zero equivalências aprovadas.
 - Progresso oficial segue `NOT_VERIFIED`; esta reconciliação de links não altera denominador de requisitos.
+
+### G00 — crosswalk G02/U04 e CI remoto — 2026-12-13
+
+- Revisão G02 confirmou G02:10 e destacou que G02:14 (“zero achados altos/críticos abertos”) é gate agregado; G02:15 (“testes negativos comprovados”) deve ser tratado como subcheck/evidência para evitar dupla contagem sem aceite próprio.
+- Revisão U04 relacionou U04:01–11 individualmente aos candidatos G04 pertinentes, distinguindo relações parciais, cenário compartilhado e ausência de correspondência direta. U04:10 segue gate agregado; G04:25 continua gate distinto. A coluna `dependencies` U04 representa dependências normativas, não sobreposição.
+- Crosswalks foram registrados como análises `NOT_VERIFIED`, sem alterar critérios-fonte, promover requisito ou recalcular denominador.
+- Commit anterior `6acf087939e91107a95a914a7f40478378d50cec`, CI `49116096945`: `completed/success`, 13/13 jobs. Incluía os ajustes G02:10/U04:03, não os crosswalks acrescentados após esse CI.
+- Progresso descritivo: **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: CI `gh run view 49116096945 --json status,conclusion,headSha,jobs` -> completed/success, 13 jobs, SHA exato; revisões read-only G02/U04 comparadas a `STATE/PLAN_MASTER_V3.1.txt:19,21,41,94`; crosswalks candidatos em `G00_ATOMIZATION_AUDIT_DECISIONS.md` e `G00_G04_U11_RECONCILIATION_DRAFT.md`.

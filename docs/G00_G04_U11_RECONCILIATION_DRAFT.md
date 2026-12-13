@@ -86,3 +86,25 @@ As ligações acima são propostas de rastreabilidade ao [crosswalk §10](GOAL_V
 - Não recalcular o roll-up 0/54 nem promover percentual até concluir a atomização de todos G/U, relações §10/A/H, aplicabilidade e revisão do SHA exato.
 
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt` G04 linha 21 e U11 linhas 61–62 comparados ao ledger de candidatos G04:01–25/U11:01–23 e `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt` A04 linha 42/H07/H09 linha 45. O presente artefato registra uma proposta de reconciliação; nenhuma suite foi executada nesta fatia documental e os critérios ainda não foram promovidos a matriz canônica.
+
+## Crosswalk analítico U04↔G04 — 2026-12-13
+
+Este quadro foi acrescentado após revisão independente de U04:01–11. É rastreabilidade proposta, não relação normativa já aprovada. Um teste pode compartilhar evidência, mas os critérios U04/G04 permanecem separados; não somar cenários como novos requisitos sem aceite próprio.
+
+| U04 candidato | G04 candidato relacionado | Relação proposta e limite |
+|---|---|---|
+| U04:01 campos/autoridade da missão | G04:03 filas persistentes; G04:05 lease/fencing | Parcial: G04 não cobre o conjunto owner/orchestrator_id/epoch/versão/política. |
+| U04:02 um controlador ativo | G04:05; cenário G04:22 | Relacionado; corrida genérica não prova a propriedade integral de controlador único. |
+| U04:03 workers paralelos com leases por tarefa | G04:05; cenário G04:22 | Parcial: lease é compartilhado; paralelismo e leases por tarefa são critérios U04 próprios. |
+| U04:04 pausa de atribuições e registro do trabalho em voo | G04:03/12/18/24 | Relacionado: persistência/restart cobrem partes; pausa e registro do handoff permanecem próprios de U04. |
+| U04:05 reconciliação de efeitos e checkpoint | G04:03/12/17/18 | Parcial: não assumir equivalência entre checkpoint de handoff e persistência da fila. |
+| U04:06 transição atômica de lease/epoch | G04:05 | Parcial: fencing compartilhado; atomicidade do takeover segue critério U04. |
+| U04:07 rejeição de escrita antiga | G04:05; cenário G04:20 | Relação forte para evidência de fencing; preservar os critérios de cada pai. |
+| U04:08 controle otimista de versão | G04:22 | Só cenário de teste relacionado; G04:22 não exige mecanismo de versão otimista. |
+| U04:09 cancelamento/takeover autorizados e auditados | G04:10; cenário G04:23 | Parcial: autorização e auditoria não são demonstradas pelo critério G04 identificado. |
+| U04:10 gate agregado de disputa/crash/lease/escrita/retomada | G04:18–24 e propriedades G04:03/05–12/17; gate G04:25 | Ligar cada cenário à propriedade testada e manter dois gates distintos; evitar somar cenários já subordinados como requisitos extras. |
+| U04:11 não transferir identidade/credenciais automaticamente | Nenhum G04 direto identificado | Sem mapeamento específico; não inventar. Revisar relação com segurança quando o lote G02 estiver completo. |
+
+Limite de esquema: na tabela U04 do draft, `dependencies=G02,G04` representa dependência declarada do Plano, não sobreposição. O crosswalk acima é mantido separado para evitar interpretar dependência como identidade ou duplicação. Todas as relações continuam `NOT_VERIFIED`; não há efeito no denominador (`NONE`).
+
+EVIDENCE: revisora independente read-only contra `STATE/PLAN_MASTER_V3.1.txt:21,41` e `docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md` G04:03/05/10/12/17–25; conferência local confirma que U04 usa coluna `dependencies` e cada relação foi rotulada com limites; nenhuma aprovação ou implementação alegada.
