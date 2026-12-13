@@ -499,3 +499,12 @@ EVIDENCE: `gh run view 49080831330 --json headSha,status,conclusion,jobs` -> `co
 - Nenhum requisito foi promovido. Roll-up permanece **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: `gh run view 49081179410 --json headSha,status,conclusion,jobs` -> `completed/success`, SHA `19e56361df34323be2161c9900bea8a8efb2cd4b`, 13/13 jobs.
+
+## CI do checkpoint e prova técnica para G08/U10 — 2026-12-13
+
+- Commit `fe860d5768996ace10377420fcd406630c3e3200` passou GitHub Actions run `49081575435`: `SUCCESS`, 13/13 jobs, zero falhas, SHA exato.
+- Prova isolada de viabilidade local no Docker Desktop Linux: um container com CPU/memória/PID limit e bind read-only do Git dir gerou o pack; um segundo container limitado recebeu e validou com `git index-pack --stdin`. Produtor e consumidor retornaram exit 0. O teste foi uma prova de conceito, não alteração do produto; não cobre todos os SOs, worktrees, concorrência nem rollback.
+- A prova sugere que o pack pesado pode ser produzido dentro de container sob cotas; montagem de Git metadata/config, proteção contra condições de corrida, paths multiplataforma e teste de regressão ainda precisam de desenho e validação. Nenhum requisito promovido.
+- Roll-up permanece **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49081575435 --json headSha,status,conclusion,jobs` -> `completed/success`, SHA `fe860d5768996ace10377420fcd406630c3e3200`, 13/13; probe Node spawn Docker produtor→consumidor -> exit 0/0, `index-pack --stdin` aceitou o pack; sem teste da integração de produção.
