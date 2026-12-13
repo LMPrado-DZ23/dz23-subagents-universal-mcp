@@ -24,12 +24,15 @@ function request(port, {pathname = '/', method = 'GET', headers = {}} = {}) {
 }
 
 test('docker sandbox drops capabilities and mounts a read-only root with bounded writable scratch', () => {
-  const args = dockerSandboxArgs({name: 'dz23-sandbox-test', work: 'C:/tmp/dz23-work', image: 'node:test', command: 'npm test'});
-  assert.deepEqual(args, ['run', '--rm', '--name', 'dz23-sandbox-test', '--network', 'none', '--cap-drop=ALL',
+  const args = dockerSandboxArgs({name: 'dz23-sandbox-test', patchFile: 'C:/tmp/dz23-change.diff', image: 'node:test', command: 'npm test',
+    objectFormat: 'sha1', head: 'a'.repeat(40), stagingLimitBytes: 64 * 1024 * 1024, setupMarker: 'DZ23_SETUP:', readyMarker: 'DZ23_READY'});
+  assert.deepEqual(args, ['run', '-i', '--rm', '--name', 'dz23-sandbox-test', '--network', 'none', '--cap-drop=ALL',
     '--security-opt=no-new-privileges:true', '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--tmpfs',
-    '/work:rw,nosuid,nodev,size=1g', '--cpus', '2', '--memory', '2g', '--pids-limit', '512', '-e', 'HOME=/tmp',
-    '-e', 'TMPDIR=/tmp', '-v', 'C:/tmp/dz23-work:/source:ro', '-w', '/work', 'node:test', 'sh', '-c',
-    'cp -R /source/. /work/ && exec sh -c "$1"', 'dz23-sandbox', 'npm test']);
+    `/work:rw,nosuid,nodev,size=${64 * 1024 * 1024}`, '--cpus', '2', '--memory', '2g', '--pids-limit', '512',
+    '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp', '-e', 'GIT_CONFIG_NOSYSTEM=1', '-e', 'GIT_CONFIG_GLOBAL=/tmp/dz23-gitconfig',
+    '-v', 'C:/tmp/dz23-change.diff:/patch/change.diff:ro', '-w', '/work', 'node:test', 'sh', '-c',
+    'set -eu; if ! command -v git >/dev/null 2>&1; then printf "%s%s\\n" "$4" git >&2; exit 251; fi; : > /tmp/dz23-gitconfig; if ! output=$(git init -q --object-format="$1" /work/repo 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo index-pack --stdin 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo update-ref refs/heads/dz23 "$2" 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo checkout --quiet --detach "$2" 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; if ! output=$(git -C /work/repo apply --check --whitespace=nowarn /patch/change.diff 2>&1); then printf "%s\\n" "$output" >&2; printf "%s%s\\n" "$4" patch >&2; exit 251; fi; if ! output=$(git -C /work/repo apply --whitespace=nowarn /patch/change.diff 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=patch;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi; printf "%s\\n" "$5" >&2; cd /work/repo; exec sh -c "$3"',
+    'dz23-sandbox', 'sha1', 'a'.repeat(40), 'npm test', 'DZ23_SETUP:', 'DZ23_READY']);
 });
 
 test('dashboard is read-only, loopback-only, token-protected and never exposes secrets', async t => {
@@ -74,11 +77,25 @@ async function repo(root) {
     "assert.match(status, /^NoNewPrivs:\\s+1/m);",
     "assert.ok(fs.readFileSync('/proc/mounts', 'utf8').includes(' /work tmpfs '));",
     "assert.ok(fs.existsSync('.git/objects'));",
+    "assert.equal(process.cwd(), '/work/repo');",
+    "assert.equal(fs.existsSync('/source'), false, 'the host workspace is not mounted into the container');",
     "assert.equal(fs.existsSync('.git/objects/info/alternates'), false);",
     "assert.throws(() => fs.writeFileSync('/etc/dz23-sandbox-probe', 'x'), {code: 'EROFS'});",
-    "assert.throws(() => fs.writeFileSync('/source/dz23-sandbox-probe', 'x'), {code: 'EROFS'});",
     "fs.writeFileSync('/tmp/dz23-sandbox-probe', 'ok');",
     "fs.writeFileSync('/work/dz23-sandbox-probe', 'ok');"
+  ].join('\n'));
+  await fs.writeFile(path.join(dir, 'sandbox-storage-cap-check.js'), [
+    "const assert = require('node:assert/strict');",
+    "const fs = require('node:fs');",
+    'const limit = 64 * 1024 * 1024;',
+    "const stat = fs.statfsSync('/work');",
+    'assert.equal(Number(stat.bsize) * Number(stat.blocks), limit, "configured work tmpfs capacity");',
+    "const fd = fs.openSync('/work/fill', 'w');",
+    'const block = Buffer.alloc(1024 * 1024);',
+    'let exhausted = false;',
+    'try { while (true) fs.writeSync(fd, block); } catch (error) { if (error.code !== "ENOSPC") throw error; exhausted = true; } finally { fs.closeSync(fd); }',
+    'assert.equal(exhausted, true, "the tmpfs rejects writes after its configured capacity");',
+    'assert.ok(fs.statSync("/work/fill").size <= limit);'
   ].join('\n'));
   const git = (...args) => spawnSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=a', ...args], {cwd: dir, encoding: 'utf8'});
   git('init', '-q'); git('add', '.'); git('commit', '-qm', 'init');
@@ -197,17 +214,23 @@ test('patch_validate ignores user global Git filters during host-side clone and 
   }
 });
 
-test('patch_validate docker mode runs without network', {skip: !hasGit || !hasDocker}, async t => {
-  const image = 'node:22-bookworm-slim';
-  const ready = spawnSync('docker', ['image', 'inspect', image], {timeout: 30000}).status === 0 || spawnSync('docker', ['pull', image], {timeout: 240000}).status === 0;
-  if (!ready) { t.skip('docker image could not be obtained on this machine'); return; }
+test('patch_validate stages the streamed Git pack and patch inside a capped tmpfs with no network', {skip: !hasGit || !hasDocker}, async t => {
+  const image = 'dz23/sandbox-node22:local';
+  const built = spawnSync(process.execPath, ['scripts/build-sandbox-image.mjs'], {cwd: process.cwd(), encoding: 'utf8', timeout: 240000});
+  if (built.status !== 0) { t.skip(`sandbox image build failed or Docker base image unavailable: ${built.stderr?.slice(-500) || built.error?.message || built.status}`); return; }
   const s0 = await stack(t);
   const {dir, fix} = await repo(s0.root);
-  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js', 'node sandbox-hardening-check.js'], sandboxTimeoutMs: 300000, sandboxMode: 'docker', sandboxImage: image}});
+  const fillCommand = 'node sandbox-storage-cap-check.js';
+  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js', 'node sandbox-hardening-check.js', fillCommand],
+    sandboxTimeoutMs: 300000, sandboxMode: 'docker', sandboxImage: image, sandboxMaxStagingBytes: 64 * 1024 * 1024}});
   const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
   assert.deepEqual([out.mode, out.network, out.exit_code], ['docker', 'none', 0], out.stderr);
+  assert.deepEqual([out.staging_enforcement, out.staging_limit_bytes], ['docker_work_tmpfs', 64 * 1024 * 1024]);
   const hardened = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node sandbox-hardening-check.js'});
   assert.equal(hardened.exit_code, 0, JSON.stringify(hardened));
+  const bounded = await s.tool('patch_validate', {workspace: dir, patch: fix, command: fillCommand});
+  assert.equal(bounded.exit_code, 0, JSON.stringify(bounded));
+  assert.equal(bounded.passed, true, 'the test observed ENOSPC at the configured temporary filesystem ceiling');
   const offline = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node -e "fetch(\'https://example.com\').then(()=>process.exit(0),()=>process.exit(3))"'], sandboxTimeoutMs: 120000, sandboxMode: 'docker', sandboxImage: image}});
   const net = await offline.tool('patch_validate', {workspace: dir, patch: fix, command: 'node -e "fetch(\'https://example.com\').then(()=>process.exit(0),()=>process.exit(3))"'});
   assert.equal(net.exit_code, 3, 'the container has no network');

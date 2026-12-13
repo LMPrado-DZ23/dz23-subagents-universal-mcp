@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "0d1e20f57612064631656b51387202f400366bba3bbbf8c63108958530648338"
+      "sha256": "a08dc2c3865c39bcf582062f4ac99fedd75153be59628fb402b38e3c4b449a49"
     },
     {
       "path": ".gitattributes",
@@ -129,6 +129,10 @@
     {
       "path": "config/examples/scoped-tokens.example.json",
       "sha256": "3ff3c9771ceec857bc0eb410cb827645671bf69a6865b55534d8a5fc10ccb176"
+    },
+    {
+      "path": "docker/sandbox/Dockerfile",
+      "sha256": "3184d802c25dd0a440d6baac4712370e42eb5a578aef4faa901aeb2f1a520ca6"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -276,7 +280,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "0b25a77342c4d13a19ee54b274bb38cee8edf688971426a5ce794ac86f14fb48"
+      "sha256": "abb411c792b169acbac4572470abbeb553190d1e27cf16a20be306b5d2878730"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -328,7 +332,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "06f86d526674a1d60fff898bed789fef59360c9875ccf7355bbdf452fda22511"
+      "sha256": "001ddb4e24dcab217b81cabd506c8b2f98eee3e9b239bb274ad24b340baf8a4f"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -352,11 +356,11 @@
     },
     {
       "path": "docs/SECURITY_AND_SECRETS.md",
-      "sha256": "367bacff0e4e715aa9f2a701973a0ee76ba77c9c02a38a765cb12b8f9df733fc"
+      "sha256": "3bdc094cf7295390a920fdfb1ca6af71dbd4e1967c4c04ea53fea748b7697cbe"
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "d48b2650ffb77180099ef75b92005a50d01a7a9391d180633567279cf3247604"
+      "sha256": "18efac8228f9bd6454b22cf7ab90488762589a619db91af9abe21f15d329c769"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -440,11 +444,15 @@
     },
     {
       "path": "package.json",
-      "sha256": "40702e358603e762fbb0aefdb8ccc4b7b5e06389914965c046ec45a95a3e242c"
+      "sha256": "7c3b21478b45e0f1bc486c9dfc8c2906ce7986aebfa6eaf1603ef0e53509165c"
     },
     {
       "path": "scripts/audit-public-files.mjs",
       "sha256": "70f45565201d16ad03a27623d89626391bcc59d55dd53b5269ca8497b5af613c"
+    },
+    {
+      "path": "scripts/build-sandbox-image.mjs",
+      "sha256": "b02d98472a75d6fdbba55b21d169d9b527bd7a9376588a57c4b1b96d07f17b0f"
     },
     {
       "path": "scripts/check.mjs",
@@ -476,7 +484,7 @@
     },
     {
       "path": "scripts/package-smoke.mjs",
-      "sha256": "7a4556c1fc7bf11cf3a8a2fb407a3b48f310e9f70cc412e88c8153ca4a14dfe3"
+      "sha256": "b8f8916b0d25caa94b998a9ced3aeae1aa75d2b461e3c32b3b1a13825fa29a1a"
     },
     {
       "path": "scripts/publish-github.mjs",
@@ -492,7 +500,7 @@
     },
     {
       "path": "scripts/update-manifest.mjs",
-      "sha256": "f4be6935fd43e6ea2891c4ae04eda7b2ec211e4284fad7d4837db6b213b9d255"
+      "sha256": "c596c329c5a47858e1cf1d24877ba3d785280f9878cb8866378abc1cbddb677f"
     },
     {
       "path": "src/audit-log.js",
@@ -524,7 +532,7 @@
     },
     {
       "path": "src/config.js",
-      "sha256": "53dcd976e48a7d49057035752205811b07f6c04462f5eff3aef75cc5f36f493c"
+      "sha256": "2c1fe79414d7c4a3aa01c01d494d19fd177e8a1109076ee2c7cce4e4c9b9e614"
     },
     {
       "path": "src/consensus.js",
@@ -792,7 +800,7 @@
     },
     {
       "path": "src/sandbox.js",
-      "sha256": "565fe28e629b643b6544048a43897c0f31fdf5762002d48cf465216f6eeb3a78"
+      "sha256": "9a8e8a468622100531d7c93edc93f078b3c100696555517eb3460802bcd50883"
     },
     {
       "path": "src/schema.js",
@@ -988,7 +996,7 @@
     },
     {
       "path": "test/dashboard-sandbox-420.test.js",
-      "sha256": "39e6b365db63ee0ab3c5793f7eb16aeab403a5ed30c3ab744088da0c15992a06"
+      "sha256": "ac63f689a2094b587b69f54f4759043de6169346dc736c3a38f2d9e7168b59c4"
     },
     {
       "path": "test/generic-providers.test.js",

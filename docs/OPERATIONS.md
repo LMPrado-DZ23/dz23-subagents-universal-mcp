@@ -405,10 +405,10 @@ foi de fato feito).
 | `DZ23_SANDBOX_ENABLED` | `false` | — | Liga `patch_validate` (exige também `DZ23_WORKSPACE_ROOTS` e `DZ23_SANDBOX_COMMANDS`) |
 | `DZ23_SANDBOX_COMMANDS` | vazio | até 20 | Comandos permitidos, separados por `;;` (ex.: `npm test;;npm run lint`); o cliente só escolhe um deles |
 | `DZ23_SANDBOX_MODE` | `docker` | `docker`, `process` | `docker` roda com `--network none`; `process` executa o código do diff com seu usuário e rede (só com valor explícito) |
-| `DZ23_SANDBOX_IMAGE` | `node:22-bookworm-slim` | — | Imagem do modo `docker` |
+| `DZ23_SANDBOX_IMAGE` | `dz23/sandbox-node22:local` | imagem com Node, sh e Git | Imagem do modo `docker`; antes de habilitar, execute `npm run sandbox:build-image` |
 | `DZ23_SANDBOX_TIMEOUT_MS` | `300000` | 5 000–1 800 000 | Tempo máximo do comando de validação |
 | `DZ23_SANDBOX_MAX_OUTPUT_CHARS` | `65536` | 1 024–1 048 576 | Final de stdout/stderr devolvido |
-| `DZ23_SANDBOX_MAX_STAGING_BYTES` | `805306368` (768 MiB) | 64 MiB–768 MiB | Limite de admissão estimado antes do clone temporário; não é quota de disco do sistema operacional |
+| `DZ23_SANDBOX_MAX_STAGING_BYTES` | `805306368` (768 MiB) | 64 MiB–768 MiB | Estimativa de admissão; no modo Docker também é o tamanho máximo imposto à tmpfs `/work`; no modo `process` não há quota |
 
 ## Missões assíncronas, travas e auditoria (4.1.0)
 
@@ -476,7 +476,8 @@ iniciar (o servidor não usa shell); nesses casos aponte `DZ23_CLI_<NOME>_PATH` 
 - **Sandbox:** o padrão é `docker` e exige o Docker em execução. `DZ23_SANDBOX_MODE=process` roda o código do diff
   com seu usuário e acesso à rede; use só com clientes e modelos em que você confia.
   Projetos que precisam de `npm install` antes dos testes precisam das dependências na imagem Docker ou de um
-  comando permitido que as instale.
+  comando permitido que as instale. Antes de habilitar `patch_validate`, construa a imagem Docker com Git com
+  `npm run sandbox:build-image`; imagens customizadas devem fornecer Node, `sh` e Git.
 
 ## Docker
 

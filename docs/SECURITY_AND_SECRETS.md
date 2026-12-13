@@ -162,12 +162,15 @@ Chamadas canceladas ou com timeout depois de enviadas ao provider entram no orç
 - O painel escuta só em `127.0.0.1`, recusa `Host` diferente de loopback, exige o token aleatório da execução
   (comparação em tempo constante), só responde `GET` e não mostra chaves nem tokens de trava.
 - `patch_validate` fica desligado por padrão. O cliente não escolhe comandos: só um dos definidos pelo operador em
-  `DZ23_SANDBOX_COMMANDS`, por igualdade exata. O diff é aplicado num clone temporário; caminhos protegidos,
-  absolutos, `..` e `.git` são recusados antes de copiar. O comando recebe ambiente mínimo, sem as chaves de
-  provedor do servidor. O diff é código escrito pelo cliente e o comando de teste o executa: por isso o padrão é
-  `docker` (`--network none`, capabilities removidas, `no-new-privileges`, raiz somente leitura, `/source` read-only
-  e execução numa cópia `/work` tmpfs de 1 GiB; `/tmp` é tmpfs de 256 MiB, além de limites de CPU, memória e
-  processos), e symlinks e submódulos no diff são recusados. O container ainda
+  `DZ23_SANDBOX_COMMANDS`, por igualdade exata. Caminhos protegidos, absolutos, `..` e `.git` são recusados.
+  No modo Docker, o processo host transmite o pack do `HEAD` por pipe; clone, checkout e aplicação do diff
+  ocorrem na tmpfs `/work`, cujo tamanho é limitado por `DZ23_SANDBOX_MAX_STAGING_BYTES`; o workspace do host
+  não é montado no container e o arquivo do diff é montado somente leitura. O comando recebe ambiente mínimo,
+  sem as chaves de provedor do servidor. O diff é código escrito pelo cliente e o comando de teste o executa:
+  por isso o padrão é `docker` (`--network none`, capabilities removidas, `no-new-privileges`, raiz somente
+  leitura, `/tmp` tmpfs de 256 MiB, além de limites de CPU, memória e processos), e symlinks e submódulos no
+  diff são recusados. A imagem padrão local com Git precisa ser criada com `npm run sandbox:build-image`.
+  O container ainda
   compartilha o kernel do host e não equivale a uma VM; mantenha Docker/host atualizados e não o trate como
   barreira contra vulnerabilidades do kernel ou do daemon.
   **O modo `process` (só com `DZ23_SANDBOX_MODE=process`) não tem isolamento de rede nem de sistema de arquivos**:

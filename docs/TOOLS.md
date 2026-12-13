@@ -444,25 +444,36 @@ sem chamar provedores.
 2. aplica as mesmas checagens de `git_readonly` (repositório dentro da raiz, configuração sem programas);
 3. mede o armazenamento de objetos Git, os blobs que `HEAD` materializaria e o diff; recusa com
    `sandbox_limit` quando a estimativa conservadora excede `DZ23_SANDBOX_MAX_STAGING_BYTES` (768 MiB por
-   padrão). Depois clona sem hardlinks numa pasta temporária no commit `HEAD`, verifica e aplica o diff
-   (`patch_rejected` se não aplicar);
-4. roda o comando com ambiente mínimo (sem as chaves de provedor do servidor), `HOME`/`TEMP` na pasta
-   temporária e limite `DZ23_SANDBOX_TIMEOUT_MS` (a árvore de processos é encerrada no timeout);
+   padrão). No modo Docker, envia o pack Git por pipe direto para o container; `git index-pack`, checkout,
+   validação e aplicação do diff ocorrem em `/work/repo` dentro da tmpfs, sem montar o workspace original.
+   O tamanho configurado é imposto à tmpfs durante toda a cópia e execução; se a preparação atingir o
+   limite, retorna `sandbox_limit` (HTTP 413). `patch_rejected` indica que o diff não aplica em `HEAD`;
+4. roda o comando com ambiente mínimo (sem as chaves de provedor do servidor), `HOME`/`TMPDIR` em `/tmp`
+   e limite `DZ23_SANDBOX_TIMEOUT_MS` para o fluxo Docker, incluindo staging e execução (a árvore do container
+   é encerrada no timeout);
 5. devolve `exit_code`, `passed`, `timed_out`, duração e o final de stdout/stderr (segredos mascarados) e
    apaga a pasta temporária.
 
 O repositório original nunca é alterado e nada é commitado ou enviado. Uma validação por vez
 (`sandbox_busy`). Diffs que criam ou alteram symlinks ou submódulos são recusados.
-O limite de staging é uma barreira de admissão baseada numa medição anterior ao clone, não uma quota
-imposta pelo sistema de arquivos; ele depende do contrato de que nenhum escritor concorrente não confiável
-altere o repositório durante a operação. O limite tmpfs de `/work` continua sendo a barreira de espaço
-durante a execução no container Docker.
+O preflight continua sendo uma estimativa: ele rejeita trabalhos provavelmente maiores antes do stream. No
+modo Docker, a tmpfs de `/work` impõe adicionalmente o teto de bytes da configuração no kernel Linux. O patch
+fica em bind mount somente leitura, fora dessa cota, e `/tmp`
+tem seu próprio limite de 256 MiB. Tmpfs usa memória do container, respeita o `--memory` de 2 GiB e pode usar
+swap conforme a configuração do host; isso limita espaço no filesystem de staging, mas não promete que dados
+temporários jamais alcancem swap. A política de trusted writer continua necessária enquanto o processo host
+lê e empacota o repositório. O modo `process` continua com somente o preflight estimado e sem isolamento.
 
 **O diff é código escrito pelo cliente**: o comando de teste executa esse código. Por isso o modo padrão é
 `docker` (`docker run --network none`, sem capabilities e com `no-new-privileges`, raiz do container somente leitura,
-`/source` bind-mount somente leitura copiado para `/work` tmpfs de 1 GiB, `/tmp` tmpfs de 256 MiB, além de limites
-de CPU, memória e processos; imagem `DZ23_SANDBOX_IMAGE`,
-padrão `node:22-bookworm-slim`; dependências precisam estar no repositório ou na imagem). O modo `process`
+sem montar o workspace do host, objetos Git transmitidos por pipe e materializados em `/work` tmpfs limitado por
+`DZ23_SANDBOX_MAX_STAGING_BYTES` (esta cota cobre `/work`, não todo o armazenamento temporário), patch montado
+somente leitura, `/tmp` tmpfs de 256 MiB e limites de CPU,
+memória e processos; imagem `DZ23_SANDBOX_IMAGE`, padrão `dz23/sandbox-node22:local`, construída com
+`npm run sandbox:build-image`; dependências precisam estar no repositório ou na imagem). Imagens customizadas
+precisam conter Node, `sh` e Git. Docker documenta que tmpfs requer engine Linux e que seu uso conta contra a
+memória do container ([tmpfs mounts](https://docs.docker.com/engine/storage/tmpfs/)); em Windows use o engine Linux
+do Docker Desktop. O modo `process`
 só é usado com `DZ23_SANDBOX_MODE=process` explícito: ele roda o código do diff **com o seu usuário, acesso à
 rede e aos seus arquivos**, e só é aceitável quando você confia no cliente e no modelo que geram os diffs.
 

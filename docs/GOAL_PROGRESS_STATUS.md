@@ -2,6 +2,14 @@
 
 Snapshot date: 2026-12-12. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
 
+## G08 continuation — bounded Docker repository staging (local, not release verified)
+
+- The Docker path now streams Git objects from the host into the container, initializes/checks out the requested HEAD and applies the patch inside `/work`; the original workspace is not bind-mounted. `/work` has a Docker tmpfs byte limit from `DZ23_SANDBOX_MAX_STAGING_BYTES`. The patch is a separate read-only bind mount and `/tmp` is a separate 256 MiB tmpfs, so the `/work` limit is not an aggregate quota for all temporary data.
+- Added a pinned Node 22 slim based sandbox image with Git and `npm run sandbox:build-image`. The package smoke check includes the build script and Dockerfile.
+- Local evidence: `node --test test/dashboard-sandbox-420.test.js` PASS 6/6, including a 64 MiB `/work` capacity/ENOSPC integration check; `npm test` PASS 592/592; `npm run test:gate` PASS (coverage 93.27% lines, 82.74% branches, 89.41% functions); `npm run test:contract` PASS 46/46; `npm run check` PASS; `npm run check:release` PASS; `npm run check:public` PASS; `npm run check:package` PASS; `npm run sandbox:build-image` PASS.
+- Independent read-only review identified and prompted fixes for producer child-process error handling/close ordering and clarified the scope of the tmpfs limit. This working tree revision has not yet been pushed or verified by GitHub Actions. G08 remains `NOT_VERIFIED`; the local integration does not verify every supported Docker host, hostile workspace writer isolation, full external threat boundary, or all G08/U10 acceptance criteria.
+- Roll-up unchanged: **0/54 closed, 23/54 partial (42.6%), 31 pending**; denominator provisional; `NOT_RELEASE_READY`.
+
 ## Latest CI update — bound host staging admission
 
 - GitHub Actions run `49058526801` completed SUCCESS, 13/13 jobs, zero failures, on exact SHA `b5662c6324d3e0c7aa51115e8fbd22d7ea11ecc9`; this includes the Windows Node 26 regression job that was still running in the previous checkpoint.

@@ -185,21 +185,32 @@ async function enforceStagingLimit(cfg, repo, patchBytes) {
   return estimated;
 }
 
-export function dockerSandboxArgs({name, work, image, command}) {
-  return ['run', '--rm', '--name', name, '--network', 'none', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
-    '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--tmpfs', '/work:rw,nosuid,nodev,size=1g',
+export function dockerSandboxArgs({name, patchFile, image, command, objectFormat = 'sha1', head,
+  stagingLimitBytes = 768 * 1024 * 1024, setupMarker, readyMarker}) {
+  const stageScript = [
+    'set -eu',
+    'if ! command -v git >/dev/null 2>&1; then printf "%s%s\\n" "$4" git >&2; exit 251; fi',
+    ': > /tmp/dz23-gitconfig',
+    'if ! output=$(git init -q --object-format="$1" /work/repo 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi',
+    'if ! output=$(git -C /work/repo index-pack --stdin 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi',
+    'if ! output=$(git -C /work/repo update-ref refs/heads/dz23 "$2" 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi',
+    'if ! output=$(git -C /work/repo checkout --quiet --detach "$2" 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=setup;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi',
+    'if ! output=$(git -C /work/repo apply --check --whitespace=nowarn /patch/change.diff 2>&1); then printf "%s\\n" "$output" >&2; printf "%s%s\\n" "$4" patch >&2; exit 251; fi',
+    'if ! output=$(git -C /work/repo apply --whitespace=nowarn /patch/change.diff 2>&1); then printf "%s\\n" "$output" >&2; case "$output" in *"No space left on device"*) kind=limit;; *) kind=patch;; esac; printf "%s%s\\n" "$4" "$kind" >&2; exit 251; fi',
+    'printf "%s\\n" "$5" >&2',
+    'cd /work/repo',
+    'exec sh -c "$3"',
+  ].join('; ');
+  return ['run', '-i', '--rm', '--name', name, '--network', 'none', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
+    '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--tmpfs', `/work:rw,nosuid,nodev,size=${stagingLimitBytes}`,
     '--cpus', '2', '--memory', '2g', '--pids-limit', '512', '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp',
-    '-v', `${work}:/source:ro`, '-w', '/work', image, 'sh', '-c', 'cp -R /source/. /work/ && exec sh -c "$1"',
-    'dz23-sandbox', command];
+    '-e', 'GIT_CONFIG_NOSYSTEM=1', '-e', 'GIT_CONFIG_GLOBAL=/tmp/dz23-gitconfig',
+    '-v', `${patchFile}:/patch/change.diff:ro`, '-w', '/work', image, 'sh', '-c', stageScript,
+    'dz23-sandbox', objectFormat, head, command, setupMarker, readyMarker];
 }
 
-function run(cfg, {command, work, home, timeoutMs}) {
-  const docker = cfg.sandboxMode !== 'process';
-  const name = `dz23-sandbox-${crypto.randomUUID()}`;
-  const child = docker
-    ? spawn('docker', dockerSandboxArgs({name, work, image: cfg.sandboxImage, command}),
-      {env: dockerCliEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true})
-    : spawn(command, {cwd: work, shell: true, env: minimalEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
+function runProcess(cfg, {command, work, home, timeoutMs}) {
+  const child = spawn(command, {cwd: work, shell: true, env: minimalEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
   const max = cfg.sandboxMaxOutputChars || 65_536;
   let stdout = '';
   let stderr = '';
@@ -209,13 +220,91 @@ function run(cfg, {command, work, home, timeoutMs}) {
     const started = Date.now();
     const timer = setTimeout(() => {
       timedOut = true;
-      if (docker) spawn('docker', ['kill', name], {stdio: 'ignore', windowsHide: true});
       killTree(child);
     }, timeoutMs);
     child.stdout.on('data', d => { stdout = keep(stdout, d); });
     child.stderr.on('data', d => { stderr = keep(stderr, d); });
     child.on('error', error => { clearTimeout(timer); resolve({exit_code: null, timed_out: false, spawn_error: error.code || 'spawn_failed', duration_ms: Date.now() - started, stdout: '', stderr: ''}); });
     child.on('close', code => { clearTimeout(timer); resolve({exit_code: code, timed_out: timedOut, duration_ms: Date.now() - started, stdout: tail(stdout, max), stderr: tail(stderr, max)}); });
+  });
+}
+
+function runDocker(cfg, {repo, head, objectFormat, patchFile, command, home, timeoutMs}) {
+  const name = `dz23-sandbox-${crypto.randomUUID()}`;
+  const setupMarker = `DZ23_SANDBOX_SETUP_${crypto.randomUUID()}:`;
+  const readyMarker = `DZ23_SANDBOX_READY_${crypto.randomUUID()}`;
+  const args = dockerSandboxArgs({name, patchFile, image: cfg.sandboxImage, command, objectFormat, head,
+    stagingLimitBytes: cfg.sandboxMaxStagingBytes || 768 * 1024 * 1024, setupMarker, readyMarker});
+  const env = gitEnvironment(cfg);
+  const revList = spawn('git', [...['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external='], 'rev-list', head],
+    {cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+  const pack = spawn('git', ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', 'pack-objects', '--stdout', '--revs'],
+    {cwd: repo, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+  const docker = spawn('docker', args, {env: dockerCliEnv(home), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+  revList.stdout.pipe(pack.stdin);
+  pack.stdout.pipe(docker.stdin);
+  let revCode;
+  let packCode;
+  let revSpawnError = null;
+  let packSpawnError = null;
+  let revError = '';
+  let packError = '';
+  let stdout = '';
+  let stderr = '';
+  let markerBuffer = '';
+  let stageFailure = null;
+  let stageReady = false;
+  let timedOut = false;
+  let settled = false;
+  let dockerClosed = false;
+  let revClosed = false;
+  let packClosed = false;
+  let tryFinish = () => {};
+  const max = cfg.sandboxMaxOutputChars || 65_536;
+  const keep = (buffer, chunk) => { const next = buffer + chunk; return next.length > max * 2 ? next.slice(-max) : next; };
+  revList.stderr.on('data', chunk => { revError = keep(revError, chunk.toString('utf8')); });
+  pack.stderr.on('data', chunk => { packError = keep(packError, chunk.toString('utf8')); });
+  pack.stdin.on('error', error => { if (error.code !== 'EPIPE') packError = keep(packError, error.message); });
+  docker.stdout.on('data', chunk => { stdout = keep(stdout, chunk.toString('utf8')); });
+  docker.stderr.on('data', chunk => {
+    const text = chunk.toString('utf8');
+    stderr = keep(stderr, text);
+    markerBuffer = (markerBuffer + text).slice(-4096);
+    for (const line of markerBuffer.split(/\r?\n/)) {
+      if (line.startsWith(setupMarker)) stageFailure = line.slice(setupMarker.length);
+      if (line === readyMarker) stageReady = true;
+    }
+  });
+  // Docker can reject an incompatible image before consuming the streamed pack.
+  docker.stdin.on('error', error => { if (error.code !== 'EPIPE') packError = keep(packError, error.message); });
+  revList.on('error', error => { revSpawnError = error.code || 'spawn_failed'; });
+  pack.on('error', error => { packSpawnError = error.code || 'spawn_failed'; });
+  revList.on('close', code => { revCode = code; revClosed = true; tryFinish(); });
+  pack.on('close', code => { packCode = code; packClosed = true; tryFinish(); });
+  return new Promise(resolve => {
+    const started = Date.now();
+    const timer = setTimeout(() => {
+      timedOut = true;
+      spawn('docker', ['kill', name], {stdio: 'ignore', windowsHide: true});
+      killTree(docker);
+      killTree(revList);
+      killTree(pack);
+    }, timeoutMs);
+    let dockerCode = null;
+    let dockerSpawnError = null;
+    const finish = () => {
+      if (settled) return;
+      if (!dockerClosed || !revClosed || !packClosed) return;
+      settled = true;
+      clearTimeout(timer);
+      const producerError = Boolean(revSpawnError || packSpawnError) || revCode !== 0 || packCode !== 0;
+      resolve({exit_code: dockerCode, timed_out: timedOut, spawn_error: dockerSpawnError || revSpawnError || packSpawnError, duration_ms: Date.now() - started,
+        stdout: tail(stdout, max), stderr: tail([stderr, revError, packError].filter(Boolean).join('\n'), max),
+        stage_failure: stageFailure, stage_ready: stageReady, producer_error: producerError});
+    };
+    tryFinish = finish;
+    docker.on('error', error => { dockerSpawnError = error.code || 'spawn_failed'; });
+    docker.on('close', code => { dockerCode = code; dockerClosed = true; finish(); });
   });
 }
 
@@ -239,19 +328,38 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
     if (head.code !== 0) throw new ToolError('git_no_commits', 'the repository has no commit to validate against');
     const long = GIT_LONG(sandboxCfg);
     const stagingEstimateBytes = await enforceStagingLimit(long, toplevel, patchBytes);
-    const work = path.join(tmp, 'work');
-    if ((await runGit(long, tmp, ['clone', '--no-hardlinks', '--no-checkout', '--quiet', toplevel, work])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not copy the repository');
-    if ((await runGit(long, work, ['checkout', '--quiet', '--detach', head.stdout.trim()])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not check out HEAD');
     const patchFile = path.join(tmp, 'change.diff');
     await fs.writeFile(patchFile, patch.endsWith('\n') ? patch : `${patch}\n`);
-    const check = await runGit(long, work, ['apply', '--check', '--whitespace=nowarn', patchFile]);
-    if (check.code !== 0) throw new ToolError('patch_rejected', 'the patch does not apply to HEAD', {detail: tail(check.stderr || check.stdout, 2000)});
-    if ((await runGit(long, work, ['apply', '--whitespace=nowarn', patchFile])).code !== 0) throw new ToolError('patch_rejected', 'the patch could not be applied');
     const timeoutMs = Math.min(timeout_ms || cfg.sandboxTimeoutMs || 300_000, cfg.sandboxTimeoutMs || 300_000);
-    const result = await run(cfg, {command, work, home, timeoutMs});
+    let result;
+    if (cfg.sandboxMode === 'process') {
+      const work = path.join(tmp, 'work');
+      if ((await runGit(long, tmp, ['clone', '--no-hardlinks', '--no-checkout', '--quiet', toplevel, work])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not copy the repository');
+      if ((await runGit(long, work, ['checkout', '--quiet', '--detach', head.stdout.trim()])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not check out HEAD');
+      const check = await runGit(long, work, ['apply', '--check', '--whitespace=nowarn', patchFile]);
+      if (check.code !== 0) throw new ToolError('patch_rejected', 'the patch does not apply to HEAD', {detail: tail(check.stderr || check.stdout, 2000)});
+      if ((await runGit(long, work, ['apply', '--whitespace=nowarn', patchFile])).code !== 0) throw new ToolError('patch_rejected', 'the patch could not be applied');
+      result = await runProcess(cfg, {command, work, home, timeoutMs});
+    } else {
+      const objectFormat = await runGit(sandboxCfg, toplevel, ['rev-parse', '--show-object-format']);
+      if (objectFormat.code !== 0 || !['sha1', 'sha256'].includes(objectFormat.stdout.trim())) {
+        throw new ToolError('sandbox_setup_failed', 'unsupported Git object format for Docker staging');
+      }
+      result = await runDocker(long, {repo: toplevel, head: head.stdout.trim(), objectFormat: objectFormat.stdout.trim(), patchFile,
+        command, home, timeoutMs});
+      if (result.producer_error) throw new ToolError('sandbox_setup_failed', 'Git could not start or stream repository objects to the Docker sandbox', {detail: result.spawn_error || tail(result.stderr, 1000)});
+      if (result.spawn_error) throw new ToolError('sandbox_setup_failed', 'Docker could not start patch validation', {detail: result.spawn_error});
+      if (result.stage_failure === 'limit') throw new ToolError('sandbox_limit', 'repository staging exceeded the Docker tmpfs limit', {detail: tail(result.stderr, 1000)});
+      if (result.stage_failure === 'patch') throw new ToolError('patch_rejected', 'the patch does not apply to HEAD', {detail: tail(result.stderr, 2000)});
+      if (result.stage_failure === 'git') throw new ToolError('sandbox_setup_failed', 'Docker sandbox image must include Git', {detail: 'Build the default image with npm run sandbox:build-image or choose an image with Git.'});
+      if (result.stage_failure) throw new ToolError('sandbox_setup_failed', 'Docker could not prepare the bounded repository staging', {detail: tail(result.stderr, 1000)});
+      if (result.timed_out && !result.stage_ready) throw new ToolError('sandbox_setup_failed', 'Docker repository staging timed out');
+    }
+    const {stage_failure: _stageFailure, stage_ready: _stageReady, producer_error: _producerError, ...runResult} = result;
     return {mode: cfg.sandboxMode === 'process' ? 'process' : 'docker', network: cfg.sandboxMode === 'process' ? 'not_isolated' : 'none',
-      head: head.stdout.trim().slice(0, 40), files_changed: files, applied: true, command, passed: result.exit_code === 0 && !result.timed_out, ...result,
-      staging_estimate_bytes: stagingEstimateBytes, original_workspace_modified: false};
+      head: head.stdout.trim().slice(0, 40), files_changed: files, applied: true, command, passed: result.exit_code === 0 && !result.timed_out, ...runResult,
+      staging_estimate_bytes: stagingEstimateBytes, staging_limit_bytes: cfg.sandboxMaxStagingBytes || 768 * 1024 * 1024,
+      staging_enforcement: cfg.sandboxMode === 'process' ? 'preflight_estimate_only' : 'docker_work_tmpfs', original_workspace_modified: false};
   } finally {
     if (tmp) await fs.rm(tmp, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}).catch(() => undefined);
     busy = false;

@@ -38,7 +38,7 @@ export function packageSmoke() {
     report = JSON.parse(runNpm(npmCli, ['pack', '--json', '--ignore-scripts', '--pack-destination', packageDir], root, cacheDir))[0];
     assert.ok(report?.filename, 'npm pack returns a tarball filename');
     const files = new Set(report.files.map(file => file.path));
-    for (const required of ['package.json', 'README.md', 'src/index.js']) {
+    for (const required of ['package.json', 'README.md', 'src/index.js', 'scripts/build-sandbox-image.mjs', 'docker/sandbox/Dockerfile']) {
       assert.ok(files.has(required), `package tarball contains ${required}`);
     }
     const nativeRuntimePayloadIncluded = [...files].some(file => file.startsWith('native/') || /\.(?:node|dll|so|dylib)$/i.test(file));
