@@ -475,7 +475,7 @@ EVIDENCE: `gh run view 49069719535` -> SUCCESS, 13 jobs, SHA `46e682bc9bece0b34d
 ## Relações adicionais dos crosswalks G07/G08 — 2026-12-13
 
 - Revisão independente identificou seis pares de IDs em crosswalks focais: cinco G07↔U14 lexicais e G08:26↔U09:08 para timeout. São relações candidatas com critérios/escopo/camada potencialmente diferentes; nenhum merge é justificado.
-- Registradas separadamente no ledger, sem alterar a contagem dos 12 links da fonte nem os 75 links-fonte sem alvo exato/normalizável. Todos `NOT_VERIFIED`.
+- Registro histórico: à época, a triagem contabilizou 12 links explícitos/normalizáveis e 75 sem alvo; **superado** pela revalidação semântica posterior, que exclui U12:15–16 dos alvos válidos (ver errata “G00 — errata da contagem de alvos de merge”).
 - A triagem não muda progresso funcional: **0/54 verificados, 23 parciais, 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d001b8fddad51e37f5697e57d`; revisões read-only §§03–04 -> sem issue concreta no follow-up; checks locais listados -> PASS.
 
@@ -491,7 +491,7 @@ EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d00
 ## G00 documentary reconciliation — 2026-12-13
 
 - Independent read-only review of source links U14/U15/U17/U21 found no canonical atom IDs in those raw references; group/section references remain unresolved. Analytical crosswalk pairs remain hypotheses, not source links or accepted merges.
-- The ledger continues to contain 87 unapproved `MERGE_DUPLICATE` recommendations, with 12 explicit/normalizable origins and 75 raw links without exact/normalizable targets. No requirement was promoted.
+- Snapshot histórico deste registro: o ledger então informava 12 origens explicit/normalizable e 75 sem alvo. **Superado** pela recontagem documentada em “G00 — errata da contagem de alvos de merge”: 10 origens endereçáveis e 77 sem alvo candidato válido. Nenhum merge foi aprovado.
 - Commit `99eba80dfee5705c127a0b94048027d8012be243` passed CI run `49074199437`, SUCCESS 13/13 jobs.
 - Functional metric unchanged: **0/54 verified (0% closed), 23 partial (42.6% of provisional rows), 31 pending; provisional denominator; `NOT_RELEASE_READY`**.
 

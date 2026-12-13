@@ -257,9 +257,9 @@ EVIDENCE: parse Python -> 271 IDs no inventário, 185 na união focal, 86 restan
 
 ### Reconciliacao das lacunas V3.2 do segundo lote
 
-As dez lacunas narradas no JSON foram confrontadas com o Plano V3.1 e o adendo versionado. Em todas há assunto relacionado em V3.1 (por exemplo: U01/U02/§2 para contratos e integração; U09/U10/G08 para ferramentas/segurança; U11/§2 para estados/jobs; U05/U04 para contexto/handoff; U07/U08 para quotas; G06/U20/U22 para observabilidade/retention). Portanto a declaração “ausente” não deve ser lida como falta total. O delta V3.2 continua real e deve permanecer no escopo integral; em todos os casos, equivalência atomizada, aplicabilidade, aceite, implementação e evidência continuam `NOT_VERIFIED`. A tabela e fontes estão em `G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md`; nenhum item foi rejeitado/rebaixado, nem a matriz canônica ou denominador foi alterado.
+As dez lacunas narradas no JSON foram confrontadas com o Plano V3.1 e o adendo versionado. A tabela localiza apenas candidatos temáticos em V3.1; isso não refuta ausência por átomo nem demonstra cobertura/equivalência do V3.2. O delta V3.2 continua integralmente no escopo. Em todos os casos, equivalência atomizada, aplicabilidade, aceite, implementação e evidência permanecem `NOT_VERIFIED`. A reconciliação detalhada está em `G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md`; nenhuma obrigação foi rejeitada/rebaixada, e matriz canônica/denominador não foram alterados.
 
-EVIDENCE: inspeção direta do Plano master linhas 13–14, 20, 23–28, 32–65, 87, 89 e do adendo versionado linhas 12–39; JSON auditoria, `missing_normative_clauses` -> 10 entradas; a reconciliação as preserva em 10 linhas de tabela e marca gaps de aceite/mapeamento como `NOT_VERIFIED`.
+EVIDENCE: SHA-256 do Plano externo e `STATE/PLAN_MASTER_V3.1.txt` -> ambos `164A71476F9F1A1C89205BCDC89CF976A56698DF3FA235A729ACB22242905D66`; JSON audit `missing_normative_clauses` -> 10 entradas; crosswalk registra candidatos temáticos, sem prova de cobertura por átomo, aceite ou equivalência; estado `NOT_VERIFIED`.
 
 ### Conferência de todos os quatro lotes e revisão consultiva externa
 

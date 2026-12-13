@@ -25,7 +25,7 @@ No lote G03–G05/U07–U12, sete recomendações trazem links shorthand que pod
 | V31:P:U12:15–16 | `U12:13-14, requisitos de execução MCP/log` | Nenhum: alvo bruto semanticamente incompatível | U12:13–14 são paths/plataformas; não correspondem a stdout/logs | NOT_VERIFIED — não usar alvos 13–14; possível relação entre 15–16 na mesma cláusula ainda não aprovada |
 | V31:P:G09:20–21 | `U19:05,12–13` | V31:P:U19:05; V31:P:U19:12; V31:P:U19:13 | IDs shorthand explícitos no mesmo lote normativo U19; todos existem no draft | NOT_VERIFIED |
 
-EVIDENCE: JSON do segundo lote (`duplicate_links`) -> onze origens em cinco grupos; parse do draft -> todos os IDs-alvo normalizados existem; nenhuma comparação de identidade de obrigação foi considerada concluída.
+EVIDENCE: JSON do segundo lote (`duplicate_links`) -> nove origens shorthand, sete com alvos válidos e U12:15–16 com alvos semanticamente incompatíveis; parse dos drafts -> todos os nove IDs-alvo normalizados válidos existem; identidade de obrigação permanece não decidida.
 
 **Recontagem dos links:** 1 origem já tinha IDs `V31:P:*` exatos no JSON (U16:22, dois alvos); nove origens agora têm IDs candidatos normalizados por contexto/prefixo, incluindo G09:20–21→U19:05/12/13; 77/87 ainda não têm alvo candidato válido exato nem normalizável sem interpretação semântica (71 referências a wildcard/grupo/cláusula, quatro sem links e dois links com alvos semanticamente incompatíveis). As dez origens endereçáveis continuam NOT_VERIFIED quanto a equivalência.
 
