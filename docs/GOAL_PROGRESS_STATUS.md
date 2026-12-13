@@ -765,3 +765,5 @@ CI do registro do checkpoint: run `49117451345` -> `completed/success`, 13/13 jo
 - Tracker descritivo permanece **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**, denominador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` seção “Método e resultado”; contagem corrigida coincide com errata `G00_ATOMIZATION_AUDIT_DECISIONS.md`; total 10+77=87, sem mudança em IDs/status.
+
+CI do checkpoint da partição: run `49117740458` -> `completed/success`, 13/13 jobs, SHA exato `7178cf10a92744f73f2295f3784d906b483d0ce7`. Nenhuma linha de requisito ou denominador foi promovida.
