@@ -1066,3 +1066,10 @@ O smoke agora adiciona barreira via `SharedArrayBuffer`: o worker pausa após um
 EVIDENCE: `gh run view 49151895802 --job 151200450729` -> Windows proof failed na etapa de runtime; `gh run view --log-failed --job 151200450729` -> 7 swaps, 5.347 EBUSY, 14.646 EPERM; diff de `native/workspace-napi/runtime-smoke.mjs` -> handshake `activity[8]`; `node --check` e gates locais acima -> PASS.
 
 Tracker permanece 0/54 verificadas, 23 parciais (42,6%), 31 pendentes; denominador provisório; oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+## U10/G08 — CI da sincronização do smoke Windows — 2026-12-13
+
+O commit `31be60a9693810a9a1172f8eef7210dfaeeaf468` passou CI exato `49152894778`, `SUCCESS` 19/19. O job `Native workspace Windows proof and addon build` passou após a barreira de sincronização; `test (ubuntu-latest, node 24)` também passou após ampliar o timeout interno do subprocesso isolado para 60 s. O problema do CI anterior `49151895802` foi resolvido para esta fixture. Isso confirma o runtime-smoke e os checks do SHA; não fecha U10/G08 nem a política de writers/TOCTOU. Nenhum requisito foi promovido.
+
+EVIDENCE: `gh run view 49152894778 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, SHA exato; job Windows nativo SUCCESS; Ubuntu Node 24 SUCCESS.
+
+Progresso funcional: **0/54 verificadas — 0% do tracker provisório; 23 parciais (42,6%); 31 pendentes**. Percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
