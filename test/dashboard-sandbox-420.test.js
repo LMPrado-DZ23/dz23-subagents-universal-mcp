@@ -29,7 +29,7 @@ test('docker sandbox drops capabilities and mounts a read-only root with bounded
     '--security-opt=no-new-privileges:true', '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--tmpfs',
     '/work:rw,nosuid,nodev,size=1g', '--cpus', '2', '--memory', '2g', '--pids-limit', '512', '-e', 'HOME=/tmp',
     '-e', 'TMPDIR=/tmp', '-v', 'C:/tmp/dz23-work:/source:ro', '-w', '/work', 'node:test', 'sh', '-c',
-    'cp -a /source/. /work/ && exec sh -c "$1"', 'dz23-sandbox', 'npm test']);
+    'cp -R /source/. /work/ && exec sh -c "$1"', 'dz23-sandbox', 'npm test']);
 });
 
 test('dashboard is read-only, loopback-only, token-protected and never exposes secrets', async t => {

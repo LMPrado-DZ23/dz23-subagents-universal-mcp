@@ -63,7 +63,7 @@ export function dockerSandboxArgs({name, work, image, command}) {
   return ['run', '--rm', '--name', name, '--network', 'none', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
     '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--tmpfs', '/work:rw,nosuid,nodev,size=1g',
     '--cpus', '2', '--memory', '2g', '--pids-limit', '512', '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp',
-    '-v', `${work}:/source:ro`, '-w', '/work', image, 'sh', '-c', 'cp -a /source/. /work/ && exec sh -c "$1"',
+    '-v', `${work}:/source:ro`, '-w', '/work', image, 'sh', '-c', 'cp -R /source/. /work/ && exec sh -c "$1"',
     'dz23-sandbox', command];
 }
 
