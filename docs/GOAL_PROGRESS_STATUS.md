@@ -837,4 +837,3 @@ EVIDENCE: Noether the 2nd -> revisão read-only de `src/workspace.js`, `src/nati
 - U10 permanece `IN_PROGRESS`; trata-se de precisão de configuração e fronteira, sem mudança do roll-up.
 
 EVIDENCE: `src/mcp.js:133–144`, `src/auth.js:119`, `test/http-security.test.js:318–339`; `docs/TOOLS.md` “Ferramentas”, `docs/OPERATIONS.md` “Workspace e Git”. CI `49122315060` -> SUCCESS 13/13 no SHA `50f674a56544ed95564c8f1d5703610c21c4dabb`; esta precisão documental posterior requer CI próprio.
-
