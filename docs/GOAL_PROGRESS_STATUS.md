@@ -805,3 +805,5 @@ Complemento analítico G08: o confronto das cláusulas normativas identificou al
 - Progresso funcional: **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**. Denominador provisório; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
 EVIDENCE: `gh run view 49120713980 --json status,conclusion,headSha,jobs` -> completed/success, 13/13, SHA exato; `gh run view 49120484421 --json status,conclusion,headSha,jobs` -> completed/success, 13/13, SHA exato; `docs/G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md` registra as três relações e suas limitações.
+
+- CI do commit documental `e5ceeffc9cee6355cf018dcd6c19c315591a71a8`: run `49121144594` -> `completed/success`, 13/13 jobs. Resultado confirma os gates configurados para esse SHA, sem promover requisito funcional nem fechar G00/U10.
