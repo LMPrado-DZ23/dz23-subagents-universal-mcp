@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## U23 — teste de compatibilidade macOS — 2026-12-13
+
+- A matriz Node 22/24/26 executou em `macos-15` ARM64 e `macos-15-intel` x64. O CI do commit `2349902244ad8cadb582ccbdbd1e24e15da913a7` terminou `SUCCESS`, 19/19 jobs; os seis pares macOS passaram.
+- A primeira execução no commit `5c093892c22259452c524347547164e109ad9baf` expôs duas expectativas de teste dependentes do alias `/var` versus caminho canônico `/private/var`; os testes agora comparam com `realpath`. A mesma execução também apontou hash desatualizado do workflow em `PUBLIC_FILES.json`, regenerado antes da segunda execução.
+- Evidência parcial de runtime JS/pacote MCP em macOS ARM64 e x64 para Node 22/24/26. Não valida addon N-API macOS, política N/N-1 de contratos/clientes, upgrade/rollback limpo nem compatibilidade geral; U23 permanece `IN_PROGRESS` e nenhum requisito foi fechado.
+- Roll-up inalterado: 0/54 linhas fechadas, 23 parciais, 31 pendentes; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: `node --test test/installation.test.js test/cli-diagnostics.test.js` -> 10/10; `npm test` -> 615/615; `npm run check` -> 173 JavaScript, lint 0; `npm run check:release` -> PASS/295; `npm run check:public` -> PASS, 296 tracked/295 allowlisted; GitHub Actions `49132447939` -> `completed/success`, 19/19 jobs no SHA exato `2349902244ad8cadb582ccbdbd1e24e15da913a7`, incluindo os seis jobs macOS ARM64/x64 Node 22/24/26.
+
 ## G00 — revisão read-only do lote G03–G05/U07–U12 — 2026-12-13
 
 - Auditoria documental por subagente interno não encontrou erro material reproduzível nos IDs sequenciais e nas citações das cláusulas do Plano. A revisão não inspecionou implementação nem comprovou aceites funcionais.
