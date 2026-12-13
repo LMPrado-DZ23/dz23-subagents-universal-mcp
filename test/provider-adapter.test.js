@@ -24,23 +24,35 @@ test('Router core import graph excludes provider composition and implementation 
   const pending = [entry];
   const visited = new Set();
   const specifierPatterns = [
-    /\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]/g,
-    /\bimport\s*['"](\.{1,2}\/[^'"]+)['"]/g,
-    /\bimport\s*\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g
+    /\bfrom\s*['"]([^'"]+)['"]/g,
+    /\bimport\s*['"]([^'"]+)['"]/g,
+    /\bimport\s*\(\s*['"]([^'"]+)['"](?=\s*(?:,|\)))/g
   ];
+  const dynamicImport = /\bimport\s*\(/g;
+  const literalDynamicImport = /\bimport\s*\(\s*(['"])[^'"]+\1(?=\s*(?:,|\)))/g;
+  const external = [];
+  const computed = [];
   while (pending.length) {
     const current = pending.pop();
     if (visited.has(current)) continue;
     visited.add(current);
     const source = await readFile(current, 'utf8');
     const specifiers = new Set(specifierPatterns.flatMap(pattern => [...source.matchAll(pattern)].map(match => match[1])));
+    const literalImportOffsets = new Set([...source.matchAll(literalDynamicImport)].map(match => match.index));
+    for (const match of source.matchAll(dynamicImport)) {
+      if (!literalImportOffsets.has(match.index)) computed.push(`${current}: import() is not a literal specifier`);
+    }
     for (const specifier of specifiers) {
+      if (specifier.startsWith('node:')) continue;
+      if (!specifier.startsWith('.')) { external.push(`${current}: ${specifier}`); continue; }
       const dependency = path.resolve(path.dirname(current), specifier);
       if (!visited.has(dependency)) pending.push(dependency);
     }
   }
   const forbidden = [...visited].filter(file => /[\\/](?:providers|provider-adapter)\.js$/i.test(file));
   assert.deepEqual(forbidden, [], `Router dependency graph reached provider composition modules: ${forbidden.join(', ')}`);
+  assert.deepEqual(external, [], `Router dependency graph reached external packages: ${external.join(', ')}`);
+  assert.deepEqual(computed, [], `Router dependency graph contains computed dynamic imports: ${computed.join(', ')}`);
   assert.ok(visited.size > 1, 'the assertion must inspect transitive local modules');
 });
 
