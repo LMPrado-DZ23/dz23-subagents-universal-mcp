@@ -492,3 +492,10 @@ CI do commit documental anterior `4c59a2ee090221c71e9dd36df95e01179118aff1`: Git
 - Roll-up funcional permanece **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: `gh run view 49080831330 --json headSha,status,conclusion,jobs` -> `completed/success`, SHA exato `bf3eea6da4e044c5d64ed727bc9c833e4a34cd3d`, 13 jobs concluídos com sucesso, 0 falhas.
+
+## CI do checkpoint de progresso G00 — 2026-12-13
+
+- O commit `19e56361df34323be2161c9900bea8a8efb2cd4b`, que registra o resultado anterior, passou GitHub Actions run `49081179410`: `SUCCESS`, 13/13 jobs, zero falhas, SHA exato.
+- Nenhum requisito foi promovido. Roll-up permanece **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49081179410 --json headSha,status,conclusion,jobs` -> `completed/success`, SHA `19e56361df34323be2161c9900bea8a8efb2cd4b`, 13/13 jobs.
