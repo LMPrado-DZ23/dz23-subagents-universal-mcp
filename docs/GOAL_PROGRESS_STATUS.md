@@ -4,9 +4,18 @@
 
 - Recontagem das linhas de atomização encontrou 904 menções e 829 IDs únicos nos quatro drafts: 823 IDs dos JSON-fonte e seis adições locais G00:22–27. Os 36 pais normativos G00–G11/U01–U24 aparecem em ao menos uma linha candidata; nenhum pai está sem representação nominal.
 - Isso não prova cobertura cláusula por cláusula, independência, aplicabilidade, aceite, rastreabilidade com §10/A/H ou equivalência dos 87 `MERGE_DUPLICATE`. G00 permanece aberto e o denominator ainda não pode ser congelado.
-- Progresso do tracker provisório permanece 0/54 linhas VERIFIED, 23 parciais (42,6%), 31 pendentes; oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+- Tracker provisório: 0/54 linhas totalmente aceitas, 23 parciais (42,6%), 31 pendentes. **Isso não significa 0% de trabalho funcional concluído.** Existem fatias de implementação e testes documentadas abaixo, mas ainda não podem ser convertidas em percentual oficial porque G00 não congelou o conjunto atômico obrigatório. Percentual e denominator oficiais: `NOT_VERIFIED`; release: `NOT_RELEASE_READY`.
 
 EVIDENCE: parser PowerShell comparou headings Plan §3–§5 e linhas `V31:P:<pai>:<n>` dos quatro drafts -> 36/36 pais, 904 menções, 829 IDs únicos, nenhum pai ausente; JSON/draft provenance -> 823 IDs-fonte + 6 adições G00:22–27. Cobertura nominal não é aprovação de requisitos.
+
+## G00 — auditoria independente do denominador e correção da métrica — 2026-12-13
+
+- Auditoria read-only independente comparou Plano V3.1, Goal V3.1, adendo V3.2, tracker de 54 linhas e inventário de 829 candidatos. Não há regra normativa para escolher 54, 829 ou outro número: a fonte fornece a fórmula VERIFIED/total obrigatório e exige freeze da matriz após G00, mas deixa sem resolução a unidade atômica, aplicabilidade, sobreposição G/U/§10/A/H e tratamento de cenários H.
+- O tracker 54 resume 36 linhas-pai G/U + 18 cenários H; A01–A09 são subentregáveis mapeados. As 829 entradas são candidatos e permanecem fora do denominator até decisão individual. Nenhum desses números pode ser promovido a denominator oficial por inferência.
+- Corrigi a descrição vigente para separar “linhas totalmente aceitas no tracker” de “progresso funcional do projeto”. **0/54 não quer dizer que nenhum trabalho foi feito**; significa somente que nenhuma linha do tracker provisório passou todos os critérios de aceite no nível do pai/cenário. Fatias de código/testes podem estar concluídas sem fechar requisito completo.
+- Próxima saída G00: fixar regra de contagem por cláusula atômica, esclarecer se H fornece evidência ou também é unidade de requisito, definir o papel de A, decidir candidatos/duplicações/aplicabilidade por perfil, publicar matriz com SHA e obter auditoria independente desse mesmo SHA. Até lá, percentual oficial continua `NOT_VERIFIED`.
+
+EVIDENCE: auditoria read-only Volta the 2nd no SHA `af302fbdd0ecbc511b91eebae7531bcc5d8263f9`; `STATE/PLAN_MASTER_V3.1.txt:96-98` define fórmula e freeze; `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md:9,18-38` classifica G/U, A e H e diz que links não deduplicam; `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md:148` identifica 54 como roll-up provisório; quatro drafts -> 829 candidatos, não aprovados como denominator.
 
 ## G00 — mapa de evidências dos 27 candidatos de baseline — 2026-12-13
 
