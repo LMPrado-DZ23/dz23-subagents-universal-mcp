@@ -9,7 +9,7 @@
 - CI de documentação `49144145141` passou 19/19 no SHA `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`. O CI `49145260013` do smoke nativo passou 19/19 no SHA `44f059cf750e3e71de421288817d95a7fa41ffa4`; os logs registram 20 swaps e zero leaks, com 22 execuções por API no Windows e 21 no Linux. O addon Windows não compila localmente neste host pois `link.exe` não está instalado; a CI valida build e runtime. O commit local posterior adiciona negação de hardlinks no fallback JS e ainda aguarda sua própria CI. Nenhum requisito ou status foi promovido.
 - Métrica real permanece **0/54 verificadas (0% do tracker provisório); 23 parciais (42,6%); 31 pendentes**; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
-EVIDENCE: agente Locke the 2nd -> review read-only no SHA `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`; `node --test test/workspace.test.js test/http-security.test.js` -> 24/24; `node --test test/workspace.test.js` após teste de hardlink -> 8/8; caso `Git stdout and stderr share one output cap` -> 1/1 em três execuções sequenciais; build local do addon Windows -> erro `link.exe not found`; `npm test` após a proteção JS -> 616/616 em 183,5 s. CI `49144145141` -> SUCCESS, 19/19, SHA `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`. CI `49145260013` -> SUCCESS, 19/19, SHA `44f059cf750e3e71de421288817d95a7fa41ffa4`; logs nativos: Windows 20 swaps/zero leaks/22 calls por API, Linux 20 swaps/zero leaks/21 calls por API. A alteração JS veio depois de `44f059c` e ainda aguarda CI próprio.
+EVIDENCE: agente Locke the 2nd -> review read-only no SHA `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`; `node --test test/workspace.test.js test/http-security.test.js` -> 24/24; `node --test test/workspace.test.js` após teste de hardlink -> 8/8; caso `Git stdout and stderr share one output cap` -> 1/1 em três execuções sequenciais; build local do addon Windows -> erro `link.exe not found`; `npm test` após a proteção JS -> 616/616 em 183,5 s. CI `49144145141` -> SUCCESS, 19/19, SHA `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`. CI `49145260013` -> SUCCESS, 19/19, SHA `44f059cf750e3e71de421288817d95a7fa41ffa4`; logs nativos: Windows 20 swaps/zero leaks/22 calls por API, Linux 20 swaps/zero leaks/21 calls por API. O commit `fe41a1154b1e6ddb3ae7ceeac7394d015ef7b36b` contém a proteção JS e os ajustes de teste; CI exato `49150059043` terminou SUCCESS 19/19, incluindo macOS, Windows/Linux, cobertura, Inspector, contrato, pacote e auditoria pública.
 
 ## G00 — revisão do crosswalk §10, checkpoints V3.2 e H16 — 2026-12-13
 
@@ -1041,5 +1041,12 @@ EVIDENCE: Node inline parity check -> `rows=86`, `unique=86`, `sourceIDsExist=tr
 - A proteção JS de hardlink (`nlink !== 1`) permanece uma mitigação estática, não prova contra corrida de criação/remoção nem TOCTOU. U10/G08 continuam abertos. Nenhuma linha do tracker foi promovida.
 
 EVIDENCE: `npm run test:gate` -> exit 0, 93.21/82.83/89.65; `node --test test/workspace.test.js` -> 8/8; `npm run check` -> 173 JS/0 lint; `npm run check:release` -> PASS/295; `npm run check:public` -> 296/295; `git diff --check` -> exit 0. Teste Docker -> par produtor/consumidor ativo e removido após timeout (125.7 s).
+
+Progresso funcional: **0/54 verificadas — 0% do tracker provisório; 23 parciais (42,6%); 31 pendentes**. Percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+## U10 — CI exato da proteção JS — 2026-12-13
+
+Commit `fe41a1154b1e6ddb3ae7ceeac7394d015ef7b36b` enviado à branch autorizada `codex/goal-v3.1-g03`. GitHub Actions run `49150059043` terminou `SUCCESS`, 19/19 jobs, SHA exato; inclui a matriz Windows/Linux/macOS, coverage gate, Inspector, contratos, pacote e auditoria pública. Essa CI valida o commit e o gate configurado; não prova isolamento completo contra escritores hostis nem fecha U10/G08. Nenhuma linha funcional foi promovida.
+
+EVIDENCE: `gh run view 49150059043 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, SHA exato `fe41a1154b1e6ddb3ae7ceeac7394d015ef7b36b`; `git status --short` antes do commit -> limpo.
 
 Progresso funcional: **0/54 verificadas — 0% do tracker provisório; 23 parciais (42,6%); 31 pendentes**. Percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
