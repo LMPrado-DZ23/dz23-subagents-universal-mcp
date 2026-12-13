@@ -627,3 +627,14 @@ EVIDENCE: auditoria read-only; conferência JSON SHA-256 `e1c4dad556a8abcf94caa2
 - Progresso funcional permanece **0/54 fechados (0%); 23 parciais; 31 pendentes**. Denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: `gh run view 49098908347 --json status,conclusion,headSha,jobs` -> `completed/success`, 13/13 jobs, head SHA `9d83a0a376afebf4f040000bc5f07afd128e5863`.
+
+## G08 — enumeração em fluxo no preflight de metadados Git — 2026-12-13
+
+- O scanner `directoryBytes` deixou de usar `readdir()` (que criava um array com todos os nomes antes da checagem) e passou a iterar `fs.opendir()` de forma assíncrona. O limite global existente de 200.000 entradas e as verificações de symlink, tipo de entrada e tamanho permanecem.
+- Adicionado teste determinístico com iterator simulado: verifica recusa na entrada 200.001. A suíte de sandbox executada durante a repetição passou incluindo integração Docker; o teste de workspace não relacionado falhou duas vezes em `npm test` (608/609), mas passou isoladamente. Causa da divergência não verificada; não declarar a suíte completa verde.
+- `npm run check` passou (173 arquivos JS, lint 0); `npm run check:release` passou após regenerar manifesto (295 arquivos); `npm run check:public` passou (296 tracked/295 listed); `git diff --check` passou.
+- Limitação: a fila `pending` ainda pode acumular caminhos de diretórios até o limite global; esta mudança remove a materialização integral de uma única listagem `readdir`, mas não demonstra teto exato de memória no host nem quotas de CPU/RAM/processos para produtores Git. G08/U10 segue aberto; nenhum requisito promovido.
+- Estado deste slice: implementação local e critérios específicos self-verified; gate da suíte completa não passou de forma limpa; revisão independente automatizada foi recusada por motivo sem relação com o código e descartada. Não atribuir aprovação independente.
+- Roll-up: **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboard-sandbox-420.test.js` -> PASS; `node --test --test-name-pattern="Git stdout and stderr share one output cap" test/workspace.test.js` -> PASS isolado; duas execuções `npm test` -> 608/609 com a mesma falha em `test/workspace.test.js:68`, causa não verificada; `npm run check` -> 173 JS/0 lint; `npm run check:release` -> PASS/295; `npm run check:public` -> PASS 296/295; `git diff --check` -> PASS. `src/sandbox.js:54-72`, `test/dashboard-sandbox-420.test.js:15-27`.

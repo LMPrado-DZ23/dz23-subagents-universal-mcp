@@ -10,7 +10,22 @@ import {stack} from './helpers-410.js';
 import {startDashboard} from '../src/dashboard.js';
 import {createCleanupQueue, removeDockerContainer, runDockerCleanupControl} from '../src/cleanup-queue.js';
 import {killProcessTree} from '../src/process-tree.js';
-import {classifyDockerProducerExit, dockerEndpointIsLocal, dockerProducerArgs, dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
+import {classifyDockerProducerExit, directoryBytes, dockerEndpointIsLocal, dockerProducerArgs, dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
+
+test('Git metadata size scan streams directory entries and stops at the global cap', async () => {
+  let yielded = 0;
+  const openDirectory = async () => ({
+    async *[Symbol.asyncIterator]() {
+      while (true) {
+        yielded++;
+        yield {name: 'subdir', isSymbolicLink: () => false, isDirectory: () => true, isFile: () => false};
+      }
+    },
+  });
+  await assert.rejects(directoryBytes('git-objects', Number.MAX_SAFE_INTEGER, 4096, openDirectory), error =>
+    error.code === 'sandbox_limit' && error.message.includes('entry limit'));
+  assert.equal(yielded, 200_001, 'scanner stops immediately when the entry cap is exceeded');
+});
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const hasDockerCli = spawnSync('docker', ['--version'], {timeout: 5000}).status === 0;

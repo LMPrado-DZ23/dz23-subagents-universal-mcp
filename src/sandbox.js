@@ -51,13 +51,14 @@ function dockerCliEnv(home) {
   return env;
 }
 const tail = (text, max) => maskSecrets(text.length > max ? `…${text.slice(-max)}` : text);
-async function directoryBytes(root, limit, blockBytes) {
+export async function directoryBytes(root, limit, blockBytes, openDirectory = fs.opendir) {
   let total = 0;
   let entriesSeen = 0;
   const pending = [root];
   while (pending.length) {
     const current = pending.pop();
-    for (const entry of await fs.readdir(current, {withFileTypes: true})) {
+    const directory = await openDirectory(current);
+    for await (const entry of directory) {
       if (++entriesSeen > 200_000) throw new ToolError('sandbox_limit', 'Git object store exceeds the staging scan entry limit');
       const file = path.join(current, entry.name);
       if (entry.isSymbolicLink()) throw new ToolError('sandbox_setup_failed', 'Git object store contains a symbolic link');
