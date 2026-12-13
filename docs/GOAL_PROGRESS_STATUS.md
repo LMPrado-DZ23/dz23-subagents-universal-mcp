@@ -828,3 +828,13 @@ CI da auditoria independente G08: run `49121646979` -> `completed/success`, 13/1
 - Tracker segue **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
 
 EVIDENCE: Noether the 2nd -> revisão read-only de `src/workspace.js`, `src/native-workspace.js`, addon Rust, `docs/TOOLS.md`, `docs/OPERATIONS.md` e `STATE/PLAN_MASTER_V3.1.txt`; docs agora declaram identidade de SO, quem é writer confiável e limite multi-tenant; `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` mantém U10 `IN_PROGRESS` e requisitos de enforcement/distribuição/revisão independente ainda pendentes. CI `49121998010` estava em andamento, 10/13 no SHA anterior `33d88e3` (não cobre esta atualização).
+
+### U10 — alcance token-scoped de raízes de workspace — 2026-12-13
+
+- Leitura de `src/mcp.js:133–144` confirma que `authorizeWorkspace` confere as raízes permitidas do token contra a raiz de filesystem, mas não recebe nem correlaciona `project_id`; projetos enumerados na mesma credencial compartilham as raízes autorizadas daquela identidade.
+- `src/auth.js` dá ao token primário `projectIds:null` e `workspaceRoots:null`, e a autorização o trata como principal administrativo irrestrito. Em `DZ23_AUTH_MODE=scoped`, configurar também `DZ23_MCP_TOKEN` mantém esse acesso elevado.
+- `docs/TOOLS.md` e `docs/OPERATIONS.md` agora recomendam token separado por tenant/domínio, com somente seus project IDs e roots, e protegem o token primário como credencial administrativa. O teste `http-security.test.js` prova negação de raiz a outro token, mas não isolamento por projeto dentro de uma credencial multi-project; portanto o texto marca esse limite e não afirma prova de tenant isolation.
+- U10 permanece `IN_PROGRESS`; trata-se de precisão de configuração e fronteira, sem mudança do roll-up.
+
+EVIDENCE: `src/mcp.js:133–144`, `src/auth.js:119`, `test/http-security.test.js:318–339`; `docs/TOOLS.md` “Ferramentas”, `docs/OPERATIONS.md` “Workspace e Git”. CI `49122315060` -> SUCCESS 13/13 no SHA `50f674a56544ed95564c8f1d5703610c21c4dabb`; esta precisão documental posterior requer CI próprio.
+

@@ -27,6 +27,15 @@ em `mission_list` lista apenas os projetos permitidos. Recursos, memória, ferra
 verificam o limite no servidor. Tokens antigos sem `project_ids` continuam irrestritos apenas para
 compatibilidade local/loopback e não podem ser usados em bind remoto.
 
+Para ferramentas de workspace, `workspace_roots` é uma permissão separada ligada à identidade do
+token, não a cada `project_id`: todos os projetos listados no mesmo token compartilham as raízes
+permitidas para esse token. Em ambiente multi-tenant, use tokens distintos por tenant/domínio de
+confiança, cada um com `workspace:read`, os `project_ids` daquele domínio e somente suas
+`workspace_roots`; não compartilhe token primário ou token scoped entre tenants. A raiz também deve
+ser legível somente pelos escritores de SO confiáveis definidos abaixo. Os testes HTTP de raiz
+scoped provam negação de outra raiz configurada para outro token, não isolamento por projeto dentro
+de um token que lista vários projetos.
+
 `delegate`, `consensus` e `swarm_run` aceitam IDs opcionais: sem `project_id` usam o projeto
 `default`; sem `mission_id` geram um UUID, devolvido no resultado. **Reutilize o `project_id` e o
 `mission_id` usados em `project_init` e `memory_checkpoint`**: omiti-los grava no projeto `default`
@@ -509,3 +518,7 @@ e dados exibidos como texto.
 | `patch_rejected` | O diff não aplica em `HEAD` | 422 |
 | `sandbox_busy` | Outra validação em andamento | 429 |
 | `git_no_commits` / `sandbox_setup_failed` | Repositório sem commit / falha ao copiar | 400 / 500 |
+
+### Token administrativo no modo scoped
+
+Se `DZ23_AUTH_MODE=scoped` também definir `DZ23_MCP_TOKEN`, esse token primário continua sendo um principal administrativo sem limites `project_ids` ou `workspace_roots`; pode acessar todas as raízes globais configuradas. Proteja-o como credencial administrativa e não o entregue a clientes ou tenants. A separação por tenant depende de tokens scoped distintos com somente os projetos/raízes do respectivo domínio.

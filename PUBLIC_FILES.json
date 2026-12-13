@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "163d68ca75c965898ec63f36497fbe76132728bb0c22429b394d9c3b1461433f"
+      "sha256": "f72f1bed389984e120bd3e74596b035e338b1ee68eb782481cc209a28d5e0189"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "b5937ca23895cc841e8f7549616da41f07ea48df0b25badac98df954f5f06e2b"
+      "sha256": "c62c22bfae5875b20dc0a0e8b5c7a9ee619728f40bf488fab98477893e3e5db8"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -336,7 +336,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "278afb14ade7b29602dd8a9748718d8f9f8f3d5e0407908daa6b99380631c7ad"
+      "sha256": "737fc88e0acaecc2e4b54aa28a8291417a099c879456368eef20a1efb1f352a6"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -364,7 +364,7 @@
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "8daad098bc541f190573122713760b0341b94f15d16050a0f6653c936f89481e"
+      "sha256": "2292a5cdbdbb47f02224b8740cd7968b47d6dd3032fa23626222ddafa21ca0dc"
     },
     {
       "path": "docs/VALIDATION.md",

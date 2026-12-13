@@ -433,6 +433,12 @@ foi de fato feito).
   execução, agentes, sincronizadores e outros serviços sob a mesma permissão. Em instalação multiusuário,
   use identidades/ACLs do sistema operacional e raízes distintas por domínio de confiança. A configuração
   `DZ23_WORKSPACE_ROOTS` sozinha não fornece isolamento de tenant nem prova autoria/integridade do conteúdo.
+  Em autenticação scoped, `workspace_roots` também se aplica à identidade/token, não individualmente a
+  cada `project_id`: os projetos dentro de um mesmo token compartilham as raízes desse token. Para tenants
+  distintos, crie tokens separados, com somente os `project_ids` e `workspace_roots` daquele tenant; não
+  compartilhe o token primário ou um token scoped entre domínios de confiança.
+  Se `DZ23_AUTH_MODE=scoped` também definir `DZ23_MCP_TOKEN`, esse token primário mantém acesso
+  administrativo irrestrito às raízes globais; mantenha-o apenas com o operador/admin e fora dos clientes.
 - O backend `native` é experimental e precisa do addon compilado localmente. Sem ele, a operação
   protegida falha; não há fallback automático. Sua distribuição npm, suporte macOS e corridas
   concorrentes pela API integrada ainda não foram homologados. O uso de handles reduz escapes de caminho,
