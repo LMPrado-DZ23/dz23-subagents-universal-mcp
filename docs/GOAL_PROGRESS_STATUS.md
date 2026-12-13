@@ -1113,3 +1113,11 @@ O commit `31be60a9693810a9a1172f8eef7210dfaeeaf468` passou CI exato `49152894778
 EVIDENCE: `gh run view 49152894778 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, SHA exato; job Windows nativo SUCCESS; Ubuntu Node 24 SUCCESS.
 
 Progresso funcional: **0/54 verificadas — 0% do tracker provisório; 23 parciais (42,6%); 31 pendentes**. Percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## G00:24 — censo de campos nos inventários candidatos — 2026-12-13
+
+Conteio as linhas candidatas principais nos quatro drafts: 829 IDs únicos e 17 colunas; tabelas secundárias foram excluídas. Marcadores `UNKNOWN`/`UNASSESSED`/`NOT_VERIFIED`: profile 670; priority 829; dependencies 1; owner 829; estimate 829; risk 829; acceptance criterion 139; test 447; evidence 829; rollback 822. Há ainda 219 `CRITERION_REQUIRED` e 104 valores `YES` no acceptance criterion; os rótulos descrevem o draft, não aceite aprovado. Todos os 829 seguem `UNASSESSED` / implementation `UNKNOWN` / evidence `NOT_VERIFIED`. Isso quantifica a lacuna G00:24 sem inventar valores nem transformar o inventário em denominator.
+
+EVIDENCE: Node inline parser -> 130+271+249+179 = 829 linhas e IDs únicos, todas 17 colunas; contei marcadores por campo, excluindo 4+71 tabelas secundárias; estados de rascunho preservados em 829/829. G00:24 segue aberto; nenhum requisito foi promovido.
+
+Progresso funcional segue **0/54 verificados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**, tracker provisório; oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.

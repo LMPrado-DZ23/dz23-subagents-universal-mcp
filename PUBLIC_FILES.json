@@ -172,7 +172,7 @@
     },
     {
       "path": "docs/G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md",
-      "sha256": "87917d5d8ee7135c5024be87d959ca4a184d426e2822b5bdfc55fba442a2a35a"
+      "sha256": "a4e81f4150751f5e330073cc6bc84104eacbb02815f4341aa1b2de95e133c142"
     },
     {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "16ab2ea6d97e426704cdb703700bcd2b7a3cf2d3695c64bea2ed4632d6b002a8"
+      "sha256": "da3f77db3cca8ea32494243777ad553a83091c434f262d0f220262d866e7cb4c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "bab1ff4732ed50a457f73ff0d0ae164eecf024da1800e956eadf860be94e2d6c"
+      "sha256": "b146878817d41d8175d3bcdbfc85a0fd7630dc580765b398f99b98d6269a1565"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
