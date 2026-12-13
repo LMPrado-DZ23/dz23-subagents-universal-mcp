@@ -962,3 +962,13 @@ EVIDENCE: revisão read-only Goodall the 2nd comparou `STATE/PLAN_MASTER_V3.1.tx
 Follow-up da revisão Goodall confirmou que os três pontos foram endereçados e não encontrou novo problema material. O diff final continua documental: não promove requisito nem valida U15/U17 funcionalmente.
 
 EVIDENCE: follow-up Goodall the 2nd -> linhas 58,65–66 consistentes com Plano U15/U17 e drafts de cláusula 07/14/15; sem novo achado.
+
+### Relações candidatas U15/U17 — §§08/09/11/12/13 — 2026-12-13
+
+Após auditoria read-only, o índice agora diferencia: §08 eventos U15 de estado durável e limites U17 de tentativas/retomada; §09 proveniência U15 de checkpoint/retomada U17 e de sessão nativa; §11 redaction/governança de U15 e autorização de missão/gates de U17; §12 origem dos dados U15, progresso/orçamento U17 e apresentação na interface; §13 proveniência U15 de autonomia/retomada U17. Limites explicitam o que não foi demonstrado, inclusive autorização server-side, round-trip, métricas atuais, matriz canônica, escalada e recuperação. Todas as relações seguem `NOT_VERIFIED`; não há promoção funcional.
+
+EVIDENCE: revisão read-only Godel the 2nd; `STATE/PLAN_MASTER_V3.1.txt:74,80`; drafts §§08:15,18–21; §09:16,19–21; §11:19–21; §12:15–19; §13:24–25. Índice atualizado em `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:59–64`.
+
+Follow-up final Godel: sem problema material nas §§08/09/11/12/13; ajuste de precisão sugerido em §11 aplicado, trocando “limita” por “descreve limites e gates”, sem alegar enforcement. Índice permanece analítico e `NOT_VERIFIED`.
+
+EVIDENCE: follow-up read-only Godel the 2nd, linhas 59–64 comparadas às fontes citadas; ajuste em `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:62`.

@@ -634,3 +634,13 @@ EVIDENCE: `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:58,65–66`; `npm run check:
 Follow-up Goodall the 2nd confirmou os três ajustes de rastreabilidade e não reportou novo problema material. Revisão apenas documental; requisitos/denominador permanecem inalterados.
 
 EVIDENCE: `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:58,65–66`; Plan Master U15/U17 e drafts V3.2 §§07/14/15 conferidos em follow-up independente.
+
+### Follow-up documental §§08/09/11/12/13 — 2026-12-13
+
+Godel the 2nd confirmou relações candidatas para U15/U17 e limites por cláusula. Incorporei ao índice a separação entre proveniência/logs, estado/job, checkpoint/sessão nativa, autorização/enforcement, métrica/apresentação e matriz/continuidade. As cinco relações ficam `NOT_VERIFIED`; revisão final do diff pendente.
+
+EVIDENCE: auditoria read-only Godel the 2nd; `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:59–64`; fontes do Plan Master U15/U17 e drafts V3.2 §§08/09/11/12/13. Sem teste funcional.
+
+Follow-up Godel confirmou as cinco relações candidatas e sugeriu precisão em §11; alterei a redação para “descreve limites e gates” para não implicar enforcement. Nenhum estado mudou.
+
+EVIDENCE: `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:59–64`; auditoria independente Godel the 2nd; ajuste em `:62`.
