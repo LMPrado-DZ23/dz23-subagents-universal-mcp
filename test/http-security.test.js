@@ -82,6 +82,10 @@ test('scoped token files store digests and are validated strictly', async t => {
   assert.deepEqual(loadScopedTokens({DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: bounded}).tokens[0], {
     id: 'tenant', sha256: sha256Hex(READER_TOKEN), scopes: ['memory:read', 'workspace:read'], projectIds: ['tenant-a'], workspaceRoots: [path.resolve(dir)]
   });
+  const multiProjectWorkspace = write({tokens: [{id: 'shared-reader', sha256: sha256Hex('another-reader-token-123456789'), scopes: ['workspace:read'], project_ids: ['tenant-a', 'tenant-b'], workspace_roots: [dir]}]});
+  assert.throws(() => loadScopedTokens({DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: multiProjectWorkspace}), /only one project when workspace or Git read scopes/);
+  const multiProjectMemory = write({tokens: [{id: 'shared-memory', sha256: sha256Hex('another-memory-token-123456789'), scopes: ['memory:read'], project_ids: ['tenant-a', 'tenant-b']}]});
+  assert.equal(loadScopedTokens({DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: multiProjectMemory}).tokens[0].projectIds.length, 2);
   assert.throws(() => loadScopedTokens({DZ23_AUTH_MODE: 'multi'}), /DZ23_AUTH_MODE must be one of/);
   assert.throws(() => loadScopedTokens({DZ23_AUTH_MODE: 'scoped'}), /requires DZ23_MCP_TOKENS_FILE/);
   assert.throws(() => loadScopedTokens({DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: write({tokens: [{id: 'x', sha256: READER_TOKEN, scopes: ['memory:read']}]})}), /64 lowercase hex/);
@@ -112,6 +116,7 @@ test('insecure HTTP binds are refused', () => {
   assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a']}]}), null);
   assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a'], scopes: ['workspace:read']}]}), /require explicit workspace_roots/);
   assert.equal(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a'], scopes: ['workspace:read'], workspaceRoots: ['/work']}]}), null);
+  assert.match(httpSecurityProblem({host: '0.0.0.0', scopedTokens: [{id: 'a', projectIds: ['project-a', 'project-b'], scopes: ['workspace:read'], workspaceRoots: ['/work']}]}), /only one project_id per token/);
   assert.equal(httpSecurityProblem({host: '127.0.0.1'}), null);
   assert.throws(() => parseWeights('delegate:5'), /DZ23_RATE_LIMIT_WEIGHTS/);
   assert.equal(parseWeights('moderate:9').moderate, 9);

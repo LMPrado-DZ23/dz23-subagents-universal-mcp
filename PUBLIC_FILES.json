@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "f72f1bed389984e120bd3e74596b035e338b1ee68eb782481cc209a28d5e0189"
+      "sha256": "38cd6fe5ba3cde10e0f788da43575f5ae2782c7eedcdbd3f8840c05b81b2e7af"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "5be3b7687fdc19db5204c2d8938bc076b430a73bf7bc42c49e00248096ad41ed"
+      "sha256": "35319bf1144422605d9162f90542adff055d3a72754d4dfa4452353e88edeadf"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -292,7 +292,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "9353255c3c1a23c3d15e0e966ddf5a320cca831548147d7239541a62be40b429"
+      "sha256": "12aafd966d0d4f340978724574d69a01dfb661f86cf9b4e585438e48cc8e04c9"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -336,7 +336,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "737fc88e0acaecc2e4b54aa28a8291417a099c879456368eef20a1efb1f352a6"
+      "sha256": "b560c9d617a47ba9c3defaba964055c96cfd7f9299bb393e7926cdf29c9e0772"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -364,7 +364,7 @@
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "2292a5cdbdbb47f02224b8740cd7968b47d6dd3032fa23626222ddafa21ca0dc"
+      "sha256": "9c5a793eb4f3d9367ca26b760fd033e620fbc1b8fdedd618d10fc214b02cc90c"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -512,7 +512,7 @@
     },
     {
       "path": "src/auth.js",
-      "sha256": "00219363e0720391d63fabb6daf5fb92f1cdf775ac3ce7ed04158810c3e9c1e2"
+      "sha256": "5062c5d83bcc7eefee4ab40cde0f932cf7209dae8b601ec0d551c8eca048f2c5"
     },
     {
       "path": "src/budget-operations.js",
@@ -600,7 +600,7 @@
     },
     {
       "path": "src/http.js",
-      "sha256": "1b705921a56a084286e7fe93c82c30c222ef820368a129df8dce7f38431e9aef"
+      "sha256": "16f43c8f633c5173edd392a8bc0d1a913dbf499697f8c8cb533bff9ef0090197"
     },
     {
       "path": "src/index.js",
@@ -1032,7 +1032,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "742f855a07d14d21e7a205d4780cfe5dd730dd8bf5af775469c279a8ed61db72"
+      "sha256": "d3b6725c45b1060a9013b1d9517c00b96dacaa1876afb6bd4c541cb3566a095e"
     },
     {
       "path": "test/installation.test.js",

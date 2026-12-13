@@ -27,14 +27,13 @@ em `mission_list` lista apenas os projetos permitidos. Recursos, memória, ferra
 verificam o limite no servidor. Tokens antigos sem `project_ids` continuam irrestritos apenas para
 compatibilidade local/loopback e não podem ser usados em bind remoto.
 
-Para ferramentas de workspace, `workspace_roots` é uma permissão separada ligada à identidade do
-token, não a cada `project_id`: todos os projetos listados no mesmo token compartilham as raízes
-permitidas para esse token. Em ambiente multi-tenant, use tokens distintos por tenant/domínio de
-confiança, cada um com `workspace:read`, os `project_ids` daquele domínio e somente suas
-`workspace_roots`; não compartilhe token primário ou token scoped entre tenants. A raiz também deve
-ser legível somente pelos escritores de SO confiáveis definidos abaixo. Os testes HTTP de raiz
-scoped provam negação de outra raiz configurada para outro token, não isolamento por projeto dentro
-de um token que lista vários projetos.
+Para ferramentas de workspace, `workspace_roots` é uma permissão ligada à identidade do token. Como
+ela não é vinculada individualmente a `project_id`, tokens scoped com `workspace:read` ou `git:read`
+agora aceitam no máximo um `project_id`; crie uma credencial por projeto e limite sua lista de raízes
+àquele projeto. Em ambiente multi-tenant, use credenciais e raízes distintas por projeto/domínio de
+confiança; não compartilhe token primário ou token scoped entre tenants. A raiz também deve ser legível
+somente pelos escritores de SO confiáveis definidos abaixo. A autorização entre tokens não substitui
+isolamento do sistema operacional nem prova autoria/integridade do conteúdo.
 
 `delegate`, `consensus` e `swarm_run` aceitam IDs opcionais: sem `project_id` usam o projeto
 `default`; sem `mission_id` geram um UUID, devolvido no resultado. **Reutilize o `project_id` e o

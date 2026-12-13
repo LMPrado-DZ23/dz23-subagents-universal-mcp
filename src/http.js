@@ -20,6 +20,7 @@ export function httpSecurityProblem(cfg) {
   const scoped = (cfg.scopedTokens || []).length > 0;
   if (scoped && cfg.scopedTokens.some(entry => !(Array.isArray(entry.projectIds) && entry.projectIds.length) && !(entry.projectIds instanceof Set && entry.projectIds.size))) return 'Non-loopback scoped tokens require explicit project_ids';
   if (scoped && cfg.scopedTokens.some(entry => entry.scopes?.some(scope => ['workspace:read', 'git:read'].includes(scope)) && !(entry.workspaceRoots?.length))) return 'Non-loopback workspace scopes require explicit workspace_roots';
+  if (scoped && cfg.scopedTokens.some(entry => entry.scopes?.some(scope => ['workspace:read', 'git:read'].includes(scope)) && ((Array.isArray(entry.projectIds) && entry.projectIds.length > 1) || (entry.projectIds instanceof Set && entry.projectIds.size > 1)))) return 'Workspace-scoped tokens may authorize only one project_id per token';
   if (!scoped && (!cfg.token || cfg.token.length < 32)) {
     return 'Non-loopback HTTP requires DZ23_MCP_TOKEN with at least 32 characters (or scoped tokens) and TLS at the reverse proxy';
   }

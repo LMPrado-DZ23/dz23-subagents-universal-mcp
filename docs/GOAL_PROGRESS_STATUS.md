@@ -837,3 +837,12 @@ EVIDENCE: Noether the 2nd -> revisão read-only de `src/workspace.js`, `src/nati
 - U10 permanece `IN_PROGRESS`; trata-se de precisão de configuração e fronteira, sem mudança do roll-up.
 
 EVIDENCE: `src/mcp.js:133–144`, `src/auth.js:119`, `test/http-security.test.js:318–339`; `docs/TOOLS.md` “Ferramentas”, `docs/OPERATIONS.md` “Workspace e Git”. CI `49122315060` -> SUCCESS 13/13 no SHA `50f674a56544ed95564c8f1d5703610c21c4dabb`; esta precisão documental posterior requer CI próprio.
+
+### Enforcement de scope workspace por projeto — 2026-12-13
+
+- Implementado gate fail-closed em `loadScopedTokens`: token com `workspace:read` ou `git:read` e múltiplos `project_ids` é rejeitado; tokens de memória multi-projeto continuam válidos.
+- `httpSecurityProblem` também recusa arrays/sets multi-projeto quando há escopo de workspace/Git, como defesa de configuração no bind HTTP.
+- `test/http-security.test.js` passou 17/17; `npm run check` passou em 173 arquivos JavaScript com 0 problemas de lint. CI do commit de base `50f674a`, run `49122315060`, passou 13/13; esta alteração espera CI próprio.
+- Escopo funcional avançou em autorização de raiz por principal/projeto, mas não fecha U10: token primário continua admin irrestrito e restam escritor do filesystem, proveniência, addon nativo e matriz/aceite completo. Tracker descritivo permanece **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: `node --test test/http-security.test.js` -> 17 pass, 0 fail; `npm run check` -> “Syntax checked: 173 JavaScript files. Lint: 0 problems.”; adições em `src/auth.js`, `src/http.js`, `test/http-security.test.js`; manifesto a atualizar antes do commit.

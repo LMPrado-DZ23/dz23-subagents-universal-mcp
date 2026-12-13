@@ -83,6 +83,9 @@ export function loadScopedTokens(env = process.env) {
     if (entry.project_ids !== undefined && (!Array.isArray(entry.project_ids) || !entry.project_ids.length || entry.project_ids.some(id => typeof id !== 'string' || !PROJECT_ID_PATTERN.test(id)))) {
       throw new ConfigError(`${where}.project_ids must be a non-empty list of valid project IDs when provided`);
     }
+    if (entry.project_ids && new Set(entry.project_ids).size > 1 && entry.scopes.some(scope => ['workspace:read', 'git:read'].includes(scope))) {
+      throw new ConfigError(`${where}.project_ids must contain only one project when workspace or Git read scopes are granted; use a separate token per project`);
+    }
     if (entry.workspace_roots !== undefined && (!Array.isArray(entry.workspace_roots) || !entry.workspace_roots.length || entry.workspace_roots.some(root => typeof root !== 'string' || !path.isAbsolute(root)))) {
       throw new ConfigError(`${where}.workspace_roots must be a non-empty list of absolute paths when provided`);
     }
