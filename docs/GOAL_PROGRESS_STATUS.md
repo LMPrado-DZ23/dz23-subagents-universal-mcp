@@ -32,11 +32,11 @@ EVIDENCE: `node --test test/workspace.test.js` -> 7/7 no Windows; `npm test` -> 
 
 Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
 
-## Métrica oficial de avanço funcional
+## Roll-up provisório das linhas rastreadas
 
-O GOAL MASTER define avanço funcional como requisitos obrigatórios `VERIFIED` dividido pelo total obrigatório. No roll-up provisório atual, nenhuma linha-pai/caso de homologação cumpre ainda todos os critérios: **0/54 verificados (0% fechados); 23/54 têm trabalho parcial (42,6% das linhas); 31/54 permanecem pendentes; `NOT_RELEASE_READY`**. Os 42,6% medem somente linhas com evidência parcial e não são percentual de conclusão funcional. O denominador de 54 não está congelado: G00 ainda precisa terminar atomização, deduplicação semântica e revisão independente. Não tratar esta taxa provisória como percentual final do projeto.
+O GOAL MASTER define o percentual oficial como requisitos obrigatórios `VERIFIED` dividido pelo total obrigatório, incluindo bloqueados. **Esse percentual oficial ainda é `NOT_VERIFIED` e não pode ser calculado**, pois G00 não congelou a unidade de contagem, a independência/aplicabilidade dos itens nem o denominador obrigatório. O painel atualmente rastreia 54 linhas provisórias: **0 fechadas, 23 parciais (42,6% das linhas) e 31 pendentes; estado `NOT_RELEASE_READY`**. Esse roll-up descreve apenas as linhas atualmente registradas; não significa que 0% do trabalho do projeto foi feito nem equivale a percentual final de conclusão.
 
-EVIDENCE: extração PowerShell das linhas da matriz `GOAL_V3.1_REQUIREMENTS_MATRIX.md` e cenários H de `GOAL_V3.2_ADENDUM_TRACEABILITY.md` -> G/U 36 (15 `IN_PROGRESS`, 19 `NOT_VERIFIED`, 2 `NOT_STARTED`); H 18 (8 `PARTIAL`, 8 `NOT_VERIFIED`, 2 `NOT_STARTED`); roll-up 0 verificados, 23 parciais e 31 pendentes. O denominador 54 permanece provisório porque G00 não congelou a decomposição atômica.
+EVIDENCE: `STATE/GOAL_MASTER_V3.1.txt:21,37` -> exige origem/perfil/critério/estado/evidência por requisito e define percentual pelos requisitos obrigatórios verificados; `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md:9` -> A01–A09 são subentregas e H01–H18 casos de homologação, sem regra que torne cada linha um item independente do denominador; parser das linhas rastreadas -> G/U 36 (15 `IN_PROGRESS`, 19 `NOT_VERIFIED`, 2 `NOT_STARTED`), H 18 (8 `PARTIAL`, 8 `NOT_VERIFIED`, 2 `NOT_STARTED`), roll-up provisório 0 fechadas, 23 parciais e 31 pendentes. A unidade e o denominador seguem `NOT_VERIFIED` até G00 congelar a matriz.
 
 ## G00 — reconciliação independente do crosswalk U10
 
@@ -666,3 +666,11 @@ EVIDENCE: `gh run view 49102824391 --json status,conclusion,headSha,jobs` -> `co
 - Roll-up atual: **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboard-sandbox-420.test.js` -> 3/3, inclusive exatos 200.000, 4.096 bytes, 4.096 diretórios e rejeição do item seguinte; `npm run check` -> 173 JS/0 lint; `npm run test:contract` -> 46/46; `npm test` -> 610 pass/1 fail na asserção `test/workspace.test.js:68`; `node --test --test-name-pattern="Git stdout and stderr share one output cap" test/workspace.test.js` -> PASS 1/1; revisor independente -> achado médio resolvido, sem P0–P2.
+
+## G00 — reconciliação de revisões independentes — 2026-12-13
+
+- Revisões internas read-only dos quatro lotes foram integradas em `G00_ATOMIZATION_AUDIT_DECISIONS.md`; recomendações não são aprovações e não alteram contagem.
+- Proveniência do relatório G03–G05/U07–U12 foi corrigida para `NOT_VERIFIED`: hash declarado do draft (`3F35…BC84D`) diverge do draft atual (`5439…91646`).
+- U15:21–27 foram reclassificados como cenários de teste de runbook; IDs/status/recomendações preservados, sem efeito no denominador.
+- **Percentual oficial do projeto: `NOT_VERIFIED`** até G00 congelar unidade de contagem, independência, aplicabilidade, critérios de aceite e matriz canônica. Roll-up descritivo provisório: **0/54 linhas fechadas; 23 parciais; 31 pendentes**. Isso não significa 0% de trabalho realizado.
+- `NOT_RELEASE_READY`; não houve promoção de requisito, merge, release ou deploy nesta fatia.
