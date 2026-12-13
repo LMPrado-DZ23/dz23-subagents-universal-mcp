@@ -6,6 +6,8 @@ Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 
 O GOAL MASTER define avanço funcional como requisitos obrigatórios `VERIFIED` dividido pelo total obrigatório. No roll-up provisório atual, nenhuma linha-pai/caso de homologação cumpre ainda todos os critérios: **0/54 verificados (0% fechados); 23/54 têm trabalho parcial (42,6% das linhas); 31/54 permanecem pendentes; `NOT_RELEASE_READY`**. Os 42,6% medem somente linhas com evidência parcial e não são percentual de conclusão funcional. O denominador de 54 não está congelado: G00 ainda precisa terminar atomização, deduplicação semântica e revisão independente. Não tratar esta taxa provisória como percentual final do projeto.
 
+EVIDENCE: extração PowerShell das linhas da matriz `GOAL_V3.1_REQUIREMENTS_MATRIX.md` e cenários H de `GOAL_V3.2_ADENDUM_TRACEABILITY.md` -> G/U 36 (15 `IN_PROGRESS`, 19 `NOT_VERIFIED`, 2 `NOT_STARTED`); H 18 (8 `PARTIAL`, 8 `NOT_VERIFIED`, 2 `NOT_STARTED`); roll-up 0 verificados, 23 parciais e 31 pendentes. O denominador 54 permanece provisório porque G00 não congelou a decomposição atômica.
+
 ## G00 — reconciliação independente do crosswalk U10
 
 - Auditoria read-only independente conferiu os 29 candidatos U10. Foram corrigidas citações compostas para o corpo de V3.2 §11; U10:06 também aponta §09; H11 foi ligado a U10:12–27 somente como rastreabilidade analítica; a ressalva de perfil remoto ficou limitada a U10:04–05.
