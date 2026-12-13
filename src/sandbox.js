@@ -102,13 +102,16 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
   let tmp;
   try {
     tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-sandbox-'));
-    const {toplevel} = await safeRepository(cfg, workspace);
-    const head = await runGit(cfg, toplevel, ['rev-parse', 'HEAD']);
-    if (head.code !== 0) throw new ToolError('git_no_commits', 'the repository has no commit to validate against');
-    const work = path.join(tmp, 'work');
     const home = path.join(tmp, 'home');
     await fs.mkdir(home);
-    const long = GIT_LONG(cfg);
+    const gitConfigGlobalPath = path.join(home, 'gitconfig');
+    await fs.writeFile(gitConfigGlobalPath, '');
+    const sandboxCfg = {...cfg, gitConfigGlobalPath};
+    const {toplevel} = await safeRepository(sandboxCfg, workspace);
+    const head = await runGit(sandboxCfg, toplevel, ['rev-parse', 'HEAD']);
+    if (head.code !== 0) throw new ToolError('git_no_commits', 'the repository has no commit to validate against');
+    const work = path.join(tmp, 'work');
+    const long = GIT_LONG(sandboxCfg);
     if ((await runGit(long, tmp, ['clone', '--no-hardlinks', '--no-checkout', '--quiet', toplevel, work])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not copy the repository');
     if ((await runGit(long, work, ['checkout', '--quiet', '--detach', head.stdout.trim()])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not check out HEAD');
     const patchFile = path.join(tmp, 'change.diff');

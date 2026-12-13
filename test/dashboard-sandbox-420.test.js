@@ -127,6 +127,60 @@ test('patch_validate runs an allowlisted command on a copy and never touches the
   assert.equal((await fs.readdir(path.dirname(dir))).length >= 1, true);
 });
 
+test('patch_validate ignores user global Git filters during host-side clone and checkout', {skip: !hasGit}, async t => {
+  const s0 = await stack(t);
+  const {dir, fix, git} = await repo(s0.root);
+  await fs.writeFile(path.join(dir, '.gitattributes'), 'filter-probe.txt filter=dz23-probe\n');
+  await fs.writeFile(path.join(dir, 'filter-probe.txt'), 'tracked content\n');
+  git('add', '.gitattributes', 'filter-probe.txt');
+  git('commit', '-qm', 'add filter probe fixture');
+
+  const globalHome = path.join(s0.root, 'global-home');
+  await fs.mkdir(globalHome);
+  const xdgConfigHome = path.join(s0.root, 'xdg-config');
+  await fs.mkdir(path.join(xdgConfigHome, 'git'), {recursive: true});
+  const marker = path.join(s0.root, 'global-filter-executed');
+  const smudge = path.join(s0.root, 'smudge-probe.js');
+  await fs.writeFile(smudge, `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); process.stdin.pipe(process.stdout);`);
+  const globalConfig = path.join(globalHome, '.gitconfig');
+  const smudgeCommand = `node "${smudge.replaceAll('\\', '/')}"`;
+  const filterConfig = `[filter "dz23-probe"]\n\tsmudge = ${smudgeCommand}\n`;
+  await fs.writeFile(globalConfig, filterConfig);
+  await fs.mkdir(path.join(globalHome, '.config', 'git'), {recursive: true});
+  await fs.writeFile(path.join(globalHome, '.config', 'git', 'config'), filterConfig);
+  await fs.writeFile(path.join(xdgConfigHome, 'git', 'config'), filterConfig);
+
+  const env = {HOME: globalHome, USERPROFILE: globalHome, XDG_CONFIG_HOME: xdgConfigHome, GIT_CONFIG_NOSYSTEM: '1'};
+  for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'windir', 'ComSpec', 'COMSPEC']) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
+  const clone = path.join(s0.root, 'unisolated-clone');
+  const copied = spawnSync('git', ['clone', '--no-hardlinks', '--no-checkout', '--quiet', dir, clone], {env, encoding: 'utf8'});
+  assert.equal(copied.status, 0, copied.stderr);
+  const checkedOut = spawnSync('git', ['-C', clone, 'checkout', '--quiet', 'HEAD'], {env, encoding: 'utf8'});
+  assert.equal(checkedOut.status, 0, checkedOut.stderr);
+  assert.equal(await fs.readFile(marker, 'utf8'), 'executed', 'unisolated Git checkout reproduces global smudge execution');
+  await fs.rm(marker);
+
+  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js'], sandboxMode: 'process'}});
+  const priorHome = process.env.HOME;
+  const priorProfile = process.env.USERPROFILE;
+  const priorXdgConfigHome = process.env.XDG_CONFIG_HOME;
+  process.env.HOME = globalHome;
+  process.env.USERPROFILE = globalHome;
+  process.env.XDG_CONFIG_HOME = xdgConfigHome;
+  try {
+    const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+    assert.equal(out.passed, true, JSON.stringify(out));
+    assert.equal(await fs.stat(marker).then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error)), false,
+      'sandbox Git must ignore the user global smudge filter');
+  } finally {
+    if (priorHome === undefined) delete process.env.HOME; else process.env.HOME = priorHome;
+    if (priorProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = priorProfile;
+    if (priorXdgConfigHome === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = priorXdgConfigHome;
+  }
+});
+
 test('patch_validate docker mode runs without network', {skip: !hasGit || !hasDocker}, async t => {
   const image = 'node:22-bookworm-slim';
   const ready = spawnSync('docker', ['image', 'inspect', image], {timeout: 30000}).status === 0 || spawnSync('docker', ['pull', image], {timeout: 240000}).status === 0;

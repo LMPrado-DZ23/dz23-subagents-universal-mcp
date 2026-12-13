@@ -228,6 +228,7 @@ export function runGit(cfg, cwd, args) {
   // Only what git needs to run; provider keys and tokens in this process never reach the child.
   const env = {GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', LC_ALL: 'C'};
   for (const name of ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP']) if (process.env[name]) env[name] = process.env[name];
+  if (cfg.gitConfigGlobalPath) env.GIT_CONFIG_GLOBAL = cfg.gitConfigGlobalPath;
   const hardened = ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', '-c', 'log.showSignature=false', '--no-pager'];
   return new Promise((resolve, reject) => {
     const child = spawn('git', [...hardened, ...args], {cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
