@@ -17,6 +17,14 @@ EVIDENCE: parser PowerShell comparou headings Plan §3–§5 e linhas `V31:P:<pa
 
 EVIDENCE: auditoria read-only Volta the 2nd no SHA `af302fbdd0ecbc511b91eebae7531bcc5d8263f9`; `STATE/PLAN_MASTER_V3.1.txt:96-98` define fórmula e freeze; `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md:9,18-38` classifica G/U, A e H e diz que links não deduplicam; `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md:148` identifica 54 como roll-up provisório; quatro drafts -> 829 candidatos, não aprovados como denominator.
 
+## G00 — auditoria dos candidatos de baseline 01–27 — 2026-12-13
+
+- Auditoria read-only independente Avicenna the 2nd revisou os 27 candidatos contra o crosswalk e fontes: nenhum candidato pode ser marcado `VERIFIED` nesse exame. Evidência de subcheck/CI é limitada ao SHA e ao escopo testado; critérios `UNKNOWN`, decisão de source final, reconciliação global e aceitação do átomo continuam em aberto.
+- Corrigi evidências G00:09–13 para ligar execução/inventário ao SHA `fd0779b`; em G00:20 explicitei impacto e ação mínima do `main` sem lockfile, divergência tag/versão e E404 ambíguo; em G00:27 substituí nota obsoleta de limite de threads pelo escopo da auditoria real.
+- O crosswalk continua draft, sem status canônico ou promoção. G00 permanece aberto e o denominador oficial continua `NOT_VERIFIED`.
+
+EVIDENCE: `npm run` -> inventário atual de scripts na branch `fd0779be4c5cb6cfdc4807fdf68ec4c67b3e00fa`; `npm run check` -> 173 JavaScript/0 lint; `npm run check:release` -> PASS/296; `npm run check:public` -> PASS/297 tracked/296 listed; CI `49166821095` -> SUCCESS 19/19 no SHA exato; auditor Avicenna the 2nd -> nenhum átomo G00:01–27 `VERIFIED`; diff documental segue pendente de seu próprio CI.
+
 ## G00 — mapa de evidências dos 27 candidatos de baseline — 2026-12-13
 
 - Criado `G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md`, relacionando G00:01–27 à prova existente e à lacuna remanescente, incluindo SHA/ZIP/tag/registry, checkout/lockfile, scripts/testes, contaminação, matriz, rastreabilidade, limites, riscos e auditoria.
