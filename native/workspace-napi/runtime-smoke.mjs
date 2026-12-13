@@ -18,6 +18,17 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   const require = createRequire(import.meta.url);
   const {WorkspaceRoot} = require(path.resolve(workerData.addonPath));
   const workspace = new WorkspaceRoot(workerData.rootDir, workerData.rootIdentity.device, workerData.rootIdentity.inode);
+  process.env.DZ23_WORKSPACE_BACKEND = 'native';
+  process.env.DZ23_WORKSPACE_NATIVE_ADDON = path.resolve(workerData.addonPath);
+  const {readWorkspace, searchWorkspace} = await import('../../src/workspace.js');
+  const cfg = {workspaceRoots: [workerData.rootDir], workspaceMaxEntries: 64, workspaceMaxFileBytes: 4096,
+    workspaceMaxFiles: 100, workspaceMaxLineChars: 200};
+  assert.equal((await readWorkspace(cfg, {workspace: workerData.rootDir, path: 'plain.txt'})).content, 'inside-marker',
+    'product workspace API reads an authorized file before race testing');
+  assert.ok((await readWorkspace(cfg, {workspace: workerData.rootDir, path: 'race'})).entries.some(entry => entry.name === 'inside.txt'),
+    'product workspace API lists an authorized directory before race testing');
+  assert.deepEqual((await searchWorkspace(cfg, {workspace: workerData.rootDir, query: 'outside-marker'})).results, [],
+    'product workspace search has no outside hit before race testing');
   parentPort.postMessage({state: 'ready'});
   await new Promise(resolve => parentPort.once('message', resolve));
   const activity = new Int32Array(workerData.activityBuffer);
@@ -28,6 +39,12 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
   let leakedListing = false;
   let activeReads = 0;
   let activeListings = 0;
+  let apiReads = 0;
+  let apiListings = 0;
+  let apiSearches = 0;
+  let activeApiReads = 0;
+  let activeApiListings = 0;
+  let activeApiSearches = 0;
   try {
     if (workspace.read('race/outside-secret.txt', 4096).toString() === 'outside-marker') leakedRead = true;
   } catch {}
@@ -36,7 +53,19 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
     if (workspace.list('race', 64).some(entry => entry.name === 'outside-secret.txt')) leakedListing = true;
   } catch {}
   listings++;
-  parentPort.postMessage({state: 'fixed-link-checked', reads, listings, leakedRead, leakedListing});
+  try {
+    if ((await readWorkspace(cfg, {workspace: workerData.rootDir, path: 'race/outside-secret.txt'})).content === 'outside-marker') leakedRead = true;
+  } catch {}
+  apiReads++;
+  try {
+    if ((await readWorkspace(cfg, {workspace: workerData.rootDir, path: 'race'})).entries.some(entry => entry.name === 'outside-secret.txt')) leakedListing = true;
+  } catch {}
+  apiListings++;
+  try {
+    if ((await searchWorkspace(cfg, {workspace: workerData.rootDir, query: 'outside-marker'})).results.length > 0) leakedRead = true;
+  } catch {}
+  apiSearches++;
+  parentPort.postMessage({state: 'fixed-link-checked', reads, listings, apiReads, apiListings, apiSearches, leakedRead, leakedListing});
   await new Promise(resolve => parentPort.once('message', resolve));
   for (let i = 0; i < workerData.maxIterations && Atomics.load(activity, 0) === 1; i++) {
     const readDuringRace = Atomics.load(activity, 1) === 1;
@@ -47,10 +76,22 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
       }
     } catch {}
     reads++;
+    try {
+      if ((await readWorkspace(cfg, {workspace: workerData.rootDir, path: 'race/outside-secret.txt'})).content === 'outside-marker') {
+        leakedRead = true;
+        Atomics.store(activity, 4, 1);
+      }
+    } catch {}
+    apiReads++;
     if (readDuringRace && Atomics.load(activity, 1) === 1) {
       activeReads++;
       Atomics.add(activity, 2, 1);
       Atomics.notify(activity, 2);
+    }
+    if (readDuringRace && Atomics.load(activity, 1) === 1) {
+      activeApiReads++;
+      Atomics.add(activity, 5, 1);
+      Atomics.notify(activity, 5);
     }
     const listDuringRace = Atomics.load(activity, 1) === 1;
     try {
@@ -60,17 +101,42 @@ if (!isMainThread && workerData?.mode === 'race-reader') {
       }
     } catch {}
     listings++;
+    try {
+      if ((await readWorkspace(cfg, {workspace: workerData.rootDir, path: 'race'})).entries.some(entry => entry.name === 'outside-secret.txt')) {
+        leakedListing = true;
+        Atomics.store(activity, 4, 1);
+      }
+    } catch {}
+    apiListings++;
+    try {
+      if ((await searchWorkspace(cfg, {workspace: workerData.rootDir, query: 'outside-marker'})).results.length > 0) {
+        leakedRead = true;
+        Atomics.store(activity, 4, 1);
+      }
+    } catch {}
+    apiSearches++;
     if (listDuringRace && Atomics.load(activity, 1) === 1) {
       activeListings++;
       Atomics.add(activity, 3, 1);
       Atomics.notify(activity, 3);
+    }
+    if (listDuringRace && Atomics.load(activity, 1) === 1) {
+      activeApiListings++;
+      Atomics.add(activity, 6, 1);
+      Atomics.notify(activity, 6);
+    }
+    if (listDuringRace && Atomics.load(activity, 1) === 1) {
+      activeApiSearches++;
+      Atomics.add(activity, 7, 1);
+      Atomics.notify(activity, 7);
     }
     if (leakedRead || leakedListing) break;
     // Leave a short scheduling window for Windows to close directory handles
     // between calls so the parent can exercise the rename/reparse-point swaps.
     Atomics.wait(betweenCalls, 0, 0, 10);
   }
-  parentPort.postMessage({state: 'done', reads, listings, activeReads, activeListings, leakedRead, leakedListing});
+  parentPort.postMessage({state: 'done', reads, listings, activeReads, activeListings, apiReads, apiListings, apiSearches,
+    activeApiReads, activeApiListings, activeApiSearches, leakedRead, leakedListing});
   parentPort.close();
 }
 
@@ -160,7 +226,7 @@ else if (first === '--worker') {
   const racePath = path.join(third, 'race');
   fs.mkdirSync(racePath);
   fs.writeFileSync(path.join(racePath, 'inside.txt'), 'inside-race-marker');
-  const activityBuffer = new SharedArrayBuffer(20);
+  const activityBuffer = new SharedArrayBuffer(32);
   const activity = new Int32Array(activityBuffer);
   const reader = new Worker(script, {workerData: {mode: 'race-reader', addonPath: path.resolve(second), rootDir: third,
     rootIdentity: identity, activityBuffer, maxIterations: 1_000_000}});
@@ -210,6 +276,9 @@ else if (first === '--worker') {
     assert.equal(fixedLinkResult.state, 'fixed-link-checked');
     assert.equal(fixedLinkResult.reads, 1);
     assert.equal(fixedLinkResult.listings, 1);
+    assert.equal(fixedLinkResult.apiReads, 1);
+    assert.equal(fixedLinkResult.apiListings, 1);
+    assert.equal(fixedLinkResult.apiSearches, 1);
     assert.equal(fixedLinkResult.leakedRead, false, 'N-API read denied an external junction/symlink in a deterministic phase');
     assert.equal(fixedLinkResult.leakedListing, false, 'N-API list denied an external junction/symlink in a deterministic phase');
     fs.unlinkSync(racePath);
@@ -229,9 +298,15 @@ else if (first === '--worker') {
           linked = true;
           const readsBefore = Atomics.load(activity, 2);
           const listingsBefore = Atomics.load(activity, 3);
+          const apiReadsBefore = Atomics.load(activity, 5);
+          const apiListingsBefore = Atomics.load(activity, 6);
+          const apiSearchesBefore = Atomics.load(activity, 7);
           Atomics.store(activity, 1, 1);
           waitForCounter(2, readsBefore);
           waitForCounter(3, listingsBefore);
+          waitForCounter(5, apiReadsBefore);
+          waitForCounter(6, apiListingsBefore);
+          waitForCounter(7, apiSearchesBefore);
           fs.unlinkSync(racePath);
           linked = false;
         } finally {
@@ -261,9 +336,12 @@ else if (first === '--worker') {
   assert.equal(raceResult.state, 'done');
   assert.ok(raceResult.reads > 0 && raceResult.listings > 0, 'Node worker exercised both N-API operations concurrently');
   assert.ok(raceResult.activeReads > 0 && raceResult.activeListings > 0, 'both N-API operations ran during the directory swap window');
+  assert.ok(raceResult.apiReads > 0 && raceResult.apiListings > 0 && raceResult.apiSearches > 0, 'product workspace APIs exercised all reader operations during the test');
+  assert.ok(raceResult.activeApiReads > 0 && raceResult.activeApiListings > 0 && raceResult.activeApiSearches > 0,
+    'product read, list and search APIs ran during the directory swap window');
   assert.equal(raceResult.leakedRead, false, 'N-API read never returned outside workspace contents');
   assert.equal(raceResult.leakedListing, false, 'N-API list never returned outside workspace entries');
-  console.log(`NAPI_WORKSPACE_RACE=PASS swaps=${swaps} reads=${raceResult.reads} listings=${raceResult.listings} outside_leaks=0`);
+  console.log(`NAPI_WORKSPACE_RACE=PASS swaps=${swaps} napi_reads=${raceResult.reads} napi_lists=${raceResult.listings} api_reads=${raceResult.apiReads} api_lists=${raceResult.apiListings} api_searches=${raceResult.apiSearches} outside_leaks=0`);
   console.log('NAPI_WORKSPACE_SMOKE=PASS read=list traversal=deny symlink=deny hardlink=deny size_limit=deny root_symlink=deny');
 } else {
   const addonPath = first;

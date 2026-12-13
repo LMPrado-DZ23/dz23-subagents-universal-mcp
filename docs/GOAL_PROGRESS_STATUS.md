@@ -1,5 +1,15 @@
 # DZ23 GOAL progress snapshot
 
+## U10 — concorrência no caminho nativo de leitura do workspace — 2026-12-13
+
+- Revisão read-only Locke the 2nd confirmou que o backend JS padrão usa operações por caminho e não rejeita hardlink, enquanto o backend N-API é opt-in; portanto U10 permanece aberto para writer não confiável. O teste nativo anterior exercitava concorrência apenas diretamente no addon, sem chamar as APIs `readWorkspace` usadas pelo produto.
+- Estendi `native/workspace-napi/runtime-smoke.mjs`: durante as trocas concorrentes de diretório/symlink/junction, o worker exercita `readWorkspace` para arquivo/listagem e `searchWorkspace` para buscar marcador externo, exige execuções durante a janela de corrida e ausência de conteúdo/nome externo. Também confirma leitura/listagem autorizadas antes de iniciar a corrida. Isto melhora a evidência do backend nativo, mas não fecha a limitação do fallback JS nem a proveniência de hardlink sob corrida.
+- A revisão executou `node --test test/workspace.test.js test/http-security.test.js` e observou 23/24, com falha no sentinel do processo encerrado por timeout. Essa falha não foi reproduzida: a mesma suíte passou 24/24 no executor; o caso isolado `Git stdout and stderr share one output cap` passou 3/3 execuções adicionais. A causa do resultado divergente permanece `NOT_VERIFIED`; não classificar como flake.
+- CI de documentação `49144145141` passou 19/19 no SHA `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`. O addon Windows não compila localmente neste host pois `link.exe` não está instalado; o smoke recém-alterado ainda aguarda build/runtime CI. Nenhum requisito ou status foi promovido.
+- Métrica real permanece **0/54 verificadas (0% do tracker provisório); 23 parciais (42,6%); 31 pendentes**; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: agente Locke the 2nd -> review read-only no SHA `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`; `node --test test/workspace.test.js test/http-security.test.js` -> 24/24; `node --test --test-name-pattern='Git stdout and stderr share one output cap' test/workspace.test.js` -> 1/1 em três execuções sequenciais; cargo build Windows -> erro `link.exe not found`; CI `49144145141` -> SUCCESS, 19/19, SHA exato `d0cb7bb75e07c9a6cebab4601bc5a83033b04ba9`. Smoke alterado após esse CI, logo não foi coberto por ele.
+
 ## G00 — revisão do crosswalk §10, checkpoints V3.2 e H16 — 2026-12-13
 
 - Revisão independente de todos os 18 critérios confirmou a transcrição literal de §10, mas identificou links apenas a requisitos-pai, sem rastreabilidade atômica/evidência por dimensão; corrigida a semântica dos IDs para escopo candidato, incluída regra explícita de evidência e removida a alegação sem fonte de que todos os limites de escalada já estão definidos.
