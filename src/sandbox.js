@@ -230,9 +230,9 @@ export function dockerEndpointIsLocal(endpoint) {
   } catch { return false; }
 }
 
-async function requireLocalDockerEndpoint(home, timeoutMs) {
+async function requireLocalDockerEndpoint(env, timeoutMs) {
   const child = spawn('docker', ['context', 'inspect', '--format', '{{json .Endpoints.docker.Host}}'],
-    {env: dockerCliEnv(home), stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true});
+    {env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true});
   await new Promise((resolve, reject) => {
     let output = '';
     let settled = false;
@@ -286,7 +286,8 @@ function runProcess(cfg, {command, work, home, timeoutMs}) {
 }
 
 async function runDocker(cfg, {repo, head, objectFormat, patchFile, command, home, timeoutMs}) {
-  await requireLocalDockerEndpoint(home, timeoutMs);
+  const dockerEnv = dockerCliEnv(home);
+  await requireLocalDockerEndpoint(dockerEnv, timeoutMs);
   const name = `dz23-sandbox-${crypto.randomUUID()}`;
   const setupMarker = `DZ23_SANDBOX_SETUP_${crypto.randomUUID()}:`;
   const readyMarker = `DZ23_SANDBOX_READY_${crypto.randomUUID()}`;
@@ -298,7 +299,7 @@ async function runDocker(cfg, {repo, head, objectFormat, patchFile, command, hom
   // Disable delta search and keep one compression thread to reduce host-side staging overhead.
   const pack = spawn('git', ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', 'pack-objects', '--stdout', '--revs', '--window=0', '--threads=1'],
     {cwd: repo, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
-  const docker = spawn('docker', args, {env: dockerCliEnv(home), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+  const docker = spawn('docker', args, {env: dockerEnv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
   revList.stdout.pipe(pack.stdin);
   pack.stdout.pipe(docker.stdin);
   let revCode;
