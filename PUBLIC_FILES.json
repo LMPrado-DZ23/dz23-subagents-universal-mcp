@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "2cb28203911a6fa93549ac98c3be801c0037361159bb725327139750828ec14c"
+      "sha256": "82b18388e0f12c92310ca018506211ca9347efc5d5ac5db90b23e502d970a6dd"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -208,7 +208,7 @@
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
-      "sha256": "da89152f8b1a351cb50e7639da61568c90fa2d45566f331c06df2674742d77ad"
+      "sha256": "588890434d4a08eea6b593290ad94aa8edd2ed22588ff1325a9fdd8fe14e77d7"
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
@@ -220,7 +220,7 @@
     },
     {
       "path": "docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md",
-      "sha256": "a46aa205fca5d26c81c7d922649533289ffdcd26bb71b2d32077e44c8107f0fb"
+      "sha256": "eb7cee415227a8ec35ef0151e9d026cc337d5a18a10b0d590923423c8c3dd49d"
     },
     {
       "path": "docs/G00_U20_DATA_POLICY_RECONCILIATION_DRAFT.md",

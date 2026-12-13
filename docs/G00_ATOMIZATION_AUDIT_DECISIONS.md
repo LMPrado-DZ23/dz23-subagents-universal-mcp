@@ -474,3 +474,10 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:65` -> lista “paths Windows/Linux, x64/A
 O alerta anterior de hash foi resolvido ao pesquisar todas as versões Git do draft. `git rev-list --all -- docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md` encontrou três versões; SHA-256 dos blobs extraídos por `git show` encontrou correspondência exata com `source_draft_sha256=3F35A967…C4BC84D` no commit `2a404507de4521508898b3015497e23a7cbcac67`. Portanto, a identidade do snapshot revisado é verificada. O arquivo atual evoluiu depois desse commit; cada alegação atual ainda deve ser comparada com o conteúdo atual e com a fonte normativa. Isso resolve proveniência, não aprova os 9 merges nem os 271 candidatos.
 
 EVIDENCE: Node `git rev-list --all` + `git show <sha>:docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md` + SHA-256 -> 3 versões examinadas e correspondência exata no commit `2a404507`; `git show -s --format=%H%cI` -> commit de 2026-12-12 00:32:35-03:00.
+
+### Correção de referências de fonte nos crosswalks U10/U11/U12 — 2026-12-13
+
+- As referências analíticas foram alinhadas ao corpo normativo, não ao cabeçalho: Plano U10 linha 59, U11 linha 62 e U12 linha 65; Adendo V3.2 §11 linha 36 e §08 linha 27.
+- Os JSONs externos preservam suas `source_clause` originais como evidência bruta; o crosswalk/ledger versionado agora aponta para linhas verificadas e não altera texto normativo nem recomendação.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:58–65` -> U10 title 58/body59, U11 title61/body62, U12 title64/body65; `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:26–27,35–36` -> §08 body27 and §11 body36. `rg` after correction -> no U10 line58, U11 line61, or U12 line64 shorthand references remain in G00 crosswalks.
