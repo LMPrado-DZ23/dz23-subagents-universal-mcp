@@ -18,6 +18,14 @@ EVIDENCE: auditoria independente read-only U10:01–29 -> achados P2/P3 citando 
 
 EVIDENCE: `gh run view 49092886008 --json headSha,status,conclusion,jobs` -> head SHA `e03e085d30b948f947b461eb446ceddf533ffaa8`, `completed/success`, 13/13 jobs.
 
+## G00 — conferência direta dos candidatos U09
+
+- A fonte U09 foi reconferida contra o Plano Master. A coluna de apoio agora cita o corpo de V3.2 §11 L36, mantendo intacta a citação bruta original do JSON. A decisão G00 prévia de que U09:02–09 são campos do registry foi preservada.
+- A disponibilidade condicional de adaptadores e a natureza de U09:26–31 como cenários de teste foram explicitadas; H11 aparece só como relação analítica em U09:26–30. Os 32 candidatos permanecem `NOT_VERIFIED`.
+- Isso é reconciliação do inventário; não comprova implementação/aceite nem altera a métrica funcional.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:56`; `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:36`; `docs/G00_ATOMIZATION_AUDIT_DECISIONS.md:415`; `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md:41`; candidatos U09:01–32 no crosswalk atualizado -> estado NOT_VERIFIED preservado.
+
 ## G08 cleanup failure reporting and bounded process termination — code CI passed
 
 - `src/cleanup-queue.js` now reports cleanup callback failures and continues to process subsequently requested containers. Docker control commands reject spawn errors, failed exit codes and timeouts; a missing container response is accepted only as already removed. `src/process-tree.js` awaits Windows `taskkill` with a bounded timeout and reports whether tree termination was confirmed. Docker cleanup records a failure when child processes do not close within the bound or `docker rm` fails; `patch_validate` returns `sandbox_setup_failed` when cleanup is unreliable.
