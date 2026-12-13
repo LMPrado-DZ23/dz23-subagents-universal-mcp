@@ -321,3 +321,10 @@ EVIDENCE: `gh run view 49064760537 --job 150924359288 --log-failed` -> `Integrit
 - Resultado de CI comprova apenas os gates configurados nesse SHA; não homologa host real externo, requisitos G00, cruzamentos V3.2 ou release final.
 - Roll-up inalterado: **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49067787376 --json status,conclusion,headSha,jobs` -> `success`, 13 jobs concluídos, SHA `0da47dd9663427636e9108c7a25134ff06a97bef` (`docs/GOAL_PROGRESS_STATUS.md`).
+
+## CI do registro documental — 2026-12-13
+
+- Commit `8e66ade0c954d02dc7868f7b396c8c7ed4657d3b` passou GitHub Actions run `49068076106`: **SUCCESS, 13/13 jobs** no SHA exato.
+- A alteração registra a execução `49067787376`; o novo CI valida manifesto público, suites, coverage, runtime nativo e integrações previstas pelo workflow para o SHA documental.
+- Roll-up funcional inalterado: **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+EVIDENCE: `gh run view 49068076106 --json status,conclusion,headSha,jobs` -> `success`, 13 jobs concluídos, SHA `8e66ade0c954d02dc7868f7b396c8c7ed4657d3b` (`docs/GOAL_PROGRESS_STATUS.md`).
