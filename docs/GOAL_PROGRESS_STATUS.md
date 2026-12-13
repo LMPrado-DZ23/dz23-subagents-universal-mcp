@@ -816,3 +816,5 @@ EVIDENCE: `gh run view 49120713980 --json status,conclusion,headSha,jobs` -> com
 - Progresso funcional segue **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE: revisor read-only Copernicus the 2nd -> JSON G08, `STATE/PLAN_MASTER_V3.1.txt:25,56,58–59,88`, crosswalk atual; `gh run view 49121144594` -> SUCCESS 13/13 no SHA exato.
+
+CI da auditoria independente G08: run `49121646979` -> `completed/success`, 13/13 jobs no SHA `0012aa6f4d25bcd4d447d93414ea5e48d40a72b7`. CI do checkpoint documental anterior: run `49121591896` -> `completed/success`, 13/13 no SHA `b1edc7393a1d7d7cacbbd8ab770e240f325fecc2`. Ambos validam seus commits e gates configurados; não fecham requisito funcional nem a trilha U10.
