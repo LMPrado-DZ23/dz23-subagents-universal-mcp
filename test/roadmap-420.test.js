@@ -389,12 +389,15 @@ test('DAG restores a persisted retry_wait deadline and dispatches only after it 
   const job = {id: 'retry-wait-resume-job', project_id: 'p', mission_id: 'retry-wait-resume', goal: 'g', nodes,
     plan_hash: hash, dag: state, controller, pauseRequested: false, previousTaskState, taskCheckpointVersion: 3};
   let calls = 0;
-  const startedAt = Date.now();
-  const result = await runDag(job, {memory: s.memory, router: {cfg: {}, delegate: async () => ({content: `attempt ${++calls}`})},
+  let dispatchedAt;
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {}, delegate: async () => {
+    dispatchedAt = Date.now();
+    return {content: `attempt ${++calls}`};
+  }},
     stopError: () => new ToolError('cancelled', 'cancelled')});
   assert.equal(result.status, 'nodes_completed');
   assert.equal(calls, 1);
-  assert.ok(Date.now() - startedAt >= 110);
+  assert.ok(dispatchedAt >= Date.parse(nextAttempt), 'dispatch must occur at or after the persisted not-before deadline');
   assert.ok((await s.memory.getMission('p', 'retry-wait-resume')).task_transitions.some(item =>
     item.from_state === 'retry_wait' && item.to_state === 'ready'));
   const invalid = initialDagState(nodes, {schema: 1, plan_hash: hash, tasks: {task: {
