@@ -8,8 +8,8 @@ import {safeRepository, runGit, isProtectedName} from './workspace.js';
 import {maskSecrets} from './privacy.js';
 
 // Patch validation in a throwaway copy. The original working tree is never written: the repository is
-// cloned (--shared, objects only) into a temporary folder, the diff is applied there and one command from
-// the operator's allowlist runs with a minimal environment and a timeout. Off unless DZ23_SANDBOX_ENABLED.
+// cloned into a temporary folder, the diff is applied there and one command from the operator's allowlist
+// runs in a bounded Docker tmpfs with a minimal environment and timeout. Off unless DZ23_SANDBOX_ENABLED.
 let busy = false;
 const GIT_LONG = cfg => ({...cfg, workspaceCommandTimeoutMs: Math.max(cfg.workspaceCommandTimeoutMs || 10_000, 120_000), workspaceMaxOutputChars: 1024 * 1024});
 
@@ -61,8 +61,10 @@ const tail = (text, max) => maskSecrets(text.length > max ? `…${text.slice(-ma
 
 export function dockerSandboxArgs({name, work, image, command}) {
   return ['run', '--rm', '--name', name, '--network', 'none', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
-    '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--cpus', '2', '--memory', '2g', '--pids-limit', '512',
-    '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp', '-v', `${work}:/work:rw`, '-w', '/work', image, 'sh', '-c', command];
+    '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--tmpfs', '/work:rw,nosuid,nodev,size=1g',
+    '--cpus', '2', '--memory', '2g', '--pids-limit', '512', '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp',
+    '-v', `${work}:/source:ro`, '-w', '/work', image, 'sh', '-c', 'cp -a /source/. /work/ && exec sh -c "$1"',
+    'dz23-sandbox', command];
 }
 
 function run(cfg, {command, work, home, timeoutMs}) {
@@ -107,7 +109,7 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
     const home = path.join(tmp, 'home');
     await fs.mkdir(home);
     const long = GIT_LONG(cfg);
-    if ((await runGit(long, tmp, ['clone', '--shared', '--no-checkout', '--quiet', toplevel, work])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not copy the repository');
+    if ((await runGit(long, tmp, ['clone', '--no-hardlinks', '--no-checkout', '--quiet', toplevel, work])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not copy the repository');
     if ((await runGit(long, work, ['checkout', '--quiet', '--detach', head.stdout.trim()])).code !== 0) throw new ToolError('sandbox_setup_failed', 'could not check out HEAD');
     const patchFile = path.join(tmp, 'change.diff');
     await fs.writeFile(patchFile, patch.endsWith('\n') ? patch : `${patch}\n`);

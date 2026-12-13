@@ -165,8 +165,9 @@ Chamadas canceladas ou com timeout depois de enviadas ao provider entram no orç
   `DZ23_SANDBOX_COMMANDS`, por igualdade exata. O diff é aplicado num clone temporário; caminhos protegidos,
   absolutos, `..` e `.git` são recusados antes de copiar. O comando recebe ambiente mínimo, sem as chaves de
   provedor do servidor. O diff é código escrito pelo cliente e o comando de teste o executa: por isso o padrão é
-  `docker` (`--network none`, capabilities removidas, `no-new-privileges`, raiz somente leitura e `/tmp` limitado;
-  além de limites de CPU, memória e processos), e symlinks e submódulos no diff são recusados. O container ainda
+  `docker` (`--network none`, capabilities removidas, `no-new-privileges`, raiz somente leitura, `/source` read-only
+  e execução numa cópia `/work` tmpfs de 1 GiB; `/tmp` é tmpfs de 256 MiB, além de limites de CPU, memória e
+  processos), e symlinks e submódulos no diff são recusados. O container ainda
   compartilha o kernel do host e não equivale a uma VM; mantenha Docker/host atualizados e não o trate como
   barreira contra vulnerabilidades do kernel ou do daemon.
   **O modo `process` (só com `DZ23_SANDBOX_MODE=process`) não tem isolamento de rede nem de sistema de arquivos**:
