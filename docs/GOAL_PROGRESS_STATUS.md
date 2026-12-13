@@ -1130,6 +1130,14 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:67–68` declara U13 (G09); draft linha U1
 
 Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
+## G00:27 — auditoria de herança de dependencies — 2026-12-13
+
+Auditei o campo de dependências das linhas candidatas principais. Para G00–G10 e U01–U24, 800 registros em 35 grupos coincidem com as dependências do respectivo pai após normalização de espaços. G11 foi tratado à parte: G11:23 depende do candidato de revisão G11:22 (sequência revisão → correção/reteste). Isso confirma a consistência de mapeamento do campo, sem validar a semântica de independência, aplicabilidade ou aceite.
+
+EVIDENCE: parser Node inline sobre os quatro drafts + Plano -> 800 linhas primárias/35 grupos comparados, zero divergências; G11:22–23 inspecionados separadamente; `npm run check:release` -> PASS 296; `npm run check:public` -> PASS 297/296; `git diff --check` -> PASS.
+
+Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
 ## G00:26 — sincronização do campo de dependências U02:14 — 2026-12-13
 
 Apliquei a regra explícita do draft: candidatos U01–U06 herdam o campo `deps` do pai, ainda que o fragmento de texto seja mais estreito. U02:14 agora registra `G01, G09`, igual ao pai U02; mantive o estado de aceitação/evidência como `UNASSESSED`/`NOT_VERIFIED`.

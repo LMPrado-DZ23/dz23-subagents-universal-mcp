@@ -95,3 +95,9 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:67–68` -> U13 depende de G09; cabeçalho
 O cabeçalho do inventário G00–G02/U01–U06 define `deps` como as dependências declaradas no título do requisito-pai. O pai U02 declara `(G01, G09)`; U02:14 continha somente `G01`, embora a descrição seja mais estreita (“outros clientes MCP pertinentes”). Corrigi o campo para `G01, G09` conforme o esquema de origem. A correção não afirma que G09 seja uma dependência causal individual do recorte, nem promove o candidato: apenas restaura a regra uniforme de herança de deps declarados para o lote.
 
 EVIDENCE: Plano U02 em `STATE/PLAN_MASTER_V3.1.txt:34–35` -> `(G01, G09)`; cabeçalho do draft G00–G02/U01–U06 -> deps é dependência do pai; comparação pós-edição confirma U02:14=`G01, G09`.
+
+## G00:27 — auditoria de herança do campo dependencies — 2026-12-13
+
+Reexecutei a comparação schema-aware nas linhas candidatas principais (17 campos, sem as tabelas secundárias) dos quatro drafts. Para os 35 pais G00–G10/U01–U24, 800 registros tiveram o campo `dependencies` comparado com o cabeçalho do pai; após normalizar espaços na lista, houve zero divergências. Esse resultado inclui as correções U02:14 e U13:08. G11 foi analisado separadamente: seu pai agrega “todos obrigatórios, inclusive U01–U24 aplicáveis”, enquanto G11:23 registra a dependência interna G11:22 para a sequência revisão → correção/reteste; não é uma divergência de herança simples. A checagem valida somente o mapeamento de dependências no draft, não causalidade, atomicidade, aplicabilidade ou aceite dos candidatos.
+
+EVIDENCE: parser Node inline nos 4 drafts + `STATE/PLAN_MASTER_V3.1.txt` -> 800 linhas primárias de 35 pais comparadas, 0 mismatches após normalização; linhas do cabeçalho e candidatos G11:22–23 -> G11:23 aponta para G11:22. Excluídas tabelas secundárias por formato/schema; não houve promoção de estado nem alteração do denominador.
