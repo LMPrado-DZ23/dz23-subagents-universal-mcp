@@ -453,3 +453,11 @@ EVIDENCE: `node --test test/provider-adapter.test.js` -> 8/8; `npm run check` ->
 - A correção será validada por CI em novo SHA. Progresso funcional não muda: 0/54 fechados, 23 parciais, 31 pendentes; denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: `gh run view 49078644015 --job 150968390802 --log-failed` e `--job 150968390999` -> os dois logs Windows falham em `docs/GOAL_PROGRESS_STATUS.md`; `npm run check:release` após atualizar `PUBLIC_FILES.json` -> PASS, 293 arquivos.
+
+## G00 — refinamento independente dos vínculos A/H com §10 — 2026-12-13
+
+- Revisor read-only comparou o adendo A03/A04/A08 e H12/H14/H18 com os crosswalks. Acrescentei candidatos analíticos parciais: A03→§10.12; A04→§10.06/§10.07; A08→§10.15/§10.16. Todos permanecem `NOT_VERIFIED`, não declarados pela fonte e sem efeito no denominador.
+- Removi H12→§10.16 porque H12 cobre backup/restore/migração/rollback e §10.16 cobre SBOM/licença/proveniência; o texto não sustenta relação direta. H12→§10.14 permanece. H14 e H18 seguem sem destino §10 demonstrado.
+- Nenhum requisito foi promovido. Roll-up permanece 0/54 fechado, 23 parcial e 31 pendente; denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: revisão read-only independente comparada a `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt` §13 A03/A04/A08 e §14 H12/H14/H18; `docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md` §§10.06/.07/.12/.14/.15/.16; `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` A03/A04/A08,H12,H14,H18; alterações apenas de rastreabilidade analítica, sem status promotion.
