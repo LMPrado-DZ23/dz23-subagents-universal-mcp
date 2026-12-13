@@ -276,7 +276,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "65f6b69730857b000423f6ac1dda0c9c52798b8f64bb1b3d0307ec4115f813f9"
+      "sha256": "69fb661eb99d0de121945a85ecb395ff74904f109c75a405b4d4ec5a37f0603e"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "947eb5feef6c54f96b820b810d696cdffcc9410849d32027ccb9798acfaac16a"
+      "sha256": "9a44a885e55e27c39fb967c7eb2fbd9f4a0e82c039b6169b158bc435007884f2"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -328,7 +328,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "9c64cc9681d8a3fdf5657823df881d97b25c2195a37442daf2cfb49e3b854cd9"
+      "sha256": "2e4532121214c2ca855b1667870abd1f1308e0d191d31e689bad98a3ed1e9391"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -356,7 +356,7 @@
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "4869039b1a2d2a3adb2952dcbd621a5a65dab949c0dfdc4046128a64f102985b"
+      "sha256": "781fe8060d3438d4a5b9e9769fe011d79ffc1c19c51b81da3bdec53a118269c8"
     },
     {
       "path": "docs/VALIDATION.md",

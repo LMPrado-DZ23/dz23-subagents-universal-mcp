@@ -420,9 +420,18 @@ foi de fato feito).
   nem chaves. Inclua `audit/` no backup do diretório de estado.
 - Com `DZ23_WORKSPACE_ROOTS`, aponte só para pastas de projeto, nunca para a pasta de usuário inteira: arquivos
   de credencial conhecidos são bloqueados, mas dados sensíveis sem padrão reconhecível seriam legíveis.
+- Trate cada raiz configurada e os processos que podem modificá-la como uma única fronteira de confiança.
+  O backend `js` valida caminhos por APIs de pathname e não garante isolamento contra um processo hostil que
+  troca arquivos, diretórios, symlinks ou junctions durante a operação; esse tipo de concorrência pode
+  invalidar a checagem antes do uso. Não habilite ferramentas de workspace para diretórios graváveis por
+  usuários/processos não confiáveis ou compartilhados entre tenants. Restrinja as permissões do sistema
+  operacional e desligue `DZ23_WORKSPACE_ROOTS` se não puder confiar nos escritores da raiz.
 - O backend `native` é experimental e precisa do addon compilado localmente. Sem ele, a operação
   protegida falha; não há fallback automático. Sua distribuição npm, suporte macOS e corridas
-  concorrentes pela API integrada ainda não foram homologados.
+  concorrentes pela API integrada ainda não foram homologados. O uso de handles reduz escapes de caminho,
+  mas não prova a origem/confiabilidade do conteúdo de um arquivo que continua dentro da raiz após a
+  remoção de outro hardlink. Ele não transforma uma raiz gravável por agente hostil em snapshot imutável.
+  Não use `native` como sandbox nem como garantia contra escritores não confiáveis.
 
 ## Provedores de conta e gateways (4.3.0)
 

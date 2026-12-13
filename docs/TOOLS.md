@@ -226,6 +226,15 @@ aparecem em `tools/list` (e só podem ser chamadas) quando `DZ23_WORKSPACE_ROOTS
 
 ### Workspace e Git
 
+- `DZ23_WORKSPACE_ROOTS` é uma concessão de leitura sobre o conteúdo presente nessas pastas, sujeita à
+  confiança nos processos que podem alterá-las. No backend `js` há operações baseadas em pathname com
+  corridas de rename/junction conhecidas; portanto, a validação de raiz não é uma sandbox para diretórios
+  controlados por escritores hostis. Configure apenas diretórios locais sob controle de confiança do
+  operador e desligue as raízes se usuários/processos não confiáveis puderem alterá-los durante uma chamada.
+- `DZ23_WORKSPACE_BACKEND=native` seleciona um protótipo experimental de leitura por handles; não é o
+  padrão, não acompanha o pacote npm e não habilita `git_readonly` nem patch. O protótipo reduz traversal
+  por links, mas não cria snapshot imutável nem prova a procedência de conteúdo hardlinked. A aprovação
+  de uso exige tratar os escritores da raiz como confiáveis; não o anuncie como isolamento contra eles.
 - Só pastas abaixo de `DZ23_WORKSPACE_ROOTS` (caminho real, depois de resolver links e junctions;
   sem diferenciar maiúsculas no Windows). Caminhos UNC e absolutos em `path` são recusados.
 - Nomes protegidos nunca são lidos, listados ou buscados: `.env*`, `*.env`, `.npmrc`, `.yarnrc`,
