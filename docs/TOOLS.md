@@ -234,9 +234,11 @@ aparecem em `tools/list` (e só podem ser chamadas) quando `DZ23_WORKSPACE_ROOTS
 - `DZ23_WORKSPACE_BACKEND=native` seleciona um protótipo experimental de leitura por handles; não é o
   padrão, não acompanha o pacote npm e não habilita `git_readonly` nem patch. O protótipo reduz traversal
   por links, mas não cria snapshot imutável nem prova a procedência de conteúdo hardlinked. No Linux,
-  requer a syscall `openat2` e acesso a `/proc/self/fd`; não há fallback inseguro se faltarem. Arquivos
-  especiais como FIFO são recusados antes de abertura para leitura. A aprovação de uso exige tratar os
-  escritores da raiz como confiáveis; não o anuncie como isolamento contra eles.
+  requer kernel 5.6 ou posterior com a syscall `openat2` disponível e `/proc/self/fd` montado; filtros
+  seccomp podem bloquear a syscall mesmo em kernels compatíveis. Não há fallback inseguro se esses
+  requisitos faltarem. Arquivos especiais como FIFO são recusados antes de abertura para leitura. A
+  aprovação de uso exige tratar os escritores da raiz como confiáveis; não o anuncie como isolamento
+  contra eles. Referência: [`openat2(2)`](https://man7.org/linux/man-pages/man2/openat2.2.html).
 - Só pastas abaixo de `DZ23_WORKSPACE_ROOTS` (caminho real, depois de resolver links e junctions;
   sem diferenciar maiúsculas no Windows). Caminhos UNC e absolutos em `path` são recusados.
 - Nomes protegidos nunca são lidos, listados ou buscados: `.env*`, `*.env`, `.npmrc`, `.yarnrc`,

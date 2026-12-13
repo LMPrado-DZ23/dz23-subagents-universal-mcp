@@ -276,7 +276,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "c546a15681cacf18eaebdbced57b1793fae563b1e15f85c5ba32ca66559f3e39"
+      "sha256": "3b4d7293ef4cc0a6c42541d92b1b47a1db12697a4a7103a22c662fbf65db8895"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "968b7b751e24fde0f09e0ce4577b315412b67e5fdb4430b07545890b0413e1d7"
+      "sha256": "b2956fea22c7991b1dfad816ba2030bfa89b967fca9369af74aec7baeb22bafd"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -356,7 +356,7 @@
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "43b5fba842b559b8971ad380ba3191bf6316c9ced2241e36ad7f2988782214c3"
+      "sha256": "5226dc47e2f32021a0868968d085db3b35a776a3eeb57e54582d6e2d487f8ed1"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -424,7 +424,7 @@
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
-      "sha256": "0cb01cf57f47562d97e7344750e5635e5001d5ca624d7dcb089723ee5acde873"
+      "sha256": "65a1e0e573174f73fd42e5b355f614be59499d814e6c334c778954d526b066b0"
     },
     {
       "path": "native/workspace-napi/src/lib.rs",
