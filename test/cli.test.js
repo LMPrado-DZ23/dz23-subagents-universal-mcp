@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import {spawn} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {ProjectMemory} from '../src/memory.js';
 import {sha256Hex} from '../src/auth.js';
@@ -52,6 +52,72 @@ test('doctor checks locally without provider calls or secrets', async t => {
   assert.equal(insecure.json().checks.find(check => check.name === 'http').status, 'fail');
   const human = await cli(f, ['doctor']);
   assert.match(human.stdout, /^PASS  node_version/m);
+});
+
+test('HTTP process restart loads a rotated scoped-token allowlist and revokes the old token', async t => {
+  const f = await fixture(t);
+  const tokenFile = path.join(f.dir, 'scoped-tokens.json');
+  const revokedToken = 'cli-http-revoked-token-for-tests-000000';
+  const replacementToken = 'cli-http-replacement-token-for-tests-000';
+  const writeTokens = token => fs.writeFileSync(tokenFile, JSON.stringify({tokens: [
+    {id: 'http-reader', sha256: sha256Hex(token), scopes: ['memory:read']}
+  ]}), {mode: 0o600});
+  const makeEnv = () => ({...f.env, DZ23_ALLOW_HTTP: 'true', DZ23_HTTP_HOST: '127.0.0.1', DZ23_HTTP_PORT: '0',
+    DZ23_AUTH_MODE: 'scoped', DZ23_MCP_TOKENS_FILE: tokenFile});
+  const launch = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(source, 'src', 'index.js'), '--http'], {cwd: f.dir, env: makeEnv()});
+    let stderr = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      void stop(child).then(() => finish(new Error('HTTP server readiness timed out')), error => finish(error));
+    }, 20_000);
+    const finish = (error, port) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve({child, port});
+    };
+    child.stderr.on('data', chunk => {
+      stderr += chunk.toString();
+      for (const line of stderr.split(/\r?\n/u)) {
+        try {
+          const record = JSON.parse(line);
+          if (record.event === 'server_started' && record.transport === 'http' && Number.isInteger(record.port)) finish(null, record.port);
+        } catch {}
+      }
+    });
+    child.once('error', error => finish(error));
+    child.once('close', code => finish(new Error(`HTTP server exited before readiness (${code})`)));
+  });
+  const stop = child => new Promise(resolve => {
+    if (child.exitCode !== null || child.signalCode !== null) return resolve();
+    const timer = setTimeout(() => {
+      if (process.platform === 'win32') spawnSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], {windowsHide: true});
+      else child.kill('SIGKILL');
+    }, 5_000);
+    child.once('close', () => { clearTimeout(timer); resolve(); });
+    child.kill('SIGTERM');
+  });
+  const listTools = (port, token) => fetch(`http://127.0.0.1:${port}/mcp`, {method: 'POST',
+    headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'},
+    body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'})});
+
+  let running = null;
+  try {
+    writeTokens(revokedToken);
+    running = await launch();
+    assert.equal((await listTools(running.port, revokedToken)).status, 200, 'initial scoped token authenticates');
+    await stop(running.child);
+    running = null;
+
+    writeTokens(replacementToken);
+    running = await launch();
+    assert.equal((await listTools(running.port, revokedToken)).status, 401, 'removed token is rejected after real process restart');
+    assert.equal((await listTools(running.port, replacementToken)).status, 200, 'replacement token authenticates after restart');
+  } finally {
+    if (running) await stop(running.child);
+  }
 });
 
 test('config validate separates valid config, error issues and configuration errors', async t => {

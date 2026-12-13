@@ -156,7 +156,7 @@
     },
     {
       "path": "docs/G00_ATOMS_G00_G02_U01_U06_DRAFT.md",
-      "sha256": "9b4e5ca458e6113a10b7e3ef66ca181275f03af12a42b5e2818043cd485cf730"
+      "sha256": "305fbe249a9ef85f6fc36238d04118a0cb4b061920bd849159bef2039cf5244e"
     },
     {
       "path": "docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md",
@@ -228,7 +228,7 @@
     },
     {
       "path": "docs/G00_U20_DATA_POLICY_RECONCILIATION_DRAFT.md",
-      "sha256": "834d99c0867965cad0309b98925b5eb73b1bfe5c716cdfb3fb56701e00823298"
+      "sha256": "d313d98ea5177d4dc53c626a55918895293d88215bbbe7a9d9528b04a51fe3bd"
     },
     {
       "path": "docs/G00_V32_CLAUSE03_CONTRACT_CROSSWALK_DRAFT.md",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "d158185320c5ff46c4707714e2a11dc123d7f2875103ed580c1e55806779a45c"
+      "sha256": "58f749c729a5cabb8397fb6a372def1061a6b19f74bc51539040c045691e0a26"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -1004,7 +1004,7 @@
     },
     {
       "path": "test/cli.test.js",
-      "sha256": "fbef1763cf0be47bd770f11d0d6982d5275c4dfa220f514a84a2c6d5d834674c"
+      "sha256": "4b1f262a1a3b1d9d1baa96a028b537bfb3847761da4c6c86b72b435d7bed99e3"
     },
     {
       "path": "test/coordination.test.js",
@@ -1036,7 +1036,7 @@
     },
     {
       "path": "test/http-security.test.js",
-      "sha256": "d5f4696953c74c1c6b84c0b19f7ac795469717db44517ac0b4f8ee3049e2396e"
+      "sha256": "9319c3eb2736c9a5992d09c9ee09784372a3f6252dc51bc5b5fc215d6d4acb3a"
     },
     {
       "path": "test/installation.test.js",

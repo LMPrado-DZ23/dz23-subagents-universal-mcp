@@ -112,7 +112,7 @@ test('authenticator derives identity and scopes from the token, never from proje
   assert.deepEqual([open.required, open.authenticate(undefined, '127.0.0.1').identity], [false, 'ip:127.0.0.1']);
 });
 
-test('revoked scoped token is rejected after HTTP service restarts with rotated allowlist', async t => {
+test('removed scoped token is rejected by a newly initialized HTTP listener', async t => {
   const scopedToken = 'http-security-revocation-token-for-tests-9999';
   const {server, memory, router} = await serve(t, {cfg: {scopedTokens: [
     {id: 'revocable', sha256: sha256Hex(scopedToken), scopes: ['memory:read']}
@@ -120,7 +120,7 @@ test('revoked scoped token is rejected after HTTP service restarts with rotated 
   const oldUrl = `http://127.0.0.1:${server.address().port}`;
   const call = url => fetch(`${url}/mcp`, {method: 'POST', body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
     headers: {authorization: `Bearer ${scopedToken}`, 'content-type': 'application/json'}});
-  assert.equal((await call(oldUrl)).status, 200, 'configured token is accepted before revocation');
+  assert.equal((await call(oldUrl)).status, 200, 'configured token is accepted before allowlist rotation');
 
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
@@ -128,7 +128,7 @@ test('revoked scoped token is rejected after HTTP service restarts with rotated 
   const restarted = await startHttp(rotatedCfg, router, memory, createMcpHandler(router, memory));
   t.after(() => new Promise(resolve => { restarted.closeAllConnections(); restarted.close(() => resolve()); }));
   const revoked = await call(`http://127.0.0.1:${restarted.address().port}`);
-  assert.equal(revoked.status, 401, 'removed token is rejected after the new authenticator loads');
+  assert.equal(revoked.status, 401, 'removed token is rejected after a new authenticator loads');
 });
 
 test('insecure HTTP binds are refused', () => {
