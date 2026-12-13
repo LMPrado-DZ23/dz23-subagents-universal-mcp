@@ -436,3 +436,12 @@ EVIDENCE: GitHub Actions run `49077287791` -> 13/13 `success`, SHA `7e9c264`; `g
 - Nenhuma exigência foi promovida. Progresso funcional continua **0/54 verificados, 23 parciais, 31 pendentes**, denominator provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: soma reproduzida por classe nos quatro JSONs identificados em `G00_ATOMIZATION_REPORT_PROVENANCE.md`; revisão read-only de harmonização + follow-up aritmético -> 167/111 são classes-fonte, 240 não reproduzido por ID, 167–351 não é limite demonstrado.
+
+## U01 — fechamento de cleanup do subprocesso de teste — 2026-12-13
+
+- O teste isolado agora aguarda `close` antes de propagar um erro de spawn, preservando a oportunidade de encerramento e impedindo que a limpeza temporária anteceda o fechamento do processo. O hash canônico correspondente foi atualizado em `PUBLIC_FILES.json`.
+- `node --test test/provider-adapter.test.js` passou 8/8; `npm run check` passou com 171 arquivos JS e zero problemas de lint; `npm run check:release` passou com 293 arquivos e `npm run check:public` passou (294 rastreados/293 listados).
+- CI remoto anterior `49078156733`, SHA `6a0c30cdadfe8d3d1e46550cfada3beab39af9dc`, concluiu `SUCCESS` (13/13). Isso não valida a correção local ainda não enviada.
+- U01 continua `IN_PROGRESS`; esta alteração corrige robustez do harness de teste e não fecha requisito. Roll-up permanece **0/54 fechados, 23 parciais, 31 pendentes**, denominador provisório, `NOT_RELEASE_READY`.
+
+EVIDENCE: `node --test test/provider-adapter.test.js` -> 8/8; `npm run check` -> 171 JS/0 lint; `npm run check:release` -> PASS 293; `npm run check:public` -> PASS 294/293; `gh run list --branch codex/goal-v3.1-g03 --limit 5 --json databaseId,headSha,status,conclusion,workflowName` -> run `49078156733` SUCCESS no SHA listado; `test/provider-adapter.test.js` e `PUBLIC_FILES.json` modificados.
