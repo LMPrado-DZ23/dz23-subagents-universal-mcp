@@ -2,6 +2,10 @@
 
 Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md](./GOAL_V3.1_REQUIREMENTS_MATRIX.md) and [GOAL_V3.2_ADENDUM_TRACEABILITY.md](./GOAL_V3.2_ADENDUM_TRACEABILITY.md). This report distinguishes closed requirement rows from partial implementation evidence.
 
+## Métrica oficial de avanço funcional
+
+O GOAL MASTER define avanço funcional como requisitos obrigatórios `VERIFIED` dividido pelo total obrigatório. No roll-up provisório atual, nenhuma linha-pai/caso de homologação cumpre ainda todos os critérios: **0/54 verificados (0% fechados); 23/54 têm trabalho parcial (42,6% das linhas); 31/54 permanecem pendentes; `NOT_RELEASE_READY`**. Os 42,6% medem somente linhas com evidência parcial e não são percentual de conclusão funcional. O denominador de 54 não está congelado: G00 ainda precisa terminar atomização, deduplicação semântica e revisão independente. Não tratar esta taxa provisória como percentual final do projeto.
+
 ## G08 continuation — refuse remote Docker endpoints before workspace streaming (local checks pass; code and documentation CI passed)
 
 - `patch_validate` now checks one captured Docker CLI environment's active context endpoint before starting `rev-list`/`pack-objects`, and reuses that same environment for `docker run`. It allows local Unix sockets, Windows local named pipes and numeric IPv4/IPv6 loopback; explicit remote, credential-bearing, path/query-extended or unclassifiable endpoints fail closed without echoing the endpoint. This classifies the configured endpoint; it does not authenticate the daemon or detect a local socket proxy. Git pack generation disables delta search and uses one compression thread to reduce host overhead; the timeout remains operational, not a kernel CPU/memory quota.

@@ -33,7 +33,11 @@ Nenhum dos critérios desta tabela está integralmente aceito para o produto fin
 `PARTIAL` significa que há alguma evidência local ou implementação relevante,
 mas não que o critério passou. `NOT_VERIFIED` significa que a prova necessária
 está ausente ou inadequada. Esta tabela não altera o roll-up 0/54 completo e
-22/54 parcial, que continua provisório até o freeze da matriz G00.
+23/54 parcial (42.6% das linhas), 31/54 pendente; esse roll-up continua
+provisório até o freeze da matriz G00. Os 42.6% representam apenas linhas com
+evidência parcial e não são o percentual funcional. O GOAL MASTER define o
+percentual funcional como requisitos obrigatórios verificados / total
+obrigatório; atualmente há 0/54 linhas totalmente verificadas.
 
 EVIDENCE: leitura literal do Plan Master §10 e comparação com a matriz/traceability
 atuais, corroborada por revisão independente read-only de G00 -> critérios §10

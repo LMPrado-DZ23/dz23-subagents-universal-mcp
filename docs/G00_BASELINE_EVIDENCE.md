@@ -159,3 +159,9 @@ The G03–G05/U07–U12 report expands the independent grouped audit to all 271 
 As notas acima que dizem haver decisões por máquina para 699 IDs e somente decisão temática para 103 estão superadas. O relatório independente do primeiro lote agora contém decisões por ID para 124/124 registros: `DZ23_AUDITORIA_ATOMIZACAO_G00_G02_U01_U06.json`, SHA-256 `e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad`. Os quatro relatórios cobrem decisões de classificação para 823/823 candidatos. São recomendações de classificação, não aprovação de requisito nem evidência de implementação; G00 segue aberto até a reconciliação normativa e freeze.
 
 EVIDENCE: validação JSON e comparação dos IDs dos drafts -> 124/124 primeiro lote; os quatro lotes totalizam 823 IDs únicos (docs/G00_ATOMIZATION_AUDIT_DECISIONS.md).
+
+## Revalidação de proveniência dos masters — 2026-12-13
+
+Os hashes locais do Plan e do GOAL Master foram recalculados antes da continuidade da auditoria G00; ambos correspondem à tabela de proveniência acima.
+
+EVIDENCE: `Get-FileHash -Algorithm SHA256` -> Plan `164A71476F9F1A1C89205BCDC89CF976A56698DF3FA235A729ACB22242905D66`; GOAL `981CDB3657F31AA5C49207084E32D1C7F322BFEAF190AEB4E055C3ADB06521DF` (match).

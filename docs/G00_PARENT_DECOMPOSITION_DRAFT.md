@@ -60,6 +60,8 @@ Este inventário foi elaborado comparando Plan V3.1 §3–§5, GOAL V3.1 §5–�
 
 ## Estado do denominador
 
-A decomposição acima ainda não enumera cada child ID de forma individual. Portanto, nenhum total atômico foi calculado ou congelado. O roll-up histórico de **0/54 linhas integralmente aceitas; 22/54 com evidência parcial (40,7%)** continua provisório e não deve ser descrito como denominador final. O freeze G00 requer expansão clause-level completa, critérios explícitos, reconciliação dos overlaps H/§10/A e revisão read-only do SHA candidato exato.
+A decomposição acima ainda não enumera cada child ID de forma individual. Portanto, nenhum total atômico foi calculado ou congelado. O roll-up provisório mais recente é **0/54 linhas totalmente verificadas; 23/54 com trabalho parcial (42,6% das linhas); 31/54 pendentes**. Os 42,6% não são percentual de conclusão funcional e o denominador não é final. O freeze G00 requer expansão clause-level completa, critérios explícitos, reconciliação dos overlaps H/§10/A e revisão read-only do SHA candidato exato.
 
 EVIDENCE: Plan V3.1 §3–§5 (G/U source clauses) e GOAL V3.1 §5–§7 (record/evidence rules), comparados às linhas pai da matriz atual; revisão independente read-only -> todos os 36 IDs pai presentes, compostos; G00 não congelado.
+
+A reconciliação G00/U15/U17 também está organizada em [G00_GOAL_U15_U17_CROSSWALK_DRAFT.md](./G00_GOAL_U15_U17_CROSSWALK_DRAFT.md). Ela mapeia GOAL §§5/6/8/9/10 às obrigações Plan U15/U17, com status `PARTIAL`/`NOT_VERIFIED`; não aceita candidatos nem congela o denominador.
