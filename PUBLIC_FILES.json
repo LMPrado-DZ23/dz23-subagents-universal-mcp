@@ -208,7 +208,7 @@
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
-      "sha256": "b16e384bccc8a6d9cd29324c0447e8ef56ac058ad29b96b7175246c990fda225"
+      "sha256": "b950fda093cb090339e64de4ee7a8a8e8907425dec0de7447faefaca36128f04"
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "95aa5dec4ce336ab75518ab9e25d7147065284a53ac879af196943403ca84778"
+      "sha256": "293b2679fcdc5200f189c76ff477da973828e119b3d3f9e50e1e868d4815e089"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",

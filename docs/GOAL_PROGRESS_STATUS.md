@@ -385,3 +385,11 @@ EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d00
 - Functional metric unchanged: **0/54 verified (0% closed), 23 partial (42.6% of provisional rows), 31 pending; provisional denominator; `NOT_RELEASE_READY`**.
 
 EVIDENCE: `gh run view 49074199437 --json status,conclusion,headSha,jobs` -> success, 13/13, exact SHA; independent source-link triage and updated G00 ledger -> no merge/promotion.
+
+## G00 refinement — G09 lifecycle and U21 limits — 2026-12-13
+
+- Independent source review clarified that G09:20's U19:05/12/13 links cover component removal, incompatible update and rollback only partially; they do not establish upgrade compatibility/data preservation.
+- G09:21 has an analytical relationship to U12:20's preserve-data-by-default uninstall policy, but that single behavior does not duplicate all of G09. U21:06 recursion and U21:07 chained-call limits remain distinct because a chain need not form a cycle; both raw links resolve only to groups/sections.
+- Updated ledger entries retain all candidates as `NOT_VERIFIED`; no merge or count reduction. Functional metric remains **0/54 verified, 23 partial, 31 pending; denominator provisional; `NOT_RELEASE_READY`**.
+
+EVIDENCE: `DZ23_AUDITORIA_ATOMIZACAO_G09_G11_U19_U24.json` lines 405–434 and 2196–2229 compared with `STATE/PLAN_MASTER_V3.1.txt` lines 21, 26, 65, 86, 88 and V3.2 §§07/10; updated `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` -> distinctions recorded; no merge.
