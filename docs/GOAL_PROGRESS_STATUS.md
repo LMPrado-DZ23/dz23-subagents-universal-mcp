@@ -638,3 +638,11 @@ EVIDENCE: `gh run view 49098908347 --json status,conclusion,headSha,jobs` -> `co
 - Roll-up: **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboard-sandbox-420.test.js` -> PASS; `node --test --test-name-pattern="Git stdout and stderr share one output cap" test/workspace.test.js` -> PASS isolado; duas execuções `npm test` -> 608/609 com a mesma falha em `test/workspace.test.js:68`, causa não verificada; `npm run check` -> 173 JS/0 lint; `npm run check:release` -> PASS/295; `npm run check:public` -> PASS 296/295; `git diff --check` -> PASS. `src/sandbox.js:54-72`, `test/dashboard-sandbox-420.test.js:15-27`.
+
+### CI do scanner G08 — 2026-12-13
+
+- Código `4691d2d25515144ca677fda0bb258618a6c3097d` passou GitHub Actions run `49102824391`: `SUCCESS`, 13/13 jobs. Passaram matrizes Ubuntu/Windows com Node 22/24/26, cobertura, auditorias de manifesto, Inspector, contratos e testes de runtime nativo.
+- O CI confirma o snapshot e os gates definidos, inclusive a nova regressão; não resolve a falha local isolada observada duas vezes em `test/workspace.test.js:68`, cuja causa permanece não verificada, nem fecha G08/U10 como um todo.
+- Nenhum requisito promovido. Roll-up funcional permanece **0/54 fechados (0%); 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49102824391 --json status,conclusion,headSha,jobs` -> `completed/success`, SHA exato `4691d2d25515144ca677fda0bb258618a6c3097d`, 13/13 jobs.
