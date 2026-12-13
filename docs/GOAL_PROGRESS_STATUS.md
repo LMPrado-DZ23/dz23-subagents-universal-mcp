@@ -609,3 +609,11 @@ EVIDENCE: `gh run view 49081575435 --json headSha,status,conclusion,jobs` -> `co
 - Roll-up: **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: auditoria read-only; conferência JSON SHA-256 `e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad` -> 124 IDs, nenhum G00:22–27; Plan §3 linha 17 e GOAL §5/§8/§10 comparados às linhas G00:22–27; `gh run view 49081971908 --json headSha,status,conclusion,jobs` -> SUCCESS 13/13 no SHA exato.
+
+## CI documental — reconciliacao do checkpoint (2026-12-13)
+
+- O commit documental `9d83a0a376afebf4f040000bc5f07afd128e5863` concluiu GitHub Actions em `SUCCESS`, 13/13 jobs. Os gates configurados passaram, incluindo matriz Node, MCP Inspector, cobertura, auditoria de arquivos publicos e prova nativa Windows.
+- Esta execucao valida o snapshot documental e o codigo contido naquele SHA; nao transforma o CI em contagem de requisitos funcionais nem promove requisito.
+- Progresso funcional permanece **0/54 fechados (0%); 23 parciais; 31 pendentes**. Denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49098908347 --json status,conclusion,headSha,jobs` -> `completed/success`, 13/13 jobs, head SHA `9d83a0a376afebf4f040000bc5f07afd128e5863`.
