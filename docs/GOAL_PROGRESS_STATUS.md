@@ -445,3 +445,11 @@ EVIDENCE: soma reproduzida por classe nos quatro JSONs identificados em `G00_ATO
 - U01 continua `IN_PROGRESS`; esta alteração corrige robustez do harness de teste e não fecha requisito. Roll-up permanece **0/54 fechados, 23 parciais, 31 pendentes**, denominador provisório, `NOT_RELEASE_READY`.
 
 EVIDENCE: `node --test test/provider-adapter.test.js` -> 8/8; `npm run check` -> 171 JS/0 lint; `npm run check:release` -> PASS 293; `npm run check:public` -> PASS 294/293; `gh run list --branch codex/goal-v3.1-g03 --limit 5 --json databaseId,headSha,status,conclusion,workflowName` -> run `49078156733` SUCCESS no SHA listado; `test/provider-adapter.test.js` e `PUBLIC_FILES.json` modificados.
+
+## CI U01 timeout-cleanup correction — manifest follow-up — 2026-12-13
+
+- Exato-SHA CI `49078644015` falhou em dois jobs Windows (Node 24 e 26) somente no `check:release`: ambos reportaram `Integrity mismatch: docs/GOAL_PROGRESS_STATUS.md`. Os passos de regressão passaram nos jobs.
+- A causa foi o hash de release desatualizado após o acréscimo desta documentação; o hash canônico de `docs/GOAL_PROGRESS_STATUS.md` foi recalculado em `PUBLIC_FILES.json`. `npm run check:release` local passou depois da atualização.
+- A correção será validada por CI em novo SHA. Progresso funcional não muda: 0/54 fechados, 23 parciais, 31 pendentes; denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49078644015 --job 150968390802 --log-failed` e `--job 150968390999` -> os dois logs Windows falham em `docs/GOAL_PROGRESS_STATUS.md`; `npm run check:release` após atualizar `PUBLIC_FILES.json` -> PASS, 293 arquivos.
