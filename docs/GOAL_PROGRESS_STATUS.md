@@ -9,6 +9,14 @@
 
 EVIDENCE: revisor read-only conferiu `docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md:3–5,315,320,324–339,343–349,365` contra `STATE/PLAN_MASTER_V3.1.txt` e `STATE/GOAL_MASTER_V3.1.txt:22`; não reportou erro reproduzível em IDs/citações, mas enumerou as lacunas acima. A revisão foi documental e não alterou arquivos.
 
+## G00 — revisão read-only do lote G09–G11/U19–U24 — 2026-12-13
+
+- Auditoria documental por subagente interno não encontrou erro reproduzível nos 179 IDs nem nas referências às cláusulas G09–G11/U19–U24 do Plano. Não inspecionou implementação nem confirmou critérios funcionais.
+- Bloqueios ao freeze: critérios/limiares e evidências `UNKNOWN` (incluindo replay/resistência, qualidade/recuperação, recursão e benchmark U24); aplicabilidade de perfil remoto, UI existente e macOS ainda sem decisão justificada; classes candidatas de subcheck/merge/constraint/gate não são decisões aprovadas de contagem; crosswalk V3.2 segue analítico e sem reconciliação por átomo.
+- As classificações do revisor são informativas, não mudam as obrigações normativas. Nenhum merge, aceite, aplicabilidade ou status foi decidido; denominador não mudou.
+
+EVIDENCE: revisão read-only de `docs/G00_ATOMS_G09_G11_U19_U24_DRAFT.md:3,9,11–27,31–34,43–48,134–137,153–160,167,176–190` contra `STATE/PLAN_MASTER_V3.1.txt:26–28,86–91,97–98`, `STATE/GOAL_MASTER_V3.1.txt:22` e `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:6,20–24,45,47–48`; 179 IDs/citações sem erro reproduzível reportado; estado dos critérios e aplicabilidade continua aberto.
+
 ## G01 — inspeção não generativa do Codex CLI — 2026-12-13
 
 - Codex CLI `0.172.0` leu uma configuração MCP em `CODEX_HOME` temporário, com `DZ23_STATE_DIR` separado. `codex mcp list --json` saiu com código 0 e listou o servidor stdio como habilitado e sua configuração.
