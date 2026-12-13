@@ -501,3 +501,10 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:18,35,47` -> texto condicional limitado a 
 A segunda revisão read-only confirmou as classes `CONSTRAINT` (G01:15) e `SUBCHECK` (U02:01/U06:08), mas refinou os limites de aceite: G01:15 exige que clientes DZ23 já usados apareçam na matriz, sem exigir teste real de todos; smoke real vale para o conjunto prioritário do gate e demais alvos permanecem best-effort. U02:01 exige inventário de todos os alvos nomeados, sem estender o gate real a cada um. Para U06:08, a regra de aplicabilidade frontend/UX continua uma proposta pendente, não uma exigência aprovada pelo Plano. O draft foi ajustado; todos seguem `NOT_VERIFIED` e `denominator_effect=NONE`.
 
 EVIDENCE: follow-up independente read-only contra `STATE/PLAN_MASTER_V3.1.txt:18,35,47` -> classes confirmadas e fronteiras de teste/aplicabilidade acima; draft rows G01:15/U02:01/U06:08 atualizadas, sem alteração de estado/denominador.
+
+
+### U05:08–09 — cenários de handoff são subchecks explícitos — 2026-12-13
+
+Uma revisão independente read-only avaliou a recomendação bruta `CONDITIONAL`. A conferência da fonte confirma que Plano §4 U05, linha 44, prescreve testar Claude Code → Codex → terceiro cliente, repetir no sentido inverso e após restart. As condições G01:08–09/U02:01–14 afetam autorização, escolha do terceiro host e disponibilidade de evidência; não tornam opcionais os cenários expressamente prescritos. A classificação candidata foi refinada para `SUBCHECK` em U05:08 e U05:09. O critério não considera cliente indisponível como aprovação; o resultado continua `NOT_VERIFIED` ou bloqueado conforme a razão. A taxonomia/counting final permanece aberta a G00, e `denominator_effect=NONE`. JSON-fonte bruto preservado.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:18,35,44` -> U05:08–09 nomeia handoff, direção inversa e restart; G01/U02 condicionam seleção/acesso do cliente; revisão independente read-only -> condição de acesso não dispensa teste; draft mantém aceitação `NOT_VERIFIED`.
