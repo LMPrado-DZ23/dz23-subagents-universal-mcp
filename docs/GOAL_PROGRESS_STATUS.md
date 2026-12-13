@@ -485,3 +485,10 @@ Checkpoint documental subsequente: commit `4d45579fd2ef3f712b75598b16f10ed8e1d34
 EVIDENCE: revisor independente read-only -> recomendou mudar G00:18 conforme fonte/JSON e identificou sobre-extensão dos links U06:12; Node `JSON.decisions`↔primeira tabela de `G00_ATOMS_G00_G02_U01_U06_DRAFT.md` -> 124/124 IDs/classes recomendadas, seis adicionais locais, zero mismatch; `git diff --check` -> PASS; sem testes de runtime, promoção ou mudança do denominador.
 
 CI do commit documental anterior `4c59a2ee090221c71e9dd36df95e01179118aff1`: GitHub Actions `49080182320` concluiu `SUCCESS`, 13/13 jobs. Isso não valida o diff atual ainda não integrado.
+
+## CI G00 — revisão de inventário e crosswalk V3.2 — 2026-12-13
+
+- Commit `bf3eea6da4e044c5d64ed727bc9c833e4a34cd3d` terminou GitHub Actions run `49080831330` com `SUCCESS`, 13/13 jobs, zero falhas. O escopo é validação do SHA documental e gates configurados; não fecha requisitos funcionais nem resolve pendências semânticas de G00.
+- Roll-up funcional permanece **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49080831330 --json headSha,status,conclusion,jobs` -> `completed/success`, SHA exato `bf3eea6da4e044c5d64ed727bc9c833e4a34cd3d`, 13 jobs concluídos com sucesso, 0 falhas.
