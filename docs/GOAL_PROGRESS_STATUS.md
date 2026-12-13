@@ -360,6 +360,12 @@ EVIDENCE: `gh run view 49069719535` -> SUCCESS, 13 jobs, SHA `46e682bc9bece0b34d
 - A tabela foi acrescentada ao `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md`; todos continuam `NOT_VERIFIED`. A triagem não consultou novamente os quatro JSONs externos nem verificou implementação. Nenhum merge aprovado.
 - O commit `b9429f9` / CI `49072537186` passou SUCCESS 13/13; as alterações dessa triagem ainda precisam de checks, commit/push autorizado já concedido e CI no SHA correspondente.
 - Roll-up funcional permanece **0/54 verificados, 23 parciais, 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+
+## Relações adicionais dos crosswalks G07/G08 — 2026-12-13
+
+- Revisão independente identificou seis pares de IDs em crosswalks focais: cinco G07↔U14 lexicais e G08:26↔U09:08 para timeout. São relações candidatas com critérios/escopo/camada potencialmente diferentes; nenhum merge é justificado.
+- Registradas separadamente no ledger, sem alterar a contagem dos 12 links da fonte nem os 75 links-fonte sem alvo exato/normalizável. Todos `NOT_VERIFIED`.
+- A triagem não muda progresso funcional: **0/54 verificados, 23 parciais, 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d001b8fddad51e37f5697e57d`; revisões read-only §§03–04 -> sem issue concreta no follow-up; checks locais listados -> PASS.
 
 ## Revisão do inventário G00 e crosswalk restante U09/U10/U12 — 2026-12-13

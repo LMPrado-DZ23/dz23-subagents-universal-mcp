@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "a698003641225738ada66e253776f04f09eaf53a03ceebc38dde3e624ad213c1"
+      "sha256": "327e6b28a7228a8d755f5354fc40eef1c2f1aaaa56770bc964a9a44884b93ad8"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -208,7 +208,7 @@
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
-      "sha256": "e9e5e7fc6f8f31e857471da195be233f17082ad907e20d43fbc9c3f184c80bb5"
+      "sha256": "80c5eb8f521974dc566262636888223c7f140d9110a6b3c86142b2bbcd5a2c05"
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "b216e6a41c7edf09c859c195f8c7b6c49cb71dc004d097c8cb039b0b064014eb"
+      "sha256": "baf33a2e48680398d718da56d1835d2c9a844cc84897eb53f0549d6bce38f030"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",

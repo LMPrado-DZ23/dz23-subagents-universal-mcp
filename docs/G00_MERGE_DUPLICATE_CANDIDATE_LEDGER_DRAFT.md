@@ -150,6 +150,21 @@ Uma revisão read-only comparou os alvos normalizados com as obrigações atômi
 
 **Limite de evidência:** a triagem consultou links normalizados e inventários versionados, mas não relê os quatro JSONs externos. Ela é uma avaliação semântica preliminar `NOT_VERIFIED`, sem aprovação de merge.
 
+## Relações candidatas adicionais descobertas nos crosswalks focais
+
+Além dos 12 links explícitos/normalizados acima, uma triagem dos crosswalks G07↔U14 e G08↔U09/U10/U21 encontrou seis pares com origem e alvo atômicos específicos entre as recomendações cujos links brutos não tinham alvo exato. Estes são destinos candidatos descobertos na análise versionada, não alvos recuperados do JSON bruto; não alteram a contagem de 12 links de origem normalizados nem os 75 links-fonte sem alvo exato/normalizável. Todos permanecem `NOT_VERIFIED`.
+
+| Origem | Alvo candidato | Relação observada | Contagem pode ser reduzida? | Evidência que falta | Disposição |
+|---|---|---|---|---|---|
+| `V31:P:G07:01` — golden set versionado | `V31:P:U14:01` | Match lexical; governança/escopo ainda podem diferir. | Não. | Comparar critério, universo e governança do golden set. | Manter IDs separados; `NOT_VERIFIED`. |
+| `V31:P:G07:02` — holdout separado | `V31:P:U14:02` | Match lexical; gate do produto e critério de avaliação podem ter aceites diferentes. | Não. | Comparar escopo, prevenção de vazamento e critério de avaliação. | Manter IDs separados; `NOT_VERIFIED`. |
+| `V31:P:G07:08` — custo | `V31:P:U14:17` | Match lexical; unidade e escopo de medição não estão alinhados. | Não. | Definir unidade, amostra, agregação e limites por perfil. | Manter IDs separados; `NOT_VERIFIED`. |
+| `V31:P:G07:10` — retrabalho | `V31:P:U14:15` | Match lexical; universo e fórmula podem divergir. | Não. | Definir universo, contagem e fórmula de retrabalho de forma comum. | Manter IDs separados; `NOT_VERIFIED`. |
+| `V31:P:G07:13` — critérios prévios à avaliação | `V31:P:U14:04` | Match lexical; pré-registro e controle de mudanças podem divergir. | Não. | Comparar versionamento/pré-registro, alteração de critério e aceite. | Manter IDs separados; `NOT_VERIFIED`. |
+| `V31:P:G08:26` — timeout | `V31:P:U09:08` | Mesmo termo; timeout de ferramenta pode diferir do deadline de worker/processo. | Não. | Comparar camada, unidade, cancelamento e efeito incerto; testar cada fronteira. | Manter IDs separados; `NOT_VERIFIED`. |
+
+EVIDENCE: crosswalk G07↔U14 linhas 16–26 e G08↔U09/U10/U21 linha 29 -> seis pares com IDs específicos; as próprias análises preservam critérios/escopos distintos e `NOT_VERIFIED`. Sem alteração de denominador ou merge.
+
 
 Só aprovar se evidência normativa mostrar que dois registros expressam a mesma obrigação: mesmo objeto/resultado, ator e limites de aplicabilidade, critério mensurável e cobertura de teste. Se um registro for um cenário verificável separado, mantê-lo como subcheck relacionado ao requisito pai, sem contá-lo como capacidade autônoma. Se fonte ou alvo estiver ambíguo, manter `NOT_VERIFIED`. Nenhum dos 87 atende automaticamente esse critério por esta extração.
 
