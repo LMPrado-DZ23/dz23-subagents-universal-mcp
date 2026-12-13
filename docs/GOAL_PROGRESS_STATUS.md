@@ -337,3 +337,11 @@ EVIDENCE: `gh run view 49068076106 --json status,conclusion,headSha,jobs` -> `su
 - Novos achados U15/U17 e V3.2 corrigidos localmente: U17 agora decomposto; RTO não rastreável deixou de ser alegado; dez lacunas (§§03–12) separadas dos suplementos (§13–15/retention); síntese §03 passou a incluir `JobStore` e `BudgetLedger`. Esses edits seguem sem aceitação funcional.
 - Roll-up funcional continua **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49068358973` -> SUCCESS, 13 jobs, SHA `f46f59ce0102cfdeb089349bf87a2c144bd38c6e`; `gh run view 49068716961` -> SUCCESS, 13 jobs, SHA `05a82169ebab2608e010f0cdf6fe47b407ddf025`; `git diff --check`, `npm run check:release`, `npm run check:public` -> PASS para alterações documentais subsequentes antes de commit.
+
+## Follow-up CI/precisão V3.2 — 2026-12-13
+
+- GitHub Actions run `49069719535` -> SUCCESS 13/13 no SHA `46e682bc9bece0b34d7b26564b2936b2d7c03bbd`.
+- Auditoria follow-up do reconciliação encontrou três pontos de clareza/renderização: linha vazia na tabela §14–15, formulação ampla sobre retenção de jobs e escopo temporal/por cláusula de números antigos de testes. Corrigidos localmente: tabela contínua, retenção referenciada a G03/U11 sem afirmar inexistência ampla, e evidência marcada como histórica de §14/12-12, sem provar §15 nem estado atual. Revisor read-only fez follow-up PASS nos três pontos.
+- Esses ajustes não mudam obrigações, matriz canônica, percentual ou estado de release. Próximo commit aguardará CI própria.
+- Roll-up funcional segue **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
+EVIDENCE: `gh run view 49069719535` -> SUCCESS, 13 jobs, SHA `46e682bc9bece0b34d7b26564b2936b2d7c03bbd`; `git diff --check`, `npm run check:release`, `npm run check:public` -> PASS antes do commit.
