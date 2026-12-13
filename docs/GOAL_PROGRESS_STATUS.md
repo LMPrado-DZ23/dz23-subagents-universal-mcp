@@ -1,5 +1,13 @@
 # DZ23 GOAL progress snapshot
 
+## G00 — reconciliação de cobertura nominal dos pais — 2026-12-13
+
+- Recontagem das linhas de atomização encontrou 904 menções e 829 IDs únicos nos quatro drafts: 823 IDs dos JSON-fonte e seis adições locais G00:22–27. Os 36 pais normativos G00–G11/U01–U24 aparecem em ao menos uma linha candidata; nenhum pai está sem representação nominal.
+- Isso não prova cobertura cláusula por cláusula, independência, aplicabilidade, aceite, rastreabilidade com §10/A/H ou equivalência dos 87 `MERGE_DUPLICATE`. G00 permanece aberto e o denominator ainda não pode ser congelado.
+- Progresso do tracker provisório permanece 0/54 linhas VERIFIED, 23 parciais (42,6%), 31 pendentes; oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: parser PowerShell comparou headings Plan §3–§5 e linhas `V31:P:<pai>:<n>` dos quatro drafts -> 36/36 pais, 904 menções, 829 IDs únicos, nenhum pai ausente; JSON/draft provenance -> 823 IDs-fonte + 6 adições G00:22–27. Cobertura nominal não é aprovação de requisitos.
+
 ## U10 — concorrência no caminho nativo de leitura do workspace — 2026-12-13
 
 - Revisão read-only Locke the 2nd confirmou que o backend JS padrão usa operações por caminho e não rejeita hardlink, enquanto o backend N-API é opt-in; portanto U10 permanece aberto para writer não confiável. O teste nativo anterior exercitava concorrência apenas diretamente no addon, sem chamar as APIs `readWorkspace` usadas pelo produto.

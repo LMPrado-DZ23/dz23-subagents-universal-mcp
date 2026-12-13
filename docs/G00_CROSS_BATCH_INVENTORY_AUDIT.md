@@ -6,12 +6,16 @@ Status: **inventário/recomendações conferidos; nenhuma recomendação é acei
 
 | Lote | Draft | Registros candidatos principais | Menções de ID em todas as tabelas | Menções secundárias | IDs únicos no relatório | Paridade ID/recomendação | Recomendações normalizadas |
 |---|---|---:|---:|---:|---:|---|---|
-| G00–G02/U01–U06 | `G00_ATOMS_G00_G02_U01_U06_DRAFT.md` | 124 | 128 | 4 | 124 | `PASS` | AGGREGATE_GATE=7, CONDITIONAL=12, CONSTRAINT=28, DISTINCT_REQUIREMENT=38, NOT_VERIFIED=2, SUBCHECK=37 |
+| G00–G02/U01–U06 | `G00_ATOMS_G00_G02_U01_U06_DRAFT.md` | 124 JSON + 6 draft additions | 134 | 4 secondary + 6 additions | 124 JSON / 130 draft | `PASS` for 124 JSON IDs | AGGREGATE_GATE=7, CONDITIONAL=12, CONSTRAINT=28, DISTINCT_REQUIREMENT=38, NOT_VERIFIED=2, SUBCHECK=37 (JSON only) |
 | G03–G05/U07–U12 | `G00_ATOMS_G03_G05_U07_U12_DRAFT.md` | 271 | 342 | 71 | 271 | `PASS` | AGGREGATE_GATE=3, CONDITIONAL=36, CONSTRAINT=24, DISTINCT_REQUIREMENT=76, MERGE_DUPLICATE=9, SUBCHECK=123 |
 | G06–G08/U13–U18 | `G00_ATOMS_G06_G08_U13_U18_DRAFT.md` | 249 | 249 | 0 | 249 | `PASS` | AGGREGATE_GATE=31, CONDITIONAL=21, CONSTRAINT=43, DISTINCT_REQUIREMENT=13, MERGE_DUPLICATE=74, NOT_VERIFIED=7, SUBCHECK=60 |
 | G09–G11/U19–U24 | `G00_ATOMS_G09_G11_U19_U24_DRAFT.md` | 179 | 179 | 0 | 179 | `PASS` | AGGREGATE_GATE=5, CONDITIONAL=31, CONSTRAINT=16, DISTINCT_REQUIREMENT=40, MERGE_DUPLICATE=4, SUBCHECK=83 |
 
-**Agregado:** 823 registros candidatos principais; 823 IDs únicos entre os lotes; zero colisões de ID entre lotes. O parse bruto conta 898 menções de IDs, das quais 75 são referências de suporte, não candidatos adicionais: quatro linhas de cenários-filhos U06:12 no primeiro draft e 71 linhas de ledgers secundários no segundo draft (62 relações potenciais de overlap e nove links `MERGE_DUPLICATE`). Os candidatos principais do segundo draft continuam 271; as linhas dos ledgers não elevam seu inventário.
+**Agregado atual:** 823 registros candidatos dos quatro JSONs-fonte; 829 IDs únicos nos quatro drafts Markdown (os 823 IDs-fonte mais seis adições locais G00:22–27); nenhum ID duplicado entre os lotes. O parse conta 904 menções de ID em linhas de inventário/tabelas: 823 registros-fonte + seis adições + 75 referências de suporte. As referências de suporte são quatro cenários-filhos de U06:12 no primeiro draft e 71 linhas de ledgers secundários no segundo draft (62 relações potenciais de overlap e nove links `MERGE_DUPLICATE`). Os candidatos principais do segundo draft continuam 271; as linhas dos ledgers não elevam seu inventário.
+
+## Cobertura dos requisitos-pai normativos
+
+Uma recontagem das linhas candidatas nos quatro drafts encontrou 904 menções, 829 IDs únicos e candidatos associados a todos os 36 IDs-pai normativos G00–G11/U01–U24; nenhum pai ficou sem representação em pelo menos uma linha candidata. O número de linhas candidatas por pai varia de 10 a 64. Isso confirma apenas cobertura nominal de pai: não demonstra que cada cláusula atômica, perfil, aplicabilidade, critério de aceite ou relação com §10/A/H esteja reconciliada, nem aprova os IDs como denominador.
 
 As quatro recomendações JSON foram comparadas por ID com o campo separado `independent_audit_recommendation` no draft. As 428 recomendações dos terceiro e quarto lotes foram agora copiadas para esse campo, sem sobrescrever `record_class` ou estados anteriores. Em todos os 823 registros, a tripla original permanece: `assessment_status=UNASSESSED`, `implementation_state=UNKNOWN`, `evidence_status=NOT_VERIFIED`. A coluna consultiva não é aprovação, evidência de implementação ou decisão de denominador.
 
@@ -52,7 +56,7 @@ O parse leu os quatro drafts e os quatro relatórios locais: por lote, o conjunt
 
 **Decisões ainda necessárias para G00:** concluir crosswalk semântico para as 87 recomendações `MERGE_DUPLICATE`: 10 origens têm alvos endereçáveis mas equivalência não aceita; revisar as outras 77 origens sem alvo candidato válido (71 generalizadas, quatro sem link e duas incompatíveis) e avaliar U16:22→U18:19/20; completar o crosswalk de pais/átomos com §10 e A/H; decidir aplicabilidade dos alvos condicionais; ligar cada delta V3.2 a átomos e critérios/testes verificáveis; escrever critério/evidência de aceite por requisito; emitir matriz atômica canônica e revisão independente com diversidade efetiva de providers no SHA integrado. Enquanto isso, 823 é inventário de candidatos, não denominador. Roll-up permanece 0/54 fechados, 23/54 parciais, 31 pendentes (base histórica provisória), release `NOT_RELEASE_READY`.
 
-EVIDENCE: parse Python -> IDs principais por lote 124/271/249/179; JSON decision sets iguais por lote; union=823/823 sem ID repetido entre lotes; recommendation parity=823/823; estados UNASSESSED/UNKNOWN/NOT_VERIFIED preservados; menções brutas 898 (75 referências secundárias: 4 + 71). Nenhum teste de implementação foi usado para sustentar esta conferência documental.
+EVIDENCE: parser PowerShell comparando cabeçalhos do Plano §3–§5 aos IDs de linha nos quatro drafts -> 36/36 pais cobertos, 904 menções, 829 IDs únicos, nenhum pai ausente; provenance JSON -> 823 IDs-fonte + seis adições G00:22–27; contagem secundária pré-existente -> 75 referências (4 + 71). A contagem confirma cobertura nominal, não equivalência semântica ou denominator. Nenhum teste de implementação foi usado para sustentar esta conferência documental.
 
 ### Errata da revisão independente do lote G06–G08/U13–U18 — 2026-12-13
 
