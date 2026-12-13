@@ -846,3 +846,13 @@ EVIDENCE: `src/mcp.js:133–144`, `src/auth.js:119`, `test/http-security.test.js
 - Escopo funcional avançou em autorização de raiz por principal/projeto, mas não fecha U10: token primário continua admin irrestrito e restam escritor do filesystem, proveniência, addon nativo e matriz/aceite completo. Tracker descritivo permanece **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
 
 EVIDENCE: `node --test test/http-security.test.js` -> 17 pass, 0 fail; `npm run check` -> “Syntax checked: 173 JavaScript files. Lint: 0 problems.”; adições em `src/auth.js`, `src/http.js`, `test/http-security.test.js`; manifesto a atualizar antes do commit.
+
+### Follow-up independente da validação token/project — 2026-12-13
+
+- Chandrasekhar the 2nd encontrou dois P3 no diff `d5252e1`: `httpSecurityProblem` contava duplicatas em `Array` por comprimento, divergindo de `Set`, e a mensagem para `git:read` dizia apenas workspace. Não encontrou bypass.
+- Corrigido com `distinctProjectCount`, que normaliza arrays para conjunto de IDs únicos e usa `Set.size`, e mensagem “Workspace/Git-scoped”. Acrescentadas regressões para Git isolado, IDs duplicados, Set unitário e Set multi-projeto; a configuração loader já deduplica os IDs antes de aplicar a regra.
+- Verificação local pós-correção: `node --test test/http-security.test.js` -> 17/17; `npm run check` -> 173 JS, lint 0. CI `49123513505` -> SUCCESS 13/13 no `d5252e14bf67239db2bd0d72751744e6c017e2b2` (não cobre o follow-up); o follow-up read-only de Hume the 2nd está pendente.
+- Roll-up permanece **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: revisão read-only Chandrasekhar -> findings P3 em `src/http.js` e lacunas de caso de teste; diff atual adiciona `distinctProjectCount`/mensagem e cinco novos asserts; saída local dos comandos acima. Nenhum requisito foi fechado.
+

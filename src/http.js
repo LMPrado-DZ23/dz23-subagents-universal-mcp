@@ -13,6 +13,7 @@ const REST_TOOLS = {'/api/delegate': 'delegate', '/api/consensus': 'consensus', 
 const SAFE_FETCH_SITES = new Set(['same-origin', 'none']);
 const FIRST_REQUEST = Symbol('dz23.firstRequest');
 const BODY_ERRORS = {request_too_large: 'Request body is too large', request_timeout: 'Request body was not received in time', request_aborted: 'Request body was aborted'};
+const distinctProjectCount = projectIds => projectIds instanceof Set ? projectIds.size : Array.isArray(projectIds) ? new Set(projectIds).size : 0;
 
 /** Returns a refusal reason when binding would expose HTTP without adequate authentication. */
 export function httpSecurityProblem(cfg) {
@@ -20,7 +21,7 @@ export function httpSecurityProblem(cfg) {
   const scoped = (cfg.scopedTokens || []).length > 0;
   if (scoped && cfg.scopedTokens.some(entry => !(Array.isArray(entry.projectIds) && entry.projectIds.length) && !(entry.projectIds instanceof Set && entry.projectIds.size))) return 'Non-loopback scoped tokens require explicit project_ids';
   if (scoped && cfg.scopedTokens.some(entry => entry.scopes?.some(scope => ['workspace:read', 'git:read'].includes(scope)) && !(entry.workspaceRoots?.length))) return 'Non-loopback workspace scopes require explicit workspace_roots';
-  if (scoped && cfg.scopedTokens.some(entry => entry.scopes?.some(scope => ['workspace:read', 'git:read'].includes(scope)) && ((Array.isArray(entry.projectIds) && entry.projectIds.length > 1) || (entry.projectIds instanceof Set && entry.projectIds.size > 1)))) return 'Workspace-scoped tokens may authorize only one project_id per token';
+  if (scoped && cfg.scopedTokens.some(entry => entry.scopes?.some(scope => ['workspace:read', 'git:read'].includes(scope)) && distinctProjectCount(entry.projectIds) > 1)) return 'Workspace/Git-scoped tokens may authorize only one project_id per token';
   if (!scoped && (!cfg.token || cfg.token.length < 32)) {
     return 'Non-loopback HTTP requires DZ23_MCP_TOKEN with at least 32 characters (or scoped tokens) and TLS at the reverse proxy';
   }
