@@ -23,6 +23,26 @@ function validId(id) {
   return typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
 }
 
+function objectMap(value) {
+  return isPlainObject(value) && Object.values(value).every(isPlainObject);
+}
+
+function validClientCapabilities(value) {
+  if (!isPlainObject(value)) return false;
+  if (Object.hasOwn(value, 'experimental') && !objectMap(value.experimental)) return false;
+  if (Object.hasOwn(value, 'roots') && !isPlainObject(value.roots)) return false;
+  if (Object.hasOwn(value, 'sampling')) {
+    if (!isPlainObject(value.sampling)) return false;
+    for (const key of ['context', 'tools']) if (Object.hasOwn(value.sampling, key) && !isPlainObject(value.sampling[key])) return false;
+  }
+  if (Object.hasOwn(value, 'elicitation')) {
+    if (!isPlainObject(value.elicitation)) return false;
+    for (const key of ['form', 'url']) if (Object.hasOwn(value.elicitation, key) && !isPlainObject(value.elicitation[key])) return false;
+  }
+  if (Object.hasOwn(value, 'extensions') && !objectMap(value.extensions)) return false;
+  return true;
+}
+
 function errorResponse(id, code, message, data) {
   return {jsonrpc: '2.0', id, error: {code, message, ...(data !== undefined ? {data} : {})}};
 }
@@ -51,26 +71,45 @@ export function createRpcProcessor(handler, {logger} = {}) {
       return {status: 400, response: errorResponse(null, RPC_ERRORS.INVALID_REQUEST, 'Invalid Request', withRequestId({reason: 'id must be a string or number'}, requestId))};
     }
     const id = hasId ? message.id : null;
+    const invalidParams = (reason, code = RPC_ERRORS.INVALID_PARAMS, status = 400, errorMessage = 'Invalid request metadata', data = {reason}) => {
+      if (!hasId) {
+        logger?.warn('rpc_notification_rejected', {request_id: requestId, method: message.method.slice(0, 64), reason: 'invalid_params'});
+        return {status: 202, response: null, rejected: 'invalid_notification'};
+      }
+      return {status, response: errorResponse(id, code, errorMessage, withRequestId(data, requestId))};
+    };
     if (message.jsonrpc !== '2.0' || typeof message.method !== 'string' || !message.method) {
       return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid Request', withRequestId({reason: 'jsonrpc must be "2.0" and method a non-empty string'}, requestId))};
     }
+    if (Object.hasOwn(message, 'params') && !isPlainObject(message.params)) return invalidParams('must be an object', RPC_ERRORS.INVALID_PARAMS, 200, 'Invalid params', {field: 'params', reason: 'must be an object'});
     const hasMetadata = isPlainObject(message.params) && Object.hasOwn(message.params, '_meta');
     if (hasMetadata && !isPlainObject(message.params._meta)) {
-      return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid request metadata', withRequestId({reason: 'params._meta must be an object'}, requestId))};
+      return invalidParams('params._meta must be an object');
     }
     const metadata = hasMetadata ? message.params._meta : null;
     const protocolVersion = metadata?.['io.modelcontextprotocol/protocolVersion'];
-    if (metadata) {
+    const hasProtocolMetadata = metadata && [
+      'io.modelcontextprotocol/protocolVersion',
+      'io.modelcontextprotocol/clientInfo',
+      'io.modelcontextprotocol/clientCapabilities',
+      'io.modelcontextprotocol/logLevel',
+    ].some(key => Object.hasOwn(metadata, key));
+    if (hasProtocolMetadata) {
       if (typeof protocolVersion !== 'string' || !protocolVersion) {
-        return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid request metadata', withRequestId({reason: 'protocolVersion is required in params._meta'}, requestId))};
+        return invalidParams('protocolVersion is required in params._meta');
       }
       if (!['2026-07-28'].includes(protocolVersion)) {
-        return {status: 400, response: errorResponse(id, RPC_ERRORS.UNSUPPORTED_PROTOCOL_VERSION, 'Unsupported protocol version', withRequestId({supported: ['2026-07-28', '2025-11-25', '2025-06-18'], requested: protocolVersion}, requestId))};
+        return invalidParams('Unsupported protocol version', RPC_ERRORS.UNSUPPORTED_PROTOCOL_VERSION, 400, 'Unsupported protocol version', {
+          supported: ['2026-07-28', '2025-11-25', '2025-06-18'], requested: protocolVersion,
+        });
       }
       const clientInfo = metadata['io.modelcontextprotocol/clientInfo'];
-      if (!isPlainObject(clientInfo) || typeof clientInfo.name !== 'string' || !clientInfo.name || typeof clientInfo.version !== 'string' || !clientInfo.version || !isPlainObject(metadata['io.modelcontextprotocol/clientCapabilities'])) {
-        return {status: 400, response: errorResponse(id, RPC_ERRORS.INVALID_REQUEST, 'Invalid request metadata', withRequestId({reason: 'clientInfo and clientCapabilities must be objects'}, requestId))};
+      const clientCapabilities = metadata['io.modelcontextprotocol/clientCapabilities'];
+      const logLevel = metadata['io.modelcontextprotocol/logLevel'];
+      if ((clientInfo !== undefined && (!isPlainObject(clientInfo) || typeof clientInfo.name !== 'string' || !clientInfo.name || typeof clientInfo.version !== 'string' || !clientInfo.version)) || !validClientCapabilities(clientCapabilities)) {
+        return invalidParams('clientCapabilities is required and clientInfo, when present, must contain a non-empty name and version');
       }
+      if (logLevel !== undefined && !['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'].includes(logLevel)) return invalidParams('logLevel is unsupported');
     }
     if (!hasId) {
       // Notifications never produce a JSON-RPC response and never execute tools.
@@ -78,14 +117,11 @@ export function createRpcProcessor(handler, {logger} = {}) {
         logger?.warn('rpc_notification_rejected', {request_id: requestId, method: message.method.slice(0, 64)});
         return {status: 400, response: null, rejected: 'invalid_notification'};
       }
-      try { await handler(message, {...ctx, ...(metadata ? {protocolVersion, clientInfo: metadata['io.modelcontextprotocol/clientInfo'], clientCapabilities: metadata['io.modelcontextprotocol/clientCapabilities'], session: undefined} : {})}); } catch (error) { logger?.warn('rpc_notification_failed', {request_id: requestId, error_name: error.name}); }
+      try { await handler(message, {...ctx, ...(hasProtocolMetadata ? {protocolVersion, clientInfo: metadata['io.modelcontextprotocol/clientInfo'], clientCapabilities: metadata['io.modelcontextprotocol/clientCapabilities'], session: undefined} : {})}); } catch (error) { logger?.warn('rpc_notification_failed', {request_id: requestId, error_name: error.name}); }
       return {status: 202, response: null};
     }
-    if (Object.hasOwn(message, 'params') && !isPlainObject(message.params)) {
-      return {status: 200, response: errorResponse(id, RPC_ERRORS.INVALID_PARAMS, 'Invalid params', withRequestId({field: 'params', reason: 'must be an object'}, requestId))};
-    }
     try {
-      return {status: 200, response: {jsonrpc: '2.0', id, result: await handler(message, {...ctx, ...(metadata ? {protocolVersion, clientInfo: metadata['io.modelcontextprotocol/clientInfo'], clientCapabilities: metadata['io.modelcontextprotocol/clientCapabilities'], session: undefined} : {})})}};
+      return {status: 200, response: {jsonrpc: '2.0', id, result: await handler(message, {...ctx, ...(hasProtocolMetadata ? {protocolVersion, clientInfo: metadata['io.modelcontextprotocol/clientInfo'], clientCapabilities: metadata['io.modelcontextprotocol/clientCapabilities'], session: undefined} : {})})}};
     } catch (error) {
       if (error instanceof RpcError) {
         const status = error.code === RPC_ERRORS.UNSUPPORTED_PROTOCOL_VERSION ? 400 : 200;

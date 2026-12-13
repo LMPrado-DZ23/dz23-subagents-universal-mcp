@@ -175,10 +175,6 @@ export function startHttp(cfg, router, memory, mcpHandler, deps = {}) {
     }
     const outcome = await processMessage(body, {...ctx, protocolVersion: modern ? undefined : version});
     if (outcome.response === null) {
-      if (outcome.rejected) {
-        return send(res, 400, {jsonrpc: '2.0', id: null, error: {code: RPC_ERRORS.INVALID_REQUEST, message: 'Invalid Request',
-          data: {reason: 'requests without id must be notifications', request_id: ctx.requestId}}}, headers);
-      }
       res.writeHead(202, {'cache-control': 'no-store', ...headers, ...(state.closing ? {connection: 'close'} : {})});
       return res.end();
     }

@@ -190,6 +190,9 @@ test('HTTP MCP endpoint contract', async t => {
   assert.equal(type.status, 415);
   const version = await post({jsonrpc: '2.0', id: 9, method: 'ping'}, {'mcp-protocol-version': '1999-01-01'});
   assert.equal(version.status, 400);
+  const invalidNotification = await post({jsonrpc: '2.0', method: 'notifications/cancelled', params: {_meta: 'bad'}});
+  assert.equal(invalidNotification.status, 202);
+  assert.equal(await invalidNotification.text(), '');
   const correlated = await post({jsonrpc: '2.0', id: 10, method: 'ping'}, {'x-request-id': 'client-correlation-42'});
   assert.equal(correlated.headers.get('x-request-id'), 'client-correlation-42');
   const rest = await fetch(`${url}/api/delegate`, {method: 'POST', headers, body: JSON.stringify({prompt: 5})});

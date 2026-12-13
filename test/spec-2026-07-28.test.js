@@ -76,12 +76,71 @@ test('modern requests are stateless and reject unsupported or incomplete per-req
   assert.equal(good.response.result.ttlMs, 30_000);
   const unsupported = await process({jsonrpc: '2.0', id: 2, method: 'tools/list', params: {_meta: {...META, 'io.modelcontextprotocol/protocolVersion': '2099-01-01'}}});
   assert.equal(unsupported.response.error.code, -32022);
+  assert.deepEqual(unsupported.response.error.data, {supported: ['2026-07-28', '2025-11-25', '2025-06-18'], requested: '2099-01-01'});
   const incomplete = await process({jsonrpc: '2.0', id: 3, method: 'tools/list', params: {_meta: {'io.modelcontextprotocol/protocolVersion': '2026-07-28'}}});
-  assert.equal(incomplete.response.error.code, -32600);
+  assert.equal(incomplete.response.error.code, -32602);
+  const logLevelOnly = await process({jsonrpc: '2.0', id: 6, method: 'tools/list', params: {_meta: {'io.modelcontextprotocol/logLevel': 'info'}}});
+  assert.equal(logLevelOnly.response.error.code, -32602);
   const invalidMetadata = await process({jsonrpc: '2.0', id: 5, method: 'tools/list', params: {_meta: '2026-07-28'}});
-  assert.equal(invalidMetadata.response.error.code, -32600);
+  assert.equal(invalidMetadata.response.error.code, -32602);
+  const invalidCapabilities = await process({jsonrpc: '2.0', id: 7, method: 'tools/list', params: {_meta: {
+    'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+    'io.modelcontextprotocol/clientCapabilities': {elicitation: {form: 'bad'}},
+  }}});
+  assert.equal(invalidCapabilities.response.error.code, -32602);
+  const invalidLogLevel = await process({jsonrpc: '2.0', id: 8, method: 'tools/list', params: {_meta: {
+    'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+    'io.modelcontextprotocol/clientCapabilities': {},
+    'io.modelcontextprotocol/logLevel': 'verbose',
+  }}});
+  assert.equal(invalidLogLevel.response.error.code, -32602);
   const legacyInit = await process({jsonrpc: '2.0', id: 4, method: 'initialize', params: {protocolVersion: '2026-07-28'}});
   assert.equal(legacyInit.response.error.code, -32022);
+});
+
+test('legacy requests accept MCP extension metadata without modern protocol context', async t => {
+  const {process} = await fixture(t);
+  const ctx = await openSession(process, '2025-11-25');
+  const response = await process({jsonrpc: '2.0', id: 8, method: 'tools/list', params: {_meta: {progressToken: 'codex-progress-1', traceparent: '00-0af7651916cd43dd8448eb211c80319c-00f067aa0ba902b7-01'}}}, ctx);
+  assert.ok(Array.isArray(response.response.result.tools));
+  assert.equal('ttlMs' in response.response.result, false);
+  assert.equal('cacheScope' in response.response.result, false);
+});
+
+test('modern protocol metadata allows omitted clientInfo and recognizes logLevel', async t => {
+  const {process} = await fixture(t);
+  const metadata = {
+    'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+    'io.modelcontextprotocol/clientCapabilities': {},
+    'io.modelcontextprotocol/logLevel': 'info',
+  };
+  const response = await process({jsonrpc: '2.0', id: 10, method: 'tools/list', params: {_meta: metadata}});
+  assert.equal(response.response.result.ttlMs, 30_000);
+  assert.equal(response.response.result.cacheScope, 'private');
+});
+
+test('opaque request metadata preserves negotiated context for requests and notifications', async () => {
+  const contexts = [];
+  const process = createRpcProcessor(async (_message, ctx) => { contexts.push(ctx); return {ok: true}; });
+  const ctx = {session: {protocolVersion: '2025-11-25'}};
+  const request = await process({jsonrpc: '2.0', id: 11, method: 'tools/list', params: {_meta: {progressToken: 1}}}, ctx);
+  assert.equal(request.response.result.ok, true);
+  assert.equal(contexts[0].session, ctx.session);
+  const notification = await process({jsonrpc: '2.0', method: 'notifications/cancelled', params: {_meta: {progressToken: 2}}}, ctx);
+  assert.equal(notification.response, null);
+  assert.equal(contexts[1].session, ctx.session);
+});
+
+test('invalid notifications carrying metadata are silently dropped without a response', async () => {
+  let calls = 0;
+  const process = createRpcProcessor(async () => { calls++; return {ok: true}; });
+  const malformedMeta = await process({jsonrpc: '2.0', method: 'notifications/cancelled', params: {_meta: 'bad'}});
+  const incompleteModernMeta = await process({jsonrpc: '2.0', method: 'notifications/cancelled', params: {_meta: {'io.modelcontextprotocol/logLevel': 'info'}}});
+  const invalidParams = await process({jsonrpc: '2.0', method: 'notifications/cancelled', params: []});
+  assert.equal(malformedMeta.response, null);
+  assert.equal(incompleteModernMeta.response, null);
+  assert.equal(invalidParams.response, null);
+  assert.equal(calls, 0);
 });
 
 test('resources/list carries cache hints on 2026-07-28', async t => {
