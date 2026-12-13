@@ -867,3 +867,13 @@ EVIDENCE: revisão read-only Chandrasekhar -> findings P3 em `src/http.js` e lac
 EVIDENCE: `node --test test/http-security.test.js` -> 17 pass/0 fail antes e depois de fortalecer regex; `npm run check` -> “Syntax checked: 173 JavaScript files. Lint: 0 problems.”; revisão Chandrasekhar no diff, finding não reproduzido no runtime.
 
 CI da regra token/project e revisão: run `49123513505` -> SUCCESS 13/13 no SHA `d5252e14bf67239db2bd0d72751744e6c017e2b2`; run `49123859530` -> SUCCESS 13/13 no SHA `1c9a1498c50cb231ab16b828d4001711b7a437ac`; run `49124041799` -> SUCCESS 13/13 no SHA `b0a066e4bae1d26dde66c44a696279c1cf1731a3`. A suspeita de regex incompatível no follow-up do reviewer não se reproduziu; o teste HTTP passou 17/17 antes e depois, e agora confere a mensagem exata. Todos estes CIs passaram os gates configurados, mas não fecham o U10 inteiro.
+
+### U02 — tentativa de discovery no Codex CLI — 2026-12-13
+
+- CLI observado: `codex-cli 0.172.0` (`Get-Command codex` -> `C:\Users\lmpra\AppData\Roaming\npm\codex.ps1`).
+- Com `CODEX_HOME` e `DZ23_STATE_DIR` temporários, executei `codex mcp list` apontando para o entrypoint local. A saída exibiu `dz23-subagents`, comando Node e args com **Status `enabled` / Auth `Unsupported`**; o CLI também avisou que não conseguiu criar aliases auxiliares dentro de `%TEMP%` e prosseguiu.
+- Essa operação não iniciou uma sessão generativa nem provou handshake, `tools/list` ou `tools/call`. Não alegar interoperabilidade Codex verificada; U02/G01 permanecem `IN_PROGRESS`. A tentativa anterior com Windows paths sem escaping falhou no parse do TOML; a segunda configuração com forward slashes foi lida.
+- CI `49124353244` -> SUCCESS 13/13 no SHA `46357dbd391c843f22e2767dc4d2dc21f580fa3d` (confirma gates do commit anterior, não o cliente real).
+- Tracker continua **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**, denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: `codex --version` -> `codex-cli 0.172.0`; `codex mcp list` sob configuração temporária -> entry enabled/Auth Unsupported; saída não contém handshake/catalog/tool-call. CI `gh run view 49124353244` -> completed/success 13/13, SHA exato.
