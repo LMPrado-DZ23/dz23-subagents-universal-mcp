@@ -624,3 +624,13 @@ Ramanujan the 2nd confirmou links candidatos para U15/U17 em §§03–06/10: eve
 O follow-up confirmou caminho dos cinco links, citações e escopo sem equivalência, implementação ou aceite. Estados permanecem `NOT_VERIFIED`; sem impacto no denominador. CI do SHA anterior `2d4ad737dc1acbb439108824f647d672580f7ea8` terminou `49137395618` SUCCESS 19/19.
 
 EVIDENCE: auditoria independente Ramanujan the 2nd -> `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:54–57,61`; fontes V3.2 §§03/04/05/06/10 e Plano U15/U17; verificação local `Test-Path` -> cinco alvos Markdown existentes; follow-up sem achado material.
+
+### Follow-up relações candidatas §§07/14/15 — 2026-12-13
+
+Atualizei o índice U15/U17 para registrar candidatos documentais em §§07/14/15, com limites explícitos e `NOT_VERIFIED`: registro de autor/revisor não demonstra independência; provenance/handoff não prova execução, recuperação ou auditoria independente; checkpoint e registros de custo não provam entrega nem preço/quota. A revisão independente final ainda está pendente. O manifesto foi regenerado e os gates locais passaram. O CI `49138453176` cobre somente o SHA pai `c3a8d45`, não este diff local. Nenhum requisito, release ou denominador mudou.
+
+EVIDENCE: `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:58,65–66`; `npm run check:release` PASS 295; `npm run check:public` PASS 296/295; `git diff --check` PASS; `gh run view 49138453176` -> SUCCESS para SHA pai.
+
+Follow-up Goodall the 2nd confirmou os três ajustes de rastreabilidade e não reportou novo problema material. Revisão apenas documental; requisitos/denominador permanecem inalterados.
+
+EVIDENCE: `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:58,65–66`; Plan Master U15/U17 e drafts V3.2 §§07/14/15 conferidos em follow-up independente.

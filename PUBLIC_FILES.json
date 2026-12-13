@@ -148,7 +148,7 @@
     },
     {
       "path": "docs/G00_ATOMIZATION_AUDIT_DECISIONS.md",
-      "sha256": "90a8a7ffe262d3150e3b0f67116dbbf2bb7d137a2577958f1448b092dc043590"
+      "sha256": "7ab83a5a9241c2bcb78e5c6d6d3cbdf930d17539125846fdb174952505f6f560"
     },
     {
       "path": "docs/G00_ATOMIZATION_REPORT_PROVENANCE.md",
@@ -204,7 +204,7 @@
     },
     {
       "path": "docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md",
-      "sha256": "3bca2a0808631b22943e5559c7fb5d24356654639540b63cf4ef82ba84ef2394"
+      "sha256": "fffd741b5deb77bbd845ae083af5731a3ac38e15e6df672bc5868a31508b3b20"
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "139c6adb2c413b1b7adff81d800ea54fe1ae7b82d2908faddacf3ebb39eef528"
+      "sha256": "8a575c41df4bc4feba362daf78bab067bb7d7f83fdde792aef7f7e16109218ad"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",

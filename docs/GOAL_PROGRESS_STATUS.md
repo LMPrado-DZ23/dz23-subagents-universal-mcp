@@ -946,3 +946,19 @@ EVIDENCE: `codex --version` -> `codex-cli 0.172.0`; `codex mcp list` sob configu
 - G01/U02 continuam `IN_PROGRESS`; resultado parcial para uma via Codex. Nenhum requisito foi fechado. Tracker segue **0/54 fechado, 23/54 parcial, 31/54 pendente**; 54 é denominador descritivo provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE: `node --test test/spec-2026-07-28.test.js test/jsonrpc.test.js` -> 22/22; `npm run test:gate` -> exit 0, 93.20% lines / 82.82% branches / 89.65% functions; `npm run check` -> 173/0; `npm run check:release` -> PASS/295; `npm run check:public` -> PASS 296/295; `npm run check:package` -> PASS/198; Codex app-server probe -> `initialize`, tool inventory, ephemeral thread e `list_models` tool call passaram sem inference; revisão final independente sem findings; GitHub Actions `49128768235` -> completed/success, 13/13 jobs, commit `8d0b2a397544f3589ccfe815ba6808191f4d4549`. Sources: `src/rpc.js`, `src/http.js`, `test/spec-2026-07-28.test.js`, `test/jsonrpc.test.js`, `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md`.
+
+### Follow-up U15/U17 — relações candidatas §§07/14/15 — 2026-12-13
+
+O índice do crosswalk agora descreve relações candidatas: U15 com registros de autor/revisor/decisão/evidência em §07; proveniência H04/H06/H17 e handoff H07–H08 em §14; registros de decisão/revisão/efeito/custo/evidência em §15. U17 aparece ligado a papéis/concorrência/profundidade, handoff/retomada e checkpoint/orçamento/comando de retomada. As ressalvas declaram que metadados não provam independência, revisão sem escrita, execução real, recuperação correta ou entrega integral. Os drafts detalhados ainda não fazem os vínculos diretos; tudo continua hipótese analítica `NOT_VERIFIED`.
+
+Revisão independente final pendente neste SHA. CI `49138453176` passou 19/19 para o commit-pai `c3a8d45924d0354a90264dd56baec247b095c70a`, não cobre este diff local. Manifesto regenerado; `npm run check:release`, `npm run check:public` e `git diff --check` passaram. Nenhum requisito foi promovido.
+
+EVIDENCE: `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:58,65–66`; `npm run check:release` -> PASS 295; `npm run check:public` -> PASS 296/295; `git diff --check` -> exit 0; `gh run view 49138453176` -> completed/success no commit-pai. Tracker: 0/54 fechados, 23 parciais, 31 pendentes; denominador provisório, percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+Follow-up da revisão independente: removi “auditor distinto” da relação atribuída a U17 em §07; generalizei §14 para checkpoint/retomada porque H07–H10 estão agrupados no draft; e explicitei em §15 que não há contrato de agregação U15/U17 demonstrado. Nenhum requisito foi promovido. O novo diff ainda precisa de follow-up e CI no SHA exato.
+
+EVIDENCE: revisão read-only Goodall the 2nd comparou `STATE/PLAN_MASTER_V3.1.txt:73–80` e drafts V3.2 §§07/14/15; correções em `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:58,65–66`.
+
+Follow-up da revisão Goodall confirmou que os três pontos foram endereçados e não encontrou novo problema material. O diff final continua documental: não promove requisito nem valida U15/U17 funcionalmente.
+
+EVIDENCE: follow-up Goodall the 2nd -> linhas 58,65–66 consistentes com Plano U15/U17 e drafts de cláusula 07/14/15; sem novo achado.
