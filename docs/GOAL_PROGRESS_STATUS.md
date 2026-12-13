@@ -427,3 +427,12 @@ EVIDENCE: `node --test test/provider-adapter.test.js` -> 8/8; new test physicall
 - CI do commit documental `1c717a7da8f7df30912c964f1a83da04fa38c0eb` também concluiu `SUCCESS`, 13/13 jobs. Nenhum requisito ou merge foi promovido; denominator e progresso funcional não mudaram.
 
 EVIDENCE: GitHub Actions run `49077287791` -> 13/13 `success`, SHA `7e9c264`; `gh api repos/LMPrado-DZ23/dz23-subagents-universal-mcp/commits/1c717a7/check-runs` -> 13/13 `success`, SHA `1c717a7`; `G00_CROSS_BATCH_INVENTORY_AUDIT.md` registra a triagem independente e mantém candidatos `NOT_VERIFIED`.
+
+## G00 — harmonização provisória das classes — 2026-12-13
+
+- Regra comum proposta: obrigação normativa/aplicável, resultado pass/fail próprio, não mero subcheck/evidência de pai e sem equivalência duplicada comprovada; restrições podem ser independentes quando a violação for observável, caso contrário permanecem como critério do pai.
+- JSONs-fonte: 823 registros; 167 `DISTINCT_REQUIREMENT`/`retain_distinct` e 111 `CONSTRAINT`, além de condicionais, subchecks, agregadores, critérios incompletos e relações de merge. Nenhuma dessas contagens é denominador aprovado.
+- A proposta anterior de 240 candidatos independentes não foi reproduzida por lista completa de IDs. A faixa 167–351 foi rejeitada como limite matemático porque a disjunção dos grupos não foi provada. `docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md` mantém as contagens como inventário consultivo e registra as pendências por ID.
+- Nenhuma exigência foi promovida. Progresso funcional continua **0/54 verificados, 23 parciais, 31 pendentes**, denominator provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: soma reproduzida por classe nos quatro JSONs identificados em `G00_ATOMIZATION_REPORT_PROVENANCE.md`; revisão read-only de harmonização + follow-up aritmético -> 167/111 são classes-fonte, 240 não reproduzido por ID, 167–351 não é limite demonstrado.
