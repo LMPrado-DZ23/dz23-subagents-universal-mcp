@@ -865,3 +865,5 @@ EVIDENCE: revisão read-only Chandrasekhar -> findings P3 em `src/http.js` e lac
 - Roll-up funcional continua **0/54 fechados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
 
 EVIDENCE: `node --test test/http-security.test.js` -> 17 pass/0 fail antes e depois de fortalecer regex; `npm run check` -> “Syntax checked: 173 JavaScript files. Lint: 0 problems.”; revisão Chandrasekhar no diff, finding não reproduzido no runtime.
+
+CI da regra token/project e revisão: run `49123513505` -> SUCCESS 13/13 no SHA `d5252e14bf67239db2bd0d72751744e6c017e2b2`; run `49123859530` -> SUCCESS 13/13 no SHA `1c9a1498c50cb231ab16b828d4001711b7a437ac`; run `49124041799` -> SUCCESS 13/13 no SHA `b0a066e4bae1d26dde66c44a696279c1cf1731a3`. A suspeita de regex incompatível no follow-up do reviewer não se reproduziu; o teste HTTP passou 17/17 antes e depois, e agora confere a mensagem exata. Todos estes CIs passaram os gates configurados, mas não fecham o U10 inteiro.
