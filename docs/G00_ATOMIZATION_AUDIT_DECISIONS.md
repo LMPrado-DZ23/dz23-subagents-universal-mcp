@@ -508,3 +508,12 @@ EVIDENCE: follow-up independente read-only contra `STATE/PLAN_MASTER_V3.1.txt:18
 Uma revisão independente read-only avaliou a recomendação bruta `CONDITIONAL`. A conferência da fonte confirma que Plano §4 U05, linha 44, prescreve testar Claude Code → Codex → terceiro cliente, repetir no sentido inverso e após restart. As condições G01:08–09/U02:01–14 afetam autorização, escolha do terceiro host e disponibilidade de evidência; não tornam opcionais os cenários expressamente prescritos. A classificação candidata foi refinada para `SUBCHECK` em U05:08 e U05:09. O critério não considera cliente indisponível como aprovação; o resultado continua `NOT_VERIFIED` ou bloqueado conforme a razão. A taxonomia/counting final permanece aberta a G00, e `denominator_effect=NONE`. JSON-fonte bruto preservado.
 
 EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:18,35,44` -> U05:08–09 nomeia handoff, direção inversa e restart; G01/U02 condicionam seleção/acesso do cliente; revisão independente read-only -> condição de acesso não dispensa teste; draft mantém aceitação `NOT_VERIFIED`.
+
+### Revisão independente G02/U04 — limites de condição e formulação de lease
+
+- G02:10 agrupava traversal, injection e SSRF sob `CONDITIONAL`, embora “quando aplicável” qualifique apenas SSRF na fonte. A classificação candidata foi ajustada para `SUBCHECK`; traversal/injection seguem exigidos e SSRF condicionado à aplicabilidade, ainda não definida.
+- U04:03 dizia que leases limitam o paralelismo, relação não afirmada pelo Plano. A formulação candidata foi corrigida para “workers podem executar em paralelo, com leases por tarefa”.
+- U04:10 permanece gate agregado; o crosswalk deve evitar dupla contagem e compartilhar evidência sem fundir as obrigações de G04/U04.
+- Nenhum requisito foi promovido. Implementação, aceite e taxonomia final seguem `NOT_VERIFIED`; JSON-fonte intacto; efeito no denominador: `NONE`.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:19,41` -> ressalva SSRF restrita e paralelismo com leases por tarefa; revisões independentes read-only de G02:01–16 e U04:01–11 -> ajustes acima; draft -> ambas as linhas `NOT_VERIFIED`.

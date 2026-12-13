@@ -710,6 +710,16 @@ EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboa
 - U10:08–11 mantêm superfícies distintas de divulgação; U11:11 é subcheck relacionado condicionado a manter ambos os controles no aceite.
 - Percentual oficial permanece `NOT_VERIFIED`; roll-up descritivo provisório 0/54 fechados, 23 parciais, 31 pendentes.
 
+### G00 — revisão independente das classificações G02/U04 — 2026-12-13
+
+- G02:10 foi refinado: traversal e injection continuam subchecks exigidos; somente SSRF permanece condicionado à aplicabilidade.
+- U04:03 foi corrigido para não afirmar que leases limitam o paralelismo: workers podem operar em paralelo, com leases por tarefa.
+- U04:10 segue como gate agregado; relação com G04 deve ser rastreada por crosswalk e evidência compartilhada, sem duplicar contagem nem colapsar requisitos.
+- Pareceres read-only independentes foram conferidos contra o Plano. Nenhum requisito promovido; aceite e taxonomia seguem `NOT_VERIFIED`; denominator_effect `NONE`.
+- Progresso descritivo: **0/54 fechados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**. Denominador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:19,41` -> ressalva SSRF restrita e paralelismo/leases sem relação limitadora; draft G02:10/U04:03 corrigidos; revisões independentes -> sem outra correção concreta; CI prévio `49115325055` -> SUCCESS 13/13 no SHA `398f2bb47796ab4310a04dac9d622813fbb7121f` (não cobre estas alterações documentais).
+
 ## G00 — snapshot-fonte do relatório G03–G05 recuperado — 2026-12-13
 
 - A busca pelo histórico do arquivo encontrou o snapshot exato declarado pelo JSON de auditoria: commit `2a404507de4521508898b3015497e23a7cbcac67`, SHA-256 `3F35A967…C4BC84D`.
