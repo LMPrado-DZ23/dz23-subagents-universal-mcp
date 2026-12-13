@@ -1,6 +1,6 @@
 # Ledger de revisão das 87 recomendações MERGE_DUPLICATE — G00 (rascunho)
 
-Status: **todas as 87 continuam NOT_VERIFIED; nenhum merge foi aprovado ou aplicado**. Este ledger expande as recomendações consultivas por ID e preserva texto, justificativa, fonte e link proposto. A classificação do auditor é uma hipótese de relação, não decisão canônica.
+Status: **a operação de merge/redutor de contagem foi REJEITADA para as 87 recomendações; nenhum merge foi aplicado. A classificação de independência, aplicabilidade e aceite de cada ID continua NOT_VERIFIED.** Este ledger expande as recomendações consultivas por ID e preserva texto, justificativa, fonte e link proposto. A classificação original do auditor permanece uma hipótese de relação, não uma decisão de equivalência.
 
 ## Método e resultado
 
@@ -8,10 +8,10 @@ Status: **todas as 87 continuam NOT_VERIFIED; nenhum merge foi aprovado ou aplic
 - Resultado: 87 registros (0 no lote 1; 9 no lote 2; 74 no lote 3; 4 no lote 4).
 - Link candidato exato explícito: 1 registro (`V31:P:U16:22` → `V31:P:U18:19` e `V31:P:U18:20`). Mesmo nesse caso, os dois destinos são subchecks possivelmente separáveis; equivalência não demonstrada.
 - Dos outros 86, nove têm links shorthand com alvos válidos normalizados por contexto/prefixo e IDs presentes no draft. As 77 origens restantes não têm alvo candidato válido exato/normalizável; **duas dessas 77** (U12:15–16) citam IDs existentes com destino semanticamente incompatível. A composição é 71 links generalizados, quatro sem link e dois incompatíveis. Somando as nove origens shorthand válidas e a origem explícita U16:22, há 10 origens endereçáveis + 77 sem alvo válido = 87. Nenhuma normalização prova equivalência.
-- Decisão atual para cada linha: `NOT_VERIFIED`; não remover, fundir, descontar do inventário nem alterar requisito pai até validação lado a lado de obrigação, ator/objeto, comportamento, condição/perfil, aceite e teste.
+- Disposição da recomendação de merge: `REJECTED` para todas as 87 linhas como operação que reduziria IDs/contagem. Isso não declara cada ID um requisito independente. Classificação individual de atomicidade, aplicabilidade e aceite: `NOT_VERIFIED`; preservar IDs e não alterar requisito-pai até comparação lado a lado de obrigação, ator/objeto, comportamento, condição/perfil, aceite e teste.
 - A avaliação de risco/aceite aqui é de atomização: risco principal é subcontagem por fundir obrigações com resultados ou aplicabilidade distintos. Esforço: revisão semântica individual com fonte normativa; dependência: matriz canônica V3.1/V3.2 e critérios observáveis.
 
-EVIDENCE: parser Python dos quatro JSON -> 87 decisões MERGE_DUPLICATE (0/9/74/4); busca de alvos V31:P exatos -> 1 origem, 2 alvos citados; os 87 IDs pertencem aos lotes conforme drafts. IDs e estados existentes não foram alterados.
+EVIDENCE: parser Python dos quatro JSON -> 87 decisões MERGE_DUPLICATE (0/9/74/4); busca de alvos V31:P exatos -> 1 origem, 2 alvos citados; auditoria read-only Goodall the 2nd -> rejeitar operações redutoras para os 87, mantendo aceite individual NOT_VERIFIED. IDs, estados de fonte e denominador não foram alterados.
 
 ## Normalização de referências shorthand — identidade do alvo, não equivalência
 

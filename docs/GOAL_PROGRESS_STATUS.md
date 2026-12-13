@@ -1081,6 +1081,14 @@ O run `49150512579` (SHA documental `cd561f84d46466682bb34fad540fd344292a1170`) 
 EVIDENCE: `gh run view 49150512579 --job 151196087898` -> Ubuntu/Node 24, Regression tests failure; `gh run view --log-failed --job 151196087898` -> `test/provider-adapter.test.js:59`, subprocess timeout 15,000 ms, 614 pass/1 fail/1 skip; `node --test --test-name-pattern="injected adapter when built-in provider modules are absent" test/provider-adapter.test.js` -> 1/1; novo `npm run test:gate` -> exit 0, 93.22/82.83/89.65.
 
 Progresso funcional permanece **0/54 verificadas; 23 parciais (42,6%); 31 pendentes**, denominador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## Reconciliação da disposição dos 87 merges — 2026-12-13
+
+A leitura conjunta do ledger e do inventário revelou texto contraditório: a decisão integradora já rejeitava as 87 operações que reduziriam IDs/contagem, mas os resumos ainda diziam que essas decisões continuavam pendentes. Corrigi os três artefatos para separar a decisão sobre a operação de merge (REJEITADA para as 87) da classificação de cada ID (atomicidade, aplicabilidade e aceite continuam `NOT_VERIFIED`). Nenhum ID, status de implementação, aceitação ou denominador foi alterado; o trabalho restante de G00 permanece aberto.
+
+EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` -> decisão integradora Goodall e distinção entre rejeição do merge e aceite individual; `docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md` -> decisão registrada, classificação individual pendente; `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` -> aceite G00 atualizado; `npm run check:release` -> PASS/296; `npm run check:public` -> PASS/297 tracked/296 listed; `git diff --check` -> PASS. CI `49156883722` no SHA anterior `5be8ecb57071c67324cfe4b4507ec360f8627430` estava `in_progress` (15/19 jobs concluídos, zero falhas observadas); não valida estas alterações locais.
+
+Progresso recalculado pelo tracker provisório: **0/54 verificados (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**. O denominador 54 é provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 ## CI 49151895802 — barreira no fixture concorrente Windows — 2026-12-13
 
 O CI exato `49151895802` no SHA `1b82d9e918c079eb08b09c4a8d9d177f2152f57d` terminou 18/19. O Windows N-API falhou na asserção do fixture com 7/20 swaps após 20.000 tentativas; log contou 5.347 `EBUSY` e 14.646 `EPERM`. Investigação mostrou que o worker continuava executando leituras enquanto o processo principal renomeava diretórios, sem handshake para indicar que os handles do ciclo haviam sido liberados.

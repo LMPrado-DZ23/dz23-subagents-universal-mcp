@@ -180,7 +180,7 @@
     },
     {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
-      "sha256": "b699bde56c701b8dcc654f020bf9719eb273153846cb5bc8d2a1782e4013f961"
+      "sha256": "c44e2e7672a956e059525088ebd88dee1b786bfb582890cf0c2e0584648b7b96"
     },
     {
       "path": "docs/G00_DATA_DESTINATIONS_DRAFT.md",
@@ -212,7 +212,7 @@
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
-      "sha256": "2b8cb6639ee797876f9e6870e59f566f210045ac14aafb3def3f13a020926ccb"
+      "sha256": "8fed446b817a819b06c4bcf8f9c94f781bcb66e10f73edb3631fa853cb1c7571"
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "7ef204bfe2dd91df891dd4b4374874abb5d0da7304bdba98d240be98576b0070"
+      "sha256": "8562de543c08f969095f03ebebac6e4fc5af96c13032df1c3040a30f6fbea354"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "af0120c6de41155bd85baf84260b9f3873566d5d3c25644122e98ec03c7f54e1"
+      "sha256": "929c2ab8816f2391b06b33bba4dbbd550e7426b453de3861414cc26c1f5fe141"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
