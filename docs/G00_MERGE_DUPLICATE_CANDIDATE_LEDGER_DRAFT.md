@@ -205,3 +205,41 @@ Só aprovar se evidência normativa mostrar que dois registros expressam a mesma
 - `DZ23_AUDITORIA_ATOMIZACAO_G09_G11_U19_U24.json` SHA-256 `6464BBCC63609CF179925CBABAC923B1B3835DE0EF21916B7FA08E46B2B13DD1`.
 
 Nota: os arquivos JSON ficam nos outputs locais e não são a fonte normativa. A matriz final depende do Plano V3.1, adendo V3.2, GOAL e crosswalks aceitos.
+
+## Decisão integradora após auditoria independente — 2026-12-13
+
+### Decisão
+
+**REJEITAR as 87 propostas `MERGE_DUPLICATE` como operação de redução/remoção de IDs.** Preservar cada obrigação-fonte e seus checks separados na matriz candidata. Permitir que um mesmo artefato, golden set, registro ou harness de teste sirva como evidência compartilhada somente quando ele satisfizer cada critério de aceite em separado. Não deduzir requisito independente, denominador ou aceite da rejeição do merge.
+
+Esta decisão resolve a recomendação de fundir os registros com as evidências hoje disponíveis; ela não converte os 87 candidatos em requisitos aceitos. Os `assessment_status`, `implementation_state`, `evidence_status` e `denominator_effect` dos JSON/drafts permanecem inalterados. Cada ID continua sujeito à classificação normal de atomicidade, aplicabilidade, teste e critério no freeze G00.
+
+### Cobertura exata da decisão
+
+Recontagem dos relatórios-fonte: **87 IDs únicos**, particionados sem sobreposição em 0 + 9 + 74 + 4. A lista completa de IDs por grupo:
+
+| Relatório/lote | IDs recomendados para merge | Quantidade | Decisão sobre merge |
+|---|---|---:|---|
+| G00–G02/U01–U06 | nenhum | 0 | Sem proposta de merge no JSON. |
+| G03–G05/U07–U12 | U10:08–11; U11:11; U12:10–11; U12:15–16 | 9 | Rejeitar redução. U12:15–16 têm alvos brutos incompatíveis; mantê-los como duas condições verificáveis de canal. |
+| G06–G08/U13–U18 | G07:01,02,04–11,13–15; G08:01–11,24–29; U14:01,02,04–07,12–21,26–29; U15:18–27; U16:22; U17:01–05,10–12,20–24 | 74 | Rejeitar redução; links lexicais/temáticos permitem referência/evidência comum, sem colapsar assertions diferentes. |
+| G09–G11/U19–U24 | G09:20–21; U21:06–07 | 4 | Rejeitar redução; upgrade/desinstalação e recursão/fan-out requerem resultados distintos. |
+| **Total** | **87 IDs únicos** | **87** | **0 IDs removidos ou aprovados como merge.** |
+
+### Razões por famílias críticas
+
+- **G07↔U14:** golden set, holdout e pré-registro têm matches lexicais; manter IDs e gates separados até igualdade de escopo, governança e timing ser provada. Métricas de validade, factualidade, regressão, custo, latência e retrabalho podem compartilhar dados apenas com assertions próprias; validade não é factualidade, latência simples não é p50/p95/p99 e regressão medida não é o gate de “nenhuma regressão crítica”.
+- **G08↔U09/U10/U21:** inventário, aprovação, isolamento/worktree, symlink, limites, recursão, injection, egress/SSRF e fail-closed descrevem fronteiras diferentes. Não usar a presença de um controle nominal para dispensar um cenário negativo correspondente. G08:06/:28 não tem alvo U exato; :26↔U09:08 só pode compartilhar harness de timeout se tool timeout e deadline de processo tiverem asserts separados.
+- **U10:08–11; U11:11; U12:10–11:** superfícies de segredo, reconciliação/no-blind-retry e inventário/experiência do CLI têm critérios distintos; manter IDs.
+- **U12:15–16:** rejeitar os destinos brutos U12:13–14 como incompatíveis. A política de canal pode ser compartilhada, mas manter os asserts “stdout MCP limpo” e “logs em stderr ou sink autorizado” separadamente verificáveis.
+- **G09:20–21↔U19:** upgrade, migração/rollback e desinstalação são transições diferentes; os links U19 citam apenas partes do ciclo de vida.
+- **U16:22↔U18:19/20; U17 e U21:** cenários de interop, gates de release, descoberta/identidade/missão/orçamento/retomada e limite de recursão/fan-out não substituem uns aos outros.
+- **U15:18–27:** manter canários/redaction e os resultados de cada runbook (provider perdido, troca de harness, corrupção, fila parada, quota, rollback e incidente) rastreáveis por cenário; um índice único não prova cada recuperação.
+
+### Auditoria independente e limite
+
+Goodall the 2nd realizou revisão read-only do ledger, crosswalks, Plano, GOAL e Adendo no estado da branch `ef734a1`. Sua conclusão independente foi rejeitar merges redutores, manter IDs/aceites separados e permitir compartilhamento de evidência somente se cada critério passar. As referências usadas foram `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md`, `G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md`, `G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md`, `G00_ATOMIZATION_AUDIT_DECISIONS.md`, `STATE/PLAN_MASTER_V3.1.txt` e `STATE/GOAL_MASTER_V3.1.txt`.
+
+Esta não é a revisão final da matriz atômica: o SHA candidato final ainda não existe, campos e aplicabilidade continuam abertos, e a reconciliação completa com §10/A/H/V3.2 não está concluída. O resultado **não** altera o roll-up provisório 0/54 verificados, 23 parciais, 31 pendentes; denominador/percentual oficiais seguem `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: quatro JSONs-fonte parseados por schema -> 87/87 IDs únicos, distribuição 0/9/74/4; crosswalks por ID conferidos contra Plan/GOAL/V3.2; auditoria read-only Goodall the 2nd -> nenhuma proposta de merge sustentada como redução de contagem; branch auditada `ef734a1dce951e5d198a1a4cfb1f006e30ff87b5`. Nenhum raw source, requisito, estado de implementação ou denominator foi alterado.

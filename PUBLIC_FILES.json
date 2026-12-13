@@ -171,12 +171,16 @@
       "sha256": "83727da57ea2640abf382cd0f4208928368553aa58f0ec7d3220890c8e38ba6e"
     },
     {
+      "path": "docs/G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md",
+      "sha256": "21b6f56edefabb7af876e50044ed00271d2cade2d48eb455242744f789f64e4f"
+    },
+    {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
       "sha256": "6bf5da85b43e51f5cd8600cca8a98c5c811ca692d8e212f3911145441f0a2493"
     },
     {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
-      "sha256": "0f88708f651b581f6b0101a0ff6d9c5afa3e02081da9d2449596d3440df57324"
+      "sha256": "b699bde56c701b8dcc654f020bf9719eb273153846cb5bc8d2a1782e4013f961"
     },
     {
       "path": "docs/G00_DATA_DESTINATIONS_DRAFT.md",
@@ -208,7 +212,7 @@
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
-      "sha256": "a2fc9bbe0e05c13c60d58633cc27bf1fc7aabb79e426e8b6d6942a0283f59b1a"
+      "sha256": "2b8cb6639ee797876f9e6870e59f566f210045ac14aafb3def3f13a020926ccb"
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
@@ -284,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "14e5b74b52e006d37734114dd9d611e5467a7f297118e3134f5e8dcfe00f7d1b"
+      "sha256": "7ef204bfe2dd91df891dd4b4374874abb5d0da7304bdba98d240be98576b0070"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -292,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "00553b6242db3048eea65dc7dd35b871e095046372a78db9a4ca0740202d218d"
+      "sha256": "af0120c6de41155bd85baf84260b9f3873566d5d3c25644122e98ec03c7f54e1"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",

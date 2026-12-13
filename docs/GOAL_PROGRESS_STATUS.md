@@ -8,6 +8,22 @@
 
 EVIDENCE: parser PowerShell comparou headings Plan §3–§5 e linhas `V31:P:<pai>:<n>` dos quatro drafts -> 36/36 pais, 904 menções, 829 IDs únicos, nenhum pai ausente; JSON/draft provenance -> 823 IDs-fonte + 6 adições G00:22–27. Cobertura nominal não é aprovação de requisitos.
 
+## G00 — mapa de evidências dos 27 candidatos de baseline — 2026-12-13
+
+- Criado `G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md`, relacionando G00:01–27 à prova existente e à lacuna remanescente, incluindo SHA/ZIP/tag/registry, checkout/lockfile, scripts/testes, contaminação, matriz, rastreabilidade, limites, riscos e auditoria.
+- A análise mantém G00 aberto: `main` continua sem lockfile no SHA de baseline; registry E404 permanece ambíguo; a matriz ainda não é canonical clause-level; campos obrigatórios estão `UNKNOWN` em muitas linhas; auditoria independente no SHA final da matriz não ocorreu. Nenhum candidato foi promovido.
+- Roll-up permanece 0/54 verificados, 23 parciais, 31 pendentes; denominator oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: `G00_BASELINE_EVIDENCE.md`, `G00_ATOMS_G00_G02_U01_U06_DRAFT.md` G00:01–27 e `G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md` -> lacunas per-ID registradas; `git diff --name-status origin/main...HEAD -- test` -> sem deleções; tracker sem promoção.
+
+## G00 — disposição das 87 recomendações MERGE_DUPLICATE — 2026-12-13
+
+- Auditoria independente read-only Goodall the 2nd comparou os 87 registros do ledger, crosswalks e fontes Plan/GOAL/V3.2. Decisão integradora: rejeitar as propostas como merges redutores; manter os IDs e assertions de aceite separados. Evidência compartilhada é permitida quando comprova cada assertion individual.
+- Parse dos quatro JSONs confirmou 87 IDs únicos, distribuídos 0/9/74/4. Nenhum campo raw, estado de implementação ou denominator foi alterado; a decisão não aprova os candidatos como requisitos independentes.
+- G00 ainda precisa classificar cada candidato e concluir aplicabilidade/aceite/crosswalks, freeze e revisão independente da matriz final. Roll-up permanece 0/54 VERIFIED, 23 parciais, 31 pendentes; oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: parse schema-aware dos quatro JSONs -> 87/87 IDs únicos; Goodall the 2nd read-only audit -> rejeitar merges redutores, preservar checks separados; ledger registra IDs e ressalvas; tracker sem promoção.
+
 ## U10 — concorrência no caminho nativo de leitura do workspace — 2026-12-13
 
 - Revisão read-only Locke the 2nd confirmou que o backend JS padrão usa operações por caminho e não rejeita hardlink, enquanto o backend N-API é opt-in; portanto U10 permanece aberto para writer não confiável. O teste nativo anterior exercitava concorrência apenas diretamente no addon, sem chamar as APIs `readWorkspace` usadas pelo produto.
