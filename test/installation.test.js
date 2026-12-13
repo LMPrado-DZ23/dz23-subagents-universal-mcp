@@ -81,9 +81,10 @@ test('harness snippets are regenerated for the actual installation path', t => {
   assert.equal(result.status,0,result.stderr);
   const output = path.join(f.root,'config','generated');
   const claude = JSON.parse(fs.readFileSync(path.join(output,'claude_desktop_config.snippet.json'),'utf8'));
+  const installedEntry = fs.realpathSync(path.join(f.root,'src','index.js'));
   assert.equal(claude.mcpServers['dz23-subagents'].command,process.execPath);
-  assert.deepEqual(claude.mcpServers['dz23-subagents'].args,[path.join(f.root,'src','index.js'),'--stdio']);
+  assert.deepEqual(claude.mcpServers['dz23-subagents'].args,[installedEntry,'--stdio']);
   const codex = fs.readFileSync(path.join(output,'codex_config.snippet.toml'),'utf8');
   assert.ok(codex.includes(JSON.stringify(process.execPath)));
-  assert.ok(codex.includes(JSON.stringify(path.join(f.root,'src','index.js'))));
+  assert.ok(codex.includes(JSON.stringify(installedEntry)));
 });

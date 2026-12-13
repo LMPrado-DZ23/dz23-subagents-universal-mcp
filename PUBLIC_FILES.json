@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "4a459ca2a5ac3d06e3d57c9e7870d5ef14f0a0608a9ef5eb6c05f7011ddd312b"
+      "sha256": "246f2aafe591006965bd20395363f72c8ce7dbcba279ca2f82ede6800af5d727"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -996,7 +996,7 @@
     },
     {
       "path": "test/cli-diagnostics.test.js",
-      "sha256": "9406c0fa3f2e6384e690a70a0a53f977c75f1c67a28e2dc39d8b44c8e686d054"
+      "sha256": "3c5bc2c877af28d8be2986089a117c126b6901a4c21e074337eb94b974a84332"
     },
     {
       "path": "test/cli.test.js",
@@ -1036,7 +1036,7 @@
     },
     {
       "path": "test/installation.test.js",
-      "sha256": "0e12f2c4de52bcdfc55d871ae3a3696ec3b3c2532534d4565d41f80359091e8d"
+      "sha256": "91b981b63087d2b217dbe6a452840d3859e56cdf3ed7d4eca510b8ec118b335f"
     },
     {
       "path": "test/jsonrpc.test.js",

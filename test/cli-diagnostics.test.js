@@ -163,7 +163,7 @@ test('installer writes the Claude Code add command and Codex timeouts without to
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Existing harness configuration was not modified\./);
   const generated = path.join(f.root, 'config', 'generated');
-  const entry = path.join(f.root, 'src', 'index.js');
+  const entry = fs.realpathSync(path.join(f.root, 'src', 'index.js'));
   const command = fs.readFileSync(path.join(generated, 'claude_code_add_command.txt'), 'utf8').split('\n');
   assert.match(command[0], /^# .*claude mcp remove -s user dz23-subagents/);
   assert.ok(command.includes(`claude mcp add -s user dz23-subagents -- "${process.execPath}" "${entry}" --stdio`));
