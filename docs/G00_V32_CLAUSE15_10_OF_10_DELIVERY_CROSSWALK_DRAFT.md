@@ -22,6 +22,23 @@ Status: **crosswalk analítico; não é decisão de release nem avaliação de n
 | No npm publication, deploy, force push or cost without authorization; preserve checkpoint and exact resume instruction at session limit | GOAL §§2–3, 10; `U17`; `U18` | GOAL and U17 preserve permission boundaries, checkpointing and resumption. | Git/registry/deploy and billing state inspected; only authorized branch operation occurs; checkpoint records phase, SHA, exact next command and verification. | `SOURCE-EXPLICIT`; current work remains on authorized work branch; external actions are outside this crosswalk. |
 | Continue until gates pass or no independent task can advance; do not stop after a report | GOAL §§2, 10; `U17`; `G00`–`G11` | GOAL requires continuing independent work despite localized blocks. | Active-task ledger shows dependencies and runnable items; when stopped by external blockage, demonstrate no independent authorized task remains. | `NOT_VERIFIED`; a session boundary is not completion and does not close the goal. |
 
+### §15 entrega — checklist de rastreabilidade por artefato
+
+Esta decomposição mantém os itens da obrigação composta; não adiciona requisitos canônicos nem conta cada artefato como produto funcional independente. Cada linha exige caminho/hash/estado no SHA candidato e inspeção do artefato final.
+
+| Entregável explícito do §15 | Vínculo candidato (não aprovado) | Evidência de aceite necessária no release candidate | Estado |
+|---|---|---|---|
+| Código integrado e commits rastreáveis | G00/G11; A09 | HEAD/branch/ancestry e commits listados; diff integrado associado ao checkpoint e manifesto do candidato. | NOT_VERIFIED |
+| Artefato instalável | U12; G09; H01 | Hash, instalação limpa nos OS declarados, CLI/MCP smoke, upgrade e remoção/rollback conforme perfil. | NOT_VERIFIED |
+| Matriz de compatibilidade | U02/U13/U16/U18; G01/G09; H02/H03/H13 | Host/runtime/provider × operação × transporte × OS/arquitetura × modo, com versão, autorização, estado e evidência real/fixture explícitos. | NOT_VERIFIED |
+| Documentação PT/EN e guia por host | U12/U18; G09 | Inventário documental, traduções sincronizadas e comandos/limites comparados ao comportamento instalado por perfil. | NOT_VERIFIED |
+| Evidências e relatório de segurança | U10/U18/U20/U21; G02/G11; H11/H17 | Bundle redigido vinculado a SHA/artefato, threat model, testes positivos/negativos, findings e resolução/restrição residual. | NOT_VERIFIED |
+| Benchmarks | U14/U24; G07/G10; H16 | Protocolo, tarefas, métricas, orçamento e limiares congelados antes da coleta; dados brutos comparáveis e limitações. | NOT_VERIFIED |
+| Migração e rollback | U05/U20/U23; G03/G06/G10; H01/H12 | Versões, dados/config antes/depois, falha de publicação, backup/restore e rollback reproduzidos em cópia autorizada. | NOT_VERIFIED |
+| Limitações e bloqueios externos | U02/U13/U18/U17; G00/G11; H01–H18 | Registro por obrigação com status real, dependência/capacidade faltante, tentativa, responsável e ação mínima; bloqueio não reduz denominador. | NOT_VERIFIED |
+
+Nenhum artefato foi aceito por esta tabela; ela é somente um checklist de verificação para compor ao SHA final.
+
 ## Reconciliation notes
 
 1. §15's “10/10” is a release/acceptance condition, not an independent claim that a certain number of checks or CI jobs yields 100%.

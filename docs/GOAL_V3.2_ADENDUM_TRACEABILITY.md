@@ -35,6 +35,8 @@ Exact source wording, analytical G/U/§10 links, unknown profile dimensions and 
 
 Statuses below are conservative. Unit/contract fixtures alone never upgrade a case to `VERIFIED_REAL`.
 
+**Current §14 evidence-schema coverage:** none of H01–H18 has a per-case record in these traceability documents containing all required fields together: command, version, SHA, environment, exit code, redacted evidence, and expected-versus-observed result. Existing test/CI references are partial progress only, not completed homologation records. Keep each status below unchanged until its case-specific record is complete. This statement is limited to these traceability documents; it does not assert that no other artifacts exist elsewhere.
+
 | ID | Proof required | Current status / next verification |
 |---|---|---|
 | H01 | Clean install/update/uninstall/rollback on announced OSes, preserving config | NOT_VERIFIED — clean OS matrix for claimed platforms. |
@@ -46,15 +48,15 @@ Statuses below are conservative. Unit/contract fixtures alone never upgrade a ca
 | H07 | Background/status/result/pause/resume/cancel/crash/restart/orphan reconciliation | PARTIAL — pre-dispatch queued recovery exists; status reports `not_dispatched` only when loop, JobState and queue agree. Missing/conflicting state defaults to `unknown` and requires reconciliation. Actual reconciliation/full lifecycle remain open. |
 | H08 | Cross-host handoff without requirement loss or duplicate task | NOT_VERIFIED — provenance; `HANDOFF_CONTEXT_ONLY` unless native transfer proven. |
 | H09 | Quota/timeout/unavailability fallback without duplicate effects | NOT_VERIFIED — fault injection and effect reconciliation; separate provider/runtime fallback. |
-| H10 | Concurrent budget ledger blocks unknown/unauthorized paid spend | PARTIAL — unit/accounting evidence exists; real end-to-end auth not verified. |
+| H10 | Concurrent budget ledger blocks unknown/unauthorized paid spend | PARTIAL — `test/budget-reservation.test.js` exercises concurrent reservations/reopen/settlement; `test/audit-fixes.test.js` covers unknown-cost policy. These fixtures do not verify real-provider authentication/spend or the complete §14 evidence record. |
 | H11 | Isolation/injection/traversal/symlink/egress/secret/IDOR/privilege/replay/recursion attacks | PARTIAL — existing security tests are not the full delegated-runtime campaign. |
-| H12 | Backup/restore/migration/rollback | PARTIAL — storage tests exist; complete profile/release rollback unverified. |
+| H12 | Backup/restore/migration/rollback | PARTIAL — `test/sqlite-memory.test.js` covers SQLite integrity/repair, backup/restore, publication crash and migration-process death; `test/memory-erasure-backups.test.js` covers configured backup rewriting on authorized erasure. This does not prove every store/publication/upgrade/rollback profile or RPO acceptance. |
 | H13 | Real MCP negotiation/schema/errors/cancel and announced clients/transports | PARTIAL — fixtures/Inspector CI exist; full real-client matrix unverified. |
-| H14 | Regression of all existing tools | PARTIAL — latest CI passed; final integrated SHA and full implementation still need regression. |
+| H14 | Regression of all existing tools | PARTIAL — CI `49140697416` passed 19/19 on `8203a3caba1341e53eb7c0f7f9f84c972498e806`; this is configured regression evidence, not a tool-inventory-to-assertion audit or final integrated-SHA homologation. |
 | H15 | Reproducible release/SBOM/licenses/provenance/scans/synced docs | PARTIAL — checks/artifacts exist; final artifact verification remains. |
 | H16 | Fair benchmark versus codex-plugin-cc and DZ23 baseline | NOT_STARTED — predefine tasks, metrics, sample count, environment and budget. |
 | H17 | Independent audit of final SHA and installed artifact | NOT_STARTED — final independent review required. |
-| H18 | External failures never reported as success; real tests distinguished from fixtures | PARTIAL — existing patterns/tests; full inventory/homologation remains. |
+| H18 | External failures never reported as success; real tests distinguished from fixtures | PARTIAL — `test/provider-errors.test.js` exercises error classification/redaction and `test/audit-410-missions.test.js` exercises uncertain-effect reconciliation. They do not prove every integration’s real-versus-fixture labels or the entire §14 evidence schema. |
 
 ## Reference and architecture boundary
 

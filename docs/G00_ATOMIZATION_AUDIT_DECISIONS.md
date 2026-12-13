@@ -644,3 +644,33 @@ EVIDENCE: auditoria read-only Godel the 2nd; `docs/G00_GOAL_U15_U17_CROSSWALK_DR
 Follow-up Godel confirmou as cinco relações candidatas e sugeriu precisão em §11; alterei a redação para “descreve limites e gates” para não implicar enforcement. Nenhum estado mudou.
 
 EVIDENCE: `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:59–64`; auditoria independente Godel the 2nd; ajuste em `:62`.
+
+### U09/U12 — correções derivadas de auditorias independentes — 2026-12-13
+
+Confucius revisou U09:01–32: removi a repetição da ambiguidade de approval em itens alheios, especifiquei U09:24 e corrigi U09:31 de “cenário ausente” para “aceite/reconciliação incompletos”; acrescentei matriz proposta de critérios para U09:26–31 e relações por grupo §§03/04/05/06/11, todas `RELATED_NOT_EQUIVALENT` e `NOT_VERIFIED`. U09:10–16 continuam condicionais com inventário/autorização por perfil; a relação H11 não prova cada caso.
+
+Averroes revisou U12:10–25: preservei `MERGE_DUPLICATE` e links inconsistentes apenas como dados brutos; as decisões efetivas mantêm U12:10–11 e :15–16 como verificações distintas candidatas; U12:13 paths Windows/Linux separada da condicionalidade de arquitetura em U12:14. Ambiguidades repetidas foram localizadas por linha. Nenhum merge, estado ou denominador foi alterado.
+
+EVIDENCE: `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md` (U09:01–32; U12:01–25; seção adicional de cenários); reviewers Confucius the 2nd e Averroes the 2nd contra os JSONs, Plan Master e V3.2; resultados documentais somente, sem executar testes/security scenarios.
+
+### H01–H18 e §15 — lacunas de evidência e cobertura de entrega — 2026-12-13
+
+Fermat the 2nd confirmou que o ledger H não continha nenhum registro completo nos campos exigidos por §14 (comando, versão, SHA, ambiente, exit code, evidência redigida, esperado/observado), além de claims parciais sem caminho em H10/H14/H18. Acrescentei nota limitando essa afirmação aos documentos de rastreabilidade; citei testes específicos em H10/H18 e run+SHA em H14, com limites explícitos. H12 agora delimita os arquivos de backup/migração conhecidos. Status atuais não foram promovidos.
+
+A inspeção de §15 apontou a necessidade de decompor os entregáveis. O crosswalk agora lista rastreabilidade de código/commits, artefato instalável, matriz de compatibilidade, documentação PT/EN e por host, evidências/relatório de segurança, benchmarks, migração/rollback e limitações/bloqueios. Todos permanecem `NOT_VERIFIED` até prova no artefato integrado.
+
+EVIDENCE: auditoria read-only Fermat the 2nd; `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md` H10/H12/H14/H18 e nota §14; `docs/G00_V32_CLAUSE15_10_OF_10_DELIVERY_CROSSWALK_DRAFT.md` checklist; adendo §14 L45/§15 L48.
+
+### Correções de follow-up — proporcionalidade U09:31 e classe U12:13 — 2026-12-13
+
+Confucius observou que “sem retry até reconciliação autorizada” era mais restritivo que “sem retry cego”. Ajustei: não repetir/trocar runtime enquanto o efeito for incerto; permitir retry depois de reconciliação ou prova confiável de segurança/idempotência para o efeito sob a policy; acrescentei relação candidata §08. Averroes observou que a recomendação bruta `CONDITIONAL` em U12:13 divergia da obrigação literal; agora a interpretação especifica `DISTINCT_REQUIREMENT` apenas como disposition analítica candidata e preserva o rótulo raw no campo de recomendação. U12:14 segue condicionado a arquitetura/perfil. Sem aprovação de merge, status ou denominator.
+
+EVIDENCE: follow-ups Confucius/Averroes; `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md:57,166,180` e U12:13; nenhum JSON-fonte alterado.
+
+Fermat confirmou que a nota de evidência §14 é precisa e escopada aos documentos, H10/H12/H14/H18 têm evidências parciais com limites, e §15 tem checklist no seu crosswalk específico; nenhum H foi promovido. Por simetria, U12:14 explicita candidate class `CONDITIONAL` por perfil para x64/ARM64; U12:13 permanece candidate `DISTINCT_REQUIREMENT` para paths Windows/Linux. Ambas seguem `NOT_VERIFIED` e raw recommendations intactas.
+
+EVIDENCE: follow-up Fermat/Averroes; docs citados acima; sem alteração de requisito/merge/denominador.
+
+Paridade raw final do crosswalk restante U09/U10/U12: comparação Node do JSON e linhas Markdown confirmou 86 IDs únicos (32/29/25), todos presentes no JSON, tabela com 15 colunas e 0 divergências no campo fonte `recommended_disposition`. Resultado é preservação da auditoria, não aprovação de classes/merge.
+
+EVIDENCE: Node inline parse+comparison -> `86 rows / 86 unique / all source IDs / raw recommendations preserved / errors=[]`; gates locais após update: release/public/diff-check PASS.

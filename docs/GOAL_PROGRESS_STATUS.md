@@ -972,3 +972,42 @@ EVIDENCE: revisão read-only Godel the 2nd; `STATE/PLAN_MASTER_V3.1.txt:74,80`; 
 Follow-up final Godel: sem problema material nas §§08/09/11/12/13; ajuste de precisão sugerido em §11 aplicado, trocando “limita” por “descreve limites e gates”, sem alegar enforcement. Índice permanece analítico e `NOT_VERIFIED`.
 
 EVIDENCE: follow-up read-only Godel the 2nd, linhas 59–64 comparadas às fontes citadas; ajuste em `docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md:62`.
+
+### G00 lote U09/U12 — alterações documentais após auditoria — 2026-12-13
+
+- Auditorias independentes encontraram ambiguity leakage em U09, U09:31 mal descrita como cenário ausente, ausência de assertions por U09:26–31, efetivas MERGE_DUPLICATE inconsistentes com U12:10–11/U12:15–16 preservadas, e U12:13 agrupada indevidamente com arquitetura condicional.
+- Crosswalk detalha assertions propostas (payload, fronteira, efeito proibido, evidência/cleanup) sem alegar execução; links V3.2 passam a ser candidatos por grupo. Recomendações JSON permanecem intactas; sem merge ou denominador.
+- Revisão final independente ainda pendente; gates documentais e CI serão executados após follow-up.
+
+EVIDENCE: relatórios read-only Confucius/Averroes; fontes Plan Master U09 `:56`, U12 `:65`, V3.2 §§05–07/11; crosswalk draft atualizado. **Progresso: 23/54 parciais (42,6%), 0 fechados, 31 pendentes; oficial NOT_VERIFIED; NOT_RELEASE_READY.**
+
+### Revisão independente de U09/U12 e H01–H18 — 2026-12-13
+
+A revisão Confucius confirmou as correções de U09: ambiguidades de approval confinadas ao U09:24, U09:31 descrito como cenário presente com critério/reconciliação incompletos, inventário/perfil nas tools condicionais e propostas específicas para cenários 26–31. A revisão Averroes confirmou que U12:10–11 e U12:15–16 devem permanecer candidatos separados apesar de recomendações brutas `MERGE_DUPLICATE`; U12:13 é paths Windows/Linux e não deve herdar a condicionalidade de arquitetura de U12:14. As linhas foram corrigidas; nenhuma classificação bruta foi sobrescrita e nenhum merge foi aplicado.
+
+A revisão Fermat identificou que nenhum H01–H18 tinha no ledger um registro completo com os campos exigidos pelo Adendo §14. Acrescentei esse limite explicitamente sem alterar status e citei os artefatos parciais conhecidos para H10/H12/H14/H18. H14 aponta o CI `49140697416` do SHA `8203a3c`; H10/H18 têm testes específicos citados, mas não provam homologação ampla. O crosswalk §15 ganhou checklist dos artefatos explícitos, todos `NOT_VERIFIED`.
+
+Checagem executada: `node --test test/budget-reservation.test.js test/audit-fixes.test.js test/provider-errors.test.js test/audit-410-missions.test.js` -> 79/79 pass. Isso verifica somente esses arquivos/test patterns, não fecha H10/H14/H18 nem o gate G00. Estado funcional não mudou: roll-up 23 parciais, 0 fechados, 31 pendentes; denominador ainda provisório.
+
+EVIDENCE: revisões read-only Confucius/Averroes/Fermat; `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`; `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md`; `docs/G00_V32_CLAUSE15_10_OF_10_DELIVERY_CROSSWALK_DRAFT.md`; saída local dos quatro arquivos de teste -> 79 pass/0 fail.
+
+### Checkpoint G00: revisão U09/U12, H e §15 — 2026-12-13
+
+- Auditorias read-only U09/U12/H encontraram correções de ambiguidade/classificação e lacunas de evidência por H; corrigidos os drafts sem alterar recomendações brutas, merge, aceite ou denominator.
+- §15 agora lista artefatos de entrega separadamente para rastreabilidade. H ledger declara que os registros atuais não satisfazem por caso o esquema probatório completo do §14.
+- Testes focados H10/H18: `node --test test/budget-reservation.test.js test/audit-fixes.test.js test/provider-errors.test.js test/audit-410-missions.test.js` -> 79/79 pass; CI anterior exato `49140697416` -> SUCCESS 19/19 no SHA `8203a3c`.
+- Próximo: follow-up final dos revisores, validar diff e manifesto, gates, atualizar matriz G00 com SHA/CI, commit/push autorizado e CI exato. G00 continua aberto.
+
+EVIDENCE: reports Confucius/Averroes/Fermat; teste focado 79/79; `gh run view 49140697416` -> success no SHA `8203a3c`. Progresso: 23/54 parciais (42,6%), 0 fechados, 31 pendentes; denominator provisório, oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+Follow-ups finais: Confucius apontou excesso em U09:31 (proibição de retry até aprovação manual). Corrigi para não repetir/trocar runtime enquanto o efeito for incerto, permitir retry apenas após reconciliação ou prova confiável de segurança/idempotência sob policy, e acrescentei §08 como relação candidata específica. Averroes apontou diferença entre a classe bruta CONDITIONAL e a obrigação literal U12:13; explicitei `DISTINCT_REQUIREMENT` apenas como classe analítica candidata para paths Windows/Linux, preservando CONDITIONAL no campo bruto, enquanto U12:14 mantém a condicionalidade x64/ARM64. Nenhum denominador/status mudou.
+
+EVIDENCE: follow-ups read-only Confucius/Averroes; `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md:57,166,180` e U12:13; sem mudança ao JSON-fonte.
+
+Fermat confirmou follow-up: nota de cobertura do esquema §14 agora limita a afirmação aos documentos de rastreabilidade; H10/H12/H14/H18 têm referências parciais identificadas e limites explícitos; checklist dos entregáveis §15 está no crosswalk específico. Os statuses H foram preservados. U12:14 também explicita agora a classe analítica candidata `CONDITIONAL` somente para x64/ARM64 quando anunciados; U12:13 mantém `DISTINCT_REQUIREMENT` candidato para paths Windows/Linux. Nenhuma promoção/denominador.
+
+EVIDENCE: follow-up Fermat; `docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md:38,51–59`; `docs/G00_V32_CLAUSE15_10_OF_10_DELIVERY_CROSSWALK_DRAFT.md:25+`; `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md` U12:13–14.
+
+Validação cruzada de integridade documental: parse do JSON-fonte e leitura das linhas tabulares do crosswalk -> 86 linhas (U09=32, U10=29, U12=25), 86 IDs únicos, todos existentes no JSON, 15 colunas por linha e zero divergências no campo bruto `recommended_disposition`. Essa comparação não aprova as recomendações; preserva a proveniência.
+
+EVIDENCE: Node inline parity check -> `rows=86`, `unique=86`, `sourceIDsExist=true`, `rawRecommendationsPreserved=true`, `errors=[]`. Testes focados H10/H18 -> 79/79; `check:release` PASS/295; `check:public` PASS/296 tracked/295 listed; `git diff --check` PASS. Atualização documental ainda precisa de CI no SHA novo.
