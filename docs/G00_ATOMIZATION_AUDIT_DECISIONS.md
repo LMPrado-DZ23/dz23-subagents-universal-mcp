@@ -545,3 +545,12 @@ EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` seção “Métod
 O resumo em `G00_CROSS_BATCH_INVENTORY_AUDIT.md` foi alinhado ao ledger: dos 11 links shorthand examinados (9 no lote 2, dois G09→U19), nove apontam a alvos candidatos endereçáveis (sete do lote 2 + os dois G09). U12:15–16 são incompatíveis. Com U16:22 explícita, total 10 endereçáveis e 77 sem alvo válido (71 generalizados, quatro sem link, duas referências incompatíveis). Os destinos G09→U19 continuam relações parciais, não equivalências. Os totais 823/829 são inventário, não denominador.
 
 EVIDENCE: `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` normalização e errata de partição comparadas a `G00_CROSS_BATCH_INVENTORY_AUDIT.md`; texto do resumo corrigido para consistência, sem aprovar merges ou alterar denominador.
+
+### Revisão de par do crosswalk G07↔U14 — 2026-12-13
+
+- G07:04 tinha ficado sem candidato; registro de prompts/modelos/parâmetros relaciona-se parcialmente a U14:06 (usar o mesmo modelo quando possível). Incluída relação `RELATED_NOT_EQUIVALENT`, limitada à dimensão de modelo; U14:06 não cobre prompts/parâmetros nem prova o mesmo aceite.
+- G07:06 continua sem alvo específico confirmado. U14:13 (“validade”) só poderá relacionar-se à correção factual se a definição de validade incluir factualidade/fontes; essa definição não está na fonte. A possibilidade fica anotada, sem relação estabelecida.
+- Recontagem do crosswalk G07: 5 lexical matches + 5 relações temáticas + 3 sem alvo específico =13. As 13 recomendações raw apontam wildcard U14; IDs individuais são destinos analíticos.
+- Nenhuma equivalência ou requisito foi aprovado; tudo `NOT_VERIFIED`, efeito no denominador `NONE`.
+
+EVIDENCE: revisão read-only independente G07/U14; `STATE/PLAN_MASTER_V3.1.txt:24,71`; candidatos `G00_ATOMS_G06_G08_U13_U18_DRAFT.md:48,50,142`; crosswalk atualizado; sem promoção.

@@ -15,9 +15,9 @@ Status: **análise lexical/semântica preliminar; nenhuma relação aprovada com
 |---|---|---|---|---|---|
 | V31:P:G07:01 | golden set versionado | V31:P:U14:01 | LEXICAL_MATCH | Ambos nomeiam golden set; comparar escopo do conjunto e governança. | Fonte normativa de ambos, aceites de versionamento e teste de seleção. |
 | V31:P:G07:02 | holdout separado | V31:P:U14:02 | LEXICAL_MATCH | Mesmo rótulo, mas G07 pode ser gate do produto e U14 critério de avaliação. | Definir política de isolamento/uso e aceite comum. |
-| V31:P:G07:04 | prompts/modelos/parâmetros registrados | nenhum identificado | NO_TARGET_IDENTIFIED | U14 não apresenta átomo com o mesmo rótulo no inventário atual. | Verificar cláusula normativa U14 completa e demais candidatos, sem forçar alvo. |
+| V31:P:G07:04 | prompts/modelos/parâmetros registrados | V31:P:U14:06 | RELATED_NOT_EQUIVALENT | U14:06 compara com o mesmo modelo quando possível, relacionando-se ao campo “modelos”; não cobre registro de prompts/parâmetros nem prova identidade de aceite. | Definir registro e comparabilidade por modelo, além de registro de prompts/parâmetros; manter as obrigações separadas. |
 | V31:P:G07:05 | validade estrutural | V31:P:U14:13 | RELATED_NOT_EQUIVALENT | “validade” U14 é mais ampla; estrutural é uma dimensão. | Definição de validade e critérios por tipo de resultado. |
-| V31:P:G07:06 | correção factual com fontes/testes | nenhum identificado | NO_TARGET_IDENTIFIED | Nenhum átomo U14 encontrado que nomeie correção factual com fonte/teste. | Conferir texto completo e alvos G10/U24 sem inferência. |
+| V31:P:G07:06 | correção factual com fontes/testes | possível relação temática com V31:P:U14:13 | NO_TARGET_IDENTIFIED | U14:13 mede “validade” sem definir se inclui correção factual; não há alvo específico comprovado. | Só reclassificar como relação temática se definição de validade incluir factualidade/fontes; confrontar G10/U24 sem inferência. |
 | V31:P:G07:07 | qualidade | nenhum identificado | NO_TARGET_IDENTIFIED | U14 lista dimensões mensuráveis, mas “qualidade” genérica não elege um alvo. | Definir métrica de qualidade antes de comparar. |
 | V31:P:G07:08 | custo | V31:P:U14:17 | LEXICAL_MATCH | Ambos mencionam custo; unidade/escopo de medição podem divergir. | Baseline, unidade, inclusão de retries e janela de contabilização. |
 | V31:P:G07:09 | latência | V31:P:U14:16 | RELATED_NOT_EQUIVALENT | p50/p95/p99 são estatísticas de latência, não necessariamente o mesmo aceite. | Workload, unidade, percentis e limites acordados. |
@@ -47,11 +47,12 @@ G07:03, G07:12, G07:16–19 e G07:20–22 não receberam `MERGE_DUPLICATE` no re
 | V31:P:U14:18–20 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Tokens, throughput e recuperação não aparecem como dimensões explícitas no texto G07; manter como dimensões distintas em U14/G10. |
 | V31:P:U14:27 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Proibir alegação geral a partir de uma amostra é mais amplo que a regra de G07:12 contra tratar consenso como evidência. |
 | V31:P:U14:28 | V31:P:G07:12 | RELATED_NOT_EQUIVALENT | Não usar voto de modelos como evidência relaciona-se à regra de consenso de G07:12; a restrição contra alegação geral por amostra em U14:27 continua separada. |
-| V31:P:U14:03,06–11,22–26,29,31–32 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Links do auditor incluem também G10/U24 e cláusulas gerais; resolver com os respectivos drafts sem presumir equivalência G07. |
+| V31:P:U14:06 | V31:P:G07:04 | RELATED_NOT_EQUIVALENT | A condição de usar o mesmo modelo quando possível toca o campo “modelos” registrado por G07:04, mas não cobre prompts/parâmetros nem constitui o mesmo aceite. |
+| V31:P:U14:03,07–11,22–26,29,31–32 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Links do auditor incluem também G10/U24 e cláusulas gerais; resolver com os respectivos drafts sem presumir equivalência G07. |
 
 ## Resultado e limites
 
-- 13 das 87 recomendações de merge têm origem em G07; este rascunho lista explicitamente as 13 origens e identifica cinco correspondências lexicais diretas, quatro relações temáticas candidatas e quatro origens G07 sem alvo U14 específico. A tabela inversa também triou U14:12, U14:18–20 e U14:27–28 sem convertê-los em equivalências.
+- 13 das 87 recomendações de merge têm origem em G07; este rascunho lista explicitamente as 13 origens e identifica cinco correspondências lexicais diretas, cinco relações temáticas candidatas e três origens G07 sem alvo U14 específico. A tabela inversa também triou U14:06, U14:12, U14:18–20 e U14:27–28 sem convertê-los em equivalências.
 - Nenhuma das 13 foi aprovada ou aplicada. A relação textual isolada não fecha o aceite nem permite remover registro do inventário.
 - Risco: falso merge pode apagar dimensão ou teste independente; falso não-merge pode supercontar. Decisão depende do objeto, comportamento, perfil, critério/teste e fonte normativa.
 - Esforço: revisão lado a lado dos textos V3.1/V3.2, comparação com U14/G10/U24 e aceite mensurável.

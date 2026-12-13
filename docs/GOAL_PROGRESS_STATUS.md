@@ -781,3 +781,12 @@ CI do checkpoint dos resultados acima: run `49118508223` -> `completed/success`,
 EVIDENCE: ledger `G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` comparado ao resumo em `G00_CROSS_BATCH_INVENTORY_AUDIT.md`; contagens alinhadas; nenhum merge/status de requisito promovido.
 
 CI desta reconciliação de inventário: run `49119215705` -> `completed/success`, 13/13 jobs, SHA exato `6763970fc52cc3827da7d3c9c8fa13483f4fd1e0`. Valida o estado documental do commit, sem promover requisito ou denominador.
+
+### Crosswalk G07↔U14 — lacuna de rastreabilidade corrigida — 2026-12-13
+
+- Revisão read-only independente identificou que G07:04 (registro de prompts/modelos/parâmetros) não apontava U14:06 (usar o mesmo modelo quando possível). Incluída relação `RELATED_NOT_EQUIVALENT`, limitada à dimensão de modelo.
+- U14:13 (“validade”) fica como possível relação a G07:06 (correção factual) só se definição de validade incluir factualidade/fontes; a fonte não especifica isso, portanto não há correspondência estabelecida.
+- Contagem do crosswalk: 5 lexical + 5 temáticas + 3 sem alvo específico =13 recomendações G07. Links brutos wildcard não viram equivalências; nenhum requisito promovido.
+- Tracker: 0/54 fechado, 23 parcial, 31 pendente; denominador provisório; percentual oficial `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+EVIDENCE: revisão read-only contra Plano §3 G07 (`STATE/PLAN_MASTER_V3.1.txt:24`) e §4 U14 (`:71`); draft/crosswalk atualizados; CI anterior `49119215705` SUCCESS 13/13 no SHA `6763970fc52cc3827da7d3c9c8fa13483f4fd1e0` (não cobre estas alterações).
