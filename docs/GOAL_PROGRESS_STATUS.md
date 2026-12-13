@@ -14,6 +14,10 @@ O GOAL MASTER define avanço funcional como requisitos obrigatórios `VERIFIED` 
 
 EVIDENCE: auditoria independente read-only U10:01–29 -> achados P2/P3 citando linhas do Plano/Adendo/crosswalk; `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md` -> citações corrigidas, H11 analítico, ressalva remota localizada e sem merge; roll-up continua 0/54 fechado, 23 parcial, 31 pendente.
 
+- O checkpoint documental foi enviado no commit `e03e085d30b948f947b461eb446ceddf533ffaa8`. GitHub Actions `49092886008` concluiu `SUCCESS`, 13/13 jobs, no SHA exato. Isso valida os gates configurados para esse commit; não altera a conclusão de segurança/aceite do U10 nem fecha requisitos.
+
+EVIDENCE: `gh run view 49092886008 --json headSha,status,conclusion,jobs` -> head SHA `e03e085d30b948f947b461eb446ceddf533ffaa8`, `completed/success`, 13/13 jobs.
+
 ## G08 cleanup failure reporting and bounded process termination — code CI passed
 
 - `src/cleanup-queue.js` now reports cleanup callback failures and continues to process subsequently requested containers. Docker control commands reject spawn errors, failed exit codes and timeouts; a missing container response is accepted only as already removed. `src/process-tree.js` awaits Windows `taskkill` with a bounded timeout and reports whether tree termination was confirmed. Docker cleanup records a failure when child processes do not close within the bound or `docker rm` fails; `patch_validate` returns `sandbox_setup_failed` when cleanup is unreliable.
