@@ -18,6 +18,8 @@ const TOKEN = 'diagnostics-http-token-value-000000000';
 test('default worker concurrency follows GOAL V3.1 and allows a bounded override', () => {
   assert.equal(config({}).maxConcurrency, 2);
   assert.equal(config({DZ23_MAX_CONCURRENCY: '5'}).maxConcurrency, 5);
+  assert.equal(config({}).missionParallelNodes, 2);
+  assert.equal(config({DZ23_MISSION_PARALLEL_NODES: '5'}).missionParallelNodes, 5);
 });
 
 async function fixture(t) {

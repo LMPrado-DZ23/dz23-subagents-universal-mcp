@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "fe4656cf6bda56f04ef44ef6a8a7d81d0c06cd40cfb552604d18f89f07158f91"
+      "sha256": "9ef8d0cff90ec816345d4f401d846b22d2f92f80eff652627c2639557761b92c"
     },
     {
       "path": ".gitattributes",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "9106d78e619881de09adb4a0e19d67a4ce4f5db713e9809514bdd205c5be3211"
+      "sha256": "86144b16b10d9e94282e30a25004edb7110a609a479d0be5e9b8c3a7e036332c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "dd2d906158039b657f2863a611876a5c3388f0fad750477a79c416ee31b48c87"
+      "sha256": "e1788d55f86bcf7bdd77be61cc042d19297b4feeae8932ba52e40bd8da1e7acc"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -368,7 +368,7 @@
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "9c5a793eb4f3d9367ca26b760fd033e620fbc1b8fdedd618d10fc214b02cc90c"
+      "sha256": "e5b230d36b216d79452092cd943da8c9d132e99289c9c3c2bc71f9ad3425bdb4"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -544,7 +544,7 @@
     },
     {
       "path": "src/config.js",
-      "sha256": "7103b3a48e7285629ddbd3e60678689ff7730b91de409dd4c8a917c5fb8fba49"
+      "sha256": "83955791b29148242c89f65b323cb224bd76396849114a819125d6cf6c0ab991"
     },
     {
       "path": "src/consensus.js",
@@ -728,7 +728,7 @@
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "dcd904af7bfecff67f0bd76d3256f7b22cc6ab653e1ca1cc8dfee5634a814842"
+      "sha256": "f0ea7a760800d1fc1e66df99bddd3b8475960524ac89aa48d97d2fb5b689c029"
     },
     {
       "path": "src/mission-recovery.js",
@@ -956,7 +956,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "816825cd308b00018326024453eb31a60a4e8f7604c69b1d5bc98615def15465"
+      "sha256": "982857a81b5998922e3ad7040bfe40a9bfa36b37e4a0cc2cbc3e52afa8010a9a"
     },
     {
       "path": "test/audit-410-tools.test.js",
@@ -1000,7 +1000,7 @@
     },
     {
       "path": "test/cli-diagnostics.test.js",
-      "sha256": "b55b2b82ff8cfe5d4757deb8d66bd9f74d698bd39acb30bbf87d92393ac27e0f"
+      "sha256": "4392f9cadc207271e5821fa5232b14f59072ed372ae25b1bc426d9cd7098a4b4"
     },
     {
       "path": "test/cli.test.js",

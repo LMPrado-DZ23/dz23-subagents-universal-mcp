@@ -1236,3 +1236,15 @@ Tracker continua **0/54 aceitos, 23 parciais (42,6%), 31 pendentes** no contador
 CI exato no SHA documental `cafd096158a3d78f201401f1b32b59d33e73a00e`: SUCCESS 19/19, sem falhas. A matriz incluiu testes multiplataforma, cobertura, contratos MCP, auditoria pública, Inspector e provas nativas Linux/Windows. O estado funcional continua parcialmente verificado conforme acima; este CI valida o commit/checks executados, não homologa o GOAL completo.
 
 EVIDENCE: `gh run view 49174813354 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, failed=0, SHA exato `cafd096158a3d78f201401f1b32b59d33e73a00e`.
+
+## U17 — concorrência de nós DAG alinhada ao default 2 — 2026-12-13
+
+Ajustei DZ23_MISSION_PARALLEL_NODES de 3 para 2 em configuração, fallback do executor, exemplo e documentação, para que um plano não admita mais nós ativos que o default de workers indicado pelo U17. O override continua limitado a 1–8. A regressão executa três nós independentes com as chamadas fake bloqueadas e verifica que só dois iniciam até haver vaga. A configuração/override é coberta separadamente.
+
+A revisão read-only independente encontrou um P2 inicial: o teste de integração usava o default configurado e não percorria o fallback. Corrigi a fixture removendo missionParallelNodes antes de iniciar a missão; o revisor confirmou que isso cobre o fallback e não apontou outro problema concreto. Revisão estática; não executou testes.
+
+Suíte completa: 622/622. Gate cobertura: exit 0, 93,22% linhas, 82,84% branches, 89,65% funções. npm run check: 173 arquivos JS, 0 lint; contrato 47/47; pacote smoke 199 PASS; release 296 PASS; public 297 rastreados/296 listados PASS. CI 49175187294 no SHA b84bdff2f124dd811714505cf6011e9de3499851: SUCCESS 19/19. A auditoria arquitetural independente também confirmou que custo tier, sucesso/latência e capability de catálogo não classificam robustez/qualidade relativa; não faremos essa inferência. Sem métrica validada de robustez, escalada semântica para um “modelo mais robusto” segue NOT_VERIFIED.
+
+EVIDENCE: src/config.js:192, src/mission-manager.js:249, .env.example, docs/OPERATIONS.md, docs/TOOLS.md -> default/fallback/documentação 2; test/cli-diagnostics.test.js -> default 2 e override 5; test/audit-410-missions.test.js -> fallback ausente, 3 nós, pico observado 2; npm test -> 622/622; npm run test:gate -> exit 0, 93,22/82,84/89,65; contrato 47/47; npm run check -> 173/0; package/release/public PASS; auditor Russell -> P2 de cobertura corrigido e follow-up confirmou resolução; auditor Laplace -> tier não é capacidade/robustez; CI 49175187294 -> SUCCESS 19/19 no SHA exato.
+
+Nenhum requisito pai foi promovido. Tracker continua **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; denominador provisório, oficial NOT_VERIFIED; NOT_RELEASE_READY. Profundidade de delegação 3, escalada automática, progresso material por tarefa e budgets de engenharia/produto continuam pendentes.

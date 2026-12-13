@@ -401,7 +401,7 @@ foi de fato feito).
 | `DZ23_MAX_MISSION_JOBS` | `2` | 1–16 | Jobs `mission_start` não terminais aceitos no armazenamento |
 | `DZ23_MAX_MISSION_JOBS_PER_PROJECT` | `2` | 1–16 | Jobs não terminais aceitos por projeto; coordenado entre processos no mesmo armazenamento |
 | `DZ23_MISSION_DEADLINE_MS` | `3600000` | 10 000–86 400 000 | Prazo total de um job de missão (`deadline_exceeded`) |
-| `DZ23_MISSION_PARALLEL_NODES` | `3` | 1–8 | Nós de um plano (`mission_start` com `plan`) executados ao mesmo tempo |
+| `DZ23_MISSION_PARALLEL_NODES` | `2` | 1–8 | Nós de um plano (`mission_start` com `plan`) executados ao mesmo tempo |
 | `DZ23_ADAPTIVE_ROUTING` | `true` | — | Reordena modelos dentro da mesma faixa de custo pelo histórico de sucesso, latência e cota (só com `free-first`) |
 | `DZ23_SANDBOX_ENABLED` | `false` | — | Liga `patch_validate` (exige também `DZ23_WORKSPACE_ROOTS` e `DZ23_SANDBOX_COMMANDS`) |
 | `DZ23_SANDBOX_COMMANDS` | vazio | até 20 | Comandos permitidos, separados por `;;` (ex.: `npm test;;npm run lint`); o cliente só escolhe um deles |

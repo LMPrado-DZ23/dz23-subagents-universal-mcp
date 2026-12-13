@@ -437,7 +437,7 @@ sem chamar provedores.
 
 - cada nó tem `id`, `prompt`, `title`, `role`, `task_type`, `depends_on` e `max_attempts` (1–3, padrão 2);
 - ids únicos, dependências existentes e ausência de ciclos são validados antes de começar (`invalid_plan`);
-- nós cujas dependências terminaram rodam em paralelo (`DZ23_MISSION_PARALLEL_NODES`, padrão 3) com
+- nós cujas dependências terminaram rodam em paralelo (`DZ23_MISSION_PARALLEL_NODES`, padrão 2) com
   `delegate`, recebendo o objetivo e os resultados das dependências entre marcadores com nonce;
 - falha repete até `max_attempts`; nós que dependem de um nó falho ficam `skipped` e o job termina `failed`
   com `failed_nodes`;

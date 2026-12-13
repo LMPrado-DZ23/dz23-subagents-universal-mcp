@@ -246,7 +246,7 @@ async function executePlan(job, {router, memory}) {
     }
   }
   job.persistLifecycle = (current, dagPatch) => missionLifecycleForDag(job, current, dagPatch, validateMissionQueueSpec);
-  const result = await runDag(job, {router, memory, parallel: router.cfg?.missionParallelNodes || 3, stopError});
+  const result = await runDag(job, {router, memory, parallel: router.cfg?.missionParallelNodes || 2, stopError});
   job.iteration = Object.values(job.dag).filter(n => n.status === 'done').length;
   if (result.status === 'paused') { job.state = 'paused'; await saveLoop(memory, job, {status: 'paused', dag: dagSummary(job.dag)}); return; }
   if (result.status === 'failed') {

@@ -128,6 +128,31 @@ function recoveryRouter(onDelegate = () => {}) {
     delegate: async args => { onDelegate(args); throw Object.assign(new Error('synthetic effect is uncertain'), {code: 'provider_effect_unknown'}); }};
 }
 
+test('mission DAG defaults to two active nodes when no parallel limit is supplied', async t => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let active = 0, peak = 0, started = 0;
+  const s = await stack(t, {caller: async () => {
+    started++;
+    active++;
+    peak = Math.max(peak, active);
+    await gate;
+    active--;
+    return {content: 'done'};
+  }});
+  delete s.router.cfg.missionParallelNodes;
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'dag-parallel-default', goal: 'run independent steps', plan: {nodes: [
+    {id: 'a', role: 'qa', prompt: 'step a'}, {id: 'b', role: 'qa', prompt: 'step b'}, {id: 'c', role: 'qa', prompt: 'step c'}
+  ]}});
+  await waitFor(() => started >= 2);
+  assert.equal(started, 2, 'the third ready node remains pending while two are active');
+  assert.equal(peak, 2);
+  release();
+  await waitFor(async () => settled((await statusOf(s, job.job_id)).status));
+  assert.equal(started, 3);
+  assert.equal(peak, 2);
+});
+
 test('retry lifecycle hook persists safe retry_wait with original spec, short hash and conservative deadline', async t => {
   const s = await stack(t);
   const seeded = await seedRetryWait(s, 'lifecycle-envelope');

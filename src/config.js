@@ -189,7 +189,7 @@ export function config(env = process.env) {
     responseCacheTtlMs: int('DZ23_RESPONSE_CACHE_TTL_MS', 0, 0, 86_400_000),
     maxMissionJobs: int('DZ23_MAX_MISSION_JOBS', 2, 1, 16),
     maxMissionJobsPerProject: int('DZ23_MAX_MISSION_JOBS_PER_PROJECT', 2, 1, 16),
-    missionParallelNodes: int('DZ23_MISSION_PARALLEL_NODES', 3, 1, 8),
+    missionParallelNodes: int('DZ23_MISSION_PARALLEL_NODES', 2, 1, 8),
     adaptiveRouting: bool('DZ23_ADAPTIVE_ROUTING', true),
     sandboxEnabled: bool('DZ23_SANDBOX_ENABLED', false),
     sandboxCommands: String(env.DZ23_SANDBOX_COMMANDS || '').split(';;').map(item => item.trim()).filter(Boolean).slice(0, 20),
