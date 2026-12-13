@@ -51,6 +51,13 @@ async function routerFixture(t, cfg = {}, caller) {
   return {dir, memory, router, seen, cfg: full};
 }
 
+test('Router and swarm fallback use the GOAL two-worker default when concurrency is omitted', async t => {
+  const f = await routerFixture(t, {maxConcurrency: undefined});
+  assert.equal(f.router.limiter.maxTotal, 2);
+  const swarm = await f.router.swarmRun({project_id: 'p', mission_id: 'default-worker-cap', goal: 'check cap', roles: ['qa', 'security', 'backend', 'devops']});
+  assert.equal(swarm.workers.length, 2);
+});
+
 async function serve(t, cfg = {}) {
   const f = await routerFixture(t, {host: '127.0.0.1', port: 0, token: TOKEN, ...cfg});
   const server = await startHttp(f.cfg, f.router, f.memory, createMcpHandler(f.router, f.memory));

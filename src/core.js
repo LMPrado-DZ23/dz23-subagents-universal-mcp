@@ -87,7 +87,7 @@ export class Router {
     this.discoveryCache = new Map();
     this.latency = new Map();
     this.providerStatus = {};
-    this.limiter = new ConcurrencyLimiter(cfg.maxConcurrency || 7, cfg.maxWorkersPerTarget || 4, cfg.maxQueue || 32);
+    this.limiter = new ConcurrencyLimiter(cfg.maxConcurrency || 2, cfg.maxWorkersPerTarget || 4, cfg.maxQueue || 32);
     this.retry = {maxRetries: cfg.maxRetries ?? 1, baseDelayMs: cfg.retryBaseDelayMs ?? 500, capMs: cfg.retryAfterCapMs ?? 30_000};
     this.budget = budget || new BudgetLedger(cfg, memory, {clock, metrics});
     this.stats = stats === undefined ? createRoutingStats(cfg, {clock}) : stats;

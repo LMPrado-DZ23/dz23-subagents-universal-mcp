@@ -118,7 +118,7 @@ export async function runSwarm(router, {project_id = 'default', mission_id = cry
   const started = router.clock();
   const warnings = [];
   // Without max_agents, run one worker per requested role (capped), not the concurrency ceiling.
-  const requested = Math.max(1, Math.min(max_agents || roles.length, router.cfg.maxConcurrency || 7, 7));
+  const requested = Math.max(1, Math.min(max_agents || roles.length, router.cfg.maxConcurrency || 2, 7));
   const selected = Array.from({length: requested}, (_, i) => roles[i % roles.length]);
   const helpers = router.routingHelpers();
   const plan = planRouting({targets, count: selected.length, strategy: routing_strategy, minDistinctProviders: min_distinct_providers,
