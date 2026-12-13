@@ -560,3 +560,9 @@ EVIDENCE: revisão read-only independente G07/U14; `STATE/PLAN_MASTER_V3.1.txt:2
 A releitura local das 17 linhas G08 confirmou a partição estrutural do quadro: quatro sem alvo específico no conjunto focal U09/U10/U21 (inclui G08:03, que só aponta à relação externa U19:16), um match de termo (timeout) e 12 relações temáticas. Isso é checagem de consistência do próprio crosswalk, não revisão semântica independente; os alvos permanecem `NOT_VERIFIED`.
 
 EVIDENCE: `Select-String '^\| V31:P:G08:' docs/G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md` -> 17 linhas; relação/escopo conferidos contra `STATE/PLAN_MASTER_V3.1.txt:25,56,59,88`; nenhum estado/denominador alterado.
+
+### Complemento manual do crosswalk G08 para ameaças U10 — 2026-12-13
+
+A releitura de U10 mostrou três relações temáticas ausentes no crosswalk focal: G08:08 (symlink)→U10:19, G08:24 (injection)→U10:14 (tool poisoning) e G08:25 (rede)→U10:18 (SSRF). Acrescentadas como `RELATED_NOT_EQUIVALENT`, pois U10 só nomeia ameaças; isso não prova prevenção, enforcement ou identidade dos aceites G08. A classificação interna e o denominador permanecem inalterados; nenhuma promoção independente foi obtida para G08.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:25,59` -> G08 exige symlink/injection/rede; U10 nomeia tool poisoning, SSRF e symlink no threat model; IDs `U10:14,18,19` em `G00_ATOMS_G03_G05_U07_U12_DRAFT.md`; crosswalk recebe relações limitadas, sem mudança de status.

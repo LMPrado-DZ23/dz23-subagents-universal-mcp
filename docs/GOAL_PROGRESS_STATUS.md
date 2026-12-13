@@ -794,3 +794,5 @@ EVIDENCE: revisão read-only contra Plano §3 G07 (`STATE/PLAN_MASTER_V3.1.txt:2
 CI dos checkpoints G00: run `49119617103` -> `completed/success`, 13/13 jobs, SHA `6e6e0c02a6dc493129024bf2573382f674562abb`; run `49119897675` -> `completed/success`, 13/13 jobs, SHA `e64db00f4d554ea39fc37a066368072e4293cc1a`. O primeiro valida a reconciliação do inventário; o segundo valida o crosswalk G07:04/U14:06 e o estado documental. Nenhum requisito foi promovido.
 
 Conferência local G08: tabela contém 17 origens; no conjunto focal U09/U10/U21 são quatro sem alvo específico, um match lexical (timeout) e 12 relações temáticas. G08:03 aponta U19:16 fora do escopo focal e explica um dos quatro “sem alvo”; a checagem estrutural não é revisão semântica independente.
+
+Complemento analítico G08: o confronto das cláusulas normativas identificou alvos U10 temáticos faltantes: U10:19 (symlink) em G08:08, U10:14 (tool poisoning) em G08:24 e U10:18 (SSRF) em G08:25. Acrescentados como `RELATED_NOT_EQUIVALENT`; threat model não prova enforcement. Revisão independente G08 continua `NOT_VERIFIED`; sem promoção ou efeito no denominador.
