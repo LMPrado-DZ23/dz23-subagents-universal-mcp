@@ -433,3 +433,11 @@ A aparente divergência de citação decorre de duas colunas com funções difer
 Outros pontos de revisões anteriores já estão no estado atual: G00:09–11 tratam os comandos nomeados como obrigatórios e G00:12 mantém “se existente”; o crosswalk G00/U15/U17 inclui linhas específicas de U17. Os achados anteriores não justificam reabrir esses itens sem nova divergência reproduzível. Todos os candidatos permanecem nos estados previamente registrados; nenhuma promoção ou mudança de denominador.
 
 EVIDENCE: parser UTF-8 sobre JSON SHA `DABD8D6DF02AD27B00BCEC4ACDFE1B3E8FE95334FD6ECAC59539BCA93268662A` e crosswalk SHA `6305AA4E6B627B5404E0B5AE45C8C16DFADA0C8576733D3CD005D400D5D07F70` -> 86 registros, 0 divergências nos oito campos listados; `STATE/PLAN_MASTER_V3.1.txt` linhas 55–65 confirma referências de cabeçalho versus corpo.
+
+## Relações candidatas §10↔U — revisão independente — 2026-12-13
+
+A lacuna de rastreabilidade apontada no crosswalk A/H foi examinada sem promover vínculos a relações normativas. Foram adicionados candidatos analíticos para U06→§10.03/08/09/10/15; U07→§10.07/08/10; U12→§10.01/03/14/18; U19→§10.01/03/14/16/18; U22→§10.03/06/18. Para U01, §10.02/03 são apenas contextuais e nenhum dos 18 critérios cobre diretamente o teste de separação/add-remove de adaptador; foi registrado `NO_DIRECT_MATCH`, mantendo U01 obrigatório. Todos seguem `NOT_VERIFIED`; não alteram o denominador nem demonstram equivalência.
+
+Uma revisão read-only independente não encontrou IDs inexistentes nem contradições e sugeriu essas cinco ampliações (U01 contextual §10.03; U06 §10.10; U12/U19 §10.14; U22 §10.06). As ressalvas foram incorporadas: esses critérios cobrem apenas aspectos parciais e não satisfazem o requisito U inteiro.
+
+EVIDENCE: comparação com `STATE/PLAN_MASTER_V3.1.txt` U01/U06/U07/U12/U19/U22 linhas 31,46,49,64,86,89 e critérios §10 linhas 1020,1023,1027,1031; revisão read-only do crosswalk candidato -> sem IDs inexistentes/contradições, ressalvas preservadas; nenhum estado ou denominador promovido.

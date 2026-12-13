@@ -51,7 +51,7 @@ Para cada H, o adendo requer comando, versão, SHA, ambiente, exit code, evidên
 
 ## Lacunas e regra de contagem
 
-- U01, U06, U07, U12, U19 e U22 estão no inventário normativo e na matriz, mas não estão ligados a nenhum dos 18 critérios §10 no crosswalk atual. A relação é `NOT_MAPPED`; não inventar links para fechar cobertura. Links analíticos H→U neste documento podem apontar para esses IDs, mas não alteram a lacuna §10.
+- A tabela principal de §10 inicialmente não relacionava U01, U06, U07, U12, U19 e U22. Foi acrescentada em `GOAL_V3.1_18_CRITERIA_CROSSWALK.md` uma triagem analítica: U06/U07/U12/U19/U22 têm critérios candidatos com limites explícitos; U01 não tem correspondência direta identificada. Esses vínculos são `NOT_VERIFIED`, não links declarados pela fonte nem equivalências aceitas; U01 continua obrigatório mesmo sem correspondência direta.
 - A tabela §10 existente liga critérios a IDs-pai. Isso é rastreabilidade, não prova de equivalência/duplicação. Os links H acima também são candidatos analíticos, não deduplicação.
 - A matriz lista todos os 36 pais G/U, mas os reúne em linhas compostas. Não há linhas-filhas atômicas nem denominador atômico final. H01–H18 adicionam cenários de homologação; eventual sobreposição semântica com átomos G/U/§10 deve ser marcada como overlap até que texto e critério de aceite demonstrem equivalência.
 - Regra proposta: deduplicar somente proposições com o mesmo objeto, comportamento e evidência de aceite. Evidência compartilhada pode cobrir mais de um átomo, preservando os links; itens de escopo/aceite diferentes permanecem separados. IDs propostos para átomos: `P31.G00.01`, `P31.U01.01`…; IDs de origem §10: `P31.S10.01`…`P31.S10.18`.

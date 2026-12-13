@@ -402,3 +402,11 @@ EVIDENCE: `DZ23_AUDITORIA_ATOMIZACAO_G09_G11_U19_U24.json` lines 405–434 and 2
 - Latest matrix-row documentation SHA `f651cca1682164f405d7cd48b0fe545f7b34fb3f` passed CI `49074901953`, 13/13 jobs. Progress remains **0/54 verified, 23 partial, 31 pending; denominator provisional; `NOT_RELEASE_READY`**.
 
 EVIDENCE: Python UTF-8 comparison against JSON SHA `DABD8D6DF02AD27B00BCEC4ACDFE1B3E8FE95334FD6ECAC59539BCA93268662A` and crosswalk SHA `6305AA4E6B627B5404E0B5AE45C8C16DFADA0C8576733D3CD005D400D5D07F70` -> 86 rows/0 mismatches; `gh run view 49074901953` -> SUCCESS 13/13, exact SHA `f651cca1682164f405d7cd48b0fe545f7b34fb3f`.
+
+## Candidate links from Plan §10 to U requirements — 2026-12-13
+
+- Added an analytical-only supplement for U01/U06/U07/U12/U19/U22. U06/U07/U12/U19/U22 now show partial candidate criteria; U01 remains `NO_DIRECT_MATCH`, with §10.02/03 only contextual. The table explicitly states no candidate is source-declared or accepted as equivalent.
+- Independent review found no nonexistent IDs or contradictions and suggested five missing partial relationships; incorporated §10.03 for U01 context, §10.10 for U06, §10.14 for U12/U19, and §10.06 for U22. Each row retains the uncovered acceptance scope.
+- This closes a traceability gap only; it does not close a requirement or change the denominator. Functional progress remains **0/54 verified, 23 partial, 31 pending; provisional denominator; `NOT_RELEASE_READY`**.
+
+EVIDENCE: `GOAL_V3.1_18_CRITERIA_CROSSWALK.md` supplement compared to Plan U01/U06/U07/U12/U19/U22 and §10.01–18; independent read-only review -> no invalid IDs or contradictions; no state promotion.

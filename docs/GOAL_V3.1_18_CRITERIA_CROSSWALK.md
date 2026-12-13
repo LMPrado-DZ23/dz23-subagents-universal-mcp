@@ -27,6 +27,21 @@ deduplicação e o denominador obrigatório ficam pendentes do freeze G00.
 | §10.17 — Cada claim de produto tem evidência. | G00, G11, U18 | Inventariar claims publicados e ligar cada um à evidência reproduzível do perfil e SHA anunciado. | PARTIAL | Matriz e README têm evidências/limitações, mas não há inventário integral reconciliado de todos os claims em todos os perfis. |
 | §10.18 — Limitações e perfis suportados estão documentados. | G00, G09, G11, U13, U18 | Matriz por perfil/cliente/operação/plataforma, distinguindo verificado, fixture-only, não suportado e desconhecido. | PARTIAL | Documentação distingue alguns limites; quatro modos, hosts/runtime reais e release final ainda não homologados. |
 
+## Relações analíticas candidatas com requisitos U ainda não ligados
+
+A tabela normativa acima lista os IDs-pai inicialmente associados a cada critério. A comparação abaixo registra temas relacionados que haviam ficado fora dessa lista. São **candidatos analíticos**, não vínculos declarados pela fonte, equivalência de aceites ou aprovação de deduplicação. Eles não criam linhas nem alteram denominador.
+
+| Requisito U | Critérios §10 candidatos | Base e limite da relação | Estado |
+|---|---|---|---|
+| U01 arquitetura/portas e adaptadores | §10.02 e §10.03 apenas contextuais; nenhum direto identificado. | Baseline reproduzível e contrato MCP/clientes relacionam-se à compatibilidade; não provam a separação domínio/adaptadores nem o teste de adicionar/remover adaptador sem alterar o domínio. | `NO_DIRECT_MATCH` / `NOT_VERIFIED` |
+| U06 contrato de agentes e capacidades | §10.03, §10.08, §10.09, §10.10, §10.15 | Clientes/contratos, contabilização de revisores/escaladas, auditor independente, limites de custo/tempo/tentativas e qualidade multiagente são relacionados; nenhum critério cobre sozinho todo o manifesto/contrato U06. | `ANALYTICAL_CANDIDATE` / `NOT_VERIFIED` |
+| U07 adaptadores/provedores e capacidades | §10.07, §10.08, §10.10 | Orçamento, retries/fallback/revisores e limites de escalada relacionam-se aos provedores; não cobrem inventário completo nem todos os campos CAPABILITIES. | `ANALYTICAL_CANDIDATE` / `NOT_VERIFIED` |
+| U12 CLI, configuração, instalação e ciclo de vida | §10.01, §10.03, §10.14, §10.18 | SHA de pacote/documentação, clientes/operações, rollback/restore e perfis documentados são relacionados; não cobrem setup/upgrade/uninstall e preservação de dados integralmente. | `ANALYTICAL_CANDIDATE` / `NOT_VERIFIED` |
+| U19 registry e ciclo de vida de componentes | §10.01, §10.03, §10.14, §10.16, §10.18 | Package/SHA, compatibilidade, rollback/restore, provenance/licenças e perfis são relacionados; registry de componente, dependências, ativação/desativação e rollback de versão exigem aceite próprio. | `ANALYTICAL_CANDIDATE` / `NOT_VERIFIED` |
+| U22 onboarding, status/progresso e interface | §10.03, §10.06, §10.18 | Operações de clientes, persistência de estado/job e documentação de perfis são relacionadas; os 18 critérios não especificam diretamente onboarding, estados UX, cancelamento visível, acessibilidade ou ausência de ações falsas. | `ANALYTICAL_CANDIDATE` / `NOT_VERIFIED` |
+
+`NO_DIRECT_MATCH` significa que não foi encontrada correspondência direta no texto dos 18 critérios, não que o requisito U seja dispensável. Promover qualquer relação exige comparação do texto normativo completo e dos critérios/testes por perfil.
+
 ## Interpretação
 
 Nenhum dos critérios desta tabela está integralmente aceito para o produto final.
