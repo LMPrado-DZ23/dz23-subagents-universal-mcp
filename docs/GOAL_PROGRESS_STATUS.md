@@ -410,3 +410,11 @@ EVIDENCE: Python UTF-8 comparison against JSON SHA `DABD8D6DF02AD27B00BCEC4ACDFE
 - This closes a traceability gap only; it does not close a requirement or change the denominator. Functional progress remains **0/54 verified, 23 partial, 31 pending; provisional denominator; `NOT_RELEASE_READY`**.
 
 EVIDENCE: `GOAL_V3.1_18_CRITERIA_CROSSWALK.md` supplement compared to Plan U01/U06/U07/U12/U19/U22 and §10.01–18; independent read-only review -> no invalid IDs or contradictions; no state promotion.
+
+
+## U01 adapter removal proof — 2026-12-13
+
+- Added an isolated subprocess proof: the temporary package omits built-in `providers.js` and `provider-adapter.js`, imports the domain Router, injects a fake adapter, discovers a model, and completes one delegated request. The test grants no provider credentials and runs with an empty executable PATH.
+- Focused verification passed `node --test test/provider-adapter.test.js` -> 8/8. U01 remains `IN_PROGRESS`: this proves one domain/adapter path, not all required ports, server packaging profiles, real harnesses, or full invariants. Functional roll-up remains 0/54 verified; 23 partial; 31 pending.
+
+EVIDENCE: `node --test test/provider-adapter.test.js` -> 8/8; new test physically excludes the two built-in provider composition files before importing/running Router; GOAL matrix U01 updated with limits.

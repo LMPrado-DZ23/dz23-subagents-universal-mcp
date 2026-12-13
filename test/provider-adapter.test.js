@@ -56,6 +56,68 @@ test('Router core import graph excludes provider composition and implementation 
   assert.ok(visited.size > 1, 'the assertion must inspect transitive local modules');
 });
 
+test('Router runs with an injected adapter when built-in provider modules are absent', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-adapter-removed-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true, maxRetries: 20, retryDelay: 100}));
+  const source = fileURLToPath(new URL('../src', import.meta.url));
+  const destination = path.join(root, 'src');
+  await fs.cp(source, destination, {recursive: true, filter: entry => !['providers.js', 'provider-adapter.js'].includes(path.basename(entry))});
+  await fs.copyFile(fileURLToPath(new URL('../package.json', import.meta.url)), path.join(root, 'package.json'));
+
+  const standaloneTarget = JSON.stringify(target);
+  const script = `
+    import assert from 'node:assert/strict';
+    import path from 'node:path';
+    import {Router} from './src/core.js';
+    import {ProjectMemory} from './src/memory.js';
+    const target = ${standaloneTarget};
+    const adapter = {
+      contractVersion: 1,
+      registry: {fake: target},
+      parseTarget: () => ({...target, model: 'model-v1'}),
+      async call(received, messages) {
+        assert.equal(received.name, 'fake');
+        assert.ok(messages.some(message => message.role === 'user' && message.content.includes('without built-ins')));
+        return {content: 'injected adapter works'};
+      },
+      async discoverModels() { return {ok: true, models: [{id: 'model-v1'}]}; },
+      catalogCapabilities: () => ({text: true})
+    };
+    const cfg = {rotation: ['fake:model-v1'], policy: 'free-first', maxConcurrency: 1, maxWorkersPerTarget: 1,
+      timeoutMs: 1000, maxContextChars: 20000, maxRetries: 0,
+      budget: {prices: {'fake:*': {input_per_million_usd: 0, output_per_million_usd: 0}}}};
+    const router = new Router(cfg, new ProjectMemory(path.join(process.cwd(), 'state')), {providerAdapter: adapter});
+    assert.deepEqual(router.targets().map(item => item.name), ['fake']);
+    assert.equal((await router.discover({provider: 'fake', refresh: true}))[0].models[0].id, 'model-v1');
+    const result = await router.delegate({project_id: 'adapter-removed', mission_id: 'm1', goal: 'test adapter removal', prompt: 'without built-ins'});
+    assert.equal(result.content, 'injected adapter works');
+    console.log('INJECTED_ADAPTER_WITHOUT_BUILTINS=PASS');
+  `;
+  const env = {
+    PATH: '',
+    ...(process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}),
+    ...(process.env.WINDIR ? {WINDIR: process.env.WINDIR} : {}),
+    TEMP: root,
+    TMP: root,
+    HOME: root,
+    USERPROFILE: root,
+    DZ23_STATE_DIR: path.join(root, 'state'),
+    DZ23_LOG_LEVEL: 'error'
+  };
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], {cwd: root, env, windowsHide: true});
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  const result = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`isolated adapter process timed out; stderr=${stderr.slice(-1000)}`)); }, 15_000);
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('close', (code, signal) => { clearTimeout(timer); resolve({code, signal}); });
+  });
+  assert.equal(result.code, 0, `isolated adapter process failed (${result.signal}); stderr=${stderr}; stdout=${stdout}`);
+  assert.match(stdout, /INJECTED_ADAPTER_WITHOUT_BUILTINS=PASS/);
+});
+
 test('standalone stdio MCP starts and serves without provider credentials or CLI executables', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-standalone-mcp-'));
   const pkg = path.join(root, 'package');
