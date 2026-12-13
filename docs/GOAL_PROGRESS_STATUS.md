@@ -6,6 +6,14 @@ Snapshot date: 2026-12-13. Normative sources: [GOAL_V3.1_REQUIREMENTS_MATRIX.md]
 
 O GOAL MASTER define avanço funcional como requisitos obrigatórios `VERIFIED` dividido pelo total obrigatório. No roll-up provisório atual, nenhuma linha-pai/caso de homologação cumpre ainda todos os critérios: **0/54 verificados (0% fechados); 23/54 têm trabalho parcial (42,6% das linhas); 31/54 permanecem pendentes; `NOT_RELEASE_READY`**. Os 42,6% medem somente linhas com evidência parcial e não são percentual de conclusão funcional. O denominador de 54 não está congelado: G00 ainda precisa terminar atomização, deduplicação semântica e revisão independente. Não tratar esta taxa provisória como percentual final do projeto.
 
+## G00 — reconciliação independente do crosswalk U10
+
+- Auditoria read-only independente conferiu os 29 candidatos U10. Foram corrigidas citações compostas para o corpo de V3.2 §11; U10:06 também aponta §09; H11 foi ligado a U10:12–27 somente como rastreabilidade analítica; a ressalva de perfil remoto ficou limitada a U10:04–05.
+- U10:08–11 continuam quatro provas distintas de não divulgação. O link bruto para U10:07 não prova equivalência e nenhum merge foi aplicado. As 29 decisões permanecem `NOT_VERIFIED`; critérios de aceite e implementação continuam sem aprovação.
+- Isso melhora a qualidade do inventário G00, sem fechar requisito nem alterar a métrica funcional provisória.
+
+EVIDENCE: auditoria independente read-only U10:01–29 -> achados P2/P3 citando linhas do Plano/Adendo/crosswalk; `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md` -> citações corrigidas, H11 analítico, ressalva remota localizada e sem merge; roll-up continua 0/54 fechado, 23 parcial, 31 pendente.
+
 ## G08 cleanup failure reporting and bounded process termination — code CI passed
 
 - `src/cleanup-queue.js` now reports cleanup callback failures and continues to process subsequently requested containers. Docker control commands reject spawn errors, failed exit codes and timeouts; a missing container response is accepted only as already removed. `src/process-tree.js` awaits Windows `taskkill` with a bounded timeout and reports whether tree termination was confirmed. Docker cleanup records a failure when child processes do not close within the bound or `docker rm` fails; `patch_validate` returns `sandbox_setup_failed` when cleanup is unreliable.
