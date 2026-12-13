@@ -461,3 +461,5 @@ EVIDENCE: `gh run view 49078644015 --job 150968390802 --log-failed` e `--job 150
 - Nenhum requisito foi promovido. Roll-up permanece 0/54 fechado, 23 parcial e 31 pendente; denominador provisório; `NOT_RELEASE_READY`.
 
 EVIDENCE: revisão read-only independente comparada a `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt` §13 A03/A04/A08 e §14 H12/H14/H18; `docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md` §§10.06/.07/.12/.14/.15/.16; `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` A03/A04/A08,H12,H14,H18; alterações apenas de rastreabilidade analítica, sem status promotion.
+
+CI do checkpoint G00: o commit `b7745c9738b786ecfc1739be0db3e4f6d3f9ef84` passou GitHub Actions run `49079191206`, **SUCCESS, 13/13 jobs**. A execução valida o SHA e gates configurados; não prova aceites analíticos nem fecha G00.
