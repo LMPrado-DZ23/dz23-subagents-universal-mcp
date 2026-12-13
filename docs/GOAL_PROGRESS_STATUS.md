@@ -670,7 +670,7 @@ EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboa
 ## G00 — reconciliação de revisões independentes — 2026-12-13
 
 - Revisões internas read-only dos quatro lotes foram integradas em `G00_ATOMIZATION_AUDIT_DECISIONS.md`; recomendações não são aprovações e não alteram contagem.
-- Proveniência do relatório G03–G05/U07–U12 foi corrigida para `NOT_VERIFIED`: hash declarado do draft (`3F35…BC84D`) diverge do draft atual (`5439…91646`).
+- A divergência entre o snapshot auditado (`3F35…BC84D`) e o draft atual (`5439…91646`) foi resolvida via histórico Git: snapshot exato recuperado no commit `2a404507`; identidade/proveniência verificada.
 - U15:21–27 foram reclassificados como cenários de teste de runbook; IDs/status/recomendações preservados, sem efeito no denominador.
 - **Percentual oficial do projeto: `NOT_VERIFIED`** até G00 congelar unidade de contagem, independência, aplicabilidade, critérios de aceite e matriz canônica. Roll-up descritivo provisório: **0/54 linhas fechadas; 23 parciais; 31 pendentes**. Isso não significa 0% de trabalho realizado.
 - `NOT_RELEASE_READY`; não houve promoção de requisito, merge, release ou deploy nesta fatia.
@@ -681,3 +681,11 @@ EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboa
 - A fonte normativa apresenta stdout limpo e logs autorizados na mesma cláusula. `RELATED` é uma relação possível; `SAME_CONTRACT` é hipótese analítica (não taxonomia canônica). Ambos U12:15–16 têm recomendação bruta MERGE_DUPLICATE, mas classificação e contagem permanecem `NOT_VERIFIED`; sem merge.
 - U10:08–11 mantêm superfícies distintas de divulgação; U11:11 é subcheck relacionado condicionado a manter ambos os controles no aceite.
 - Percentual oficial permanece `NOT_VERIFIED`; roll-up descritivo provisório 0/54 fechados, 23 parciais, 31 pendentes.
+
+## G00 — snapshot-fonte do relatório G03–G05 recuperado — 2026-12-13
+
+- A busca pelo histórico do arquivo encontrou o snapshot exato declarado pelo JSON de auditoria: commit `2a404507de4521508898b3015497e23a7cbcac67`, SHA-256 `3F35A967…C4BC84D`.
+- O draft atual (`5439143C…BDF91646`) é evolução posterior; proveniência original verificada, sem validação automática das recomendações do auditor.
+- Assim, o alerta anterior `NOT_VERIFIED` sobre identidade do snapshot fica resolvido. Os nove merges continuam não aprovados; percentual oficial permanece `NOT_VERIFIED` por denominador G00 aberto.
+
+EVIDENCE: Node child_process -> 3 blobs no `git rev-list --all`; SHA-256 do blob via `git show` encontra correspondência exata no commit `2a404507`.
