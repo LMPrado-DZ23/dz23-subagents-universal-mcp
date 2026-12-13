@@ -471,3 +471,5 @@ CI do checkpoint G00: o commit `b7745c9738b786ecfc1739be0db3e4f6d3f9ef84` passou
 - Ambas conferências provam apenas fidelidade estrutural/fonte nas dimensões comparadas, não correção das classificações, independência normativa, implementação ou aceite. Nenhum requisito foi promovido. Roll-up: **0/54 fechados; 23 parciais; 31 pendentes**, denominador provisório, `NOT_RELEASE_READY`.
 
 EVIDENCE: script local Node `JSON.candidates`↔primeira tabela de `G00_ATOMS_G03_G05_U07_U12_DRAFT.md` -> 271/271 IDs, 0 ausentes/extras, 0 divergências nos campos comparados; script local Node `JSON.decisions`↔`G00_ATOMS_G09_G11_U19_U24_DRAFT.md` -> 179/179 IDs, 0 ausentes/extras, 0 divergências de texto de origem; revisão read-only independente de ambos os lotes -> sem mudanças e sem promoção. GitHub Actions `49079428806` -> SUCCESS 13/13 no SHA `c952d5cc9425b2de8b0d100615a9c3ca7af615d7`.
+
+Checkpoint documental subsequente: commit `4d45579fd2ef3f712b75598b16f10ed8e1d34ab0` passou GitHub Actions run `49079879121`, **SUCCESS, 13/13 jobs** no SHA exato. O CI não resolve pendências semânticas do inventário nem altera o roll-up funcional.
