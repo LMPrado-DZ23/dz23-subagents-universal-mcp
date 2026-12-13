@@ -449,7 +449,8 @@ O repositório original nunca é alterado e nada é commitado ou enviado. Uma va
 (`sandbox_busy`). Diffs que criam ou alteram symlinks ou submódulos são recusados.
 
 **O diff é código escrito pelo cliente**: o comando de teste executa esse código. Por isso o modo padrão é
-`docker` (`docker run --network none` com limites de CPU, memória e processos; imagem `DZ23_SANDBOX_IMAGE`,
+`docker` (`docker run --network none`, sem capabilities e com `no-new-privileges`, raiz do container somente leitura,
+scratch `/tmp` limitado e montado separadamente, além de limites de CPU, memória e processos; imagem `DZ23_SANDBOX_IMAGE`,
 padrão `node:22-bookworm-slim`; dependências precisam estar no repositório ou na imagem). O modo `process`
 só é usado com `DZ23_SANDBOX_MODE=process` explícito: ele roda o código do diff **com o seu usuário, acesso à
 rede e aos seus arquivos**, e só é aceitável quando você confia no cliente e no modelo que geram os diffs.

@@ -6,7 +6,7 @@ import http from 'node:http';
 import {spawnSync} from 'node:child_process';
 import {stack} from './helpers-410.js';
 import {startDashboard} from '../src/dashboard.js';
-import {patchedFiles} from '../src/sandbox.js';
+import {dockerSandboxArgs, patchedFiles} from '../src/sandbox.js';
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const hasDocker = spawnSync('docker', ['info'], {timeout: 15000}).status === 0;
@@ -22,6 +22,14 @@ function request(port, {pathname = '/', method = 'GET', headers = {}} = {}) {
     req.end();
   });
 }
+
+test('docker sandbox drops capabilities and mounts a read-only root with bounded writable scratch', () => {
+  const args = dockerSandboxArgs({name: 'dz23-sandbox-test', work: 'C:/tmp/dz23-work', image: 'node:test', command: 'npm test'});
+  assert.deepEqual(args, ['run', '--rm', '--name', 'dz23-sandbox-test', '--network', 'none', '--cap-drop=ALL',
+    '--security-opt=no-new-privileges:true', '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--cpus', '2',
+    '--memory', '2g', '--pids-limit', '512', '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp', '-v', 'C:/tmp/dz23-work:/work:rw',
+    '-w', '/work', 'node:test', 'sh', '-c', 'npm test']);
+});
 
 test('dashboard is read-only, loopback-only, token-protected and never exposes secrets', async t => {
   const s = await stack(t);
@@ -110,9 +118,12 @@ test('patch_validate docker mode runs without network', {skip: !hasGit || !hasDo
   if (!ready) { t.skip('docker image could not be obtained on this machine'); return; }
   const s0 = await stack(t);
   const {dir, fix} = await repo(s0.root);
-  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js'], sandboxTimeoutMs: 300000, sandboxMode: 'docker', sandboxImage: 'node:22-bookworm-slim'}});
+  const hardeningCommand = `node -e "const fs=require('fs');const s=fs.readFileSync('/proc/self/status','utf8');if(!/^CapEff:\\s*0+$/m.test(s)||!/^NoNewPrivs:\\s+1/m.test(s))process.exit(7);try{fs.writeFileSync('/etc/dz23-sandbox-probe','x');process.exit(8)}catch(e){if(e.code!=='EROFS')process.exit(9)}fs.writeFileSync('/tmp/dz23-sandbox-probe','ok')"`;
+  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js', hardeningCommand], sandboxTimeoutMs: 300000, sandboxMode: 'docker', sandboxImage: image}});
   const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
   assert.deepEqual([out.mode, out.network, out.exit_code], ['docker', 'none', 0], out.stderr);
+  const hardened = await s.tool('patch_validate', {workspace: dir, patch: fix, command: hardeningCommand});
+  assert.equal(hardened.exit_code, 0, hardened.stderr);
   const offline = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node -e "fetch(\'https://example.com\').then(()=>process.exit(0),()=>process.exit(3))"'], sandboxTimeoutMs: 120000, sandboxMode: 'docker', sandboxImage: image}});
   const net = await offline.tool('patch_validate', {workspace: dir, patch: fix, command: 'node -e "fetch(\'https://example.com\').then(()=>process.exit(0),()=>process.exit(3))"'});
   assert.equal(net.exit_code, 3, 'the container has no network');

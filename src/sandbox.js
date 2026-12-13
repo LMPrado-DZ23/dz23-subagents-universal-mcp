@@ -59,11 +59,17 @@ function killTree(child) {
 
 const tail = (text, max) => maskSecrets(text.length > max ? `…${text.slice(-max)}` : text);
 
+export function dockerSandboxArgs({name, work, image, command}) {
+  return ['run', '--rm', '--name', name, '--network', 'none', '--cap-drop=ALL', '--security-opt=no-new-privileges:true',
+    '--read-only', '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '--cpus', '2', '--memory', '2g', '--pids-limit', '512',
+    '-e', 'HOME=/tmp', '-e', 'TMPDIR=/tmp', '-v', `${work}:/work:rw`, '-w', '/work', image, 'sh', '-c', command];
+}
+
 function run(cfg, {command, work, home, timeoutMs}) {
   const docker = cfg.sandboxMode !== 'process';
   const name = `dz23-sandbox-${crypto.randomUUID()}`;
   const child = docker
-    ? spawn('docker', ['run', '--rm', '--name', name, '--network', 'none', '--cpus', '2', '--memory', '2g', '--pids-limit', '512', '-v', `${work}:/work`, '-w', '/work', cfg.sandboxImage, 'sh', '-c', command],
+    ? spawn('docker', dockerSandboxArgs({name, work, image: cfg.sandboxImage, command}),
       {env: dockerCliEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true})
     : spawn(command, {cwd: work, shell: true, env: minimalEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
   const max = cfg.sandboxMaxOutputChars || 65_536;
