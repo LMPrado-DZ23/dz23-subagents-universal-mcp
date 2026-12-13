@@ -674,3 +674,10 @@ EVIDENCE: `node --test --test-name-pattern="Git metadata size scan" test/dashboa
 - U15:21–27 foram reclassificados como cenários de teste de runbook; IDs/status/recomendações preservados, sem efeito no denominador.
 - **Percentual oficial do projeto: `NOT_VERIFIED`** até G00 congelar unidade de contagem, independência, aplicabilidade, critérios de aceite e matriz canônica. Roll-up descritivo provisório: **0/54 linhas fechadas; 23 parciais; 31 pendentes**. Isso não significa 0% de trabalho realizado.
 - `NOT_RELEASE_READY`; não houve promoção de requisito, merge, release ou deploy nesta fatia.
+
+## G00 — reparo de destino no crosswalk U12 — 2026-12-13
+
+- A auditoria da recomendação U12:16 encontrou destino `U12:13–14` semanticamente errado: esses IDs cobrem paths/plataformas; U12:15–16 cobrem stdout e destino de logs.
+- A fonte normativa apresenta stdout limpo e logs autorizados na mesma cláusula. Registrada hipótese `RELATED/SAME_CONTRACT` com os dois critérios explícitos; sem merge automático ou efeito no denominador.
+- U10:08–11 mantêm superfícies distintas de divulgação; U11:11 é subcheck relacionado condicionado a manter ambos os controles no aceite.
+- Percentual oficial permanece `NOT_VERIFIED`; roll-up descritivo provisório 0/54 fechados, 23 parciais, 31 pendentes.

@@ -459,3 +459,12 @@ EVIDENCE: comparação com `STATE/PLAN_MASTER_V3.1.txt` U01/U06/U07/U12/U19/U22 
 - Feynman: confirmou que 54 linhas rastreadas não estabelecem denominador canônico independente/aplicável; G00 precisa congelar unidade, aplicabilidade, aceite mensurável, sobreposição semântica e matriz versionada antes do percentual oficial.
 
 EVIDENCE: `Get-FileHash` nos dois arquivos G03–G05 -> JSON declara `3F35…BC84D`, draft atual `5439…91646`; inspeção U15:21–27 -> texto-fonte descreve runbook de perda de provider, troca de harness, corrupção, fila parada, quota, rollback e incidente; inspeção dos quatro JSONs e ledger -> links brutos separados de destinos analíticos. Nenhum merge ou requisito foi promovido.
+
+### Reconciliação de recomendações U10/U11/U12 — 2026-12-13
+
+- **U12:15–16:** a recomendação bruta `MERGE_DUPLICATE` de U12:16 cita `U12:13–14`, mas a fonte desses IDs cobre paths/plataformas (Plano §4 U12, `STATE/PLAN_MASTER_V3.1.txt:65`); destino semântico inválido. A mesma frase normativa reúne “stdout MCP limpo” e “logs em stderr ou sink autorizado”, que formam um contrato relacionado de canal, com duas condições verificáveis. Registrar `RELATED/SAME_CONTRACT` como hipótese de agrupamento, manter os dois checks explícitos e não executar merge nem decidir o efeito de denominador antes de G00 definir requisito versus critério.
+- **U10:08–11:** privacidade em memória, prompt e logs são locais de divulgação diferentes e permanecem verificações separadas, embora possam partilhar controle de redaction.
+- **U11:10–11:** U11:11 permanece subcheck relacionado de U11:10 somente enquanto ambos os controles exigidos continuarem explícitos no aceite.
+- **U12:10–11 e U12:15–16:** separar trilha UX/documentação de ambiente de ferramentas MCP; corrigir crosswalks que atribuem os dois últimos a caminhos/plataformas.
+
+EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:65` -> lista “paths Windows/Linux, x64/ARM64 conforme perfil, stdout MCP limpo, logs em stderr ou sink autorizado” na mesma cláusula; `docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md:297–300` -> IDs e recomendações; JSON externo `candidates` -> U12:16 `duplicate_links=["U12:13-14, requisitos de execução MCP/log"]`; U12:13–14 tratam dos paths/arquiteturas e U12:15–16 das condições stdout/log. Recomendação preservada como dado bruto; relação semântica e contagem continuam sem aprovação.
