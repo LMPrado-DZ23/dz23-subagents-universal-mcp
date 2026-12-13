@@ -354,3 +354,12 @@ EVIDENCE: `gh run view 49069719535` -> SUCCESS, 13 jobs, SHA `46e682bc9bece0b34d
 - Nenhum requisito foi promovido e nenhum critério V3.2 foi marcado como aceite. Os crosswalks seguem analíticos e `NOT_VERIFIED`.
 - Roll-up funcional permanece **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.
 EVIDENCE: `gh run view 49070093369` -> SUCCESS, 13 jobs, SHA `c602d60997d2b36d001b8fddad51e37f5697e57d`; revisões read-only §§03–04 -> sem issue concreta no follow-up; checks locais listados -> PASS.
+
+## Revisão do inventário G00 e crosswalk restante U09/U10/U12 — 2026-12-13
+
+- CI `49070764011` concluiu SUCCESS 13/13 no SHA exato `19587c9c4af8dc5bdb3175f9a8eecc21da8e1a0a`.
+- Revalidação das fontes esclareceu duas contagens distintas: os quatro JSONs externos contêm 823 IDs-fonte; drafts Markdown atuais contêm 829 IDs únicos, pois incluem seis candidatos locais `G00:22–27`. Não há colisões entre lotes. Nenhuma dessas contagens é o denominador funcional.
+- Revisão independente confirmou 86 IDs U09/U10/U12 ausentes apenas dos três crosswalks focais (32/29/25), todos presentes no inventário de átomos. Os campos de U09 são subchecks; recomendações `MERGE_DUPLICATE` U12:15–16 permanecem não aceitas/`NOT_VERIFIED`.
+- Correções documentais feitas em `G00_ATOMIZATION_AUDIT_DECISIONS.md`, `G00_ATOMIZATION_REPORT_PROVENANCE.md` e `G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`. Revisão independente encontrou o link inconsistente de U12:15–16. Depois da correção, um follow-up independente não conseguiu abrir o draft exato neste checkout; por isso não atribuo PASS independente à revisão final. Comparação local campo-a-campo do JSON contra as 86 linhas encontrou 0 divergências nos campos de fonte sincronizados; isso verifica fidelidade estrutural, não a decisão semântica/aceite das recomendações.
+- `git diff --check`, `npm run check:release` (293 arquivos) e `npm run check:public` (294 tracked/293 listed) passaram após as correções.
+- Roll-up funcional permanece **0/54 verificados (0% fechados), 23/54 parciais (42,6% das linhas), 31 pendentes; denominador provisório; `NOT_RELEASE_READY`**.

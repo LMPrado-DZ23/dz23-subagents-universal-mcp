@@ -1,6 +1,6 @@
 # G00 — proveniência dos relatórios de candidatos
 
-Data da verificação: 2026-12-12. Os quatro JSONs abaixo estão no diretório `outputs` local, fora deste repositório. Os hashes e contagens permitem confirmar identidade quando os arquivos estiverem disponíveis; o conteúdo integral não está versionado neste checkout.
+Verificação original dos JSONs e hashes: 2026-12-12. Os quatro JSONs abaixo estão no diretório `outputs` local, fora deste repositório. Os hashes e contagens permitem confirmar identidade quando os arquivos estiverem disponíveis; o conteúdo integral não está versionado neste checkout.
 
 | Lote | Arquivo externo | SHA-256 | Registros / IDs únicos | Recomendações conforme o schema de origem |
 |---|---|---|---:|---|
@@ -11,14 +11,16 @@ Data da verificação: 2026-12-12. Os quatro JSONs abaixo estão no diretório `
 
 ## Verificação local
 
-- Os quatro JSONs foram parseados; as somas por lote dão 823 registros.
-- Os 823 IDs são globalmente únicos entre os quatro relatórios.
+Revalidação em 2026-12-13: comparação dos JSONs-fonte com os quatro drafts Markdown confirmou 823 IDs originais, seis adições locais no draft G00–G02 (`G00:22–27`) e 829 IDs Markdown atuais, sem colisões entre lotes.
+
+- Os quatro JSONs externos foram parseados; as somas por lote dão 823 registros-fonte com IDs globalmente únicos.
+- O inventário Markdown atual contém 829 IDs únicos: os 823 IDs-fonte mais seis candidatos documentais acrescentados depois à atomização G00–G02 (`V31:P:G00:22–27`). Esses seis não são registros presentes no JSON externo e precisam permanecer identificados como adições do draft.
 - O schema e a taxonomia diferem entre lotes; os rótulos acima não foram normalizados nem somados como decisões canônicas.
 - Os relatórios declaram recomendações de auditoria, `implementation_status=NOT_ASSESSED`/`evidence_status=NOT_VERIFIED` ou equivalentes e `denominator_effect=NONE`. Eles não aprovam candidatos nem congelam a matriz.
 - Os inventários Markdown por lote e os rascunhos de reconciliação versionados estão em `G00_ATOMS_*.md` e `G00_ATOMIZATION_AUDIT_DECISIONS.md`.
 
-EVIDENCE: PowerShell `ConvertFrom-Json`, contagem de `decisions`/`candidates`, `Sort-Object -Unique` nos IDs e `Get-FileHash -Algorithm SHA256` nos quatro arquivos externos -> 124+271+249+179 = 823; 823 IDs únicos; hashes correspondem à tabela.
+EVIDENCE: PowerShell `ConvertFrom-Json`, contagem de `decisions`, extração dos IDs únicos dos quatro JSONs e `Get-FileHash -Algorithm SHA256` -> 124+271+249+179 = 823 registros-fonte/IDs únicos, hashes conferem; comparação do inventário Markdown com o JSON G00–G02 -> 130 IDs únicos, incluindo seis adições G00:22–27; total Markdown atual 130+271+249+179 = 829 IDs únicos, sem colisões entre lotes.
 
 ## Pendências G00
 
-Ainda é necessária a reconciliação por ID com as cláusulas normativas, critérios de aceite, perfil/aplicabilidade e ligações G↔U↔§10↔A/H. Agregadores, subchecks, restrições, casos de teste e alvos condicionais não entram automaticamente no denominador. O denominador 54 continua sendo apenas roll-up provisório e 823 continua sendo inventário de candidatos. Esta verificação não fecha G00.
+Ainda é necessária a reconciliação por ID com as cláusulas normativas, critérios de aceite, perfil/aplicabilidade e ligações G↔U↔§10↔A/H. Agregadores, subchecks, restrições, casos de teste e alvos condicionais não entram automaticamente no denominador. O denominador 54 continua sendo apenas roll-up provisório; 823 é a contagem de registros nos JSONs-fonte e 829 a contagem atual de IDs únicos nos drafts Markdown, nenhum dos quais é denominador aprovado. Esta verificação não fecha G00.
