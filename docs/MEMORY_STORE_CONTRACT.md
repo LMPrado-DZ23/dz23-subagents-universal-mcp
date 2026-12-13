@@ -209,13 +209,16 @@ the opt-in scheduled verified-backup job, disabled unless
 `DZ23_MEMORY_BACKUP_DIR` is set. Its 12-hour cadence is implemented, but RPO
 remains unverified until fault injection under a representative running
 workload. The SQLite scheduler path has a focused portability test; this does
-not establish production recovery guarantees. One synthetic event-heavy
-SQLite fixture measured 266,121,216 source bytes (253.8 MiB) on Windows x64,
-Node 26.13.1: the recorded run verified its backup in 7,903 ms and restored,
-inspected integrity, reopened and completed a ready read in 9,421 ms, within
-the proposed one-hour RTO for that run. See `MEMORY_STORE_RECOVERY_RTO.json`.
-This is a host-specific observation, not a guarantee or cross-platform result;
-the recovery gate remains open.
+not establish production recovery guarantees. Three synthetic event-heavy
+SQLite runs on Windows x64/Node 26.13.1 used 266,121,216 source bytes; observed
+restore, integrity, and readiness RTOs were 18,599.075 ms, 27,247.960 ms, and
+38,805.882 ms (median 27,247.960 ms). A separate later run recorded in
+`MEMORY_STORE_RECOVERY_RTO.json` used 266,174,464 source bytes and measured a
+verified backup in 3,327.623 ms and restore/integrity/readiness in 4,512.108 ms.
+The two artifacts describe different synthetic runs/source SHAs; neither is a
+cross-platform guarantee or fault-injection RPO measurement. Raw records are
+`MEMORY_STORE_RECOVERY_RTO_SAMPLES.json` and
+`MEMORY_STORE_RECOVERY_RTO.json`. The recovery gate remains open.
 Keep verified backups until the operator removes them; automatic age-based
 purging is disabled by the owner's retention decision. Backup storage growth
 must be measured before enabling a schedule.

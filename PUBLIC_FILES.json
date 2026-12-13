@@ -204,7 +204,7 @@
     },
     {
       "path": "docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md",
-      "sha256": "12e758e03f1533bc83efb9ea8eb316bb191535b0d5ad91dee0a78563f7bdd3a7"
+      "sha256": "8aa46494b5d1af958924514f46d108eb7f4c0e41479c6127167036f1c79d68de"
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
@@ -284,7 +284,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "b26091d12db65ac2f410bd22da85aa61c482af860bbc2517f53170fc5224dbbb"
+      "sha256": "2207c870d50f481454336c7dc492a94e63d5537e46a086f3e9720ce20764147a"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -320,7 +320,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "61bd3e06a0bb7f3ae7416b79447d7145f2744b34cd5f761ffdcfa387e35f410f"
+      "sha256": "ffc333686ab99367aef2bb9ae79ab655434959f3c9eb40c264af9fdb95db4269"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
