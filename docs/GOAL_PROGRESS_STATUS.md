@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## Atualização do checkpoint G08 — 2026-12-13
+
+- CI do commit `06b6d9b42671f05a13fb5a7d10e7020ca714bac2` concluiu `SUCCESS`, 13/13 jobs; passaram cobertura, testes Windows/Linux em Node 22/24/26, MCP Inspector, auditoria pública e runtime nativo.
+- Removida uma asserção local excessivamente estrita do teste de timeout de Git: `termination_failed` pode variar sob corrida de encerramento no Windows. O teste continua exigindo timeout, comando incompleto e ausência do arquivo sentinela após aguardar; portanto verifica o efeito funcional sem assumir o resultado interno do `taskkill`.
+- `npm test` executado após o ajuste terminou 609/611. Falharam por tempo: o teste Docker de timeout (não observou produtor/consumidor ativos antes do prazo) e um teste de recuperação de missão que excedeu 30 s. Ambos passaram em execução isolada (Docker 1/1 em 25 s; roadmap 1/1 em 1 s); o teste de workspace também passou dentro da execução completa. A suíte completa local não é declarada verde.
+- Nenhum requisito promovido. Roll-up permanece **0/54 fechados (0%); 23 parciais; 31 pendentes**, denominador provisório; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49104749940 --json status,conclusion,headSha,jobs` -> `completed/success`, SHA exato `06b6d9b42671f05a13fb5a7d10e7020ca714bac2`, 13/13; `npm test` -> 609/611; testes isolados `patch_validate timeout terminates an active Git producer and consumer container` -> 1/1 e `resume_plan preserves failed tasks and dependents instead of silently redriving them` -> 1/1; `test/workspace.test.js` incluiu PASS para timeout após ajuste.
+
 ## G00 — follow-up de rastreabilidade U15/U17 — 2026-12-13
 
 - Revisão read-only independente identificou citação incorreta do GOAL §6, falta de referências explícitas V3.2, obrigações de runbook agrupadas, claims U17 sem caminhos e uma afirmação desatualizada sobre restore medido. Correções foram aplicadas em `G00_GOAL_U15_U17_CROSSWALK_DRAFT.md`; revisão independente de follow-up do diff ainda pendente.
