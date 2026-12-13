@@ -767,3 +767,5 @@ CI do registro do checkpoint: run `49117451345` -> `completed/success`, 13/13 jo
 EVIDENCE: `docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md` seção “Método e resultado”; contagem corrigida coincide com errata `G00_ATOMIZATION_AUDIT_DECISIONS.md`; total 10+77=87, sem mudança em IDs/status.
 
 CI do checkpoint da partição: run `49117740458` -> `completed/success`, 13/13 jobs, SHA exato `7178cf10a92744f73f2295f3784d906b483d0ce7`. Nenhuma linha de requisito ou denominador foi promovida.
+
+CI da correção aritmética do ledger: run `49118042001` -> `completed/success`, 13/13 jobs, SHA exato `64768dc99a2b05a0173d8a48a23ce570e022211c`. CI do checkpoint desse resultado: run `49118204005` -> `completed/success`, 13/13 jobs, SHA exato `c08fa4d14f0e64553c780374bd4f21c6c50abafb`. São verificações de workflow/documentação, sem promoção de requisitos.
