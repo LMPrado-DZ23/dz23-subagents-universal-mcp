@@ -157,7 +157,8 @@ então um link ou imagem em outra página não dispara cobrança.
 | `DZ23_PRICES_FILE` / `DZ23_PRICES` | Tabela `provider:model` ou `provider:*` com preço por milhão de tokens |
 | `DZ23_MAX_CALL_COST_USD` | Custo estimado máximo por chamada; o alvo é pulado |
 | `DZ23_MAX_MISSION_COST_USD`, `DZ23_MAX_PROJECT_COST_USD`, `DZ23_MAX_DAILY_COST_USD` | Custo acumulado conhecido |
-| `DZ23_MAX_MISSION_TOKENS`, `DZ23_MAX_MISSION_CALLS` | Tokens e chamadas (incluindo retries) por missão |
+| `DZ23_MAX_MISSION_TOKENS` | Tokens acumulados por missão, incluindo retries; padrão `1000000`, faixa 1–1.000.000.000 |
+| `DZ23_MAX_MISSION_CALLS` | Chamadas acumuladas por missão, incluindo retries; padrão `1000`, faixa 1–1.000.000 |
 | `DZ23_MAX_INPUT_TOKENS` | Entrada estimada máxima por chamada |
 
 Antes de cada tentativa a entrada é estimada (~4 caracteres por token) e somada ao máximo de

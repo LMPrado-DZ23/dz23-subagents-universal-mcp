@@ -212,7 +212,11 @@ test('usage normalization covers OpenAI, Anthropic and malformed payloads', () =
 });
 
 test('budget configuration fails loudly on invalid values', async t => {
-  assert.equal(budgetConfig({}).policy, 'deny_unknown_cost');
+  const defaults = budgetConfig({});
+  assert.equal(defaults.policy, 'deny_unknown_cost');
+  assert.deepEqual([defaults.missionTokens, defaults.missionCalls], [1_000_000, 1_000]);
+  const configured = budgetConfig({DZ23_MAX_MISSION_TOKENS: '50000', DZ23_MAX_MISSION_CALLS: '50'});
+  assert.deepEqual([configured.missionTokens, configured.missionCalls], [50_000, 50]);
   assert.throws(() => budgetConfig({DZ23_MAX_MISSION_COST_USD: 'ten'}), ConfigError);
   assert.throws(() => budgetConfig({DZ23_MAX_DAILY_COST_USD: '-1'}), /non-negative/);
   assert.throws(() => budgetConfig({DZ23_MAX_MISSION_CALLS: '1.5'}), /integer/);
@@ -226,4 +230,16 @@ test('budget configuration fails loudly on invalid values', async t => {
   assert.deepEqual(budgetConfig({DZ23_PRICES_FILE: file, DZ23_MAX_CALL_COST_USD: '0.5'}).prices, PRICES);
   assert.throws(() => budgetConfig({DZ23_PRICES_FILE: file, DZ23_PRICES: '{}'}), /Set only one/);
   assert.throws(() => budgetConfig({DZ23_PRICES_FILE: path.join(dir, 'missing.json')}), /Cannot read DZ23_PRICES_FILE/);
+});
+
+test('default cumulative mission token cap blocks before provider dispatch', async t => {
+  const limits = budgetConfig({});
+  const bareRouter = await budgetRouter(t);
+  assert.deepEqual([bareRouter.router.budget.limits.missionTokens, bareRouter.router.budget.limits.missionCalls], [1_000_000, 1_000]);
+  const {router, memory, calls} = await budgetRouter(t, {budget: limits});
+  await router.ensureMission('proj', 'm1', '');
+  await memory.recordUsage('proj', 'm1', {at: new Date().toISOString(), status: 'success', input_tokens: 0, output_tokens: 0,
+    total_tokens: limits.missionTokens, estimated_cost_usd: 0});
+  await assert.rejects(delegate(router), budgetError('mission_tokens'));
+  assert.deepEqual(calls, [], 'the cumulative default blocks the provider call before dispatch');
 });

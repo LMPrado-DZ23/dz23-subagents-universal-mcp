@@ -12,7 +12,7 @@ const PRICE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}:(?:\*|\S{1,200})$/;
 const CHARGED_FAILURES = new Set(['cancelled', 'provider_timeout', 'provider_effect_unknown']);
 const DEFAULT_BUDGET = Object.freeze({
   missionCostUsd: null, projectCostUsd: null, dailyCostUsd: null, callCostUsd: null,
-  missionTokens: null, missionCalls: null, inputTokens: null, policy: 'deny_unknown_cost', prices: {}
+  missionTokens: 1_000_000, missionCalls: 1_000, inputTokens: null, policy: 'deny_unknown_cost', prices: {}
 });
 const PROCESS_INSTANCE_ID = crypto.randomUUID();
 

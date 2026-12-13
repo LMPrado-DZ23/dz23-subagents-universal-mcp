@@ -73,9 +73,9 @@ function money(env, name) {
   return n;
 }
 
-function optionalLimit(env, name, max) {
+function optionalLimit(env, name, max, fallback = null) {
   const raw = env[name];
-  if (raw === undefined || raw === '') return null;
+  if (raw === undefined || raw === '') return fallback;
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1 || n > max) throw new ConfigError(`${name} must be an integer between 1 and ${max}`);
   return n;
@@ -101,8 +101,8 @@ export function budgetConfig(env = process.env) {
     projectCostUsd: money(env, 'DZ23_MAX_PROJECT_COST_USD'),
     dailyCostUsd: money(env, 'DZ23_MAX_DAILY_COST_USD'),
     callCostUsd: money(env, 'DZ23_MAX_CALL_COST_USD'),
-    missionTokens: optionalLimit(env, 'DZ23_MAX_MISSION_TOKENS', 1_000_000_000),
-    missionCalls: optionalLimit(env, 'DZ23_MAX_MISSION_CALLS', 1_000_000),
+    missionTokens: optionalLimit(env, 'DZ23_MAX_MISSION_TOKENS', 1_000_000_000, 1_000_000),
+    missionCalls: optionalLimit(env, 'DZ23_MAX_MISSION_CALLS', 1_000_000, 1_000),
     inputTokens: optionalLimit(env, 'DZ23_MAX_INPUT_TOKENS', 10_000_000)
   };
   // Unknown-cost calls cannot be bounded before dispatch; fail closed even when no cost limit exists.
