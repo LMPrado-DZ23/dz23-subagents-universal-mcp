@@ -1130,6 +1130,16 @@ EVIDENCE: `STATE/PLAN_MASTER_V3.1.txt:67–68` declara U13 (G09); draft linha U1
 
 Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominador provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
+## G09 — runtime das GitHub Actions e revisão read-only — 2026-12-13
+
+Atualizei os workflows CI/release de checkout v4/setup-node v4 para checkout v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) e setup-node v7.2.0 (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`), ambos com runtime `node24`; `package-manager-cache: false` explícito e `persist-credentials: false` mantido. O CI exato `49161353482` passou 19/19 no SHA `00f8efb1965e4aa4b43eeda93e54fadf89715258`.
+
+Uma revisão read-only do Gemini não encontrou problemas concretos. Foi solicitada revisão ao DeepSeek, mas as duas tentativas terminaram `response_invalid: No assistant content`, com failover para Gemini; a diversidade observada foi um provider/modelo. Portanto essa fatia não tem auditoria independente entre providers. Nenhum requisito funcional foi promovido.
+
+EVIDENCE: API GitHub/`git ls-remote` + `action.yml` dos [pins checkout](https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/action.yml) e [setup-node](https://github.com/actions/setup-node/blob/8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/action.yml) -> SHAs/version/runtime Node24 confirmados; `npm run check` -> 173 JS/0 lint; `check:release` PASS 296; `check:public` PASS 297/296; `git diff --check` PASS; CI exato 49161353482 -> SUCCESS 19/19; tool reviewer -> Gemini sem achados, DeepSeek 2× response_invalid, diversidade 1/1.
+
+Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominator provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
 ## G00:27 — auditoria de herança de dependencies — 2026-12-13
 
 Auditei o campo de dependências das linhas candidatas principais. Para G00–G10 e U01–U24, 800 registros em 35 grupos coincidem com as dependências do respectivo pai após normalização de espaços. G11 foi tratado à parte: G11:23 depende do candidato de revisão G11:22 (sequência revisão → correção/reteste). Isso confirma a consistência de mapeamento do campo, sem validar a semântica de independência, aplicabilidade ou aceite.
