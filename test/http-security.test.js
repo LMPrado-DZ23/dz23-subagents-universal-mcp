@@ -112,6 +112,25 @@ test('authenticator derives identity and scopes from the token, never from proje
   assert.deepEqual([open.required, open.authenticate(undefined, '127.0.0.1').identity], [false, 'ip:127.0.0.1']);
 });
 
+test('revoked scoped token is rejected after HTTP service restarts with rotated allowlist', async t => {
+  const scopedToken = 'http-security-revocation-token-for-tests-9999';
+  const {server, memory, router} = await serve(t, {cfg: {scopedTokens: [
+    {id: 'revocable', sha256: sha256Hex(scopedToken), scopes: ['memory:read']}
+  ]}});
+  const oldUrl = `http://127.0.0.1:${server.address().port}`;
+  const call = url => fetch(`${url}/mcp`, {method: 'POST', body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
+    headers: {authorization: `Bearer ${scopedToken}`, 'content-type': 'application/json'}});
+  assert.equal((await call(oldUrl)).status, 200, 'configured token is accepted before revocation');
+
+  server.closeAllConnections();
+  await new Promise(resolve => server.close(resolve));
+  const rotatedCfg = {...router.cfg, port: 0, scopedTokens: []};
+  const restarted = await startHttp(rotatedCfg, router, memory, createMcpHandler(router, memory));
+  t.after(() => new Promise(resolve => { restarted.closeAllConnections(); restarted.close(() => resolve()); }));
+  const revoked = await call(`http://127.0.0.1:${restarted.address().port}`);
+  assert.equal(revoked.status, 401, 'removed token is rejected after the new authenticator loads');
+});
+
 test('insecure HTTP binds are refused', () => {
   assert.match(httpSecurityProblem({host: '0.0.0.0'}), /requires DZ23_MCP_TOKEN/);
   assert.match(httpSecurityProblem({host: '0.0.0.0', token: 'short'}), /at least 32/);

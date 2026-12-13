@@ -1140,6 +1140,12 @@ EVIDENCE: API GitHub/`git ls-remote` + `action.yml` dos [pins checkout](https://
 
 Progresso funcional permanece **0/54 verificadas (0%); 23/54 parciais (42,6%); 31/54 pendentes (57,4%)**; denominator provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
+## G02:05 — teste negativo de revogação de token scoped — 2026-12-13
+
+Adicionei um teste HTTP que confirma um token scoped válido sob a allowlist inicial e, após reiniciar o serviço com a allowlist atualizada sem esse token, confirma rejeição HTTP 401. Isso comprova o efeito de revogação por configuração após reinício, sem alegar hot reload ou prazo máximo de revogação. U20:11 continua ambíguo quanto a consentimento, credencial de provedor ou cópias exportadas; o teste é evidência para o requisito separado de G02 sobre revogação de token. O candidato G02:05 permanece `NOT_VERIFIED` porque sua documentação de rotação, escopo e aceite completo não foi fechada; nenhum requisito pai foi promovido.
+
+EVIDENCE: `node --test test/http-security.test.js` -> 18/18 PASS, incluindo `revoked scoped token is rejected after HTTP service restarts with rotated allowlist`; `src/auth.js:109–125` -> authenticator materializa os tokens na inicialização; `STATE/PLAN_MASTER_V3.1.txt:507–511` -> D05 requer revogação/rotação documentadas e teste de token revogado; `docs/G00_ATOMS_G00_G02_U01_U06_DRAFT.md` G02:05 -> estado permanece `NOT_VERIFIED`. Progresso funcional permanece **0/54 verificados (0%); 23 parciais (42,6%); 31 pendentes (57,4%)**, denominator provisório, percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
 ## G00:27 — auditoria de herança de dependencies — 2026-12-13
 
 Auditei o campo de dependências das linhas candidatas principais. Para G00–G10 e U01–U24, 800 registros em 35 grupos coincidem com as dependências do respectivo pai após normalização de espaços. G11 foi tratado à parte: G11:23 depende do candidato de revisão G11:22 (sequência revisão → correção/reteste). Isso confirma a consistência de mapeamento do campo, sem validar a semântica de independência, aplicabilidade ou aceite.
