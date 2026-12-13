@@ -1230,3 +1230,9 @@ CI exato no commit `c4cc33ff377c03ccd999452b9ebff010112cba7f`: SUCCESS, 19/19 jo
 EVIDENCE: `gh run view 49174254335 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, failed=0, SHA exato `c4cc33ff377c03ccd999452b9ebff010112cba7f`.
 
 Tracker continua **0/54 aceitos, 23 parciais (42,6%), 31 pendentes** no contador provisório; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## CI 49174813354 — checkpoint de budget — 2026-12-13
+
+CI exato no SHA documental `cafd096158a3d78f201401f1b32b59d33e73a00e`: SUCCESS 19/19, sem falhas. A matriz incluiu testes multiplataforma, cobertura, contratos MCP, auditoria pública, Inspector e provas nativas Linux/Windows. O estado funcional continua parcialmente verificado conforme acima; este CI valida o commit/checks executados, não homologa o GOAL completo.
+
+EVIDENCE: `gh run view 49174813354 --json status,conclusion,headSha,jobs` -> completed/success, 19/19, failed=0, SHA exato `cafd096158a3d78f201401f1b32b59d33e73a00e`.
