@@ -77,6 +77,9 @@ que o backup está recente. Métricas são locais ao processo e reiniciam junto
 com ele; configure coleta e alerta externos para detectar backups antigos,
 falhas repetidas ou ausência do processo. Os gauges não constituem uma garantia
 de RPO.
+O teste automatizado simula uma falha em uma das cadências de 12 horas e verifica
+idade de 24 horas antes da recuperação, com relógio injetado; ele não comprova RPO
+em tempo real nem substitui um ensaio com falha de armazenamento e carga real.
 Use uma pasta pai de destino controlada pelo operador e sem escritores externos
 concorrentes. O lock coordena instâncias DZ23 cooperantes; não impede outro
 processo com permissão de escrita nessa pasta de criar o destino durante a

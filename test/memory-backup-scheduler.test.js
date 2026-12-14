@@ -63,65 +63,103 @@ test('scheduler is disabled without a directory and bounds its interval', () => 
   assert.throws(() => startMemoryBackupScheduler({memory: {exportSnapshot() {}}, directory: 'unused'}), /maintenance contract v2 rejected adapter/);
 });
 
-test('scheduled backup retries after one transient failure and restores the later recovery point', async t => {
+test('scheduled backup metrics quantify recovery-point age across a missed cadence and recovery', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-retry-'));
   t.after(() => fs.rm(root, {recursive: true, force: true}));
   const memory = new ProjectMemory(path.join(root, 'state'));
   await memory.initProject('retry-project', {summary: 'before failure'});
   const exportSnapshot = memory.exportSnapshot.bind(memory);
   let attempts = 0;
+  let failNext = false;
   memory.exportSnapshot = async () => {
     attempts++;
-    if (attempts === 1) throw Object.assign(new Error('synthetic transient read failure'), {code: 'EIO'});
+    if (failNext) {
+      failNext = false;
+      throw Object.assign(new Error('synthetic transient read failure'), {code: 'EIO'});
+    }
     return exportSnapshot();
   };
 
+  const intervalMs = 12 * 60 * 60 * 1000;
+  let now = Date.UTC(2026, 0, 1);
+  const metrics = new Metrics({clock: () => now});
   const timers = [];
-  const failed = Promise.withResolvers();
-  const firstRetryScheduled = Promise.withResolvers();
+  const initialBackup = Promise.withResolvers();
+  const failureLogged = Promise.withResolvers();
+  const firstTimerScheduled = Promise.withResolvers();
   const recovered = Promise.withResolvers();
-  const secondRetryScheduled = Promise.withResolvers();
+  const secondTimerScheduled = Promise.withResolvers();
+  const thirdTimerScheduled = Promise.withResolvers();
   const errors = [];
-  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 12 * 60 * 60 * 1000,
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs,
+    clock: () => now, metrics,
     scheduleTimer(callback, delay) {
       const timer = {callback, delay, unref() {}};
       timers.push(timer);
-      if (timers.length === 1) firstRetryScheduled.resolve(timer);
-      if (timers.length === 2) secondRetryScheduled.resolve(timer);
+      if (timers.length === 1) firstTimerScheduled.resolve(timer);
+      if (timers.length === 2) secondTimerScheduled.resolve(timer);
+      if (timers.length === 3) thirdTimerScheduled.resolve(timer);
       return timer;
     },
     cancelTimer(timer) { timer.cancelled = true; },
     logger: {
-      info(event, fields) { if (event === 'memory_backup_verified') recovered.resolve(fields); },
-      error(event, fields) { errors.push({event, fields}); failed.resolve({event, fields}); }
+      info(event, fields) {
+        if (event !== 'memory_backup_verified') return;
+        if (attempts === 1) initialBackup.resolve(fields);
+        else recovered.resolve(fields);
+      },
+      error(event, fields) { errors.push({event, fields}); failureLogged.resolve({event, fields}); }
     }
   });
 
-  let nextTimer;
+  let recoveryTimer;
   try {
-    const [failure, retryTimer] = await Promise.all([failed.promise, firstRetryScheduled.promise]);
+    const initial = await initialBackup.promise;
+    assert.equal(initial.bytes > 0, true);
+    const [firstTimer] = await Promise.all([firstTimerScheduled.promise]);
+    assert.equal(timers.length, 1);
+    assert.equal(timers[0].delay, intervalMs);
+    assert.equal(metrics.snapshot().gauges.memory_backup_last_success_timestamp_seconds, now / 1000);
+
+    failNext = true;
+    now += intervalMs;
+    await firstTimer.callback();
+    const [failure, retryTimer] = await Promise.all([failureLogged.promise, secondTimerScheduled.promise]);
     assert.equal(failure.event, 'memory_backup_failed');
     assert.equal(failure.fields.code, 'EIO');
-    assert.equal(retryTimer.delay, 12 * 60 * 60 * 1000);
-    await memory.initProject('retry-project', {summary: 'after failure'});
+    assert.equal(retryTimer.delay, intervalMs);
+    const failedSnapshot = metrics.snapshot();
+    assert.equal(failedSnapshot.gauges.memory_backup_last_success_timestamp_seconds, (now - intervalMs) / 1000);
+    assert.equal(failedSnapshot.gauges.memory_backup_age_seconds, intervalMs / 1000);
+    assert.equal(failedSnapshot.gauges.memory_backup_last_failure_timestamp_seconds, now / 1000);
+    assert.equal(failedSnapshot.counters.memory_backup_failures_total, 1);
+
+    await memory.initProject('retry-project', {summary: 'after missed cadence'});
+    now += intervalMs;
+    assert.equal(metrics.snapshot().gauges.memory_backup_age_seconds, (2 * intervalMs) / 1000);
     await retryTimer.callback();
-    const [verified, scheduledTimer] = await Promise.all([recovered.promise, secondRetryScheduled.promise]);
-    nextTimer = scheduledTimer;
+    const [verified, scheduledTimer] = await Promise.all([recovered.promise, thirdTimerScheduled.promise]);
+    recoveryTimer = scheduledTimer;
     assert.equal(verified.bytes > 0, true);
     assert.equal(typeof verified.sha256, 'string');
-    assert.equal(nextTimer.delay, 12 * 60 * 60 * 1000);
-    assert.equal(attempts, 2);
+    assert.equal(recoveryTimer.delay, intervalMs);
+    assert.equal(attempts, 3);
     assert.equal(errors.length, 1);
+    const recoveredSnapshot = metrics.snapshot();
+    assert.equal(recoveredSnapshot.gauges.memory_backup_last_success_timestamp_seconds, now / 1000);
+    assert.equal(recoveredSnapshot.gauges.memory_backup_age_seconds, 0);
+    assert.equal(recoveredSnapshot.counters.memory_backup_failures_total, 1);
 
-    const [backupName] = await fs.readdir(path.join(root, 'backups'));
+    const backupNames = (await fs.readdir(path.join(root, 'backups'))).filter(name => name.endsWith('.json')).sort();
+    assert.equal(backupNames.length, 2);
     const restored = new ProjectMemory(path.join(root, 'restore'));
-    await restored.importSnapshot(JSON.parse(await fs.readFile(path.join(root, 'backups', backupName), 'utf8')));
-    assert.equal((await restored.getProject('retry-project')).summary, 'after failure');
+    await restored.importSnapshot(JSON.parse(await fs.readFile(path.join(root, 'backups', backupNames.at(-1)), 'utf8')));
+    assert.equal((await restored.getProject('retry-project')).summary, 'after missed cadence');
     assert.equal((await restored.inspectIntegrity()).issues.length, 0);
   } finally {
     await scheduler.stop();
   }
-  assert.equal(nextTimer.cancelled, true);
+  assert.equal(recoveryTimer.cancelled, true);
 });
 
 test('backup metrics distinguish disabled, verified age, and failed attempts', async t => {
