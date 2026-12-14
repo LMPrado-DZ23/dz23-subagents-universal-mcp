@@ -56,6 +56,67 @@ function runFreshWorker(file) {
   });
 }
 
+function runLegacyV7Writer(file) {
+  const source = `
+    import {DatabaseSync} from 'node:sqlite';
+    import fs from 'node:fs/promises';
+    const db = new DatabaseSync(process.argv[1]);
+    const version = db.prepare('PRAGMA user_version').get().user_version;
+    if (version !== 7) throw new Error('Expected legacy schema v7, got ' + version);
+    const insert = db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)');
+    process.stdout.write('READY\\n');
+    while (true) {
+      try { await fs.access(process.argv[2]); break; }
+      catch { await new Promise(resolve => setTimeout(resolve, 10)); }
+    }
+    insert.run('legacy-writer-action', 'legacy-writer-attempt', '{"schema":1,"decision":"unresolved"}');
+    db.close();
+  `;
+  const releaseFile = `${file}.legacy-v7-release`;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source, file, releaseFile], {stdio: ['ignore', 'pipe', 'pipe']});
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', chunk => { stdout = `${stdout}${chunk}`.slice(-2000); });
+  child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
+  const ready = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      child.kill();
+      reject(new Error(`Legacy SQLite writer did not become ready: ${stderr}`));
+    }, 10_000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    const poll = () => {
+      if (stdout.startsWith('READY')) { clearTimeout(timeout); resolve(); }
+      else if (child.exitCode !== null) { clearTimeout(timeout); reject(new Error(`Legacy SQLite writer exited ${child.exitCode}: ${stderr}`)); }
+      else setTimeout(poll, 10);
+    };
+    poll();
+  });
+  let exitTimeout;
+  let exitTimedOut = false;
+  const exit = new Promise((resolve, reject) => {
+    child.once('error', error => { clearTimeout(exitTimeout); reject(error); });
+    child.once('exit', code => {
+      clearTimeout(exitTimeout);
+      if (exitTimedOut) reject(new Error(`Legacy SQLite writer did not exit after release: ${stderr}`));
+      else code === 0 ? resolve() : reject(new Error(`Legacy SQLite writer exited ${code}: ${stderr}`));
+    });
+  });
+  let releasePromise;
+  return {
+    ready,
+    release: () => releasePromise ??= fs.writeFile(releaseFile, 'release').then(() => {
+      if (child.exitCode === null) exitTimeout = setTimeout(() => {
+        exitTimedOut = true;
+        child.kill('SIGKILL');
+      }, 10_000);
+    }),
+    exit,
+    terminate: () => child.kill()
+  };
+}
+
 function runMigrationCrash(file, targetVersion) {
   const migrationUrl = new URL('../src/sqlite-memory-migration.js', import.meta.url).href;
   const transactionUrl = new URL('../src/sqlite-memory-transactions.js', import.meta.url).href;
@@ -815,4 +876,48 @@ sqliteTest('separate processes can append events without sequence collisions', a
   assert.equal(events.length, 40);
   assert.deepEqual(events.map(event => event.seq), Array.from({length: 40}, (_, index) => index + 1));
   reopened.close();
+});
+
+sqliteTest('an open v7 writer remains compatible across the v8 reconciliation migration', async t => {
+  const file = await fixture(t);
+  const {DatabaseSync} = await import('node:sqlite');
+  const current = new SQLiteMemory(file);
+  current.close();
+
+  const legacy = new DatabaseSync(file);
+  legacy.exec(`BEGIN IMMEDIATE;
+    DROP TABLE system_provider_reconciliations;
+    CREATE TABLE system_provider_reconciliations (
+      action_id TEXT PRIMARY KEY,
+      attempt_id TEXT NOT NULL UNIQUE,
+      data TEXT NOT NULL CHECK (json_valid(data))
+    ) STRICT;
+    PRAGMA user_version = 7;
+    COMMIT;`);
+  legacy.close();
+
+  const oldProcess = runLegacyV7Writer(file);
+  t.after(() => oldProcess.terminate());
+  let upgraded;
+  try {
+    await oldProcess.ready;
+    upgraded = new SQLiteMemory(file);
+    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version, 8);
+    upgraded.db.prepare('INSERT INTO system_provider_reconciliations(action_id, attempt_id, data) VALUES (?, ?, ?)')
+      .run('new-v8-action', 'legacy-writer-attempt', '{"schema":2,"decision":"confirmed_not_applied"}');
+    await oldProcess.release();
+    await oldProcess.exit;
+
+    const rows = upgraded.db.prepare('SELECT action_id, attempt_id FROM system_provider_reconciliations WHERE attempt_id = ? ORDER BY action_id')
+      .all('legacy-writer-attempt').map(row => ({...row}));
+    assert.deepEqual(rows, [
+      {action_id: 'legacy-writer-action', attempt_id: 'legacy-writer-attempt'},
+      {action_id: 'new-v8-action', attempt_id: 'legacy-writer-attempt'}
+    ]);
+  } finally {
+    try { await oldProcess.release(); }
+    catch { oldProcess.terminate(); }
+    await oldProcess.exit.catch(() => {});
+    upgraded?.close();
+  }
 });
