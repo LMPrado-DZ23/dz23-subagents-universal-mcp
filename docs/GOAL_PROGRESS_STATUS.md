@@ -1364,3 +1364,11 @@ EVIDENCE local na branch `codex/goal-v3.1-g03`: teste focal -> 1/1 PASS; `node -
 ### G03 concorrência de migração — CI remoto
 
 EVIDENCE: GitHub Actions `49207081404` -> `completed/success`, 19/19 jobs, zero falhas, SHA exato `cbf93a88b87899a8d6ae96de4f6dd0e62a8cc25f`. A branch está sincronizada com `origin`; a revisão independente deste teste segue pendente por limite de agentes. Nenhum status de requisito ou contagem do tracker foi promovido.
+
+## G03 — pré-checagem de espaço e retry de backup automático — 2026-12-14
+
+- O scheduler agora recebe uma função `statFs` injetável (padrão `fs.statfs`) para testar deterministically a precondição de espaço livre. A regressão injeta espaço insuficiente e confirma `ENOSPC` antes de criar snapshot parcial, incremento do contador de falhas, retry no intervalo configurado e recuperação depois de espaço suficiente: o snapshot posterior restaura o estado atualizado e passa inspeção de integridade.
+- Isto valida a recusa por falta de espaço reportada na pré-checagem e recuperação agendada. Não simula esgotamento físico do volume nem `ENOSPC` durante escrita/sync; esses comportamentos seguem `NOT_VERIFIED` e estão documentados em `docs/OPERATIONS.md`.
+- Nenhum requisito-pai foi promovido. Tracker provisório continua 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE local na branch `codex/goal-v3.1-g03`: suíte scheduler+observability -> 13/13 PASS; `npm run test:contract` -> 48/48 PASS; `npm test` -> 646/646 PASS, zero skips; `npm run check` -> 178 arquivos JS, 0 lint; `npm run check:release` -> PASS/301; `npm run check:public` -> PASS, 302 tracked/301 listed; `git diff --check` -> PASS. Revisão independente não realizada: limite de threads de agentes. CI deste SHA pendente.

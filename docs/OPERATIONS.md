@@ -62,6 +62,10 @@ antes de ativar a cadência. A cada execução, o job exige espaço livre sufici
 para o snapshot mais 10 MiB; armazenamento cheio gera erro no log e nova
 tentativa no próximo ciclo. Configure monitoramento/alertas do volume e planeje
 capacidade, pois o histórico é ilimitado por decisão do proprietário.
+O teste automatizado injeta capacidade insuficiente no `statfs`, verifica `ENOSPC`
+antes da publicação (sem snapshot parcial) e confirma recuperação no ciclo seguinte
+quando há espaço reportado. Ele não esgota fisicamente um volume nem cobre `ENOSPC`
+durante a gravação; esse cenário permanece sem verificação.
 Em servidores HTTP, `/metrics` expõe `memory_backup_enabled`,
 `memory_backup_last_success_timestamp_seconds`, `memory_backup_age_seconds`,
 `memory_backup_last_failure_timestamp_seconds` e o contador

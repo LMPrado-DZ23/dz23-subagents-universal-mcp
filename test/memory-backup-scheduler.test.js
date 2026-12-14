@@ -162,6 +162,69 @@ test('scheduled backup metrics quantify recovery-point age across a missed caden
   assert.equal(recoveryTimer.cancelled, true);
 });
 
+test('automatic backup fails closed before publication when capacity is insufficient and recovers on retry', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-enospc-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('capacity-project', {summary: 'before retry'});
+  let capacityAvailable = false;
+  const timers = [];
+  const failed = Promise.withResolvers();
+  const retryScheduled = Promise.withResolvers();
+  const backupVerified = Promise.withResolvers();
+  const nextRetryScheduled = Promise.withResolvers();
+  const errors = [];
+  const metrics = new Metrics();
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000,
+    metrics,
+    statFs: async () => ({bavail: capacityAvailable ? 64 * 1024 * 1024 : 0, bsize: 1}),
+    scheduleTimer(callback, delay) {
+      const timer = {callback, delay, unref() {}};
+      timers.push(timer);
+      if (timers.length === 1) retryScheduled.resolve(timer);
+      if (timers.length === 2) nextRetryScheduled.resolve(timer);
+      return timer;
+    },
+    cancelTimer(timer) { timer.cancelled = true; },
+    logger: {
+      info(event, fields) { if (event === 'memory_backup_verified') backupVerified.resolve(fields); },
+      error(event, fields) { errors.push({event, fields}); failed.resolve({event, fields}); }
+    }
+  });
+
+  let nextTimer;
+  try {
+    const [failure, retryTimer] = await Promise.all([failed.promise, retryScheduled.promise]);
+    assert.equal(failure.event, 'memory_backup_failed');
+    assert.equal(failure.fields.code, 'ENOSPC');
+    assert.equal(retryTimer.delay, 60_000);
+    assert.deepEqual(await fs.readdir(path.join(root, 'backups')), []);
+    assert.equal(metrics.snapshot().counters.memory_backup_failures_total, 1);
+    assert.equal(metrics.snapshot().gauges.memory_backup_last_success_timestamp_seconds, null);
+    assert.equal(errors.length, 1);
+
+    await memory.initProject('capacity-project', {summary: 'after capacity recovery'});
+    capacityAvailable = true;
+    await retryTimer.callback();
+    const [verified, scheduledTimer] = await Promise.all([backupVerified.promise, nextRetryScheduled.promise]);
+    nextTimer = scheduledTimer;
+    assert.equal(verified.bytes > 0, true);
+    assert.equal(typeof verified.sha256, 'string');
+    assert.equal(nextTimer.delay, 60_000);
+    assert.equal((await fs.readdir(path.join(root, 'backups'))).filter(name => name.endsWith('.json')).length, 1);
+    assert.equal(metrics.snapshot().counters.memory_backup_failures_total, 1);
+
+    const [backupName] = (await fs.readdir(path.join(root, 'backups'))).filter(name => name.endsWith('.json'));
+    const restored = new ProjectMemory(path.join(root, 'restore'));
+    await restored.importSnapshot(JSON.parse(await fs.readFile(path.join(root, 'backups', backupName), 'utf8')));
+    assert.equal((await restored.getProject('capacity-project')).summary, 'after capacity recovery');
+    assert.deepEqual((await restored.inspectIntegrity()).issues, []);
+  } finally {
+    await scheduler.stop();
+  }
+  assert.equal(nextTimer.cancelled, true);
+});
+
 test('backup metrics distinguish disabled, verified age, and failed attempts', async t => {
   const disabledMetrics = new Metrics({clock: () => 10_000});
   const disabled = startMemoryBackupScheduler({memory: {}, directory: null, metrics: disabledMetrics});
