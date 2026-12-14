@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "2f7428417ebae1fc712bfc1428bfe2d56a60ebe1d98f363294c20eef30251dc1"
+      "sha256": "a306667feb67c6a7969670951c6aa37cb110f581c20dced0c7d2b68b009fcdf1"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -1176,7 +1176,7 @@
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "0d359f966dece9e35d277f609e3dc5969ea8d102891b53aab25a9cdb223516d7"
+      "sha256": "9396d98d061a410d699816bc6ba56e8d60b3e99ea106372fed1d8d4a4aed6cc8"
     },
     {
       "path": "test/structured-output-escalation.test.js",
