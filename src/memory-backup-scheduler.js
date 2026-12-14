@@ -12,7 +12,8 @@ const DEFAULT_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const MIN_FREE_SPACE_BYTES = 10 * 1024 * 1024;
 
 /** Opt-in verified portable snapshots. Backups are append-only; this module never purges them. */
-export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFAULT_INTERVAL_MS, logger = console}) {
+export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFAULT_INTERVAL_MS, logger = console,
+  scheduleTimer = setTimeout, cancelTimer = clearTimeout}) {
   if (!directory) return {enabled: false, stop: async () => {}};
   if (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000 || intervalMs > DEFAULT_INTERVAL_MS) {
     throw new RangeError('Backup interval must be between one minute and twelve hours');
@@ -70,13 +71,13 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
     } catch (error) {
       logger.error?.('memory_backup_failed', {error_name: error?.name, code: error?.code});
     } finally {
-      if (!stopped) { timer = setTimeout(run, intervalMs); timer.unref?.(); }
+      if (!stopped) { timer = scheduleTimer(run, intervalMs); timer.unref?.(); }
     }
   };
   void run();
   return {enabled: true, backupOnce, stop: async (timeoutMs = 5000) => {
     stopped = true;
-    clearTimeout(timer);
+    if (timer) cancelTimer(timer);
     if (!running) return;
     let timeout;
     const expired = new Promise(resolve => { timeout = setTimeout(() => resolve(false), timeoutMs); });

@@ -62,6 +62,67 @@ test('scheduler is disabled without a directory and bounds its interval', () => 
   assert.throws(() => startMemoryBackupScheduler({memory: {exportSnapshot() {}}, directory: 'unused'}), /maintenance contract v2 rejected adapter/);
 });
 
+test('scheduled backup retries after one transient failure and restores the later recovery point', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-retry-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('retry-project', {summary: 'before failure'});
+  const exportSnapshot = memory.exportSnapshot.bind(memory);
+  let attempts = 0;
+  memory.exportSnapshot = async () => {
+    attempts++;
+    if (attempts === 1) throw Object.assign(new Error('synthetic transient read failure'), {code: 'EIO'});
+    return exportSnapshot();
+  };
+
+  const timers = [];
+  const failed = Promise.withResolvers();
+  const firstRetryScheduled = Promise.withResolvers();
+  const recovered = Promise.withResolvers();
+  const secondRetryScheduled = Promise.withResolvers();
+  const errors = [];
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 12 * 60 * 60 * 1000,
+    scheduleTimer(callback, delay) {
+      const timer = {callback, delay, unref() {}};
+      timers.push(timer);
+      if (timers.length === 1) firstRetryScheduled.resolve(timer);
+      if (timers.length === 2) secondRetryScheduled.resolve(timer);
+      return timer;
+    },
+    cancelTimer(timer) { timer.cancelled = true; },
+    logger: {
+      info(event, fields) { if (event === 'memory_backup_verified') recovered.resolve(fields); },
+      error(event, fields) { errors.push({event, fields}); failed.resolve({event, fields}); }
+    }
+  });
+
+  let nextTimer;
+  try {
+    const [failure, retryTimer] = await Promise.all([failed.promise, firstRetryScheduled.promise]);
+    assert.equal(failure.event, 'memory_backup_failed');
+    assert.equal(failure.fields.code, 'EIO');
+    assert.equal(retryTimer.delay, 12 * 60 * 60 * 1000);
+    await memory.initProject('retry-project', {summary: 'after failure'});
+    await retryTimer.callback();
+    const [verified, scheduledTimer] = await Promise.all([recovered.promise, secondRetryScheduled.promise]);
+    nextTimer = scheduledTimer;
+    assert.equal(verified.bytes > 0, true);
+    assert.equal(typeof verified.sha256, 'string');
+    assert.equal(nextTimer.delay, 12 * 60 * 60 * 1000);
+    assert.equal(attempts, 2);
+    assert.equal(errors.length, 1);
+
+    const [backupName] = await fs.readdir(path.join(root, 'backups'));
+    const restored = new ProjectMemory(path.join(root, 'restore'));
+    await restored.importSnapshot(JSON.parse(await fs.readFile(path.join(root, 'backups', backupName), 'utf8')));
+    assert.equal((await restored.getProject('retry-project')).summary, 'after failure');
+    assert.equal((await restored.inspectIntegrity()).issues.length, 0);
+  } finally {
+    await scheduler.stop();
+  }
+  assert.equal(nextTimer.cancelled, true);
+});
+
 test('automatic snapshots fail closed while a confirmed memory erasure is active', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-erasure-guard-'));
   t.after(() => fs.rm(root, {recursive: true, force: true}));
