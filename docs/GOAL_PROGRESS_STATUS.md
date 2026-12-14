@@ -8,6 +8,14 @@
 
 EVIDENCE: `node --test --test-name-pattern="filesystem usage transaction recovers after process death between durable projections" test/usage-transactions.test.js` -> PASS 1/1, zero failures/skips, 41.1 s; linha atualizada em `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md`; SHA de execução `c1bd605480d4d0a68173410966394b092cb0b12f` antes do commit documental desta correção. Tracker continua provisório 0/54 aceitos, 23 parciais, 31 pendentes; oficial `NOT_VERIFIED`.
 
+## CI — crosswalk de obrigações V3.1 §10 / V3.2 §15 — 2026-12-14
+
+- O CI exato do commit `c1bd605480d4d0a68173410966394b092cb0b12f` concluiu `SUCCESS`, 19/19 jobs, run `49286427246`. Isso valida o commit dos crosswalks e da reconciliação dos entregáveis §10/§15.
+- Esse CI antecede o follow-up G03 `488c4f51c62a03620db71084f2d86a9a165bb038`; o CI do SHA atual é `49287131044`, ainda `queued`. O resultado de um SHA não é transferido para o outro.
+- CI valida gates automatizados do repositório, não fecha G00 ou G03, não substitui revisão independente da matriz e não altera o roll-up.
+
+EVIDENCE: GitHub Actions run `49286427246` -> `completed/success`, 19 jobs/19 success, zero failures, SHA exato `c1bd605480d4d0a68173410966394b092cb0b12f`; run `49287131044` para `488c4f51c62a03620db71084f2d86a9a165bb038` -> `queued` na última consulta.
+
 ## G00 — lacunas do GOAL §10 e adendo V3.2 §15 — 2026-12-14
 
 - CI do checkpoint anterior terminou SUCCESS no SHA `9b12d1d85998d12b8a05bff97f5a6d7bc893f646` (run `49284381082`). Isso verifica o commit anterior, não estas alterações documentais.
