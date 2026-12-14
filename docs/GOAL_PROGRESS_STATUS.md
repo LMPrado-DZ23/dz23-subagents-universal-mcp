@@ -1476,6 +1476,14 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 
 Tracker provisório segue **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
+## G00 — reconciliação documental dos registros U15/U17 — 2026-12-14
+
+- Acrescentei a tabela por oito tipos de registro de GOAL §8 com campos literais, artefatos existentes, relação candidata U15/U17 e verificação necessária. Onde não há artefato verificável, ficou declarado como lacuna; isso não implementa um ledger canônico nem comprova retomada entre harnesses.
+- Revisão read-only Pauli confirmou os campos do GOAL e apontou um caminho de checkpoint sem localização e testes não nomeados. Corrigi ambos: explicitei que não há checkpoint de harness versionado encontrado no repo e listei os testes relacionados, qualificando-os como cobertura parcial. O revisor não executou testes.
+- A tabela melhora o crosswalk, mas não fecha G00/U15/U17 e não promove requisito-pai.
+
+Tracker provisório segue **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G08 — verificação local da suíte de patch sandbox — 2026-12-14
 
 - Reexecutei a suíte completa de sandbox no SHA `b3a3eb68eee663b90fcd3fbb491482e09d5fffa4`, sem alterações no worktree. Resultado: 22/22 PASS, 0 FAIL, 0 skipped; duração 513.507 ms.
