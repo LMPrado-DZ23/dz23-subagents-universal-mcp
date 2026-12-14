@@ -98,6 +98,7 @@ test('scheduled backup metrics quantify recovery-point age across a missed caden
   };
 
   const intervalMs = 12 * 60 * 60 * 1000;
+  const retryIntervalMs = 60 * 60 * 1000;
   let now = Date.UTC(2026, 0, 1);
   const metrics = new Metrics({clock: () => now});
   const timers = [];
@@ -144,7 +145,7 @@ test('scheduled backup metrics quantify recovery-point age across a missed caden
     const [failure, retryTimer] = await Promise.all([failureLogged.promise, secondTimerScheduled.promise]);
     assert.equal(failure.event, 'memory_backup_failed');
     assert.equal(failure.fields.code, 'EIO');
-    assert.equal(retryTimer.delay, intervalMs);
+    assert.equal(retryTimer.delay, retryIntervalMs);
     const failedSnapshot = metrics.snapshot();
     assert.equal(failedSnapshot.gauges.memory_backup_last_success_timestamp_seconds, (now - intervalMs) / 1000);
     assert.equal(failedSnapshot.gauges.memory_backup_age_seconds, intervalMs / 1000);
@@ -152,8 +153,8 @@ test('scheduled backup metrics quantify recovery-point age across a missed caden
     assert.equal(failedSnapshot.counters.memory_backup_failures_total, 1);
 
     await memory.initProject('retry-project', {summary: 'after missed cadence'});
-    now += intervalMs;
-    assert.equal(metrics.snapshot().gauges.memory_backup_age_seconds, (2 * intervalMs) / 1000);
+    now += retryIntervalMs;
+    assert.equal(metrics.snapshot().gauges.memory_backup_age_seconds, (intervalMs + retryIntervalMs) / 1000);
     await retryTimer.callback();
     const [verified, scheduledTimer] = await Promise.all([recovered.promise, thirdTimerScheduled.promise]);
     recoveryTimer = scheduledTimer;

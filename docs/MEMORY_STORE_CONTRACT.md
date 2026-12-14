@@ -232,12 +232,12 @@ RPO measurement requires a running backup cadence plus fault injection and a
 representative workload. Continue measuring RTO on each supported target
 profile; snapshot import latency alone is not a service RTO.
 
-The deterministic scheduler regression models a verified snapshot at time T0,
-one failed export at T+12 hours, and a successful retry at T+24 hours. It checks
-that the exposed backup age reaches 24 hours before recovery and that the later
-verified snapshot restores state written after the missed cadence. It uses an
-injected clock and synthetic export failure; it validates the scheduler's
-modeled recovery-point accounting, not elapsed wall-clock behavior, a real
+The deterministic scheduler regression models a verified snapshot at T0, one
+failed export at T+12 hours, and a retry after one hour at T+13 hours. It checks
+that recovery-point age remains below the proposed 24-hour limit in the modeled
+single-failure case and that the verified snapshot restores state written after
+the missed cadence. It uses an injected clock and synthetic export failure; it
+validates the scheduler's modeled recovery-point accounting, not elapsed wall-clock behavior, a real
 storage fault, production workload, or the delegated RPO objective. The RPO
 gate remains `NOT_VERIFIED` pending a representative fault-injection rehearsal.
 

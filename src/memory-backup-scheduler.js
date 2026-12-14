@@ -9,6 +9,7 @@ import {recoverAutomaticMemoryBackupErasuresUnlocked} from './memory-erasure-bac
 import {assertNoActiveMemoryErasure} from './memory-erasure-guard.js';
 
 const DEFAULT_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const MAX_RETRY_INTERVAL_MS = 60 * 60 * 1000;
 const MIN_FREE_SPACE_BYTES = 10 * 1024 * 1024;
 
 /** Opt-in verified portable snapshots. Backups are append-only; this module never purges them. */
@@ -80,13 +81,15 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
   };
 
   const run = async () => {
+    let nextIntervalMs = intervalMs;
     try {
       const result = await backupOnce();
       logger.info?.('memory_backup_verified', {bytes: result.bytes, sha256: result.sha256});
     } catch (error) {
+      nextIntervalMs = Math.min(intervalMs, MAX_RETRY_INTERVAL_MS);
       logger.error?.('memory_backup_failed', {error_name: error?.name, code: error?.code});
     } finally {
-      if (!stopped) { timer = scheduleTimer(run, intervalMs); timer.unref?.(); }
+      if (!stopped) { timer = scheduleTimer(run, nextIntervalMs); timer.unref?.(); }
     }
   };
   void run();

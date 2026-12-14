@@ -50,6 +50,9 @@ configuração deliberadamente. Para snapshots periódicos automáticos do store
 selecionado, configure `DZ23_MEMORY_BACKUP_DIR`. O agendador faz
 um backup ao iniciar e repete no intervalo configurado, com padrão de 12 horas
 (`DZ23_MEMORY_BACKUP_INTERVAL_MS`, mínimo de 1 minuto e máximo de 12 horas).
+Após uma falha, tenta novamente em até 1 hora (ou no intervalo configurado,
+se menor); execuções bem-sucedidas mantêm a cadência configurada. Isso não
+comprova RPO real, que depende de ensaio representativo.
 Cada snapshot é reimportado em diretório temporário e inspecionado antes da
 publicação; falhas são registradas sem interromper o servidor. Sem
 `DZ23_MEMORY_BACKUP_DIR`, o recurso permanece desligado. Backups SQLite exigem

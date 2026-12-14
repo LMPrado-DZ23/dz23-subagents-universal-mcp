@@ -160,7 +160,7 @@
     },
     {
       "path": "docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md",
-      "sha256": "a1dc8e30f2658017185d34e546dac6f3b9df0f5248f03fb772488e477dd84256"
+      "sha256": "2aed1cc2234c3ef549863ec9c20183ccb975e0c154c10cbd1c9e766277554710"
     },
     {
       "path": "docs/G00_ATOMS_G06_G08_U13_U18_DRAFT.md",
@@ -324,7 +324,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "15d5e841d100a626c579aef895e70c6b01ba468a14ea0d54706731ea32232e2b"
+      "sha256": "e5ba52aa0e3b82834075cc3541f13c4c1ca02a3798a7df165f30b6ebbc9e8e79"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "bc2b02c450f44c12073fc470fad117d25bdd92ced685b414d4bb401646f264b3"
+      "sha256": "8aa5b868c2e990a217daa2619e816fa8c6b9be3039ef9c9c935eda9337cbc79f"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -652,7 +652,7 @@
     },
     {
       "path": "src/memory-backup-scheduler.js",
-      "sha256": "00df4ad3fa632b4613de843ad2b3ad7772104dbeca1046a240728551c6a7cb50"
+      "sha256": "1a30f10c3c75ac11aca8578dccc99ea45ffb6397faeb140214d59acab238e82b"
     },
     {
       "path": "src/memory-budget-reservations.js",
@@ -1068,7 +1068,7 @@
     },
     {
       "path": "test/memory-backup-scheduler.test.js",
-      "sha256": "4278e26521d1bf73be291f02286a4ff0fea6c3eaa5a3ae66b665535c8e387097"
+      "sha256": "ba9650aae7449b8d3eb329fff66c01fad566798e4be3bcd7560d7ae2f3115a0a"
     },
     {
       "path": "test/memory-erase-filesystem.test.js",
