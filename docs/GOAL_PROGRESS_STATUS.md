@@ -1428,7 +1428,7 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 - Revisão independente não disponível nesta sessão por limite de threads de agentes; chamada externa segue sem custo máximo demonstrável dentro do teto autorizado. Nenhum revisor foi simulado.
 - G03 continua `IN_PROGRESS`; nenhum requisito-pai promovido.
 
-EVIDENCE local: três execuções de `node --test --test-name-pattern="schema migration waits at BEGIN IMMEDIATE" test/sqlite-memory.test.js` -> 3/3 PASS; `npm run check` -> PASS, 178 arquivos JavaScript, zero lint. Release/public gates após atualizar manifesto e CI desta alteração permanecem pendentes.
+EVIDENCE: três execuções de `node --test --test-name-pattern="schema migration waits at BEGIN IMMEDIATE" test/sqlite-memory.test.js` -> 3/3 PASS; `npm run check` -> PASS, 178 arquivos JavaScript, zero lint; `npm run check:release` -> PASS, 301 arquivos; `npm run check:public` -> PASS, 302 rastreados/301 listados; `git diff --check` -> PASS. Commit `fc71c848f5b804796b76d7137f368833f137e95e` enviado à branch autorizada; GitHub Actions `49233550564` -> SUCCESS 19/19 jobs, zero falhas, SHA exato. Revisão independente permanece não realizada.
 
 Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; progresso oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
