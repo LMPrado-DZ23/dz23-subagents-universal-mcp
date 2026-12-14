@@ -95,15 +95,19 @@ export async function inspectLock(lockPath, {staleMs = 30_000, now = Date.now(),
       removable = true;
       reason = 'owner_pid_reused';
     } else if (!reason && sameHostProven) {
-      const observedIdentity = typeof owner.process_start_identity === 'string'
-        ? await Promise.resolve().then(() => getProcessStartIdentity(owner.pid)).catch(() => null) : null;
-      if (observedIdentity && observedIdentity !== owner.process_start_identity) {
+      const alive = isProcessAlive(owner.pid);
+      if (alive === false) {
         removable = true;
-        reason = 'owner_pid_reused';
+        reason = 'owner_process_not_running';
       } else {
-        const alive = isProcessAlive(owner.pid);
-        removable = alive === false;
-        reason = alive === false ? 'owner_process_not_running' : alive ? 'owner_process_running' : 'owner_process_unknown';
+        const observedIdentity = typeof owner.process_start_identity === 'string'
+          ? await Promise.resolve().then(() => getProcessStartIdentity(owner.pid)).catch(() => null) : null;
+        if (observedIdentity && observedIdentity !== owner.process_start_identity) {
+          removable = true;
+          reason = 'owner_pid_reused';
+        } else {
+          reason = alive ? 'owner_process_running' : 'owner_process_unknown';
+        }
       }
     }
   }

@@ -15,16 +15,15 @@ function digest(value) {
 async function windowsHostIdentity() {
   const systemRoot = process.env.SystemRoot || process.env.WINDIR;
   if (!systemRoot) return null;
-  const executable = path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const script = "$ErrorActionPreference='Stop';$v=(Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -Name MachineGuid -ErrorAction Stop).MachineGuid;[Console]::Out.Write([string]$v)";
+  const executable = path.join(systemRoot, 'System32', 'reg.exe');
   try {
-    const {stdout} = await execFileAsync(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
+    const {stdout} = await execFileAsync(executable, ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], {
       cwd: systemRoot, env: {SystemRoot: systemRoot, WINDIR: systemRoot,
-        PATH: `${path.join(systemRoot, 'System32')};${path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0')}`,
-        PSModulePath: path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules')},
-      encoding: 'utf8', timeout: 1500, windowsHide: true, maxBuffer: 1024
+        PATH: path.join(systemRoot, 'System32')},
+      encoding: 'utf8', timeout: 3000, windowsHide: true, maxBuffer: 2048
     });
-    return digest(stdout);
+    const machineGuid = stdout.match(/^\s*MachineGuid\s+REG_\w+\s+(.+)$/im)?.[1];
+    return digest(machineGuid);
   } catch { return null; }
 }
 
