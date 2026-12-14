@@ -65,7 +65,7 @@ EVIDENCE: PowerShell parse -> 271/271 IDs únicos e paridade exata com o JSON; s
 4. G00:17 foi marcado como agregador de G00:07/G00:08 e excluído da contagem independente até reconciliação.
 5. G11:19–21, G11:25, G11:26 e G11:29 foram marcados como restrição, condição transversal ou rollup, sem contagem independente.
 6. U20:06 não apresenta negação não autorizada como aceite originário de U20; essa checagem fica derivada de G02/U10/U21.
-7. As quatro tabelas foram normalizadas para o mesmo esquema de 16 colunas: ID, origem, perfil, prioridade, dependências, dono, estimativa, risco, critério de aceite, teste, evidência, rollback, assessment_status, implementation_state, evidence_status e record_class.
+7. As quatro tabelas têm 16 campos-base comuns (ID, origem, perfil, prioridade, dependências, dono, estimativa, risco, critério de aceite, teste, evidência, rollback, assessment_status, implementation_state, evidence_status e record_class) e uma 17ª coluna consultiva, `independent_audit_recommendation`. Essa coluna preserva a recomendação externa por candidato; não substitui `record_class`, não é decisão canônica e não altera estado nem denominador.
 8. Os lotes permanecem drafts. Ainda faltam atomização por resultado verificável, classificação de casos de teste versus requisitos, crosswalk cruzado G↔U↔§10/A/H e referência inequívoca seção+ID+linha.
 
 ## Achados que ainda bloqueiam o denominador
@@ -75,7 +75,7 @@ EVIDENCE: PowerShell parse -> 271/271 IDs únicos e paridade exata com o JSON; s
 - **P2 aberto:** estados reais por requisito ainda não foram aferidos; `assessment_status=UNASSESSED` fica fora da matriz GOAL; preencher o estado permitido depois de verificar cada implementação/evidência. Relações duplicadas/transversais precisam de mapa que rotule `SAME_REQUIREMENT`, `AGGREGATE_GATE`, `SUBCHECK`, `CROSS_CUTTING_CONDITION` ou `DISTINCT_REQUIREMENT`, com evidência de origem e decisão de contagem.
 - **P2 aberto:** em G09, a preservação de dados ainda precisa de critério por operação do ciclo; G10:29 aguarda protocolo/tolerâncias; U20 aguarda inventário de destinos/stores. G11:16 cita desktop/mobile diretamente conforme G11 e aplica tablet condicionalmente conforme U22; os subchecks U22:11–18 ficam condicionais e fora da contagem se não houver UI aplicável.
 - **P2 aberto:** condições por perfil, plataforma, cliente e disponibilidade têm de se tornar aplicabilidade explícita; não podem ser contadas como obrigatórias sem condição definida.
-- **P2 aberto:** falta classificar cada registro e seu vínculo com requisitos-pai. Schema comum de 16 colunas, estrutura e IDs únicos foram confirmados; isso não resolve duplicatas nem independência dos candidatos.
+- **P2 aberto:** falta classificar cada registro e seu vínculo com requisitos-pai. Os 16 campos-base comuns, a 17ª coluna consultiva e os IDs únicos foram confirmados; isso não resolve duplicatas nem independência dos candidatos.
 - P3 anterior em G00–G02/U01–U06 foi corrigido: `YES (...)` virou `SOURCE_CRITERION — ...`, sem sugerir aprovação.
 - **P2 aberto:** atributos exigidos pelo GOAL devem estar presentes por registro ou ser herdados por regra inequívoca. Estimativa, dono, prioridade e risco permanecem UNKNOWN/pending quando não fornecidos.
 
@@ -670,6 +670,14 @@ EVIDENCE: follow-ups Confucius/Averroes; `docs/G00_REMAINING_CANDIDATES_CROSSWAL
 Fermat confirmou que a nota de evidência §14 é precisa e escopada aos documentos, H10/H12/H14/H18 têm evidências parciais com limites, e §15 tem checklist no seu crosswalk específico; nenhum H foi promovido. Por simetria, U12:14 explicita candidate class `CONDITIONAL` por perfil para x64/ARM64; U12:13 permanece candidate `DISTINCT_REQUIREMENT` para paths Windows/Linux. Ambas seguem `NOT_VERIFIED` e raw recommendations intactas.
 
 EVIDENCE: follow-up Fermat/Averroes; docs citados acima; sem alteração de requisito/merge/denominador.
+
+### Errata de colunas e paridade das recomendações dos lotes — 2026-12-13
+
+Auditoria independente read-only apontou que esta página chamava as tabelas de “16 colunas”, embora os cabeçalhos correntes tenham 17: 16 campos-base e `independent_audit_recommendation`, consultivo. Corrigi esta descrição e a lista de pendências para separar o campo consultivo do schema-base.
+
+Uma revalidação por schema confirmou os quatro JSONs de origem pelos SHA-256 registrados em `G00_ATOMIZATION_REPORT_PROVENANCE.md`. Foram conferidos 823 IDs-fonte contra as linhas primárias dos quatro drafts: nenhum ID ausente e zero divergências após normalizar os vocabulários conforme mapeamento documentado (`retain_distinct` → `DISTINCT_REQUIREMENT`; `aggregate` → `AGGREGATE_GATE`; rótulos equivalentes em caixa alta nos demais schemas). No primeiro lote, seis valores de `independent_audit_recommendation` não preservavam a recomendação original `CONDITIONAL`; corrigi G01:15, G02:10, U02:01, U05:08, U05:09 e U06:08. `record_class` continua distinto da recomendação, e os quatro inventários continuam drafts: esta paridade não aprova candidatos nem altera aplicabilidade, estado ou denominador.
+
+EVIDENCE: revisões read-only Chandrasekhar e follow-ups -> erro 16/17 corrigido e script inspecionado sem achado material; `node scripts/verify-g00-atomization-parity.mjs <source-json-directory>` -> `G00_ATOMIZATION_PARITY=PASS source_ids=823 missing=0 unexpected=0 recommendation_mismatches=0 schemas=4`; caso negativo temporário substituiu G00:01 por G00:99 e foi rejeitado como origem ausente + ID inesperado. Limite: parser depende do formato de tabela Markdown atual, sem pipes literais dentro das células; o auditor não executou o script, portanto execução é evidência local. Roll-up inalterado: 0/54 aceitos, 23 parciais, 31 pendentes; denominador provisório; `NOT_RELEASE_READY`.
 
 Paridade raw final do crosswalk restante U09/U10/U12: comparação Node do JSON e linhas Markdown confirmou 86 IDs únicos (32/29/25), todos presentes no JSON, tabela com 15 colunas e 0 divergências no campo fonte `recommended_disposition`. Resultado é preservação da auditoria, não aprovação de classes/merge.
 
