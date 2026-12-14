@@ -1646,3 +1646,13 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 EVIDENCE: revisão independente em duas passadas, final com SHA do Plano verificado; `npm run check:release` -> PASS (301 arquivos); `npm run check:public` -> PASS (302 rastreados/301 listados); `git diff --check` -> PASS. GitHub Actions `49264652460` concluiu `SUCCESS`, 19/19 jobs, zero falhas no SHA exato `f840a5a932830b33e4dcf6382fab66e601e135ba`.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G03 — fechamento da validação do crash matrix de transações — 2026-12-14
+
+- CI do SHA `0ad497a381e512349d44fa9457dd701591fe11a5` concluiu `SUCCESS`, 19/19 jobs, zero falhas, zero jobs pendentes (GitHub Actions run `49294005324`). Isso inclui a matriz Node 22/24/26 em Windows, macOS ARM/Intel e Linux, além dos gates de contrato, cobertura, Inspector, manifesto/publicação e addon nativo.
+- Revisão independente read-only de Ohm no mesmo SHA: nenhum achado na recuperação após publicação do manifesto. O revisor confirmou os cinco pontos de interrupção exercitados (manifesto, missão, log, agregado de projeto e agregado diário), validação de valores recuperados e replay idempotente. A revisão declara explicitamente que cobre somente esta fatia e não fecha G03.
+- Resultado: evidência da fatia atualizada para CI remoto e revisão independente aprovados; nenhum requisito-pai promovido.
+
+EVIDENCE: `gh run view 49294005324 --json status,conclusion,headSha,jobs` -> `completed/success`, SHA exato acima, 19 jobs `success`, 0 `failure`, 0 não concluídos; revisão independente Ohm -> verificação do mesmo SHA, nenhum achado, escopo limitado à fatia; testes locais previamente registrados -> `node --test test/usage-transactions.test.js` 10/10, `npm run check` PASS (178 JS, 0 lint), `npm run check:release` PASS (301 arquivos), `npm run check:public` PASS (302 rastreados/301 listados), `git diff --check` PASS.
+
+Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; **progresso oficial do projeto `NOT_VERIFIED`** porque G00 ainda não congelou o denominador normativo; projeto `NOT_RELEASE_READY`.
