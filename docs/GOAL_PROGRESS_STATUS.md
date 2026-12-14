@@ -1,5 +1,13 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — corrigir evidência obsoleta e reexecutar recuperação com defaults — 2026-12-14
+
+- A matriz ainda dizia que o teste de transação usava `lockStaleMs=5s`/`lockTimeoutMs=15s` e descrevia defaults antigos de 20s/30s. A fonte executável atual usa defaults de 30s stale e 35s timeout; corrigi a descrição, preservando a limitação de que o teste não cobre todos os pontos de crash, plataformas ou filesystems.
+- Reexecutei o teste focal no worktree/HEAD `c1bd605480d4d0a68173410966394b092cb0b12f`: subprocesso morre após primeira projeção; restart espera o heartbeat real ultrapassar o limiar stale, recupera projeções restantes e confirma replay idempotente.
+- Este resultado é evidência de um cenário de recuperação; não fecha o requisito pai G03 nem aumenta o roll-up, pois paridade comportamental dos stores, outras fronteiras de crash, matriz de migração/restore/erasure e homologações permanecem abertas.
+
+EVIDENCE: `node --test --test-name-pattern="filesystem usage transaction recovers after process death between durable projections" test/usage-transactions.test.js` -> PASS 1/1, zero failures/skips, 41.1 s; linha atualizada em `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md`; SHA de execução `c1bd605480d4d0a68173410966394b092cb0b12f` antes do commit documental desta correção. Tracker continua provisório 0/54 aceitos, 23 parciais, 31 pendentes; oficial `NOT_VERIFIED`.
+
 ## G00 — lacunas do GOAL §10 e adendo V3.2 §15 — 2026-12-14
 
 - CI do checkpoint anterior terminou SUCCESS no SHA `9b12d1d85998d12b8a05bff97f5a6d7bc893f646` (run `49284381082`). Isso verifica o commit anterior, não estas alterações documentais.
