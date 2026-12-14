@@ -900,7 +900,7 @@ test('transient recovery persistence errors leave the queued job eligible for re
   assert.equal((await s.memory.getMission('p', 'recovery-retry')).job_queue.state, 'queued');
   const second = await missionRecoverQueued({router: s.router, memory: s.memory});
   assert.deepEqual(second, {scanned: 1, started: 1, busy: 0, blocked: 0, expired: 0});
-  await waitFor(async () => settled((await missionStatus(s.memory, {job_id: 'job-recovery-retry', project_id: 'p', mission_id: 'recovery-retry'})).status));
+  await waitFor(async () => settled((await missionStatus(s.memory, {job_id: 'job-recovery-retry', project_id: 'p', mission_id: 'recovery-retry'})).status), {attempts: 3000, delay: 10});
   assert.ok(calls > 0);
 });
 

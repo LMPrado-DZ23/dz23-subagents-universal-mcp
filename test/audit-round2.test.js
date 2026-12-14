@@ -72,6 +72,24 @@ test('a lock owned by an earlier process with the same PID (restarted container)
   assert.equal((await inspectLock(lockPath)).removable, false, 'without a start time the running PID is trusted');
 });
 
+test('a stale lock is recoverable when its live PID now identifies a different process', async t => {
+  const lockPath = path.join(await tempDir(t), '.lock');
+  fs.mkdirSync(lockPath);
+  const at = new Date(Date.now() - 120_000).toISOString();
+  const owner = {pid: process.pid + 100_000, hostname: os.hostname(), created_at: new Date(Date.now() - 1000).toISOString(),
+    updated_at: at, lock_version: 1, process_start_identity: 'process-start:old'};
+  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(owner));
+  const reused = await inspectLock(lockPath, {
+    getProcessStartIdentity: async pid => { assert.equal(pid, owner.pid); return 'process-start:new'; },
+    isProcessAlive: pid => { assert.equal(pid, owner.pid); return true; }
+  });
+  assert.deepEqual([reused.removable, reused.reason], [true, 'owner_pid_reused']);
+
+  const unknown = await inspectLock(lockPath, {getProcessStartIdentity: async () => null, isProcessAlive: () => true});
+  assert.deepEqual([unknown.removable, unknown.reason], [false, 'owner_process_running'],
+    'unavailable identity evidence keeps the lock conservative');
+});
+
 test('a process releases only its own lock', async t => {
   const dir = await tempDir(t);
   const lockPath = path.join(dir, '.lock');

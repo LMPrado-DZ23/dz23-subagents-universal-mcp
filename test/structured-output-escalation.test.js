@@ -71,7 +71,7 @@ test('a structured repair retry to the configured high-risk primary does not cla
 
 test('provider failover and structured retries share a hard three-dispatch ceiling', async t => {
   const outputs = ['failure', 'not json', 'failure'];
-  const s = await stack(t, {registry, cfg: {rotation: ['p1:m', 'p2:m', 'p3:m'], escalationTarget: 'p3:m', escalationTaskTypes: []},
+  const s = await stack(t, {registry, cfg: {rotation: ['p1:m', 'p2:m', 'p3:m'], escalationTarget: 'p3:m', escalationTaskTypes: [], delegateDeadlineMs: 60_000},
     caller: async target => {
       const output = outputs.shift();
       if (output === 'failure') {

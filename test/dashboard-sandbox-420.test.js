@@ -184,6 +184,11 @@ test('Windows process-tree cleanup reports taskkill failure and timeout', async 
   assert.equal(await killProcessTree(target, {platform: 'win32', spawnProcess: () => childWithClose(0)}), true);
   assert.equal(await killProcessTree(target, {platform: 'win32', spawnProcess: () => childWithClose(1)}), false);
   assert.equal(target.killed, true);
+  let attemptedTaskkill = false;
+  const exitedRoot = {pid: 44, exitCode: 0, signalCode: null};
+  assert.equal(await killProcessTree(exitedRoot, {platform: 'win32', allowExitedRoot: true,
+    spawnProcess: () => { attemptedTaskkill = true; return childWithClose(0); }}), false);
+  assert.equal(attemptedTaskkill, false, 'a successful taskkill exit cannot prove descendants were cleaned after root exit');
   const hungTarget = {pid: 43, exitCode: null, signalCode: null, killed: false, kill() { this.killed = true; return true; }};
   assert.equal(await killProcessTree(hungTarget, {platform: 'win32', spawnProcess: () => new EventEmitter(), timeoutMs: 10}), false);
   assert.equal(hungTarget.killed, true);
