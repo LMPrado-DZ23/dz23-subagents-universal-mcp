@@ -8,10 +8,11 @@ import {ProjectMemory} from '../src/memory.js';
 import {validateMemorySnapshot} from '../src/memory-snapshot.js';
 import {decodePortableFilesystemSnapshot} from '../src/memory-snapshot-filesystem.js';
 import {scrubAutomaticMemoryBackups} from '../src/memory-erasure-backups.js';
-import {recoverAutomaticMemoryBackupErasuresUnlocked, scrubAutomaticMemoryBackupsUnlocked} from '../src/memory-erasure-backups.js';
+import {recoverAutomaticMemoryBackupErasures, recoverAutomaticMemoryBackupErasuresUnlocked, scrubAutomaticMemoryBackupsUnlocked} from '../src/memory-erasure-backups.js';
 import {withMemoryBackupLock} from '../src/memory-backup-lock.js';
 import {eraseFromPortableMemorySnapshot} from '../src/memory-erasure-snapshot.js';
 import {atomicJson} from '../src/fsutil.js';
+import {inspectLock} from '../src/locks.js';
 
 test('configured automatic snapshots are atomically rewritten and retained after targeted erasure', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-backups-'));
@@ -138,7 +139,12 @@ test('process death after the first backup replacement recovers remaining config
   assert.equal((await fs.readdir(backupDir)).filter(name => name.startsWith('.dz23-erasure-pending-')).length, 1,
     'the durable recovery intent remains after process death');
 
-  const recovered = await recoverAutomaticMemoryBackupErasuresUnlocked(backupDir);
+  const ownerFile = path.join(backupDir, '.lock', 'owner.json');
+  const owner = JSON.parse(await fs.readFile(ownerFile, 'utf8'));
+  owner.updated_at = new Date(Date.now() - 31_000).toISOString();
+  await fs.writeFile(ownerFile, JSON.stringify(owner));
+
+  const recovered = await recoverAutomaticMemoryBackupErasures(backupDir);
   assert.equal(recovered.recovered, 1);
   for (const name of ['memory-a.json', 'memory-b.json']) {
     const snapshot = JSON.parse(await fs.readFile(path.join(backupDir, name), 'utf8'));
@@ -174,4 +180,26 @@ test('backup erasure does not clear its intent when an injected rename does not 
   const repaired = JSON.parse(await fs.readFile(backupFile, 'utf8'));
   validateMemorySnapshot(repaired);
   assert.equal(decodePortableFilesystemSnapshot(repaired).some(entry => entry.path.startsWith('projects/alpha/')), false);
+});
+
+test('backup lock waits for a live owner and keeps recent ownerless locks', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-lock-live-owner-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const ownerlessPath = path.join(root, 'ownerless');
+  await fs.mkdir(ownerlessPath);
+  assert.equal((await inspectLock(ownerlessPath)).removable, false, 'a recent ownerless lock is not removable');
+  let entered;
+  const firstEntered = new Promise(resolve => { entered = resolve; });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const first = withMemoryBackupLock(root, async () => { entered(); await gate; });
+  await firstEntered;
+
+  let secondEntered = false;
+  const second = withMemoryBackupLock(root, async () => { secondEntered = true; });
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(secondEntered, false, 'backup operations must leave an active owner\'s lock intact');
+  release();
+  await Promise.all([first, second]);
+  assert.equal(secondEntered, true, 'the waiting operation enters after the owner releases the lock');
 });

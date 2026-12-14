@@ -1438,3 +1438,14 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 EVIDENCE: `node --test test/memory-erasure-backups.test.js` -> 5/5 PASS, incluindo crash real de subprocesso e teste negativo de rename sem publicação; `npm run check` -> 178 arquivos JavaScript, zero lint. O diff desta fatia ainda requer manifesto de release/public atualizado e gates repetidos.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G03 — recuperação segura do lock de backup após crash — 2026-12-14
+
+- A tentativa de recuperar imediatamente um lock recente por PID morto foi rejeitada após revisão independente apontar que hostname igual não prova máquina nem namespace de PID iguais. A opção `removeDeadOwnerImmediately` foi removida; não faz parte do estado atual.
+- A causa reproduzida era o default `staleMs=30 s` maior que `timeoutMs=20 s`: recuperação terminava em `lock_timeout` antes de a regra padrão considerar stale um dono morto recente. A correção atual mantém a regra normal de `inspectLock` e aumenta apenas o timeout de `withMemoryBackupLock` para 65 s, acima do limiar ownerless de 60 s. Dono remoto, ownerless recente, dono vivo ou desconhecido nunca recebe exceção de remoção.
+- O teste de crash real agora comprova que o subprocesso morreu, marca o heartbeat do lock como stale (>30 s) no fixture e então executa recuperação através do wrapper bloqueado do startup. Isso prova recuperação para lock stale com dono morto; não mede uma espera real de 31 s nem recuperação antes do limiar natural. Outra regressão confirma que proprietário vivo mantém o lock até liberá-lo, e lock ownerless recém-criado não é removível.
+- Primeiro revisor detectou o risco do override imediato; removido. Revisões de acompanhamento da política substituta estão pendentes.
+
+EVIDENCE final local: `node --test test/memory-erasure-backups.test.js` -> 6/6 PASS; `node --test test/memory-v2.test.js` -> 12/12 PASS; `npm run check` -> 178 arquivos JS, zero lint. Release/public checks e `git diff --check` serão repetidos após esta atualização do checkpoint e manifesto. Dois revisores independentes fizeram leitura estática desta política substituta e não encontraram achados concretos; nenhum executou testes. CI da política substituta ainda não executado. Nenhum requisito-pai foi promovido.
+
+Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
