@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — recuperação de transação de uso após crash do processo — 2026-12-14
+
+- Acrescentei worker subprocess que executa `recordUsage` e encerra com código 86 imediatamente após o rename real do primeiro arquivo de projeção da missão. Antes de reiniciar o store, o teste verifica o manifesto durável, missão já atualizada, agregado do projeto antigo e agregado diário ainda ausente. A primeira leitura após restart recupera o restante do journal transacional; missão, projeto, receipt e diário ficam coerentes uma vez; replay do mesmo ID permanece idempotente.
+- O cenário demonstra uma fronteira de crash filesystem, sem cobrir as demais projeções/pontos de falha, todos os filesystems ou a matriz de SOs. O fixture reduz `lockStaleMs` a 5 s e define `lockTimeoutMs` a 15 s para exercitar a recuperação sem espera prolongada. Assim, não prova recuperação imediata sob os defaults (stale 30 s, timeout 20 s); o timeout padrão pode anteceder o stale threshold de um lock recém-abandonado. Nenhum requisito pai foi promovido.
+
+EVIDENCE local: `node --test --test-name-pattern="recovers after process death between durable projections" test/usage-transactions.test.js` -> 1/1 PASS; `node --test test/usage-transactions.test.js` -> 9/9 PASS, zero skips; `node --check test/usage-transactions.test.js` -> exit 0; `npm run check:release` -> PASS, 301 arquivos sem padrões de segredo; `npm run check:public` -> PASS, 302 rastreados/301 listados; manifesto atualizado e `git diff --check` -> PASS. CI `49248447178` passou no SHA anterior `a6a4621925c463e0e54af22bb7334d5862451188`, mas não cobre este teste novo; o commit atual ainda aguarda CI próprio.
+
+Tracker provisório permanece **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G03 — concorrência multiprocesso no MemoryStore filesystem — 2026-12-14
 
 - Acrescentei workers Node separados, sincronizados por arquivo-gate, que escrevem recibos únicos concorrentemente na mesma missão e raiz filesystem compartilhada. O teste reabre/consulta depois dos workers e verifica 24 IDs de recibo esperados, atribuições corretas, 24 chamadas em missão/projeto/agregado diário, tokens/custo e ausência de atualização perdida.

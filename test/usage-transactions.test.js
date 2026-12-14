@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -16,6 +17,30 @@ async function temp(t) {
 function record(usageId, at = '2026-12-10T12:00:00.000Z') {
   return {usage_id: usageId, schema: 1, at, provider: 'local', model: 'test', role: 'worker', status: 'success',
     input_tokens: 10, output_tokens: 5, total_tokens: 15, estimated_cost_usd: 0.001, cost_source: 'configured_price'};
+}
+
+function startUsageTransactionCrashWorker(root, missionStateFile, usage) {
+  const source = `
+    import fs from 'node:fs/promises';
+    import path from 'node:path';
+    import {ProjectMemory} from ${JSON.stringify(new URL('../src/memory.js', import.meta.url).href)};
+    const missionStateFile = path.resolve(process.argv[2]);
+    const originalRename = fs.rename.bind(fs);
+    fs.rename = async (source, destination, ...args) => {
+      const result = await originalRename(source, destination, ...args);
+      if (path.resolve(destination) === missionStateFile) process.exit(86);
+      return result;
+    };
+    const memory = new ProjectMemory(process.argv[1]);
+    await memory.recordUsage('p', 'm', JSON.parse(process.argv[3]));
+    process.exit(87);
+  `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source, root, missionStateFile, JSON.stringify(usage)], {stdio: ['ignore', 'ignore', 'pipe']});
+  let stderr = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
+  const closed = new Promise(resolve => child.once('close', code => resolve({code, stderr})));
+  return {child, closed};
 }
 
 test('filesystem usage transaction recovers every projection and retries idempotently', async t => {
@@ -51,6 +76,42 @@ test('filesystem usage transaction recovers every projection and retries idempot
   assert.equal((await restarted.getDailyUsage('2026-12-10')).calls, 1);
   await assert.rejects(restarted.recordUsage('p', 'm', {...usage, output_tokens: 99}), error => error.code === 'idempotency_conflict');
   assert.equal(fs.existsSync(path.join(root, 'usage', 'transactions', 'pending-usage-attempt-1.json')), false);
+});
+
+test('filesystem usage transaction recovers after process death between durable projections', {timeout: 60_000}, async t => {
+  const {root, memory} = await temp(t);
+  await memory.startMission('p', 'm', {goal: 'recover real process death'});
+  const usage = record('usage-crash-mid-transaction');
+  const missionStateFile = memory.missionFile('p', 'm');
+  const {child, closed} = startUsageTransactionCrashWorker(root, missionStateFile, usage);
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    await closed;
+  });
+  const timeout = setTimeout(() => child.kill(), 30_000);
+  const crashed = await closed;
+  clearTimeout(timeout);
+  assert.equal(crashed.code, 86, crashed.stderr);
+
+  const pendingDir = path.join(root, 'usage', 'transactions');
+  const manifestFile = path.join(pendingDir, 'pending-usage-crash-mid-transaction.json');
+  assert.equal(fs.existsSync(path.join(pendingDir, 'PENDING')), true);
+  assert.equal(fs.existsSync(manifestFile), true, 'durable recovery intent survives process death');
+  assert.equal(JSON.parse(await fsp.readFile(missionStateFile, 'utf8')).usage.calls, 1, 'first projection was published before process death');
+  assert.equal(JSON.parse(await fsp.readFile(memory.projectFile('p'), 'utf8')).usage_totals.calls, 0, 'later projection has not yet been published');
+  await assert.rejects(fsp.stat(path.join(memory.usageDir(), '2026-12-10.json')), {code: 'ENOENT'});
+
+  const recovered = new ProjectMemory(root, {lockTimeoutMs: 15_000, lockStaleMs: 5_000});
+  const daily = await recovered.getDailyUsage('2026-12-10');
+  assert.equal(daily.calls, 1);
+  assert.equal((await recovered.getMission('p', 'm')).usage.calls, 1);
+  assert.equal((await recovered.getProject('p')).usage_totals.calls, 1);
+  assert.equal((await recovered.usageRecords('p', 'm')).length, 1);
+  assert.equal(fs.existsSync(manifestFile), false);
+  assert.equal(fs.existsSync(path.join(pendingDir, 'PENDING')), false);
+
+  await recovered.recordUsage('p', 'm', usage);
+  assert.equal((await recovered.getDailyUsage('2026-12-10')).calls, 1, 'retry after recovery remains idempotent');
 });
 
 test('system usage is idempotent and keeps receipt metadata out of its public result', async t => {
