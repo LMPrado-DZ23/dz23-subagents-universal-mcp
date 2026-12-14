@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "0d56454f632e1ef5708d1dc8c901ff94a27be2e5f6c7b47f82bf4612cbb9f0f6"
+      "sha256": "3bae839f34d634a99ecaf311f7190b75b8f36527c415e27ee2a4da69a47756ff"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "cb508f38758278faf8276e34c8c585b5460c0aebb02f0a9142cfa7dc0aaba981"
+      "sha256": "679639588bd2b0f0377e8efac8e5e82c5488ac078e6226efc8331d6aee325392"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "4592f8e450d4dd08034a81836a0ba1d207dadbe26abb11fbb350ea9775ba8a61"
+      "sha256": "28e9350f375a8d0db0a638cdedde31efd92075b437c566e7b968da8cfe02b97f"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -652,7 +652,7 @@
     },
     {
       "path": "src/memory-backup-scheduler.js",
-      "sha256": "467b04143e5f6da0a90a0bafeec7d5f201f67777ccd995672ba2bc1f8014eeaf"
+      "sha256": "70c43a6897c77238d629f3e29033449586581b0129e7af60a6fccfc6c704f795"
     },
     {
       "path": "src/memory-budget-reservations.js",
@@ -836,7 +836,7 @@
     },
     {
       "path": "src/server.js",
-      "sha256": "020f8d55bdf336cf09f350bba4d2c8d99a8d14bc038849d1050e2733f384945d"
+      "sha256": "bdf3fd766fee1487adf37dcfcc55b33227bf0dc8735626c25da5a350747fea18"
     },
     {
       "path": "src/sqlite-budget-reservations.js",
@@ -1068,7 +1068,7 @@
     },
     {
       "path": "test/memory-backup-scheduler.test.js",
-      "sha256": "065ca6327926abf56e30a26b13c578cb94cf6d8e3e9608229273a1d5d8d3c9c3"
+      "sha256": "59e5843ea530ca3b9dc70853682c3686558bc704af0c67ef83f7d3332a1001c3"
     },
     {
       "path": "test/memory-erase-filesystem.test.js",

@@ -62,6 +62,21 @@ antes de ativar a cadência. A cada execução, o job exige espaço livre sufici
 para o snapshot mais 10 MiB; armazenamento cheio gera erro no log e nova
 tentativa no próximo ciclo. Configure monitoramento/alertas do volume e planeje
 capacidade, pois o histórico é ilimitado por decisão do proprietário.
+Em servidores HTTP, `/metrics` expõe `memory_backup_enabled`,
+`memory_backup_last_success_timestamp_seconds`, `memory_backup_age_seconds`,
+`memory_backup_last_failure_timestamp_seconds` e o contador
+`memory_backup_failures_total`. Esses campos reportam somente tentativas do
+scheduler automático neste processo; o comando manual `memory backup` executado
+em outro processo não atualiza esses valores. Os tempos de sucesso/falha são
+timestamps Unix em segundos; idade é calculada desde o último snapshot verificado
+pelo scheduler e permanece `null` até o primeiro sucesso dele. Após uma falha,
+o timestamp do último sucesso continua estável e a idade continua aumentando.
+`memory_backup_enabled=1`
+significa que o scheduler está configurado e ativo neste processo; não prova
+que o backup está recente. Métricas são locais ao processo e reiniciam junto
+com ele; configure coleta e alerta externos para detectar backups antigos,
+falhas repetidas ou ausência do processo. Os gauges não constituem uma garantia
+de RPO.
 Use uma pasta pai de destino controlada pelo operador e sem escritores externos
 concorrentes. O lock coordena instâncias DZ23 cooperantes; não impede outro
 processo com permissão de escrita nessa pasta de criar o destino durante a

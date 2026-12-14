@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
+import {Metrics} from '../src/metrics.js';
 import {startMemoryBackupScheduler} from '../src/memory-backup-scheduler.js';
 import {activateMemoryErasureGuard, clearMemoryErasureGuard} from '../src/memory-erasure-guard.js';
 
@@ -121,6 +122,46 @@ test('scheduled backup retries after one transient failure and restores the late
     await scheduler.stop();
   }
   assert.equal(nextTimer.cancelled, true);
+});
+
+test('backup metrics distinguish disabled, verified age, and failed attempts', async t => {
+  const disabledMetrics = new Metrics({clock: () => 10_000});
+  const disabled = startMemoryBackupScheduler({memory: {}, directory: null, metrics: disabledMetrics});
+  assert.equal(disabledMetrics.snapshot().gauges.memory_backup_enabled, 0);
+  assert.equal(disabledMetrics.snapshot().gauges.memory_backup_last_success_timestamp_seconds, null);
+  assert.equal(disabledMetrics.snapshot().gauges.memory_backup_age_seconds, null);
+
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-metrics-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('metrics-project');
+  let now = 10_000;
+  const metrics = new Metrics({clock: () => now});
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), metrics, clock: () => now,
+    scheduleTimer: () => ({unref() {}}), cancelTimer() {}, logger: {info() {}, error() {}}});
+  try {
+    assert.equal(scheduler.enabled, true);
+    await scheduler.backupOnce();
+    let snapshot = metrics.snapshot();
+    assert.equal(snapshot.gauges.memory_backup_enabled, 1);
+    assert.equal(snapshot.gauges.memory_backup_last_success_timestamp_seconds, 10);
+    assert.equal(snapshot.gauges.memory_backup_age_seconds, 0);
+    assert.equal(snapshot.counters.memory_backup_failures_total || 0, 0);
+
+    now = 25_000;
+    assert.equal(metrics.snapshot().gauges.memory_backup_age_seconds, 15);
+    memory.exportSnapshot = async () => { throw Object.assign(new Error('synthetic backup failure'), {code: 'EIO'}); };
+    now = 27_000;
+    await assert.rejects(scheduler.backupOnce(), error => error.code === 'EIO');
+    snapshot = metrics.snapshot();
+    assert.equal(snapshot.counters.memory_backup_failures_total, 1);
+    assert.equal(snapshot.gauges.memory_backup_last_failure_timestamp_seconds, 27);
+    assert.equal(snapshot.gauges.memory_backup_last_success_timestamp_seconds, 10);
+    assert.equal(snapshot.gauges.memory_backup_age_seconds, 17);
+  } finally {
+    await scheduler.stop();
+  }
+  assert.equal(metrics.snapshot().gauges.memory_backup_enabled, 0);
 });
 
 test('automatic snapshots fail closed while a confirmed memory erasure is active', async t => {

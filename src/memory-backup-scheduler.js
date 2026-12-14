@@ -13,7 +13,14 @@ const MIN_FREE_SPACE_BYTES = 10 * 1024 * 1024;
 
 /** Opt-in verified portable snapshots. Backups are append-only; this module never purges them. */
 export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFAULT_INTERVAL_MS, logger = console,
-  scheduleTimer = setTimeout, cancelTimer = clearTimeout}) {
+  scheduleTimer = setTimeout, cancelTimer = clearTimeout, metrics = null, clock = Date.now}) {
+  let lastSuccessAt = null;
+  let lastFailureAt = null;
+  let schedulerEnabled = false;
+  metrics?.gauge('memory_backup_enabled', () => schedulerEnabled ? 1 : 0);
+  metrics?.gauge('memory_backup_last_success_timestamp_seconds', () => lastSuccessAt === null ? null : lastSuccessAt / 1000);
+  metrics?.gauge('memory_backup_age_seconds', () => lastSuccessAt === null ? null : Math.max(0, (clock() - lastSuccessAt) / 1000));
+  metrics?.gauge('memory_backup_last_failure_timestamp_seconds', () => lastFailureAt === null ? null : lastFailureAt / 1000);
   if (!directory) return {enabled: false, stop: async () => {}};
   if (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000 || intervalMs > DEFAULT_INTERVAL_MS) {
     throw new RangeError('Backup interval must be between one minute and twelve hours');
@@ -23,6 +30,7 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
     throw new TypeError('The automatic backup scheduler requires a MemoryStore with an absolute state root');
   }
 
+  schedulerEnabled = true;
   let stopped = false;
   let timer;
   let running;
@@ -60,6 +68,13 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
         await fs.rm(partialPath, {force: true}).catch(() => {});
         await fs.rm(verifyParent, {recursive: true, force: true}).catch(() => {});
       }
+    }).then(result => {
+      lastSuccessAt = clock();
+      return result;
+    }, error => {
+      lastFailureAt = clock();
+      metrics?.increment('memory_backup_failures_total');
+      throw error;
     }).finally(() => { running = undefined; });
     return running;
   };
@@ -77,6 +92,7 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
   void run();
   return {enabled: true, backupOnce, stop: async (timeoutMs = 5000) => {
     stopped = true;
+    schedulerEnabled = false;
     if (timer) cancelTimer(timer);
     if (!running) return;
     let timeout;

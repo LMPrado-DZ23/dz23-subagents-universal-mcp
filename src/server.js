@@ -88,7 +88,7 @@ export async function serve(argv = []) {
   }
   const missionQueueWorker = startMissionQueueWorker({router, memory}, {logger});
   const backupScheduler = startMemoryBackupScheduler({memory, directory: cfg.memoryBackupDir,
-    intervalMs: cfg.memoryBackupIntervalMs, logger});
+    intervalMs: cfg.memoryBackupIntervalMs, logger, metrics});
 
   let stopping = false;
   const shutdown = async signal => {
