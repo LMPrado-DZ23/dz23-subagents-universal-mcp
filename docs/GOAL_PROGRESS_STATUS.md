@@ -1,5 +1,15 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — preservação de uso sistêmico durante exclusão entre adaptadores — 2026-12-14
+
+- Acrescentei um teste comparativo filesystem/SQLite que registra uso de `alpha`, `beta` e uso sistêmico, apaga `alpha` e confirma equivalência do saldo diário, preservação dos tokens de `beta`, receipt remanescente e lista de projetos. A regressão verifica que a exclusão de projeto remove apenas a atribuição e os recibos do projeto apagado.
+- A primeira asserção assumia que `usageRecords()` expunha `usage_id`; a execução mostrou que a API pública remove esse campo. Ajustei o teste para verificar apenas campos públicos documentados pelo comportamento observado (`length` e `input_tokens`), sem ampliar o contrato.
+- Suíte `test/memory-erasure-snapshot.test.js` passou 6/6. CI do commit base `f22304887ac9d866969daa55cc7597147e6308de`, run `49238665711`, concluiu `SUCCESS`; a nova regressão ainda não está nesse CI. Nenhum requisito pai foi promovido. G03 permanece `IN_PROGRESS`.
+
+EVIDENCE local: `node --test --test-name-pattern="project erasure preserve system usage" test/memory-erasure-snapshot.test.js` -> 1/1 PASS; `node --test test/memory-erasure-snapshot.test.js` -> 6/6 PASS; `node --check test/memory-erasure-snapshot.test.js` -> exit 0; `npm run check:release` -> PASS, 301 arquivos, sem padrões de segredo correspondentes; `npm run check:public` -> PASS, 302 rastreados/301 listados; `git diff --check` -> exit 0. `npm run check` foi tentado duas vezes, mas cada execução permaneceu sem saída por mais de 90/120 s e foi interrompida; gate `NOT_VERIFIED`, causa não determinada. CI anterior `49238665711` -> completed/success, SHA exato `f22304887ac9d866969daa55cc7597147e6308de`; ele não cobre a alteração atual.
+
+Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G00 — reconciliação de cobertura nominal dos pais — 2026-12-13
 
 - Recontagem das linhas de atomização encontrou 904 menções e 829 IDs únicos nos quatro drafts: 823 IDs dos JSON-fonte e seis adições locais G00:22–27. Os 36 pais normativos G00–G11/U01–U24 aparecem em ao menos uma linha candidata; nenhum pai está sem representação nominal.

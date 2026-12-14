@@ -45,6 +45,37 @@ test('filesystem and SQLite mission/project erasure return the same public resul
   assert.equal(outcomes[0][2].removed_missions, 0);
 });
 
+test('filesystem and SQLite project erasure preserve system usage and other-project attribution', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erasure-usage-parity-'));
+  const stores = [new ProjectMemory(path.join(base, 'filesystem')), new SQLiteMemory(path.join(base, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(base, {recursive: true, force: true}); });
+  const outcomes = [];
+  for (const store of stores) {
+    for (const [project, mission] of [['alpha', 'one'], ['beta', 'one']]) {
+      await store.initProject(project);
+      await store.startMission(project, mission);
+      await store.recordUsage(project, mission, {usage_id: `${project}-usage`, at: '2026-12-10T12:00:00.000Z',
+        status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
+    }
+    await store.recordSystemUsage({usage_id: 'system-usage', at: '2026-12-10T12:00:00.000Z',
+      status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 5, output_tokens: 1, total_tokens: 6, estimated_cost_usd: 0.10});
+    await store.eraseProject('alpha');
+    outcomes.push({
+      daily: await store.getDailyUsage('2026-12-10'),
+      remainingProjects: await store.listProjects(),
+      betaUsage: (await store.getProject('beta')).usage_totals,
+      betaReceipts: await store.usageRecords('beta', 'one')
+    });
+  }
+  assert.deepEqual(outcomes[0], outcomes[1]);
+  assert.deepEqual(outcomes[0].remainingProjects, ['beta']);
+  assert.equal(outcomes[0].daily.calls, 2);
+  assert.equal(outcomes[0].daily.input_tokens, 15);
+  assert.equal(outcomes[0].betaUsage.calls, 1);
+  assert.equal(outcomes[0].betaReceipts.length, 1);
+  assert.equal(outcomes[0].betaReceipts[0].input_tokens, 10);
+});
+
 test('mission erasure rewrites a portable snapshot and preserves other missions and project usage totals', async t => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-snapshot-'));
   t.after(() => fs.rm(base, {recursive: true, force: true}));
