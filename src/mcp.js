@@ -203,9 +203,9 @@ function toolRunner(router, memory) {
       const ttl = router.cfg?.responseCacheTtlMs || 0;
       const key = cache && ttl > 0 ? cacheKey(ctx.identity, {...input, output_schema, privacy: rest.privacy}) : null;
       const hit = key ? cacheGet(key) : undefined;
-      const result = hit || await delegateStructured({input, outputSchema: output_schema, maxProviderDispatches: MAX_PROVIDER_DISPATCHES_PER_TASK,
-        retryInstruction: JSON_ONLY, escalationTarget: router.cfg?.escalationTarget,
-        call: value => billable(args => scoped.delegate(args), value, ctx)});
+      const result = hit || await billable(args => delegateStructured({input, outputSchema: output_schema,
+        maxProviderDispatches: MAX_PROVIDER_DISPATCHES_PER_TASK, retryInstruction: JSON_ONLY, escalationTarget: router.cfg?.escalationTarget,
+        call: value => scoped.delegate({...value, request_id: args.request_id, signal: args.signal})}), input, ctx);
       if (key && !hit) cacheSet(key, result, ttl);
       return {...limitResult(result, {detail, max_response_chars}), ...(cache ? {cache_status: !key ? 'disabled' : hit ? 'hit' : 'miss'} : {})};
     }),

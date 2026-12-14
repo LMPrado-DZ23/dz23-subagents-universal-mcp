@@ -32,13 +32,16 @@ test('structured handling propagates an unknown provider effect without another 
 
 test('two invalid structured responses trigger one configured escalation within the three-dispatch task cap', async t => {
   const outputs = ['not json', '{"ok":"yes"}', '{"ok":true}'];
+  const signals = [];
   const s = await stack(t, {registry, cfg: {rotation: ['p1:m', 'p2:m', 'p3:m'], escalationTarget: 'p3:m', escalationTaskTypes: []},
-    caller: async () => ({content: outputs.shift()})});
+    caller: async (_target, _messages, options) => { signals.push(options.signal); return {content: outputs.shift()}; }});
 
   const result = await s.tool('delegate', {project_id: 'p', mission_id: 'structured-escalation', prompt: 'return JSON', output_schema: schema});
 
   assert.deepEqual(result.structured_output, {ok: true});
   assert.deepEqual(s.calls.map(call => call.target), ['p1:m', 'p1:m', 'p3:m']);
+  assert.equal(signals.length, 3);
+  assert.ok(signals.every(signal => signal === signals[0]), 'all structured stages must share the single tool-call deadline signal');
   const events = await s.memory.recentEvents('p', 'structured-escalation', 30);
   const escalations = events.filter(event => event.type === 'delegation_escalation_started');
   assert.equal(escalations.length, 1);
