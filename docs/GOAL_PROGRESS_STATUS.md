@@ -1437,7 +1437,7 @@ EVIDENCE: `gh run view 49228159571 --json status,conclusion,headSha,jobs` -> com
 - Revisão por outro agente não ficou disponível porque o limite de threads de agentes já estava ocupado. A estimativa de consenso DeepSeek/Gemini retornou custo máximo desconhecido (`max_total_cost_usd=null`), acima do que pode ser comprovado dentro do teto autorizado de US$ 0,10; a chamada externa não foi feita. Apenas revisão adversarial local está contabilizada, não revisão independente.
 - A correção fecha uma diferença observável deste contrato de saída; não comprova paridade integral dos adaptadores nem promove requisito-pai. G03 continua `IN_PROGRESS`.
 
-EVIDENCE: `node --test test/memory-erasure-snapshot.test.js test/memory-erase-filesystem.test.js` -> 7/7 PASS após correção do cleanup; `npm run check` -> PASS, 178 JavaScript, zero lint; `npm run check:release` -> PASS, 301 arquivos e nenhum padrão de segredo detectado; `npm run check:public` -> PASS, 302 rastreados/301 listados; `git diff --check` -> PASS. Commit e CI desta fatia ainda pendentes.
+EVIDENCE: `node --test test/memory-erasure-snapshot.test.js test/memory-erase-filesystem.test.js` -> 7/7 PASS após correção do cleanup; `npm run check` -> PASS, 178 JavaScript, zero lint; `npm run check:release` -> PASS, 301 arquivos e nenhum padrão de segredo detectado; `npm run check:public` -> PASS, 302 rastreados/301 listados; `git diff --check` -> PASS. Commit `db3bad6fcbb7bd39ca1fef02919c77b894d1c2a3` foi enviado à branch autorizada; GitHub Actions `49231264222` -> SUCCESS 19/19 jobs, zero falhas, SHA exato. Esta evidência CI não promove G03.
 
 Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
