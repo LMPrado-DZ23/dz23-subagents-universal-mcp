@@ -1419,3 +1419,11 @@ EVIDENCE local: `node --test --test-name-pattern="scheduler restart after a mode
 - O teste aumenta a evidência de uma condição específica de G03; não comprova transações legadas em todas as versões, sistemas de arquivos ou condições de falha. G03 permanece `IN_PROGRESS`.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G03 — crash imediatamente antes da publicação de backup/restore SQLite — 2026-12-14
+
+- Ampliei o worker de crash para morrer dentro da chamada de publicação por hard link: no modo `before-link`, encerra sem criar o destino; o modo existente continua encerrando após o link. O novo cenário exercita ambos os caminhos, backup e restore: comprova ausência do destino após o crash, executa retry, verifica cópia íntegra e os dados restaurados, limpa apenas staging órfão com marcador de processo morto e preserva um diretório staging alheio sem marcador.
+- Testes focais `node --test --test-name-pattern="SQLite backup and restore (recover orphaned staging after process death at publication|recover process death immediately before publication)" test/sqlite-memory.test.js` -> 2/2 PASS. Suíte `node --test test/sqlite-memory.test.js` -> 36/36 PASS, zero skips. Revisão independente read-only: nenhum achado concreto restante após acrescentar a inspeção do arquivo SQLite órfão antes do retry; a revisão não executou testes. Nenhum requisito pai promovido.
+- Limite: encerramento de processo é simulado de forma determinística no ponto da chamada de filesystem; não representa queda de energia, falha de hardware, persistência física de metadados do filesystem ou todos os sistemas operacionais. G03 permanece `IN_PROGRESS`.
+
+Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.

@@ -271,9 +271,13 @@ function runSQLiteCopyCrash(sourceFile, destination, mode) {
   const source = `
     import fs from ${JSON.stringify(fsUrl)};
     const link = fs.link.bind(fs);
-    fs.link = async (...args) => { await link(...args); process.exit(86); };
+    fs.link = async (...args) => {
+      if (process.argv[4] === 'before-link') process.exit(86);
+      await link(...args);
+      process.exit(86);
+    };
     const {SQLiteMemory} = await import(${JSON.stringify(sqliteMemoryUrl)});
-    if (process.argv[3] === 'backup') {
+    if (process.argv[3].startsWith('backup')) {
       const memory = new SQLiteMemory(process.argv[1]);
       await memory.backupTo(process.argv[2]);
     } else {
@@ -281,7 +285,8 @@ function runSQLiteCopyCrash(sourceFile, destination, mode) {
     }
   `;
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', source, sourceFile, destination, mode], {stdio: 'ignore'});
+    const [operation, point = 'after-link'] = mode.split(':');
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, sourceFile, destination, operation, point], {stdio: 'ignore'});
     const timeout = setTimeout(() => {
       child.kill();
       reject(new Error(`SQLite ${mode} crash worker timed out for ${destination}`));
@@ -362,6 +367,59 @@ sqliteTest('SQLite prototype implements mission checkpoint, agent output, contex
   await assert.rejects(memory.mutateMission('p', 'missing', current => current), {code: 'mission_not_found'});
   await assert.rejects(memory.mutateMission('p', 'm', async current => current), /synchronous object/);
   await assert.rejects(memory.checkpoint('p', 'm', async () => ({})), /must be synchronous/);
+  memory.close();
+});
+
+sqliteTest('SQLite backup and restore recover process death immediately before publication', async t => {
+  const {DatabaseSync} = await import('node:sqlite');
+  const file = await fixture(t);
+  const memory = new SQLiteMemory(file);
+  await memory.startMission('pre-publish-crash', 'm', {goal: 'recover before link publication'});
+  await memory.appendEvent('pre-publish-crash', 'm', 'preserve-before-publish');
+  const dir = path.dirname(file);
+  const backupFile = path.join(dir, 'before-publish-backup.sqlite');
+  const unownedStage = path.join(dir, '.dz23-sqlite-copy-unowned-before-publish');
+  await fs.mkdir(unownedStage);
+
+  assert.equal(await runSQLiteCopyCrash(file, backupFile, 'backup:before-link'), 86);
+  await assert.rejects(fs.lstat(backupFile), {code: 'ENOENT'});
+  const backupStages = (await fs.readdir(dir)).filter(name => name.startsWith('.dz23-sqlite-copy-') && name !== '.dz23-sqlite-copy-locks' && name !== path.basename(unownedStage));
+  assert.equal(backupStages.length, 1);
+  const backupStage = path.join(dir, backupStages[0]);
+  const backupStageEntries = await fs.readdir(backupStage);
+  assert.equal(backupStageEntries.filter(name => name === 'dz23-owner.json').length, 1);
+  const stagedBackupName = backupStageEntries.find(name => name.endsWith('.sqlite'));
+  assert.ok(stagedBackupName, 'crashed backup left a staged database before publication');
+  assert.ok((await fs.stat(path.join(backupStage, stagedBackupName))).size > 0);
+  const stagedBackup = new DatabaseSync(path.join(backupStage, stagedBackupName), {readOnly: true});
+  assert.deepEqual(stagedBackup.prepare('PRAGMA integrity_check').all().map(row => row.integrity_check), ['ok']);
+  assert.equal(JSON.parse(stagedBackup.prepare('SELECT data FROM events WHERE project_id = ? AND mission_id = ?').get('pre-publish-crash', 'm').data).type, 'preserve-before-publish');
+  stagedBackup.close();
+
+  const backup = await memory.backupTo(backupFile);
+  assert.equal(backup.verified, true);
+  const restoredFile = path.join(dir, 'before-publish-restored.sqlite');
+  assert.equal(await runSQLiteCopyCrash(backupFile, restoredFile, 'restore:before-link'), 86);
+  await assert.rejects(fs.lstat(restoredFile), {code: 'ENOENT'});
+  const restoreStages = (await fs.readdir(dir)).filter(name => name.startsWith('.dz23-sqlite-copy-') && name !== '.dz23-sqlite-copy-locks' && name !== path.basename(unownedStage));
+  assert.equal(restoreStages.length, 1);
+  const restoreStage = path.join(dir, restoreStages[0]);
+  const restoreStageEntries = await fs.readdir(restoreStage);
+  assert.equal(restoreStageEntries.filter(name => name === 'dz23-owner.json').length, 1);
+  const stagedRestoreName = restoreStageEntries.find(name => name.endsWith('.sqlite'));
+  assert.ok(stagedRestoreName, 'crashed restore left a staged database before publication');
+  assert.ok((await fs.stat(path.join(restoreStage, stagedRestoreName))).size > 0);
+  const stagedRestore = new DatabaseSync(path.join(restoreStage, stagedRestoreName), {readOnly: true});
+  assert.deepEqual(stagedRestore.prepare('PRAGMA integrity_check').all().map(row => row.integrity_check), ['ok']);
+  assert.equal(JSON.parse(stagedRestore.prepare('SELECT data FROM events WHERE project_id = ? AND mission_id = ?').get('pre-publish-crash', 'm').data).type, 'preserve-before-publish');
+  stagedRestore.close();
+
+  const restoredCopy = await SQLiteMemory.restoreBackupTo(backupFile, restoredFile);
+  assert.equal(restoredCopy.verified, true);
+  const restored = new SQLiteMemory(restoredFile);
+  assert.deepEqual((await restored.readJournal('pre-publish-crash', 'm')).events.map(event => event.type), ['preserve-before-publish']);
+  restored.close();
+  assert.deepEqual((await fs.readdir(dir)).filter(name => name.startsWith('.dz23-sqlite-copy-') && name !== '.dz23-sqlite-copy-locks'), [path.basename(unownedStage)]);
   memory.close();
 });
 
