@@ -1467,6 +1467,15 @@ EVIDENCE local: `node --test --test-name-pattern="scheduler restart after a mode
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
+## G00 — baseline de comparação e ensaio de checkout limpo — 2026-12-14
+
+- Fixei a referência de comparação no snapshot público `origin/main@57233db61b4317b9678e217c326d8f7db9fbdb5f`: o ZIP corresponde a 150/150 blobs. O branch candidato é avaliado separadamente em `d70d97598184c42e52249fc7845c8815cbc73ac0`; isso não escolhe SHA de release.
+- No worktree limpo do baseline, um lockfile de ensaio foi gerado offline e permaneceu não rastreado. `npm ci` passou. `npm test`: 288/293 pass, 3 fail, 1 cancelado e 1 skipped. Três casos sensíveis à carga passaram isoladamente; leituras concorrentes excederam 60 s. No branch candidato, a reprodução direta completou corretamente em 185.711 ms, confirmando lentidão/contenda local sem deadlock permanente.
+- CI do branch candidato `49276526927` passou 19/19 jobs no SHA exato, incluindo Windows com Node 22/24/26. A evidência não substitui o resultado histórico do baseline nem fecha G00:08; a `main` não tem lockfile rastreado e a execução local completa não passou limpa.
+- Revisão independente read-only identificou também como pendentes: disposição/classificação por ID; crosswalk cláusula→G/U/§10/A/H/V3.2; e reconciliação dos registros U15/U17 ao GOAL. Nenhum requisito-pai foi promovido.
+
+Tracker provisório segue **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G08 — verificação local da suíte de patch sandbox — 2026-12-14
 
 - Reexecutei a suíte completa de sandbox no SHA `b3a3eb68eee663b90fcd3fbb491482e09d5fffa4`, sem alterações no worktree. Resultado: 22/22 PASS, 0 FAIL, 0 skipped; duração 513.507 ms.
