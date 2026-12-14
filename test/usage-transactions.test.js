@@ -23,7 +23,6 @@ function startUsageTransactionCrashWorker(root, missionStateFile, usage) {
   const source = `
     import fs from 'node:fs/promises';
     import path from 'node:path';
-    import {ProjectMemory} from ${JSON.stringify(new URL('../src/memory.js', import.meta.url).href)};
     const missionStateFile = path.resolve(process.argv[2]);
     const originalRename = fs.rename.bind(fs);
     fs.rename = async (source, destination, ...args) => {
@@ -31,6 +30,7 @@ function startUsageTransactionCrashWorker(root, missionStateFile, usage) {
       if (path.resolve(destination) === missionStateFile) process.exit(86);
       return result;
     };
+    const {ProjectMemory} = await import(${JSON.stringify(new URL('../src/memory.js', import.meta.url).href)});
     const memory = new ProjectMemory(process.argv[1]);
     await memory.recordUsage('p', 'm', JSON.parse(process.argv[3]));
     process.exit(87);

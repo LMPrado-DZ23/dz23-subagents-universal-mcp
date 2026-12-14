@@ -1450,6 +1450,14 @@ EVIDENCE local: `node --test --test-name-pattern="scheduler restart after a mode
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
+## G03 — tornar injeção de crash de transação de uso multiplataforma — 2026-12-14
+
+- O CI do commit `70e2d21` reproduziu falha no novo teste de morte de processo: macOS e Windows encerravam com código 87 porque o `rename` injetado não interceptava a publicação; Linux passava. A causa foi ordem ESM: `ProjectMemory` era importado estaticamente antes da instalação do interceptador.
+- O worker agora instala a falha antes de importar dinamicamente `ProjectMemory`, mantendo o mesmo cenário funcional: encerra com código 86 logo após publicar a projeção da missão, antes das projeções seguintes. Suíte local `node --test test/usage-transactions.test.js` -> 9/9 PASS, incluindo a recuperação real do subprocesso. A falha multiplataforma só será considerada corrigida após CI no SHA desta alteração.
+- Isso valida um cenário de recuperação e não fecha crash boundaries restantes, RPO, paridade comportamental ou G03.
+
+Nenhum requisito-pai foi promovido. Tracker provisório permanece **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; denominador e percentual oficiais `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G03 — tentativa de lock explícita no teste de migração SQLite — 2026-12-14
 
 - Substituí no helper de teste o marcador genérico pré-construtor por instrumentação do `DatabaseSync.prototype.exec` dentro do subprocesso de migração. O teste agora observa os sinais `MIGRATION_LOCK_ATTEMPT` antes de `BEGIN IMMEDIATE` e `MIGRATION_LOCK_ACQUIRED` após a chamada SQLite retornar.
