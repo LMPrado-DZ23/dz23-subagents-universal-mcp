@@ -27,10 +27,13 @@ function runNpm(npmCli, args, cwd, cacheDir) {
 export function packageSmoke() {
   const npmCli = process.env.npm_execpath;
   assert.ok(npmCli && path.isAbsolute(npmCli), 'run this check through npm so npm_execpath is available');
+  const configuredCache = spawnSync(process.execPath, [npmCli, 'config', 'get', 'cache'], {cwd: root, encoding: 'utf8'});
+  assert.equal(configuredCache.status, 0, 'npm reports its configured package cache');
+  const cacheDir = configuredCache.stdout.trim();
+  assert.ok(path.isAbsolute(cacheDir), 'npm reports an absolute package cache path');
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dz23-package-smoke-'));
   const packageDir = path.join(scratch, 'package');
   const installDir = path.join(scratch, 'install');
-  const cacheDir = path.join(scratch, 'cache');
   fs.mkdirSync(packageDir);
   fs.mkdirSync(installDir);
   let report;
