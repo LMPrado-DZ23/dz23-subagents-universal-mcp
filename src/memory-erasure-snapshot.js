@@ -19,6 +19,7 @@ export function eraseFromPortableMemorySnapshot(snapshot, {projectId, missionId}
   const usageUnattributed = emptyUsage();
   let receiptsRemoved = 0;
   let removedEntries = 0;
+  const removedMissions = new Set();
   let usageChanged = false;
   const missionUsage = emptyUsage();
   let missionStateFound = false;
@@ -29,6 +30,11 @@ export function eraseFromPortableMemorySnapshot(snapshot, {projectId, missionId}
   const kept = [];
   for (const entry of entries) {
     if (entry.path.startsWith(projectPrefix) && (missionId === undefined || entry.path.startsWith(missionPrefix))) {
+      const relativeProjectPath = entry.path.slice(projectPrefix.length);
+      const projectParts = relativeProjectPath.split('/');
+      if (projectParts.length === 3 && projectParts[0] === 'missions' && projectParts[2] === 'state.json') {
+        removedMissions.add(projectParts[1]);
+      }
       if (missionId !== undefined && entry.path === `${missionPrefix}state.json`) {
         const state = JSON.parse(entry.content);
         missionStateFound = true;
@@ -77,6 +83,6 @@ export function eraseFromPortableMemorySnapshot(snapshot, {projectId, missionId}
   }
   const rewritten = rewriteMemorySnapshot(snapshot, {...snapshot.payload, entries: kept});
   return {snapshot: rewritten, changed: removedEntries > 0 || usageChanged, removed_entries: removedEntries,
-    receipts_removed: receiptsRemoved, usage_removed: usageRemoved, project_usage_removed: missionUsage,
+    removed_missions: removedMissions.size, receipts_removed: receiptsRemoved, usage_removed: usageRemoved, project_usage_removed: missionUsage,
     usage_unattributed: usageUnattributed};
 }

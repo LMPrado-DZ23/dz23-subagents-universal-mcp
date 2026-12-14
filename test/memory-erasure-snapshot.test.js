@@ -20,6 +20,31 @@ async function seededMemory(root) {
   return memory;
 }
 
+test('filesystem and SQLite mission/project erasure return the same public result shape', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erasure-adapter-parity-'));
+  const stores = [new ProjectMemory(path.join(base, 'filesystem')), new SQLiteMemory(path.join(base, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(base, {recursive: true, force: true}); });
+  const outcomes = [];
+  for (const store of stores) {
+    for (const [project, mission] of [['alpha', 'one'], ['alpha', 'two'], ['beta', 'one']]) {
+      await store.initProject(project);
+      await store.startMission(project, mission, {goal: `${project}/${mission}`});
+      await store.appendEvent(project, mission, 'recorded', {project, mission});
+      await store.recordUsage(project, mission, {usage_id: `${project}-${mission}`, at: '2026-12-10T12:00:00.000Z',
+        status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
+    }
+    const mission = await store.eraseMission('alpha', 'one');
+    const project = await store.eraseProject('alpha');
+    const missing = await store.eraseMission('alpha', 'one');
+    outcomes.push([mission, project, missing].map(({erased, scope, removed_entries, removed_missions, receipts_removed, usage_removed}) =>
+      ({erased, scope, removed_entries, removed_missions, receipts_removed, usage_removed})));
+  }
+  assert.deepEqual(outcomes[0], outcomes[1]);
+  assert.equal(outcomes[0][0].removed_missions, 1);
+  assert.equal(outcomes[0][1].removed_missions, 1);
+  assert.equal(outcomes[0][2].removed_missions, 0);
+});
+
 test('mission erasure rewrites a portable snapshot and preserves other missions and project usage totals', async t => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-snapshot-'));
   t.after(() => fs.rm(base, {recursive: true, force: true}));
@@ -29,6 +54,7 @@ test('mission erasure rewrites a portable snapshot and preserves other missions 
   assert.equal(result.changed, true);
   assert.equal(result.snapshot.created_at, snapshot.created_at);
   assert.equal(result.receipts_removed, 1);
+  assert.equal(result.removed_missions, 1);
   const restored = new ProjectMemory(path.join(base, 'mission-restore'));
   await restored.importSnapshot(result.snapshot);
   assert.equal(await restored.getMission('alpha', 'one'), null);
@@ -47,6 +73,7 @@ test('project erasure removes only its project tree and attributable daily recei
   const result = eraseFromPortableMemorySnapshot(snapshot, {projectId: 'alpha'});
   assert.equal(result.changed, true);
   assert.equal(result.removed_entries, 7);
+  assert.equal(result.removed_missions, 2);
   assert.equal(result.receipts_removed, 2);
   const restored = new ProjectMemory(path.join(base, 'project-restore'));
   await restored.importSnapshot(result.snapshot);

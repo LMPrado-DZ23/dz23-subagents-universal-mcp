@@ -1429,6 +1429,18 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 
 EVIDENCE: `gh run view 49228159571 --json status,conclusion,headSha,jobs` -> completed/success, 19/19 jobs; SHA `79bd8a3db34b61f57c71472005e9a5a187ca6fea`. Reflexão Node sobre `ProjectMemory` e `SQLiteMemory` comparada às listas exportadas de métodos -> missing `[]` para os três contratos em ambos; esta verificação estática não exercita comportamento.
 
+## G03 — paridade do resultado de exclusão entre adaptadores — 2026-12-14
+
+- A comparação comportamental encontrou que `SQLiteMemory.eraseMission/eraseProject` devolvia `removed_missions`, usado também pelo evento de auditoria MCP, enquanto `ProjectMemory` omitia o campo. A resposta filesystem agora inclui o campo tanto em exclusões efetivas como em no-op; o número é contado por IDs distintos de missão que têm `state.json`, alinhado ao conceito de missão persistida no SQLite.
+- Regressões com os mesmos três projetos/missões, eventos e receipts comparam os campos públicos de exclusão de missão, projeto e repetição idempotente entre filesystem e SQLite. Também verificam contagens diretas do snapshot portátil: missão=1 e projeto=2.
+- O primeiro ensaio combinado encontrou EBUSY no teardown Windows do próprio teste (SQLite ainda aberto ao apagar fixture). A ordem de cleanup foi corrigida; a execução focal posterior passou. Nenhuma alteração de produto foi revertida por esse erro de fixture.
+- Revisão por outro agente não ficou disponível porque o limite de threads de agentes já estava ocupado. A estimativa de consenso DeepSeek/Gemini retornou custo máximo desconhecido (`max_total_cost_usd=null`), acima do que pode ser comprovado dentro do teto autorizado de US$ 0,10; a chamada externa não foi feita. Apenas revisão adversarial local está contabilizada, não revisão independente.
+- A correção fecha uma diferença observável deste contrato de saída; não comprova paridade integral dos adaptadores nem promove requisito-pai. G03 continua `IN_PROGRESS`.
+
+EVIDENCE: `node --test test/memory-erasure-snapshot.test.js test/memory-erase-filesystem.test.js` -> 7/7 PASS após correção do cleanup; `npm run check` -> PASS, 178 JavaScript, zero lint; `npm run check:release` -> PASS, 301 arquivos e nenhum padrão de segredo detectado; `npm run check:public` -> PASS, 302 rastreados/301 listados; `git diff --check` -> PASS. Commit e CI desta fatia ainda pendentes.
+
+Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G03 — crash imediatamente antes da publicação de backup/restore SQLite — 2026-12-14
 
 - Ampliei o worker de crash para morrer dentro da chamada de publicação por hard link: no modo `before-link`, encerra sem criar o destino; o modo existente continua encerrando após o link. O novo cenário exercita ambos os caminhos, backup e restore: comprova ausência do destino após o crash, executa retry, verifica cópia íntegra e os dados restaurados, limpa apenas staging órfão com marcador de processo morto e preserva um diretório staging alheio sem marcador.

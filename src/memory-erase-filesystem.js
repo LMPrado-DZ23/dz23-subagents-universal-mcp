@@ -78,7 +78,7 @@ async function eraseFilesystemMemoryAttempt(memory, {projectId, missionId} = {})
   const snapshot = await memory.exportSnapshot();
   const sourceEntries = decodePortableFilesystemSnapshot(snapshot);
   const transformed = eraseFromPortableMemorySnapshot(snapshot, {projectId, missionId});
-  if (!transformed.changed) return {erased: false, scope: missionId === undefined ? 'project' : 'mission', removed_entries: 0, receipts_removed: 0, usage_removed: emptyUsage()};
+  if (!transformed.changed) return {erased: false, scope: missionId === undefined ? 'project' : 'mission', removed_entries: 0, removed_missions: 0, receipts_removed: 0, usage_removed: emptyUsage()};
   const nextEntries = new Map(decodePortableFilesystemSnapshot(transformed.snapshot).map(entry => [entry.path, entry.content]));
   const originalEntries = new Map(sourceEntries.map(entry => [entry.path, entry.content]));
   const writes = [];
@@ -88,6 +88,7 @@ async function eraseFilesystemMemoryAttempt(memory, {projectId, missionId} = {})
     if ((isDaily || isProjectSummary) && originalEntries.get(name) !== contents) writes.push({path: name, contents});
   }
   const result = {erased: true, scope: missionId === undefined ? 'project' : 'mission', removed_entries: transformed.removed_entries,
+    removed_missions: transformed.removed_missions,
     receipts_removed: transformed.receipts_removed, usage_removed: transformed.usage_removed};
   const id = crypto.randomUUID();
   const dir = intentDir(memory);
