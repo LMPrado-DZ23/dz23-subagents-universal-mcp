@@ -1372,3 +1372,7 @@ EVIDENCE: GitHub Actions `49207081404` -> `completed/success`, 19/19 jobs, zero 
 - Nenhum requisito-pai foi promovido. Tracker provisório continua 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE local na branch `codex/goal-v3.1-g03`: suíte scheduler+observability -> 13/13 PASS; `npm run test:contract` -> 48/48 PASS; `npm test` -> 646/646 PASS, zero skips; `npm run check` -> 178 arquivos JS, 0 lint; `npm run check:release` -> PASS/301; `npm run check:public` -> PASS, 302 tracked/301 listed; `git diff --check` -> PASS. Revisão independente não realizada: limite de threads de agentes. CI deste SHA pendente.
+
+### G03 pré-checagem de espaço — CI remoto
+
+EVIDENCE: GitHub Actions `49208671314` -> `completed/success`, 19/19 jobs, zero falhas, SHA exato `d531d3c50d298b34ab428e5aeba81b9598e9305a`. A branch de trabalho está sincronizada; nenhum requisito pai ou tracker foi promovido.
