@@ -1384,3 +1384,7 @@ EVIDENCE: GitHub Actions `49208671314` -> `completed/success`, 19/19 jobs, zero 
 - Nenhum requisito-pai foi promovido. Tracker provisório continua 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE local: teste focal `node --test --test-name-pattern="partially written snapshot" test/memory-backup-scheduler.test.js` -> 1/1 PASS; `node --test test/memory-backup-scheduler.test.js` -> 9/9 PASS; `npm test` -> 647/647 PASS, zero skips; `npm run check` -> 178 arquivos JS, 0 lint; `npm run check:release` -> PASS/301; `npm run check:public` -> PASS, 302 tracked/301 listed; agente Euclid realizou revisão read-only estática e não encontrou achados; não executou testes. CI deste SHA pendente.
+
+### G03 ENOSPC após escrita parcial — CI remoto
+
+EVIDENCE: GitHub Actions `49210668837` -> `completed/success`, 19/19 jobs, zero falhas, SHA exato `d07c4a344a5c1558c3b7ee2463e7a4425967f13a`. Agente Euclid fez revisão independente read-only estática e não encontrou achados; não executou testes. Nenhum requisito pai foi promovido.
