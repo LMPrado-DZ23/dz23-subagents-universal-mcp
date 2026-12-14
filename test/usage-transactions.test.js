@@ -26,9 +26,12 @@ function startUsageTransactionCrashWorker(root, projectionFile, usage, lock = {}
     const {ProjectMemory} = await import(${JSON.stringify(new URL('../src/memory.js', import.meta.url).href)});
     const memory = new ProjectMemory(process.argv[1], {
       ...JSON.parse(process.argv[4]),
-      _testHooks: {afterUsageProjectionPublished: relative => {
-        if (path.resolve(process.argv[1], relative) === projectionFile) process.exit(86);
-      }}
+      _testHooks: {
+        afterUsageManifestPublished: () => { if (process.argv[2] === 'manifest') process.exit(86); },
+        afterUsageProjectionPublished: relative => {
+          if (process.argv[2] !== 'manifest' && path.resolve(process.argv[1], relative) === projectionFile) process.exit(86);
+        }
+      }
     });
     await memory.recordUsage('p', 'm', JSON.parse(process.argv[3]));
     process.exit(87);
@@ -121,7 +124,7 @@ test('filesystem usage transaction recovers after process death between durable 
 
 test('filesystem usage transaction recovers process death after every durable projection', {timeout: 120_000}, async t => {
   const lock = {lockStaleMs: 5_000, lockTimeoutMs: 10_000};
-  const boundaries = ['mission', 'usage-log', 'project', 'daily'];
+  const boundaries = ['manifest', 'mission', 'usage-log', 'project', 'daily'];
   for (const boundary of boundaries) {
     const root = await fsp.mkdtemp(path.join(os.tmpdir(), `dz23-usage-crash-${boundary}-`));
     t.after(() => fsp.rm(root, {recursive: true, force: true}));
@@ -129,6 +132,7 @@ test('filesystem usage transaction recovers process death after every durable pr
     await memory.startMission('p', 'm', {goal: `recover crash after ${boundary}`});
     const usage = record(`usage-crash-${boundary}`);
     const projectionFile = {
+      manifest: 'manifest',
       mission: memory.missionFile('p', 'm'),
       'usage-log': path.join(memory.missionDir('p', 'm'), 'usage.jsonl'),
       project: memory.projectFile('p'),

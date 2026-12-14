@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "1e4dfc997da47a117041592743cac2d8b90a0982faa377170e81aa543663a012"
+      "sha256": "25a47c33cd2314881e033371c06b9978e9c89073e3d509b4b756971e44fe7a7f"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "9197432b628459e0c012e94ed53b249e480a794f1e3f3dcb2a24d2c3c04110ed"
+      "sha256": "7b58164a554bc6b3969f761e1e1aa384477d372a35505c6f20191ee6193145a6"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -912,7 +912,7 @@
     },
     {
       "path": "src/usage-transactions.js",
-      "sha256": "6ee2931c6feaada6cc19f4deb95a8a67f5d0c7aeff3fef9d4ffcf51eda7645e9"
+      "sha256": "0fe4dcc02a14ccee38ed0342381b67d4a2274345ac1a0407738890d9a376a2e9"
     },
     {
       "path": "src/usage.js",
@@ -1196,7 +1196,7 @@
     },
     {
       "path": "test/usage-transactions.test.js",
-      "sha256": "092e8e300be58f0295cde1a2ea664a1635d0f60ec5ac3c32bce8a316a646b48e"
+      "sha256": "d308b57a691c684bc22afcba477188e8da394e54cf8828432dc9a08522868bc8"
     },
     {
       "path": "test/verify.test.js",

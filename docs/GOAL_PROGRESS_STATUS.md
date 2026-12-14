@@ -1,16 +1,24 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — recuperação depois da persistência do manifesto transacional — 2026-12-14
+
+- Acrescentei um hook exclusivamente de teste após a gravação durável do manifesto e antes da primeira projeção; o subprocesso encerra com código 86 nesse ponto. A matriz do teste agora cobre cinco pontos: manifesto, missão, log de uso, projeto e agregado diário.
+- Cada caso verifica manifesto/intenção persistente, limiar stale do owner, recuperação coerente de missão/projeto/diário/log e replay idempotente, sem dupla contagem. O caso pré-projeção comprova que a transação preparada é aplicada inteira na retomada.
+- O teste focal das cinco fronteiras passou. A suíte completa do módulo e CI ainda precisam validar esta edição; nenhum requisito pai G03 foi promovido.
+
+EVIDENCE: `node --test --test-name-pattern="filesystem usage transaction recovers process death after every durable projection" test/usage-transactions.test.js` -> PASS 1/1, 40.7 s, zero failures/skips, subprocessos terminados em código 86 nos cinco pontos; HEAD remoto-base `039e28bb714ebedd443acef7f8713b20715e1814`, nova edição local subsequente. Provisional roll-up unchanged 0/54 accepted, 23 partial, 31 pending; official percentage `NOT_VERIFIED`.
+
 ## G03 — observar perda de dados no modelo de RPO após retry — 2026-12-14
 
 - Estendi o cenário determinístico do scheduler: depois de um backup verificado em T0, export falho em T+12h e retry bem-sucedido em T+13h, o teste avança a T+24h, grava nova alteração e restaura o último backup. O snapshot de T+13h preserva a escrita anterior e não contém a escrita pós-ponto; sua idade observada é 11h, dentro do alvo delegado de 24h para esse cenário modelado.
 - Isso deixa de verificar apenas o gauge: confirma conteúdo restaurado e a janela de perda sob uma falha/retry específico. Usa relógio injetado e erro sintético; não é execução de 24 horas reais, não cobre falhas repetidas/produção e não prova o RPO operacional, que depende de backup configurado e monitorado.
 - Suíte integral do scheduler passou. Nenhum requisito pai G03 foi promovido; roll-up permanece 0/54 aceitos, 23 parciais, 31 pendentes, denominador oficial `NOT_VERIFIED`.
 
-EVIDENCE: `node --test test/memory-backup-scheduler.test.js` -> PASS 11/11, zero failures/skips, 22.97 s; teste `scheduled backup metrics quantify recovery-point age across a missed cadence and recovery` passou isoladamente 1/1; `docs/MEMORY_STORE_CONTRACT.md` e G03 matrix atualizados para diferenciar observação RPO modelada de garantia operacional. CI `49290954283` -> SUCCESS 19/19 no SHA `bfdb7b757e9679ba1a566d243ca1338c63417a98`; valida crosswalk documental anterior, não a edição/teste presentes nesta entrada.
+EVIDENCE: `node --test test/memory-backup-scheduler.test.js` -> PASS 11/11, zero failures/skips, 22.97 s; teste `scheduled backup metrics quantify recovery-point age across a missed cadence and recovery` passou isoladamente 1/1; `docs/MEMORY_STORE_CONTRACT.md` e G03 matrix atualizados para diferenciar observação RPO modelada de garantia operacional. CI `49290954283` -> SUCCESS 19/19 no SHA `bfdb7b757e9679ba1a566d243ca1338c63417a98`; CI RPO commit `49292748859` -> SUCCESS 19/19 no SHA exato `039e28bb714ebedd443acef7f8713b20715e1814`. Ambos antecedem a nova fronteira do manifesto desta entrada.
 
 ## G03 — crash recovery após todas as projeções de uso — 2026-12-14
 
-- Ampliei o worker subprocess de teste para aceitar uma projeção-alvo e encerrar com código 86 após a publicação real. A nova matriz cobre crash após missão, `usage.jsonl`, projeto e agregado diário.
+- Ampliei o worker subprocess de teste para aceitar uma projeção-alvo e encerrar com código 86 após a publicação real. A matriz posterior cobre crash após manifesto, missão, `usage.jsonl`, projeto e agregado diário.
 - Em cada fronteira, a recuperação espera o owner realmente ultrapassar o stale configurado, aplica o restante do manifesto, confirma missão/projeto/diário/log com uma única chamada e verifica replay idempotente. A matriz usa stale 5 s/timeout 10 s para manter duração razoável; o teste separado continua exercitando defaults de 30 s/35 s com idade real do heartbeat.
 - Suite focal integral: 10/10, zero falhas/skips. Ainda não cobre cada fronteira de promoção/remoção do manifesto, crashes em hardware/energia, sistemas de arquivos remotos, nem todas as plataformas; não fecha G03 nem altera roll-up.
 

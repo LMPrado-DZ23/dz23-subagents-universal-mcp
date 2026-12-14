@@ -85,6 +85,7 @@ export async function withUsageTransactions(memory, fn) {
         const manifest = {schema: 1, id, created_at: new Date().toISOString(), writes};
         await atomicWrite(path.join(dir, PENDING_MARKER), 'pending\n', {durable: memory.durable});
         await atomicJson(file, manifest, {durable: memory.durable});
+        await memory._testHooks?.afterUsageManifestPublished?.(id);
         await applyManifest(memory, file, manifest);
         const remaining = (await fs.readdir(dir)).some(name => PENDING.test(name));
         if (!remaining) await fs.rm(path.join(dir, PENDING_MARKER), {force: true});
