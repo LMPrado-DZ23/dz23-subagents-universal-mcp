@@ -28,8 +28,9 @@ test('Windows npm JavaScript shims resolve to Node with argv preserved and no sh
   ].join('\r\n'));
 
   const args = ['space value', 'semi;colon', '$(not-a-shell)'];
+  const realEntry = await fs.realpath(entry);
   const launch = resolveCliLaunch(shim, args, {platform: 'win32', nodeExecutable: process.execPath});
-  assert.deepEqual(launch, {command: process.execPath, args: [entry, ...args]});
+  assert.deepEqual(launch, {command: process.execPath, args: [realEntry, ...args]});
   const result = spawnSync(launch.command, launch.args, {encoding: 'utf8', timeout: 30_000, shell: false});
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), args);
@@ -43,7 +44,7 @@ test('Windows npm native executable shims resolve directly and unsafe batch shim
   await fs.writeFile(target, 'fixture');
   const shim = path.join(root, 'agent.cmd');
   await fs.writeFile(shim, '"%dp0%\\node_modules\\vendor\\agent\\bin\\agent.exe"   %*\r\n');
-  assert.deepEqual(resolveCliLaunch(shim, ['--version'], {platform: 'win32'}), {command: target, args: ['--version']});
+  assert.deepEqual(resolveCliLaunch(shim, ['--version'], {platform: 'win32'}), {command: await fs.realpath(target), args: ['--version']});
 
   await fs.writeFile(shim, '@echo off\r\nstart https://example.invalid\r\n');
   assert.deepEqual(resolveCliLaunch(shim, [], {platform: 'win32'}), {error: 'unsupported_cli_shim'});

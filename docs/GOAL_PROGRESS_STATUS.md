@@ -1761,6 +1761,7 @@ Tracker provisório 0/54 aceitos, 23 parciais, 31 pendentes; G03 IN_PROGRESS; pe
 - `npm test` -> FAIL, 722 total: 716 PASS, 4 FAIL, 2 SKIP, exit 1. Quatro testes falhos repetidos individualmente -> PASS 1/1 cada; sintomas foram deadlines sob carga no loop de missão e Git, e o teste novo do processo local inicialmente com 5s. O teste novo agora usa 30s sem mudar asserções e passou isolado. A suíte completa ainda não foi repetida após esse ajuste.
 - `--version` sem prompts: `claude.cmd` 2.1.347, `codex.cmd` 0.172.0, `qwen.cmd` 0.29.1, `opencode.cmd` 1.19.6; resolução direta de `gemini.cmd` excedeu timeout 15s; PowerShell `gemini --version` reportou 0.71.1. Nenhuma inferência/provedor foi chamada.
 - Estado funcional permanece: adapters de tarefa todos falsos; execução real de subagente continua NOT_VERIFIED até isolamento OS, auth isolada, runtime ACP e integração missão/task/job. CI do novo diff pendente. Tracker global provisório: 0/54 aceitos, 23 parciais, 31 pendentes; progresso oficial NOT_VERIFIED; NOT_RELEASE_READY.
+- CI exata do commit `499ec45311a9aa295351b2d80a01d1fc3addda56`, run `49397925379`: FAILURE 13/19. Os seis jobs macOS falharam apenas nas expectativas do teste Windows shim, pois o sistema canonicaliza temporários `/var/...` para `/private/var/...`. Corrigi as expectativas via `fs.realpath()`; teste focal local 4/4 PASS. A CI nova do follow-up ainda não existe/não foi verificada. O código de produção não foi alterado neste follow-up.
 
 ## G03 + descoberta automática de CLIs — 2026-12-14
 

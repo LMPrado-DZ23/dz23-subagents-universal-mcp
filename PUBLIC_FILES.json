@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/CLI_DELEGATION_TRACEABILITY.md",
-      "sha256": "d48e818a35adc18ee81b779abc43b2239ef4002565fe931e25849e5b60541d03"
+      "sha256": "bdf3ad54dec421a22b24b37d15f780df8fdc6112aaddc648e3a204af0822fae0"
     },
     {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "0bf8eb44fd18466d47a37d28f04677ed856cc16e8d44cb0bb0eb78a0c25287f6"
+      "sha256": "156fe2856c5b9144b25d29451f5c5b7b74263574d17727b21272348fdcfb2189"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -1068,7 +1068,7 @@
     },
     {
       "path": "test/cli-windows-launch.test.js",
-      "sha256": "14c3c78e2c93e44b457460c7138411fec5f1ed637e3ead85c1c367d58b0adf49"
+      "sha256": "582d7681113dada96a0cc51f328a49254c237ef6ba4e9dfc423fb02bcdd89d83"
     },
     {
       "path": "test/cli.test.js",
