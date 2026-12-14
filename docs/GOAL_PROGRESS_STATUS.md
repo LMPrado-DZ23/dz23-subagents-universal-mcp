@@ -1360,3 +1360,7 @@ EVIDENCE local na branch `codex/goal-v3.1-g03`: `node --test test/memory-backup-
 - Nenhum requisito pai foi promovido. Tracker provisório continua 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE local na branch `codex/goal-v3.1-g03`: teste focal -> 1/1 PASS; `node --test test/sqlite-memory.test.js` -> 34/34 PASS; `npm run test:contract` -> 48/48 PASS; `npm test` -> 645/645 PASS, zero skips; `npm run check` -> 178 arquivos JS, 0 lint; `npm run check:release` -> PASS/301; `npm run check:public` -> PASS, 302 tracked/301 listed; `git diff --check` -> PASS. CI remoto deste SHA pendente.
+
+### G03 concorrência de migração — CI remoto
+
+EVIDENCE: GitHub Actions `49207081404` -> `completed/success`, 19/19 jobs, zero falhas, SHA exato `cbf93a88b87899a8d6ae96de4f6dd0e62a8cc25f`. A branch está sincronizada com `origin`; a revisão independente deste teste segue pendente por limite de agentes. Nenhum status de requisito ou contagem do tracker foi promovido.
