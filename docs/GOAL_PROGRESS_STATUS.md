@@ -1,5 +1,13 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — observar perda de dados no modelo de RPO após retry — 2026-12-14
+
+- Estendi o cenário determinístico do scheduler: depois de um backup verificado em T0, export falho em T+12h e retry bem-sucedido em T+13h, o teste avança a T+24h, grava nova alteração e restaura o último backup. O snapshot de T+13h preserva a escrita anterior e não contém a escrita pós-ponto; sua idade observada é 11h, dentro do alvo delegado de 24h para esse cenário modelado.
+- Isso deixa de verificar apenas o gauge: confirma conteúdo restaurado e a janela de perda sob uma falha/retry específico. Usa relógio injetado e erro sintético; não é execução de 24 horas reais, não cobre falhas repetidas/produção e não prova o RPO operacional, que depende de backup configurado e monitorado.
+- Suíte integral do scheduler passou. Nenhum requisito pai G03 foi promovido; roll-up permanece 0/54 aceitos, 23 parciais, 31 pendentes, denominador oficial `NOT_VERIFIED`.
+
+EVIDENCE: `node --test test/memory-backup-scheduler.test.js` -> PASS 11/11, zero failures/skips, 22.97 s; teste `scheduled backup metrics quantify recovery-point age across a missed cadence and recovery` passou isoladamente 1/1; `docs/MEMORY_STORE_CONTRACT.md` e G03 matrix atualizados para diferenciar observação RPO modelada de garantia operacional. CI `49290954283` -> SUCCESS 19/19 no SHA `bfdb7b757e9679ba1a566d243ca1338c63417a98`; valida crosswalk documental anterior, não a edição/teste presentes nesta entrada.
+
 ## G03 — crash recovery após todas as projeções de uso — 2026-12-14
 
 - Ampliei o worker subprocess de teste para aceitar uma projeção-alvo e encerrar com código 86 após a publicação real. A nova matriz cobre crash após missão, `usage.jsonl`, projeto e agregado diário.

@@ -233,13 +233,16 @@ representative workload. Continue measuring RTO on each supported target
 profile; snapshot import latency alone is not a service RTO.
 
 The deterministic scheduler regression models a verified snapshot at T0, one
-failed export at T+12 hours, and a retry after one hour at T+13 hours. It checks
-that recovery-point age remains below the proposed 24-hour limit in the modeled
-single-failure case and that the verified snapshot restores state written after
-the missed cadence. It uses an injected clock and synthetic export failure; it
-validates the scheduler's modeled recovery-point accounting, not elapsed wall-clock behavior, a real
-storage fault, production workload, or the delegated RPO objective. The RPO
-gate remains `NOT_VERIFIED` pending a representative fault-injection rehearsal.
+failed export at T+12 hours, and a retry after one hour at T+13 hours. It then
+advances the model to T+24 hours, writes new state, restores the latest verified
+snapshot, and measures an 11-hour recovery-point age. The restored copy includes
+the write committed before the T+13 backup and excludes the write committed at
+T+24; both outcomes and integrity are asserted. This is a modeled RPO observation
+for one missed cadence and one successful retry, using an injected clock and a
+synthetic export error. It does not measure elapsed wall-clock behavior, repeated
+failures, production workload, or guarantee the delegated RPO in an enabled
+deployment. The operational RPO gate remains `NOT_VERIFIED` pending a
+representative fault-injection rehearsal with the scheduler configured.
 
 A separate scheduler restart rehearsal launches two fresh Node processes for
 both filesystem and SQLite profiles. The first process creates the initial

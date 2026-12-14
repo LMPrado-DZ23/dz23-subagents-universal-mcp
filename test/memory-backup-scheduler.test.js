@@ -225,6 +225,18 @@ test('scheduled backup metrics quantify recovery-point age across a missed caden
     await restored.importSnapshot(JSON.parse(await fs.readFile(path.join(root, 'backups', backupNames.at(-1)), 'utf8')));
     assert.equal((await restored.getProject('retry-project')).summary, 'after missed cadence');
     assert.equal((await restored.inspectIntegrity()).issues.length, 0);
+
+    now += 11 * 60 * 60 * 1000;
+    await memory.initProject('retry-project', {summary: `write at modeled disaster ${now}`});
+    const rpoAgeSeconds = metrics.snapshot().gauges.memory_backup_age_seconds;
+    assert.equal(rpoAgeSeconds, 11 * 60 * 60);
+    assert.equal(rpoAgeSeconds <= 24 * 60 * 60, true, 'latest verified recovery point remains within the delegated 24-hour target');
+    const disasterRestore = new ProjectMemory(path.join(root, 'restore-at-modeled-disaster'));
+    await disasterRestore.importSnapshot(JSON.parse(await fs.readFile(path.join(root, 'backups', backupNames.at(-1)), 'utf8')));
+    assert.equal((await disasterRestore.getProject('retry-project')).summary, 'after missed cadence');
+    assert.notEqual((await disasterRestore.getProject('retry-project')).summary, `write at modeled disaster ${now}`,
+      'writes after the last verified point are the measured recoverable-data-loss window');
+    assert.equal((await disasterRestore.inspectIntegrity()).issues.length, 0);
   } finally {
     await scheduler.stop();
   }
