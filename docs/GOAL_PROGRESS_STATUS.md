@@ -6,7 +6,7 @@
 - Em cada fronteira, a recuperação espera o owner realmente ultrapassar o stale configurado, aplica o restante do manifesto, confirma missão/projeto/diário/log com uma única chamada e verifica replay idempotente. A matriz usa stale 5 s/timeout 10 s para manter duração razoável; o teste separado continua exercitando defaults de 30 s/35 s com idade real do heartbeat.
 - Suite focal integral: 10/10, zero falhas/skips. Ainda não cobre cada fronteira de promoção/remoção do manifesto, crashes em hardware/energia, sistemas de arquivos remotos, nem todas as plataformas; não fecha G03 nem altera roll-up.
 
-EVIDENCE: `node --test test/usage-transactions.test.js` -> 10/10 PASS, zero failures/skips, 108.6 s; novo teste `filesystem usage transaction recovers process death after every durable projection` -> quatro fronteiras, cada uma encerra subprocesso em código 86 e recupera/replay sem duplicar; timeout de teste 120 s para margem sobre execução local observada de 57.2 s. Mudança local posterior ao SHA `5684dd997af1ff2dba1bd51502bd6448d4700865`; `npm run check`, gates release/public e CI exato ainda pendentes. Roll-up permanece provisório 0/54 aceitos, 23 parciais, 31 pendentes; percentual oficial `NOT_VERIFIED`.
+EVIDENCE: `node --test test/usage-transactions.test.js` -> 10/10 PASS, zero failures/skips, 108.6 s; novo teste `filesystem usage transaction recovers process death after every durable projection` -> quatro fronteiras, cada uma encerra subprocesso em código 86 e recupera/replay sem duplicar; timeout de teste 120 s para margem sobre execução local observada de 57.2 s. `npm run check` -> 178 JavaScript files, lint 0; `check:release` PASS/301; `check:public` PASS/302 tracked/301 listed; `git diff --check` PASS. CI `49289664260` -> SUCCESS 19/19 no SHA exato `dc3a85c257b09e941a0b1cc856531d3afacdcc68`. Roll-up permanece provisório 0/54 aceitos, 23 parciais, 31 pendentes; percentual oficial `NOT_VERIFIED`.
 
 ## G03 — corrigir evidência obsoleta e reexecutar recuperação com defaults — 2026-12-14
 
@@ -19,17 +19,17 @@ EVIDENCE: `node --test --test-name-pattern="filesystem usage transaction recover
 ## CI — crosswalk de obrigações V3.1 §10 / V3.2 §15 — 2026-12-14
 
 - O CI exato do commit `c1bd605480d4d0a68173410966394b092cb0b12f` concluiu `SUCCESS`, 19/19 jobs, run `49286427246`. Isso valida o commit dos crosswalks e da reconciliação dos entregáveis §10/§15.
-- Esse CI antecede o follow-up G03 `488c4f51c62a03620db71084f2d86a9a165bb038`; o CI do SHA atual é `49287131044`, ainda `queued`. O resultado de um SHA não é transferido para o outro.
+- O follow-up G03 `488c4f51c62a03620db71084f2d86a9a165bb038` também passou no run `49287131044`, e o checkpoint documental `5684dd997af1ff2dba1bd51502bd6448d4700865` passou no run `49287621366`; ambos 19/19. O resultado de um SHA não é transferido para outro.
 - CI valida gates automatizados do repositório, não fecha G00 ou G03, não substitui revisão independente da matriz e não altera o roll-up.
 
-EVIDENCE: GitHub Actions run `49286427246` -> `completed/success`, 19 jobs/19 success, zero failures, SHA exato `c1bd605480d4d0a68173410966394b092cb0b12f`; run `49287131044` para `488c4f51c62a03620db71084f2d86a9a165bb038` -> `queued` na última consulta.
+EVIDENCE: GitHub Actions run `49286427246` -> `completed/success`, 19/19, SHA `c1bd605480d4d0a68173410966394b092cb0b12f`; run `49287131044` -> `completed/success`, 19/19, SHA `488c4f51c62a03620db71084f2d86a9a165bb038`; run `49287621366` -> `completed/success`, 19/19, SHA `5684dd997af1ff2dba1bd51502bd6448d4700865`; run `49289664260` -> `completed/success`, 19/19, SHA `dc3a85c257b09e941a0b1cc856531d3afacdcc68`.
 
 ## G00 — lacunas do GOAL §10 e adendo V3.2 §15 — 2026-12-14
 
 - CI do checkpoint anterior terminou SUCCESS no SHA `9b12d1d85998d12b8a05bff97f5a6d7bc893f646` (run `49284381082`). Isso verifica o commit anterior, não estas alterações documentais.
-- Revisão independente encontrou que `GOAL_V3.1_18_CRITERIA_CROSSWALK.md` cobria os 18 critérios do Plano §10, mas não os entregáveis próprios do GOAL §10; o crosswalk V3.2 também não reconciliava todo §15. Acrescentei checklists separados com obrigação de origem, evidência/aceite, verificação e status `NOT_VERIFIED` para os entregáveis, campos do relatório/checkpoint e condições de §15.
+- Revisão independente apontou que `GOAL_V3.1_18_CRITERIA_CROSSWALK.md` cobria os 18 critérios do Plano §10, mas não os entregáveis próprios do GOAL §10; acrescentei checklist separado de entregáveis/campos do relatório/checkpoint, todo `NOT_VERIFIED`. Também apontou falta de reconciliação §15 no crosswalk A/H. A inspeção local encontrou que `G00_V32_CLAUSE15_10_OF_10_DELIVERY_CROSSWALK_DRAFT.md` já mapeia as condições/entregáveis de §15 e o índice G00 já o referenciava; corrigi A/H para apontar diretamente ao documento dedicado e removi a tabela duplicada, evitando duas fontes paralelas.
 - Os vínculos são rastreabilidade, não aprovação, não equivalência e não novas unidades já aprovadas para o denominador. Sem promoção de requisitos ou alteração de percentuais; G00 continua sem freeze e `NOT_RELEASE_READY`.
-- Follow-up independente da revisão: constatou as omissões antes da correção; requer nova revisão do diff atualizado para fechar apenas o achado documental. Não atribuo aprovação pós-correção ainda.
+- Follow-up independente pós-correção permanece indisponível devido ao limite de threads de agentes. Correção documental foi verificada contra fonte, crosswalk dedicado e índice G00 localmente; isso não é revisão independente e não fecha G00.
 
 EVIDENCE: workflow run `49284381082` -> `completed/success` no SHA exato anterior `9b12d1d85998d12b8a05bff97f5a6d7bc893f646`; revisão independente read-only dos crosswalks e das fontes GOAL §10 / Adendo §§13–15; edits locais em `docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md`, `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` e neste status. G00 progress count remains provisional 0/54 accepted, 23 partial, 31 pending; official percentage `NOT_VERIFIED`.
 
