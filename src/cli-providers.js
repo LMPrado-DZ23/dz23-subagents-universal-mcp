@@ -241,9 +241,39 @@ function childEnv(cwd, overrides = {}) {
   return env;
 }
 
+/** Resolve only the well-known npm Windows shim shape; never pass a batch file to cmd.exe. */
+export function resolveCliLaunch(bin, args, {platform = process.platform, nodeExecutable = process.execPath} = {}) {
+  if (platform !== 'win32' || !/\.(?:cmd|bat)$/i.test(bin)) return {command: bin, args};
+  let shim;
+  try { shim = fs.readFileSync(bin, 'utf8'); }
+  catch { return {error: 'cli_shim_unreadable'}; }
+  const directory = path.dirname(path.resolve(bin));
+  const targetMatch = shim.match(/^endLocal\s*&\s*goto\s+#_undefined_#\s+2>NUL\s*\|\|\s*title\s+%COMSPEC%\s*&\s*"%_prog%"\s+"%dp0%\\(node_modules\\[^"\r\n]+)"\s+%\*\s*$/im)
+    || shim.match(/^"%dp0%\\(node_modules\\[^"\r\n]+)"\s+%\*\s*$/im);
+  if (!targetMatch) return {error: 'unsupported_cli_shim'};
+  const relative = targetMatch[1].replace(/\\/g, path.sep);
+  const target = path.resolve(directory, relative);
+  let realTarget;
+  let realPackageRoot;
+  try {
+    realTarget = fs.realpathSync(target);
+    realPackageRoot = fs.realpathSync(path.resolve(directory, 'node_modules'));
+    if (!fs.statSync(realTarget).isFile()) return {error: 'unsupported_cli_shim'};
+  } catch { return {error: 'unsupported_cli_shim'}; }
+  const relativeTarget = path.relative(realPackageRoot, realTarget);
+  if (!relativeTarget || relativeTarget === '..' || relativeTarget.startsWith(`..${path.sep}`) || path.isAbsolute(relativeTarget)) {
+    return {error: 'unsupported_cli_shim'};
+  }
+  if (/\.(?:m?js|cjs)$/i.test(realTarget)) return {command: nodeExecutable, args: [realTarget, ...args]};
+  if (/\.exe$/i.test(realTarget)) return {command: realTarget, args};
+  return {error: 'unsupported_cli_shim'};
+}
+
 function spawnCli(bin, args, {cwd = os.tmpdir(), stdin = null, timeoutMs = 60_000, signal, envOverrides} = {}) {
   const node = /\.(?:m?js|cjs)$/i.test(bin);
-  const child = spawn(node ? process.execPath : bin, node ? [bin, ...args] : args, {cwd, env: childEnv(cwd, envOverrides), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
+  const launch = resolveCliLaunch(bin, args);
+  if (launch.error) return Promise.resolve({code: null, stdout: '', stderr: '', spawnError: launch.error, timedOut: false});
+  const child = spawn(node ? process.execPath : launch.command, node ? [bin, ...args] : launch.args, {cwd, env: childEnv(cwd, envOverrides), shell: false, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
   let stdout = '';
   let stderr = '';
   let timedOut = false;

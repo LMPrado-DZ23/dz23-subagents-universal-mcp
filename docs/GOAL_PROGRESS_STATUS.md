@@ -1752,6 +1752,16 @@ EVIDENCE final do worktree: node --test --test-name-pattern="filesystem and SQLi
 
 Tracker provisório 0/54 aceitos, 23 parciais, 31 pendentes; G03 IN_PROGRESS; percentual oficial NOT_VERIFIED; projeto NOT_RELEASE_READY.
 
+## G05 / U02 — corrigir lançamento de shims npm no Windows — 2026-12-14
+
+- Reconhecimento do worktree em `codex/goal-v3.1-g03`, SHA base `7a80b957ec04f7a8aeedb1b8a6a813bb32ba8d12`; árvore inicialmente limpa. A descoberta nesta máquina encontrou 16 entradas do catálogo, entre elas Claude, Codex, Gemini, Copilot, Qwen e OpenCode. Encontrado não significa autenticado ou autorizado como agente.
+- Reproduzido que Node `spawn(.cmd, ..., shell:false)` falha com `EINVAL` no shim npm instalado `gemini.cmd`. Adicionado `resolveCliLaunch()` para interpretar somente os dois formatos npm de shim reconhecidos, resolver `.js`/`.exe` sob o `node_modules` canônico, negar destinos fora do pacote/target inválido e iniciar alvo diretamente com argv separado e sem shell. Nenhuma capability `agent_task_adapter` foi habilitada.
+- Revisor independente encontrou inicialmente escape lexical por junction; corrigido canonicalizando alvo e raiz, e adicionando regressão com symlink/junction. Revisão final confirmou fechamento e nenhum achado adicional.
+- `node --test test/cli-windows-launch.test.js test/cli-discovery.test.js test/account-providers-430.test.js` -> 18/18 PASS. `npm run check` -> 190 arquivos JS, 0 lint. `npm run test:contract` -> 49/49. `npm run check:release` -> PASS/315; `npm run check:public` -> PASS (316 rastreados/315 listados); `git diff --cached --check` -> PASS.
+- `npm test` -> FAIL, 722 total: 716 PASS, 4 FAIL, 2 SKIP, exit 1. Quatro testes falhos repetidos individualmente -> PASS 1/1 cada; sintomas foram deadlines sob carga no loop de missão e Git, e o teste novo do processo local inicialmente com 5s. O teste novo agora usa 30s sem mudar asserções e passou isolado. A suíte completa ainda não foi repetida após esse ajuste.
+- `--version` sem prompts: `claude.cmd` 2.1.347, `codex.cmd` 0.172.0, `qwen.cmd` 0.29.1, `opencode.cmd` 1.19.6; resolução direta de `gemini.cmd` excedeu timeout 15s; PowerShell `gemini --version` reportou 0.71.1. Nenhuma inferência/provedor foi chamada.
+- Estado funcional permanece: adapters de tarefa todos falsos; execução real de subagente continua NOT_VERIFIED até isolamento OS, auth isolada, runtime ACP e integração missão/task/job. CI do novo diff pendente. Tracker global provisório: 0/54 aceitos, 23 parciais, 31 pendentes; progresso oficial NOT_VERIFIED; NOT_RELEASE_READY.
+
 ## G03 + descoberta automática de CLIs — 2026-12-14
 
 - Corrigido `mutateMission` para rejeitar callbacks assíncronos/retornos inválidos antes de persistir, de forma igual nos backends filesystem e SQLite. A regressão confirma rejeição e estado persistido inalterado nos dois backends.

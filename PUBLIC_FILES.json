@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/CLI_DELEGATION_TRACEABILITY.md",
-      "sha256": "d5b6425cb6a5007185c08e52d292cd937a80ec6526f6c648b243b5dfebf90e37"
+      "sha256": "d48e818a35adc18ee81b779abc43b2239ef4002565fe931e25849e5b60541d03"
     },
     {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "af18123a290890fca91a664bf192120c9e3fb78e863874cc3cd493bec1976c91"
+      "sha256": "0bf8eb44fd18466d47a37d28f04677ed856cc16e8d44cb0bb0eb78a0c25287f6"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -560,7 +560,7 @@
     },
     {
       "path": "src/cli-providers.js",
-      "sha256": "d39b60aa6ed1f76d120aad116453bc0b7e87a582f72a8c5ee7843fb38b111702"
+      "sha256": "b96fff63baee7ed7091b40c5a3fc7c288cf6e61bda63c7c44f3deb4dbb5c3380"
     },
     {
       "path": "src/cli.js",
@@ -1065,6 +1065,10 @@
     {
       "path": "test/cli-discovery.test.js",
       "sha256": "8179d5fb64232d1151c29aa133393011a5b2f477752b6dc2b72bdc309db06829"
+    },
+    {
+      "path": "test/cli-windows-launch.test.js",
+      "sha256": "14c3c78e2c93e44b457460c7138411fec5f1ed637e3ead85c1c367d58b0adf49"
     },
     {
       "path": "test/cli.test.js",
