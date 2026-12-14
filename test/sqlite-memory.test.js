@@ -312,8 +312,7 @@ function usageRecord(id, overrides = {}) {
 sqliteTest('filesystem and SQLite return equivalent core MemoryStore results', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-core-parity-'));
   const stores = [new ProjectMemory(path.join(dir, 'filesystem')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
-  t.after(() => stores[1].close());
-  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
   const results = [];
   for (const store of stores) {
     await store.initProject('parity', {summary: 'shared project'});
