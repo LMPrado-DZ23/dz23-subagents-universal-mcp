@@ -1543,3 +1543,13 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 EVIDENCE: `node --test test/usage-transactions.test.js test/memory-store-factory.test.js test/coordination.test.js test/audit-round5.test.js` -> 21/21 PASS; `npm run check` -> PASS, 178 JavaScript, zero lint; `npm run check:release` -> PASS, 301 arquivos sem padrões de segredo; `npm run check:public` -> PASS, 302 rastreados/301 listados; `git diff --check` -> PASS. Revisão independente não executou os gates; a revisão foi somente leitura. GitHub Actions `49261960707` concluiu `SUCCESS`, 19/19 jobs, zero falhas no SHA exato `28ed5e33edfc964927e114f6c15eafcd6bd01680`, incluindo regressões Windows/macOS ARM/Intel/Linux e Node 22/24/26, cobertura, Inspector, contratos, manifesto e provas N-API. O run anterior `49261363299` em `aa34e06` falhou somente no hash de manifesto CRLF/LF; corrigido em `28ed5e3`.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G00 — auditoria independente do esquema de campos — 2026-12-14
+
+- Revisão independente read-only do lote G00–G02/U01–U06 identificou inicialmente a omissão do campo `critério` na linha `V31:P:G00:24`. A primeira resposta também alegou que o Plano V3.1 estava ausente; esse ponto foi retirado após verificar que `STATE/PLAN_MASTER_V3.1.txt` (70.184 bytes, SHA-256 `164A71476F9F1A1C89205BCDC89CF976A56698DF3FA235A729ACB22242905D66`) é idêntico ao original em Downloads.
+- Na reavaliação com a fonte verificada, o reviewer retirou os apontamentos de fonte ausente, dependências G00/G01/U06, G00:22, U06:08 e U06:12. Confirmou somente a omissão de `critério` em G00:24, pois o GOAL §5 linha 22 enumera campos e §5 linha 35 inclui `critério` no esquema REQUIREMENTS.
+- Corrigi o crosswalk para citar GOAL §5 L22 e L35 e incluir `critério` na lista. G00:24 permanece candidato, `UNASSESSED` e `NOT_VERIFIED`; essa correção documental não aprova o requisito nem altera o denominador.
+
+EVIDENCE: revisão independente em duas passadas, final com SHA do Plano verificado; `npm run check:release` -> PASS (301 arquivos); `npm run check:public` -> PASS (302 rastreados/301 listados); `git diff --check` -> PASS. CI do checkpoint documental ainda pendente.
+
+Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
