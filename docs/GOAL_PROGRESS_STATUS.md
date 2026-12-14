@@ -1656,3 +1656,13 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 EVIDENCE: `gh run view 49294005324 --json status,conclusion,headSha,jobs` -> `completed/success`, SHA exato acima, 19 jobs `success`, 0 `failure`, 0 não concluídos; revisão independente Ohm -> verificação do mesmo SHA, nenhum achado, escopo limitado à fatia; testes locais previamente registrados -> `node --test test/usage-transactions.test.js` 10/10, `npm run check` PASS (178 JS, 0 lint), `npm run check:release` PASS (301 arquivos), `npm run check:public` PASS (302 rastreados/301 listados), `git diff --check` PASS.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; **progresso oficial do projeto `NOT_VERIFIED`** porque G00 ainda não congelou o denominador normativo; projeto `NOT_RELEASE_READY`.
+
+## G00 — rechecagem pública da versão npm/tag/release — 2026-12-14
+
+- Revalidei o estado remoto sem publicar ou alterar tags: `git ls-remote` mostra `main` em `57233db…`, tag `v4.4.0` presente e nenhuma `v4.4.1`; `git show` dos manifests confirma `main=4.4.1` e commit da tag `v4.4.0=4.4.0`. GitHub Releases lista `v4.4.0` como `Latest`.
+- Consulta sem autenticação ao endpoint público do npm retornou HTTP 404 via `curl.exe`; `npm view @dz23/subagents-universal-mcp@4.4.1 ... --registry=https://registry.npmjs.org` também retornou E404. O resultado comprova indisponibilidade para busca/download público naquele momento; a resposta não diferencia pacote inexistente, privado ou oculto por permissão. Nenhuma tentativa de login ou publicação foi feita.
+- Efeito: a ambiguidade sobre a resposta observada foi reduzida a uma constatação de inacessibilidade pública, com causa ainda `NOT_VERIFIED`. A divergência source/tag/release segue aberta; G00 não fecha e o denominador não muda.
+
+EVIDENCE: `git ls-remote origin refs/heads/main refs/tags/v4.4.0 refs/tags/v4.4.1` -> main/tag only; `git show 57233db…:package.json` -> 4.4.1; `git show 85a60ea…:package.json` -> 4.4.0; `gh release list --repo LMPrado-DZ23/dz23-subagents-universal-mcp --limit 5 --json tagName,isLatest,publishedAt,isDraft,isPrerelease` -> v4.4.0 `isLatest=true`; anonymous `curl.exe` -> HTTP_STATUS=404; `npm view` -> E404. Nenhuma mudança externa.
+
+Tracker provisório **0/54 aceitos, 23 parciais, 31 pendentes**; 54 segue apenas roll-up provisório. Progresso percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
