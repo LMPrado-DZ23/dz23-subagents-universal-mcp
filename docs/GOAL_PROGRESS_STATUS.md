@@ -1376,3 +1376,11 @@ EVIDENCE local na branch `codex/goal-v3.1-g03`: suíte scheduler+observability -
 ### G03 pré-checagem de espaço — CI remoto
 
 EVIDENCE: GitHub Actions `49208671314` -> `completed/success`, 19/19 jobs, zero falhas, SHA exato `d531d3c50d298b34ab428e5aeba81b9598e9305a`. A branch de trabalho está sincronizada; nenhum requisito pai ou tracker foi promovido.
+
+## G03 — ENOSPC durante gravação parcial do snapshot — 2026-12-14
+
+- Acrescentei uma função `openFile` injetável ao scheduler, mantendo `fs.open` como padrão de produção. O teste permite precheck `statfs`, escreve bytes no arquivo `.partial` e então lança `ENOSPC`. Verifica fechamento/limpeza do parcial, ausência de snapshot final, falha contabilizada, retry sem a falha, publicação de exatamente um snapshot íntegro e restauração do estado posterior.
+- A falha de escrita é sintética e determinística. Ela exercita rollback/cleanup do estágio após escrita parcial, mas não esgota fisicamente um dispositivo nem valida comportamento de hardware/controlador/FS sob falta real de espaço. Essas garantias permanecem `NOT_VERIFIED`.
+- Nenhum requisito-pai foi promovido. Tracker provisório continua 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE local: teste focal `node --test --test-name-pattern="partially written snapshot" test/memory-backup-scheduler.test.js` -> 1/1 PASS; `node --test test/memory-backup-scheduler.test.js` -> 9/9 PASS; `npm test` -> 647/647 PASS, zero skips; `npm run check` -> 178 arquivos JS, 0 lint; `npm run check:release` -> PASS/301; `npm run check:public` -> PASS, 302 tracked/301 listed; agente Euclid realizou revisão read-only estática e não encontrou achados; não executou testes. CI deste SHA pendente.

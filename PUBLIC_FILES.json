@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "df4b6b8c0519931c28b5d31a3e83048e10bb19624be9868c216008712d4dfb32"
+      "sha256": "28fb3083bbd0a7e0804c7371f6fde9b5fc05cd33e0e73aee1297e4c6d5926c99"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "e2e1c502f3f78e77d24de686709959ef779b18df7d0e4c3af311a190481a7b57"
+      "sha256": "9ec5eb05e1a78f77e53a3b7f766a76f63a3bc48ecdcdf247a14e60a898820cb5"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -652,7 +652,7 @@
     },
     {
       "path": "src/memory-backup-scheduler.js",
-      "sha256": "734fd1cc0c813dc50b5bce3b1edb859095eb2bed7211895407da32a7bcfa0e98"
+      "sha256": "00df4ad3fa632b4613de843ad2b3ad7772104dbeca1046a240728551c6a7cb50"
     },
     {
       "path": "src/memory-budget-reservations.js",
@@ -1068,7 +1068,7 @@
     },
     {
       "path": "test/memory-backup-scheduler.test.js",
-      "sha256": "2c0bcdded6ef28ced2e8753bc99086749be1b3eaf3d6406be5e7df61c0a8f02f"
+      "sha256": "4bb64e8ea957f9c854ef5c253d5b7880f04c2d456a3acd6aeefd086d5ad52f99"
     },
     {
       "path": "test/memory-erase-filesystem.test.js",

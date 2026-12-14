@@ -64,8 +64,10 @@ tentativa no próximo ciclo. Configure monitoramento/alertas do volume e planeje
 capacidade, pois o histórico é ilimitado por decisão do proprietário.
 O teste automatizado injeta capacidade insuficiente no `statfs`, verifica `ENOSPC`
 antes da publicação (sem snapshot parcial) e confirma recuperação no ciclo seguinte
-quando há espaço reportado. Ele não esgota fisicamente um volume nem cobre `ENOSPC`
-durante a gravação; esse cenário permanece sem verificação.
+quando há espaço reportado. Outro teste grava parte do arquivo temporário, injeta
+`ENOSPC` durante a escrita, verifica que nenhum snapshot parcial permanece e então
+confirma a recuperação. Ambos simulam a falha por injeção; não esgotam fisicamente
+um volume nem constituem um ensaio de hardware/produção.
 Em servidores HTTP, `/metrics` expõe `memory_backup_enabled`,
 `memory_backup_last_success_timestamp_seconds`, `memory_backup_age_seconds`,
 `memory_backup_last_failure_timestamp_seconds` e o contador

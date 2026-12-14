@@ -13,7 +13,7 @@ const MIN_FREE_SPACE_BYTES = 10 * 1024 * 1024;
 
 /** Opt-in verified portable snapshots. Backups are append-only; this module never purges them. */
 export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFAULT_INTERVAL_MS, logger = console,
-  scheduleTimer = setTimeout, cancelTimer = clearTimeout, metrics = null, clock = Date.now, statFs = fs.statfs}) {
+  scheduleTimer = setTimeout, cancelTimer = clearTimeout, metrics = null, clock = Date.now, statFs = fs.statfs, openFile = fs.open}) {
   let lastSuccessAt = null;
   let lastFailureAt = null;
   let schedulerEnabled = false;
@@ -54,7 +54,7 @@ export function startMemoryBackupScheduler({memory, directory, intervalMs = DEFA
         if (space.bavail * space.bsize < bytes.length + MIN_FREE_SPACE_BYTES) {
           throw Object.assign(new Error('Insufficient free space for a verified memory backup'), {code: 'ENOSPC'});
         }
-        const handle = await fs.open(partialPath, 'wx', 0o600);
+        const handle = await openFile(partialPath, 'wx', 0o600);
         try { await handle.writeFile(bytes); await handle.sync(); }
         finally { await handle.close(); }
         const decoded = JSON.parse(await fs.readFile(partialPath, 'utf8'));

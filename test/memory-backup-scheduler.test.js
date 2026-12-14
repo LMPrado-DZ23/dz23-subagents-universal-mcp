@@ -222,7 +222,85 @@ test('automatic backup fails closed before publication when capacity is insuffic
   } finally {
     await scheduler.stop();
   }
-  assert.equal(nextTimer.cancelled, true);
+  assert.equal(nextTimer?.cancelled, true);
+});
+
+test('automatic backup removes a partially written snapshot after ENOSPC and restores on retry', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-write-enospc-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('write-capacity-project', {summary: 'before write failure'});
+  let failPartialWrite = true;
+  let openCalls = 0;
+  const timers = [];
+  const failureLogged = Promise.withResolvers();
+  const firstTimerScheduled = Promise.withResolvers();
+  const backupVerified = Promise.withResolvers();
+  const secondTimerScheduled = Promise.withResolvers();
+  const errors = [];
+  const metrics = new Metrics();
+  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000, metrics,
+    statFs: async () => ({bavail: 64 * 1024 * 1024, bsize: 1}),
+    openFile: async (...args) => {
+      openCalls++;
+      const handle = await fs.open(...args);
+      if (!failPartialWrite) return handle;
+      return {
+        async writeFile(bytes) {
+          await handle.writeFile(bytes.subarray(0, Math.max(1, Math.floor(bytes.length / 4))));
+          failPartialWrite = false;
+          throw Object.assign(new Error('synthetic disk full after a partial snapshot write'), {code: 'ENOSPC'});
+        },
+        sync: () => handle.sync(),
+        close: () => handle.close()
+      };
+    },
+    scheduleTimer(callback, delay) {
+      const timer = {callback, delay, unref() {}};
+      timers.push(timer);
+      if (timers.length === 1) firstTimerScheduled.resolve(timer);
+      if (timers.length === 2) secondTimerScheduled.resolve(timer);
+      return timer;
+    },
+    cancelTimer(timer) { timer.cancelled = true; },
+    logger: {
+      info(event, fields) { if (event === 'memory_backup_verified') backupVerified.resolve(fields); },
+      error(event, fields) { errors.push({event, fields}); failureLogged.resolve({event, fields}); }
+    }
+  });
+
+  let retryTimer;
+  let nextTimer;
+  try {
+    const [failure] = await Promise.all([failureLogged.promise, firstTimerScheduled.promise]);
+    retryTimer = timers[0];
+    assert.equal(failure.event, 'memory_backup_failed');
+    assert.equal(failure.fields.code, 'ENOSPC');
+    assert.equal(retryTimer.delay, 60_000);
+    assert.deepEqual(await fs.readdir(path.join(root, 'backups')), []);
+    assert.equal(metrics.snapshot().counters.memory_backup_failures_total, 1);
+    assert.equal(metrics.snapshot().gauges.memory_backup_last_success_timestamp_seconds, null);
+
+    await memory.initProject('write-capacity-project', {summary: 'after write retry'});
+    await retryTimer.callback();
+    const [verified, scheduledNextTimer] = await Promise.all([backupVerified.promise, secondTimerScheduled.promise]);
+    nextTimer = scheduledNextTimer;
+    assert.equal(verified.bytes > 0, true);
+    assert.equal(typeof verified.sha256, 'string');
+    assert.equal(nextTimer.delay, 60_000);
+    assert.equal(openCalls, 2);
+    assert.equal(errors.length, 1);
+    const backupNames = (await fs.readdir(path.join(root, 'backups'))).filter(name => name.endsWith('.json'));
+    assert.equal(backupNames.length, 1);
+    assert.deepEqual((await fs.readdir(path.join(root, 'backups'))).filter(name => name.endsWith('.partial')), []);
+    const restored = new ProjectMemory(path.join(root, 'restore'));
+    await restored.importSnapshot(JSON.parse(await fs.readFile(path.join(root, 'backups', backupNames[0]), 'utf8')));
+    assert.equal((await restored.getProject('write-capacity-project')).summary, 'after write retry');
+    assert.deepEqual((await restored.inspectIntegrity()).issues, []);
+  } finally {
+    await scheduler.stop();
+  }
+  assert.equal(nextTimer?.cancelled, true);
 });
 
 test('backup metrics distinguish disabled, verified age, and failed attempts', async t => {
