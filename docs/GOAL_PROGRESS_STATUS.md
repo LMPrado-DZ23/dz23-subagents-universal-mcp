@@ -3,10 +3,10 @@
 ## G03 — concorrência multiprocesso no MemoryStore filesystem — 2026-12-14
 
 - Acrescentei workers Node separados, sincronizados por arquivo-gate, que escrevem recibos únicos concorrentemente na mesma missão e raiz filesystem compartilhada. O teste reabre/consulta depois dos workers e verifica 24 IDs de recibo esperados, atribuições corretas, 24 chamadas em missão/projeto/agregado diário, tokens/custo e ausência de atualização perdida.
-- A cobertura prova este interleaving no ambiente local; a matriz multiplataforma depende do CI que executará o teste em Windows, Linux e macOS. Não prova todos os padrões de concorrência, falhas de processo ou filesystems remotos. Nenhum requisito pai foi promovido.
+- A cobertura prova este interleaving localmente e em CI em Windows, Linux e macOS, Node 22/24/26. Não prova todos os padrões de concorrência, falhas de processo ou filesystems remotos. Nenhum requisito pai foi promovido.
 - O teardown do teste termina os workers e espera seus eventos de saída antes de a fixture temporária ser removida. A tentativa de revisão por subagente deste bloco examinou outro checkout e não foi contabilizada como revisão independente deste diff.
 
-EVIDENCE local: teste focado `node --test --test-name-pattern="filesystem usage accounting does not lose writes from concurrent processes" test/memory-io.test.js` -> 1/1 PASS; suíte `node --test test/memory-io.test.js` -> 4/4 PASS, zero skips. CI `49245266035` -> `SUCCESS`, 19/19, zero falhas, SHA `7da9e732295daa327aa9982a4ad1c01436e69254`; execução anterior a este novo teste, não o cobre. Teste novo aguarda gates/commit/CI próprios.
+EVIDENCE local: teste focado `node --test --test-name-pattern="filesystem usage accounting does not lose writes from concurrent processes" test/memory-io.test.js` -> 1/1 PASS; suíte `node --test test/memory-io.test.js` -> 4/4 PASS, zero skips; `node --check test/memory-io.test.js`, `check:release`, `check:public` e `git diff --check` -> PASS. GitHub Actions `49247152433` -> `SUCCESS`, 19/19, zero falhas, SHA exato `077e37e5b42551be34d58c22a7725b52c4f95939`; matriz inclui Windows/Linux/macOS e Node 22/24/26. Revisão independente não foi contabilizada: o subagente examinou outro checkout, não este diff. Nenhum requisito pai foi promovido.
 
 Tracker provisório permanece **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
