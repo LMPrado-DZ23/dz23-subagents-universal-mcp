@@ -1412,13 +1412,25 @@ EVIDENCE local: `node --test --test-name-pattern="scheduler restart after a mode
 
 ## G03 — transação legada ativa durante migração SQLite — 2026-12-14
 
-- Acrescentei dois subprocessos independentes: um mantém `BEGIN IMMEDIATE`, grava um registro e aguarda liberação; o outro abre o store para executar migração da fixture antiga v1 ao schema v8. O teste observa o processo do migrador ainda ativo durante uma janela de 500 ms enquanto a transação continua sem commit; em seguida libera a transação, espera ambos encerrarem e verifica versão v8, gravação confirmada preservada e integridade sem problemas. A observação temporal não prova que o migrador já alcançou o ponto exato de tentativa do lock antes da asserção.
-- O marcador `MIGRATION_STARTING` é descarregado antes de o subprocesso entrar no construtor síncrono; portanto, a janela de 500 ms e o estado ainda ativo não provam que a tentativa do lock ocorreu antes da asserção, nem estabelecem comportamento de escalonamento em todos os sistemas operacionais. O ensaio cobre fixture v1 construída ao remover estruturas do v8, não uma instalação de binário histórico em produção.
-- Teste local focal após renomear o caso: 1/1 PASS. Suíte `test/sqlite-memory.test.js`: 35/35 PASS, zero skips na execução anterior à renomeação (sem mudança de lógica). `npm run check`: 178 arquivos JavaScript, zero lint. `npm run check:release` inicialmente detectou o hash desatualizado do arquivo de teste; o manifesto foi regenerado e `check:release` repetido com PASS. `npm run check:public` e `git diff --check`: PASS.
-- Revisão independente read-only não encontrou defeito concreto no round trip do dado ou no cleanup; manteve a ressalva de que o marcador pré-construtor e a janela temporal não provam o instante da tentativa do lock. O teste e o registro foram ajustados para explicitar esse limite. Há timeout de prontidão 10 s, timeout de processo 20 s, liberação/espera em `finally` e término de fallback em `t.after`. Nenhum requisito-pai foi promovido.
-- O teste aumenta a evidência de uma condição específica de G03; não comprova transações legadas em todas as versões, sistemas de arquivos ou condições de falha. G03 permanece `IN_PROGRESS`.
+- A primeira versão usava o marcador `MIGRATION_STARTING` antes do construtor e uma janela fixa de 500 ms; esse sinal não provava que o lock estava sendo tentado. Foi substituída por instrumentação somente no subprocesso de teste: um wrapper de `DatabaseSync.prototype.exec` emite `MIGRATION_LOCK_ATTEMPT` imediatamente antes de `BEGIN IMMEDIATE` e `MIGRATION_LOCK_ACQUIRED` somente depois de a chamada SQLite retornar.
+- Mantendo o escritor legado dentro de `BEGIN IMMEDIATE`, o teste espera o sinal de tentativa, aguarda 500 ms, confirma que o migrador permanece vivo e ainda não adquiriu o lock; depois libera o escritor e verifica sinal de aquisição, migração para v8, dado preservado e integridade sem problemas. O código de produção não foi alterado.
+- Limites remanescentes: o sinal é emitido imediatamente antes da chamada síncrona SQLite e, por si só, não instrumenta o estado interno do engine; a janela confirma que a chamada não retornou enquanto o escritor retinha a transação. A fixture v1 é construída removendo estruturas do v8, não por execução de um binário histórico. Isso não prova todas as versões, sistemas de arquivos ou condições de falha.
+- Novo teste focal `node --test --test-name-pattern="schema migration waits at BEGIN IMMEDIATE" test/sqlite-memory.test.js` -> 1/1 PASS no Windows local. Revisão independente e CI para esta revisão do teste ainda pendentes; nenhum requisito-pai foi promovido.
+- Timeout de prontidão de 10 s, timeout de processo de 20 s, liberação/espera em `finally` e término de fallback em `t.after` foram preservados. G03 permanece `IN_PROGRESS`.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G03 — tentativa de lock explícita no teste de migração SQLite — 2026-12-14
+
+- Substituí no helper de teste o marcador genérico pré-construtor por instrumentação do `DatabaseSync.prototype.exec` dentro do subprocesso de migração. O teste agora observa os sinais `MIGRATION_LOCK_ATTEMPT` antes de `BEGIN IMMEDIATE` e `MIGRATION_LOCK_ACQUIRED` após a chamada SQLite retornar.
+- Com writer legado segurando `BEGIN IMMEDIATE`, três execuções do teste focal confirmaram que a chamada de migração ainda não retornou depois de 500 ms; após liberar o writer, a migração adquiriu o lock, chegou ao schema v8 e preservou o registro. Nenhum código de produção mudou.
+- Limite: o sinal é imediatamente antes da chamada síncrona; não inspeciona estado interno do engine SQLite. A prova usa fixture v1 sintética e Windows local, não binário histórico ou matriz ampla.
+- Revisão independente não disponível nesta sessão por limite de threads de agentes; chamada externa segue sem custo máximo demonstrável dentro do teto autorizado. Nenhum revisor foi simulado.
+- G03 continua `IN_PROGRESS`; nenhum requisito-pai promovido.
+
+EVIDENCE local: três execuções de `node --test --test-name-pattern="schema migration waits at BEGIN IMMEDIATE" test/sqlite-memory.test.js` -> 3/3 PASS; `npm run check` -> PASS, 178 arquivos JavaScript, zero lint. Release/public gates após atualizar manifesto e CI desta alteração permanecem pendentes.
+
+Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; progresso oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 ## G03 — CI do lock de backup e auditoria nominal de adaptadores — 2026-12-14
 

@@ -145,8 +145,15 @@ function runLegacyTransactionWriter(file, releaseFile, projectData) {
 
 function runActiveTransactionMigrator(file) {
   const source = `
+    import {DatabaseSync} from 'node:sqlite';
     import {SQLiteMemory} from ${JSON.stringify(new URL('../src/sqlite-memory.js', import.meta.url).href)};
-    await new Promise(resolve => process.stdout.write('MIGRATION_STARTING\\n', resolve));
+    const originalExec = DatabaseSync.prototype.exec;
+    DatabaseSync.prototype.exec = function(sql, ...args) {
+      if (sql === 'BEGIN IMMEDIATE') process.stdout.write('MIGRATION_LOCK_ATTEMPT\\n');
+      const result = originalExec.call(this, sql, ...args);
+      if (sql === 'BEGIN IMMEDIATE') process.stdout.write('MIGRATION_LOCK_ACQUIRED\\n');
+      return result;
+    };
     const memory = new SQLiteMemory(process.argv[1], {busyTimeoutMs: 10000});
     const version = memory.db.prepare('PRAGMA user_version').get().user_version;
     memory.close();
@@ -160,10 +167,10 @@ function runActiveTransactionMigrator(file) {
   child.stdout.on('data', chunk => { stdout += chunk; });
   child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
   const attempting = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => { child.kill(); reject(new Error(`SQLite migrator did not start: ${stderr}`)); }, 10_000);
+    const timeout = setTimeout(() => { child.kill(); reject(new Error(`SQLite migrator did not attempt BEGIN IMMEDIATE: ${stderr}`)); }, 10_000);
     child.once('error', error => { clearTimeout(timeout); reject(error); });
     const poll = () => {
-      if (stdout.includes('MIGRATION_STARTING')) { clearTimeout(timeout); resolve(); }
+      if (stdout.includes('MIGRATION_LOCK_ATTEMPT')) { clearTimeout(timeout); resolve(); }
       else if (child.exitCode !== null || child.signalCode !== null) { clearTimeout(timeout); reject(new Error(`SQLite migrator exited ${child.exitCode ?? child.signalCode}: ${stderr}`)); }
       else setTimeout(poll, 10);
     };
@@ -177,7 +184,8 @@ function runActiveTransactionMigrator(file) {
       code === 0 ? resolve({stdout, stderr}) : reject(new Error(`SQLite migrator exited ${code}: ${stderr}`));
     });
   });
-  return {attempting, exit, isRunning: () => child.exitCode === null && child.signalCode === null, terminate: () => child.kill()};
+  return {attempting, exit, isRunning: () => child.exitCode === null && child.signalCode === null,
+    hasAcquiredLock: () => stdout.includes('MIGRATION_LOCK_ACQUIRED'), terminate: () => child.kill()};
 }
 
 function runLegacyV7Writer(file) {
@@ -728,7 +736,7 @@ sqliteTest('two processes can migrate the same v1 database concurrently without 
   migrated.close();
 });
 
-sqliteTest('an active legacy transaction commits before concurrent SQLite schema migration completes', async t => {
+sqliteTest('SQLite schema migration waits at BEGIN IMMEDIATE for an active legacy writer transaction', async t => {
   const file = await fixture(t);
   const original = new SQLiteMemory(file);
   await original.startMission('p', 'm', {goal: 'preserve legacy transaction data'});
@@ -764,7 +772,8 @@ sqliteTest('an active legacy transaction commits before concurrent SQLite schema
     migrator = runActiveTransactionMigrator(file);
     await migrator.attempting;
     await new Promise(resolve => setTimeout(resolve, 500));
-    assert.equal(migrator.isRunning(), true, 'migration process has not exited while the legacy write transaction remains uncommitted');
+    assert.equal(migrator.isRunning(), true, 'migration remains blocked while the legacy writer holds its transaction');
+    assert.equal(migrator.hasAcquiredLock(), false, 'migration has not acquired BEGIN IMMEDIATE before the legacy writer commits');
     await writer.release();
     writerReleased = true;
     const [writerResult, migrationResult] = await Promise.all([writer.exit, migrator.exit]);
