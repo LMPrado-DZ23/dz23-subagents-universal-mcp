@@ -21,17 +21,14 @@ function record(usageId, at = '2026-12-10T12:00:00.000Z') {
 
 function startUsageTransactionCrashWorker(root, missionStateFile, usage) {
   const source = `
-    import fs from 'node:fs/promises';
     import path from 'node:path';
     const missionStateFile = path.resolve(process.argv[2]);
-    const originalRename = fs.rename.bind(fs);
-    fs.rename = async (source, destination, ...args) => {
-      const result = await originalRename(source, destination, ...args);
-      if (path.resolve(destination) === missionStateFile) process.exit(86);
-      return result;
-    };
     const {ProjectMemory} = await import(${JSON.stringify(new URL('../src/memory.js', import.meta.url).href)});
-    const memory = new ProjectMemory(process.argv[1]);
+    const memory = new ProjectMemory(process.argv[1], {
+      _testHooks: {afterUsageProjectionPublished: relative => {
+        if (path.resolve(process.argv[1], relative) === missionStateFile) process.exit(86);
+      }}
+    });
     await memory.recordUsage('p', 'm', JSON.parse(process.argv[3]));
     process.exit(87);
   `;

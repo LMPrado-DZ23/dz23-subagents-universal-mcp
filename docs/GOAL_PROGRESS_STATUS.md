@@ -1452,9 +1452,9 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 
 ## G03 — tornar injeção de crash de transação de uso multiplataforma — 2026-12-14
 
-- O CI do commit `70e2d21` reproduziu falha no novo teste de morte de processo: macOS e Windows encerravam com código 87 porque o `rename` injetado não interceptava a publicação; Linux passava. A causa foi ordem ESM: `ProjectMemory` era importado estaticamente antes da instalação do interceptador.
-- O worker agora instala a falha antes de importar dinamicamente `ProjectMemory`, mantendo o mesmo cenário funcional: encerra com código 86 logo após publicar a projeção da missão, antes das projeções seguintes. Suíte local `node --test test/usage-transactions.test.js` -> 9/9 PASS, incluindo a recuperação real do subprocesso. A falha multiplataforma só será considerada corrigida após CI no SHA desta alteração.
-- Isso valida um cenário de recuperação e não fecha crash boundaries restantes, RPO, paridade comportamental ou G03.
+- O CI do commit `70e2d21` mostrou que monkey-patch global de `fs.rename` não intercepta a publicação em macOS/Windows (processo terminava em 87). Mudar import estático para dinâmico também falhou em macOS no commit `1d2b0b0`; portanto essa primeira tentativa está rejeitada.
+- Substituí o monkey-patch por um hook interno `_testHooks.afterUsageProjectionPublished`, chamado depois do rename atômico real de cada projeção e ausente por padrão. O subprocesso de teste agora encerra com código 86 na publicação da projeção da missão; suíte `node --test test/usage-transactions.test.js` -> 9/9 PASS em Windows local. `npm run check` -> 178 arquivos JavaScript, 0 lint; `check:release` -> PASS (301 arquivos); `check:public` -> PASS (302 rastreados/301 listados). Ainda requer validação em CI macOS e Windows.
+- O hook só é configurado pelo teste. Isso valida um ponto de recuperação e não fecha crash boundaries restantes, RPO, paridade comportamental ou G03.
 
 Nenhum requisito-pai foi promovido. Tracker provisório permanece **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; denominador e percentual oficiais `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 

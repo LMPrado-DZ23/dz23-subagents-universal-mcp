@@ -126,7 +126,7 @@ export class ProjectMemory {
     this.durable = options.durableWrites !== false;
     this.maxStateBytes = options.maxStateBytes || 4 * 1024 * 1024;
     this.maxListItems = options.maxListItems || DEFAULT_MAX_LIST_ITEMS;
-    this.logger = options.logger || nullLogger;
+    this.logger = options.logger || nullLogger; this._testHooks = options._testHooks || null;
     this.local = new KeyedMutex();
     this.knownIds = new Map();
   }

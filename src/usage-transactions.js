@@ -48,6 +48,7 @@ async function applyManifest(memory, file, manifest) {
     if (currentHash === hash(write.contents)) continue;
     if (currentHash !== write.before_hash) throw transactionError('usage_transaction_conflict');
     await atomicWrite(target, write.contents, {durable: memory.durable});
+    await memory._testHooks?.afterUsageProjectionPublished?.(write.path);
   }
   await fs.rm(file, {force: true});
 }
