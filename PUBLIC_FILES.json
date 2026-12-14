@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "c457d6eaad2b49220265038222c055e81a09d562b7119b9cc78acd64c6616c69"
+      "sha256": "394bbe22c9dd0c2458674407dd04d134bd3968a530c9ec4dc62c05b8212daeeb"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -556,7 +556,7 @@
     },
     {
       "path": "src/constants.js",
-      "sha256": "acc24ba6ad823ed057ea5f0b298c91cd36e21d31c6fe225bc7533929d1b8865b"
+      "sha256": "8a7f69f85ed58ccda4a480b2d2a2c23fd444abf1fefa655d2a84a94c34a1f5b3"
     },
     {
       "path": "src/context-attachment.js",
@@ -580,7 +580,7 @@
     },
     {
       "path": "src/delegate.js",
-      "sha256": "640af1cfc8b0feacf0a52b74bf439d87a778463ac6adabcf0ef20a25eda36858"
+      "sha256": "573bfcbe5fd72fa09ffd16d3815d95481947e46bb44991cd06add4d1bea25e2b"
     },
     {
       "path": "src/delegation-depth.js",
@@ -644,7 +644,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "5ace100347c55fd284f34a67e3523db5ee3c86e8ec3cab832f6a3074edce7d52"
+      "sha256": "61d54c6f9c72f36dc2ed237e97f25bc1fcd866234ed445b9b5d87b651cab6b6e"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -720,7 +720,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "3c2ae8140d016b76842256e79f27ca432302d388b31f453ff3f46d289756ead9"
+      "sha256": "a8399dbb1ccb8ef9e6fe36492cad85c371c37e19779b622fac82e3ed5a4ba66f"
     },
     {
       "path": "src/mission-dlq-redrive.js",
@@ -900,11 +900,11 @@
     },
     {
       "path": "src/tool-extensions.js",
-      "sha256": "3b861c09b7c2530533ff6e5524a06c18f35b90b0d8a6f7433217bf92772e8d53"
+      "sha256": "6ef0cf645602188d11f403d80e2a3cdbc74642df1ec75ad6f445d3ec50ead627"
     },
     {
       "path": "src/tools.js",
-      "sha256": "0492d98273b85fd90d37cd95245caa62acdd7120cad534c1e6e52573bf048283"
+      "sha256": "d2c36863ec2dd7d5f66ff6aee3b9856ad47a2cc1d98db0743250a19d32e12821"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -1177,6 +1177,10 @@
     {
       "path": "test/sqlite-memory.test.js",
       "sha256": "fac4bfd50a6bcf041cee74d9d477750e2045f6d09f2a889a5b226033f01266f5"
+    },
+    {
+      "path": "test/structured-output-escalation.test.js",
+      "sha256": "c5dabb51d1661731bf322d67d87bcaf15db56e42813f54114c08a8e62391fd4f"
     },
     {
       "path": "test/system-provider-attempts.test.js",

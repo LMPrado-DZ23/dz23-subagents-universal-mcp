@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
-import {ROLES} from './constants.js';
+import {MAX_PROVIDER_DISPATCHES_PER_TASK, ROLES} from './constants.js';
 import {TASK_TYPES} from './routing-stats.js';
 import {assertMissionFence} from './mission-fencing.js';
 import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT, taskTransitionReason} from './mission-task-state.js';
@@ -12,7 +12,6 @@ const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const MAX_NODES = 30;
 const OUTPUT_CHARS = 4000;
 export const TASK_ATTEMPT_LIMIT = 10_000;
-export const MAX_PROVIDER_DISPATCHES_PER_TASK = 3;
 const DAG_TRANSITIONS = Object.freeze({
   pending: new Set(['pending', 'running', 'skipped']),
   running: new Set(['running', 'pending', 'retry_wait', 'done', 'failed', 'uncertain', 'dead_letter']),

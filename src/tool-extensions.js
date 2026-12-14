@@ -50,6 +50,45 @@ export function structuredField(content, schema) {
   try { return {structured_output: parseStructured(content, schema)}; } catch (error) { return {schema_error: error.details?.path || error.message}; }
 }
 
+/** Validate structured delegate output with one shared provider-dispatch budget across retries. */
+export async function delegateStructured({input, outputSchema, call, maxProviderDispatches = 3, retryInstruction, escalationTarget}) {
+  let providerDispatches = 0;
+  let escalationClaimed = false;
+  let escalationTargetUsed = false;
+  let structuredFailures = 0;
+  let result;
+  const claimProviderDispatch = async () => {
+    if (providerDispatches >= maxProviderDispatches) return false;
+    providerDispatches++;
+    return true;
+  };
+  const claimEscalation = async () => {
+    if (escalationClaimed) return false;
+    escalationClaimed = true;
+    return true;
+  };
+  for (let attempt = 0; !result; attempt++) {
+    const escalateForSchema = Boolean(outputSchema && structuredFailures >= 2);
+    if (escalateForSchema && (!escalationTarget || escalationTargetUsed)) {
+      throw new ToolError('response_invalid', 'Provider output did not match output_schema after two attempts');
+    }
+    const answer = await call({...input,
+      ...(outputSchema ? {task_id: `structured-attempt-${attempt + 1}`} : {}),
+      ...(outputSchema && attempt > 0 ? {suppressTaskTypeEscalationAudit: true} : {}),
+      claimProviderDispatch,
+      ...(escalateForSchema ? {claimEscalation, forceEscalation: true, escalationTrigger: 'structured_output_invalid_twice'} : {})});
+    if (escalationTarget && `${answer.provider}:${answer.model}` === escalationTarget) escalationTargetUsed = true;
+    try {
+      result = outputSchema ? {...answer, structured_output: parseStructured(answer.content, outputSchema)} : answer;
+    } catch (error) {
+      if (error.code !== 'response_invalid' || structuredFailures >= (escalationTarget && !escalationTargetUsed ? 2 : 1)) throw error;
+      structuredFailures++;
+      input.prompt = `${input.prompt ?? input.goal ?? ''}${retryInstruction}`;
+    }
+  }
+  return result;
+}
+
 /** brief caps text at 2000 characters; normal and full keep the 4.0.0 behavior (no cap) unless max_response_chars is set. */
 export function limitText(text, {detail = 'normal', max_response_chars} = {}) {
   const limit = max_response_chars || (detail === 'brief' ? BRIEF_CHARS : null);

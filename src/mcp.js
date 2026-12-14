@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {
   SERVER_NAME, SERVER_VERSION, SERVER_DESCRIPTION, SUPPORTED_PROTOCOL_VERSIONS, LEGACY_PROTOCOL_VERSIONS, LATEST_LEGACY_PROTOCOL_VERSION,
-  VALIDATION_AS_TOOL_ERROR_VERSIONS, CACHE_HINT_VERSIONS, RPC_ERRORS
+  VALIDATION_AS_TOOL_ERROR_VERSIONS, CACHE_HINT_VERSIONS, MAX_PROVIDER_DISPATCHES_PER_TASK, RPC_ERRORS
 } from './constants.js';
 import {validate, ValidationError, isPlainObject} from './schema.js';
 import {buildTools, toolLimits, toolEnabled, TOOL_POLICIES} from './tools.js';
@@ -17,7 +17,7 @@ import {scrubAutomaticMemoryBackupsUnlocked} from './memory-erasure-backups.js';
 import {withMemoryBackupLock} from './memory-backup-lock.js';
 import {activateMemoryErasureGuard, assertNoErasureGuard, clearMemoryErasureGuard, withMissionStartGuard, withProjectMemoryLock} from './memory-erasure-guard.js';
 import {appendAudit} from './audit-log.js';
-import {parseStructured, structuredField, limitResult, limitText, withIdempotency, cacheKey, cacheGet, cacheSet, localOnlyRouter} from './tool-extensions.js';
+import {parseStructured, structuredField, limitResult, limitText, withIdempotency, cacheKey, cacheGet, cacheSet, localOnlyRouter, delegateStructured} from './tool-extensions.js';
 import {listResources, listResourceTemplates, readResource, listPrompts, getPrompt} from './mcp-resources.js';
 import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus, listProjectBudgetReservations, listSystemBudgetReservations} from './insight-tools.js';
 import {patchValidate} from './sandbox.js';
@@ -203,16 +203,9 @@ function toolRunner(router, memory) {
       const ttl = router.cfg?.responseCacheTtlMs || 0;
       const key = cache && ttl > 0 ? cacheKey(ctx.identity, {...input, output_schema, privacy: rest.privacy}) : null;
       const hit = key ? cacheGet(key) : undefined;
-      let result = hit;
-      for (let attempt = 0; !result; attempt++) {
-        const answer = await billable(value => scoped.delegate(value), input, ctx);
-        try {
-          result = output_schema ? {...answer, structured_output: parseStructured(answer.content, output_schema)} : answer;
-        } catch (error) {
-          if (error.code !== 'response_invalid' || attempt) throw error;
-          input.prompt += JSON_ONLY;
-        }
-      }
+      const result = hit || await delegateStructured({input, outputSchema: output_schema, maxProviderDispatches: MAX_PROVIDER_DISPATCHES_PER_TASK,
+        retryInstruction: JSON_ONLY, escalationTarget: router.cfg?.escalationTarget,
+        call: value => billable(args => scoped.delegate(args), value, ctx)});
       if (key && !hit) cacheSet(key, result, ttl);
       return {...limitResult(result, {detail, max_response_chars}), ...(cache ? {cache_status: !key ? 'disabled' : hit ? 'hit' : 'miss'} : {})};
     }),

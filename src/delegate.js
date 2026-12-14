@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import {ToolError, safeText, throwIfAborted} from './errors.js';
 import {assertMissionFence} from './mission-fencing.js';
-import {NO_FAILOVER_KINDS, ROLES} from './constants.js';
+import {MAX_PROVIDER_DISPATCHES_PER_TASK, NO_FAILOVER_KINDS, ROLES} from './constants.js';
 import {buildMessages} from './prompts.js';
 import {taskTypeOf} from './routing-stats.js';
 import {targetKey} from './targets.js';
@@ -20,7 +20,8 @@ function assertRole(role) {
 }
 
 export async function delegate(router, {project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, task_id,
-    task_attempt_id, task_generation, plan_hash, independent = false, signal, task_type, fence, claimEscalation, claimProviderDispatch, disableProviderRetries = false} = {}) {
+    task_attempt_id, task_generation, plan_hash, independent = false, signal, task_type, fence, claimEscalation, claimProviderDispatch, disableProviderRetries = false,
+    forceEscalation = false, escalationTrigger, suppressTaskTypeEscalationAudit = false} = {}) {
     if (!goal && !prompt) throw new ToolError('invalid_request', 'goal or prompt is required');
     const correlationValues = [task_attempt_id, task_generation, plan_hash];
     if (correlationValues.some(value => value !== undefined) &&
@@ -33,7 +34,7 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
     const logical_task_id = logicalTaskId(request_id, task_id);
     let localProviderDispatches = 0;
     const claimDispatch = claimProviderDispatch || (async () => {
-      if (localProviderDispatches >= 3) return false;
+      if (localProviderDispatches >= MAX_PROVIDER_DISPATCHES_PER_TASK) return false;
       localProviderDispatches++;
       return true;
     });
@@ -49,6 +50,12 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
     const escalationTarget = router.cfg.escalationTarget
       ? candidates.find(candidate => targetKey(candidate) === router.cfg.escalationTarget)
       : null;
+    if (forceEscalation && !escalationTarget) {
+      await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_unavailable', {
+        task_type: taskType, target: router.cfg.escalationTarget, trigger: escalationTrigger || 'unspecified'
+      }, {fence});
+      throw new ToolError('escalation_target_unavailable', 'The operator-selected escalation target is not currently eligible for this task type');
+    }
     const requiresEscalationTarget = target === 'auto' && Boolean(router.cfg.escalationTarget) && router.cfg.escalationTaskTypes?.includes(taskType);
     if (requiresEscalationTarget && !escalationTarget) {
       await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_unavailable', {
@@ -56,8 +63,8 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
       }, {fence});
       throw new ToolError('escalation_target_unavailable', 'The operator-selected escalation target is not currently eligible for this task type');
     }
-    const prioritizeEscalation = requiresEscalationTarget && Boolean(escalationTarget);
-    const escalationWasExplicitlySelected = Boolean(escalationTarget && target !== 'auto' && preferred.some(candidate => targetKey(candidate) === router.cfg.escalationTarget));
+    const prioritizeEscalation = forceEscalation || (requiresEscalationTarget && Boolean(escalationTarget));
+    const escalationWasExplicitlySelected = !forceEscalation && Boolean(escalationTarget && target !== 'auto' && preferred.some(candidate => targetKey(candidate) === router.cfg.escalationTarget));
     const escalationIsSoleCandidate = Boolean(escalationTarget && candidates.length === 1);
     if (escalationTarget) {
       for (let i = candidates.length - 1; i >= 0; i--) if (targetKey(candidates[i]) === router.cfg.escalationTarget) candidates.splice(i, 1);
@@ -92,12 +99,13 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
         ...(task_attempt_id ? {task_attempt_id, task_generation, plan_hash, dag_task_id: task_id} : {}),
         log, signal, task_type: taskType, fence, disableRetries: disableProviderRetries || isEscalationTarget, claimProviderDispatch: claimDispatch,
         ...(isEscalationTarget ? {beforeProviderDispatch: async () => {
+          if (suppressTaskTypeEscalationAudit && prioritizeEscalation && !forceEscalation) return;
           if (claimEscalation && !(await claimEscalation({target: router.cfg.escalationTarget, task_type: taskType}))) {
             throw new ToolError('escalation_already_claimed', 'The one-use escalation has already been claimed');
           }
           await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_started', {
             target: targetKey(candidate), task_type: taskType,
-            trigger: prioritizeEscalation ? 'operator_task_type_policy' : 'first_provider_failure', automatic: true
+            trigger: escalationTrigger || (prioritizeEscalation ? 'operator_task_type_policy' : 'first_provider_failure'), automatic: true
           }, {fence});
         }} : {}),
         ...(escalationTarget && !isEscalationTarget ? {maxRetriesOverride: Math.min(router.retry.maxRetries, 1)} : {})});

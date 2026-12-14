@@ -23,6 +23,7 @@ export const ROUTING_STRATEGIES = Object.freeze(['first', 'round_robin', 'provid
 export const SYNTHESIS_MODES = Object.freeze(['none', 'heuristic', 'model']);
 export const MISSION_STATUSES = Object.freeze(['active', 'partial', 'blocked', 'paused', 'done', 'completed', 'failed', 'cancelled']);
 export const CHECKPOINT_MERGE_MODES = Object.freeze(['append', 'replace']);
+export const MAX_PROVIDER_DISPATCHES_PER_TASK = 3;
 
 export const SCOPES = Object.freeze(['memory:read', 'memory:write', 'memory:erase', 'delegate:execute', 'health:execute', 'provider:discover', 'admin:inventory', 'budget:reconcile', 'budget:reconcile:approve', 'workspace:read', 'git:read', 'mission:control', 'mission:lease', 'mission:reconcile', 'sandbox:execute']);
 export const AUTH_MODES = Object.freeze(['single-user', 'scoped']);
