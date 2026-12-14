@@ -10,6 +10,7 @@ import {withMemoryBackupLock} from './memory-backup-lock.js';
 import {atomicJson} from './fsutil.js';
 
 const INTENT_RE = /^\.dz23-erasure-pending-([a-f0-9-]{36})\.json$/;
+const AUTOMATIC_BACKUP_PARTIAL_RE = /^\.memory-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.partial$/;
 
 async function recoveredHash(filename) {
   try {
@@ -45,7 +46,17 @@ export async function recoverAutomaticMemoryBackupErasuresUnlocked(directory) {
     await fs.rm(path.join(destination, name), {force: true});
     recovered++;
   }
-  return {recovered};
+  // The shared backup lock is held by production callers. A process can die after
+  // writing sensitive snapshot bytes but before linking the verified .json file;
+  // those unpublished automatic snapshots are not part of the erasure manifest.
+  const partials = (await fs.readdir(destination)).filter(name => AUTOMATIC_BACKUP_PARTIAL_RE.test(name));
+  for (const name of partials) {
+    const partial = path.join(destination, name);
+    const stat = await fs.lstat(partial);
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Automatic backup directory contains a non-regular partial snapshot');
+    await fs.rm(partial);
+  }
+  return {recovered, partials_removed: partials.length};
 }
 
 export async function recoverAutomaticMemoryBackupErasures(directory) {

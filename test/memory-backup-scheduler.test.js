@@ -33,19 +33,70 @@ test('opt-in scheduler writes a verified restorable snapshot and does not purge 
   t.after(() => fs.rm(root, {recursive: true, force: true}));
   const memory = new ProjectMemory(path.join(root, 'state'));
   await memory.initProject('backup-project', {summary: 'retained'});
-  const scheduler = startMemoryBackupScheduler({memory, directory: path.join(root, 'backups'), intervalMs: 60_000,
+  const backupDir = path.join(root, 'backups');
+  await fs.mkdir(backupDir, {recursive: true});
+  const orphanPartial = '.memory-2026-12-14T12-00-00.000Z-12345678-1234-4234-8234-123456789abc.partial';
+  await fs.writeFile(path.join(backupDir, orphanPartial), 'interrupted snapshot bytes');
+  const scheduler = startMemoryBackupScheduler({memory, directory: backupDir, intervalMs: 60_000,
     logger: {info() {}, error(error, fields) { throw new Error(`unexpected scheduler failure: ${JSON.stringify(fields)}`); }}});
   try {
     const result = await scheduler.backupOnce();
     assert.equal(result.verified, true);
-    const files = await fs.readdir(path.join(root, 'backups'));
+    const files = await fs.readdir(backupDir);
     assert.deepEqual(files, [path.basename(result.path)]);
     const restored = new ProjectMemory(path.join(root, 'manual-restore'));
     await restored.importSnapshot(JSON.parse(await fs.readFile(result.path, 'utf8')));
     assert.equal((await restored.getProject('backup-project')).summary, 'retained');
     await scheduler.backupOnce();
-    assert.equal((await fs.readdir(path.join(root, 'backups'))).length, 2);
+    assert.equal((await fs.readdir(backupDir)).length, 2);
   } finally { await scheduler.stop(); }
+});
+
+test('scheduler restart removes an automatic snapshot partial left by process death', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-partial-crash-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const stateDir = path.join(root, 'state');
+  const backupDir = path.join(root, 'backups');
+  const memory = new ProjectMemory(stateDir);
+  await memory.initProject('crash-partial-project', {summary: 'snapshot payload after process death'});
+  const memoryModule = new URL('../src/memory.js', import.meta.url).href;
+  const schedulerModule = new URL('../src/memory-backup-scheduler.js', import.meta.url).href;
+  const childSource = `
+    import fs from 'node:fs/promises';
+    import {ProjectMemory} from ${JSON.stringify(memoryModule)};
+    import {startMemoryBackupScheduler} from ${JSON.stringify(schedulerModule)};
+    const [stateDir, backupDir] = process.argv.slice(1);
+    const memory = new ProjectMemory(stateDir);
+    startMemoryBackupScheduler({memory, directory: backupDir, intervalMs: 60000,
+      openFile: async (...args) => {
+        const handle = await fs.open(...args);
+        return {writeFile: async bytes => { await handle.writeFile(bytes); process.exit(86); }};
+      }, logger: {info() {}, error() { process.exit(87); }}});
+    setTimeout(() => process.exit(88), 20000);
+  `;
+  const crashed = await runBackupProcess(childSource, [stateDir, backupDir]);
+  assert.equal(crashed.status, 86, crashed.stderr);
+  const partialsBeforeRestart = (await fs.readdir(backupDir)).filter(name => name.endsWith('.partial'));
+  assert.equal(partialsBeforeRestart.length, 1);
+  assert.match(await fs.readFile(path.join(backupDir, partialsBeforeRestart[0]), 'utf8'), /snapshot payload after process death/);
+
+  const ownerFile = path.join(backupDir, '.lock', 'owner.json');
+  const owner = JSON.parse(await fs.readFile(ownerFile, 'utf8'));
+  owner.updated_at = new Date(Date.now() - 31_000).toISOString();
+  await fs.writeFile(ownerFile, JSON.stringify(owner));
+
+  const restarted = startMemoryBackupScheduler({memory, directory: backupDir, intervalMs: 60_000,
+    logger: {info() {}, error(_event, fields) { throw new Error(`unexpected scheduler failure: ${JSON.stringify(fields)}`); }}});
+  try {
+    const result = await restarted.backupOnce();
+    assert.equal(result.verified, true);
+    assert.deepEqual((await fs.readdir(backupDir)).filter(name => name.endsWith('.partial')), []);
+    const backups = (await fs.readdir(backupDir)).filter(name => name.endsWith('.json'));
+    assert.equal(backups.length, 1);
+    const restored = new ProjectMemory(path.join(root, 'restored'));
+    await restored.importSnapshot(JSON.parse(await fs.readFile(path.join(backupDir, backups[0]), 'utf8')));
+    assert.equal((await restored.getProject('crash-partial-project')).summary, 'snapshot payload after process death');
+  } finally { await restarted.stop(); }
 });
 
 test('opt-in scheduler writes a verified portable snapshot from the SQLite MemoryStore', async t => {

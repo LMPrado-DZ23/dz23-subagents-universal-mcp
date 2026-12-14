@@ -27,12 +27,16 @@ test('configured automatic snapshots are atomically rewritten and retained after
   await fs.mkdir(backupDir);
   await fs.writeFile(path.join(backupDir, 'memory-first.json'), JSON.stringify(snapshot), {mode: 0o600});
   await fs.writeFile(path.join(backupDir, 'memory-second.json'), JSON.stringify(snapshot), {mode: 0o600});
+  const interruptedAutomaticBackup = '.memory-2026-12-14T12-00-00.000Z-12345678-1234-4234-8234-123456789abc.partial';
+  await fs.writeFile(path.join(backupDir, interruptedAutomaticBackup), JSON.stringify(snapshot), {mode: 0o600});
   await fs.writeFile(path.join(backupDir, 'unrelated.txt'), 'keep');
 
   const report = await scrubAutomaticMemoryBackups(backupDir, {projectId: 'alpha', missionId: 'remove'});
   assert.deepEqual({status: report.status, seen: report.files_seen, rewritten: report.files_rewritten},
     {status: 'complete', seen: 2, rewritten: 2});
   assert.deepEqual((await fs.readdir(backupDir)).filter(name => name.endsWith('.json')).sort(), ['memory-first.json', 'memory-second.json']);
+  assert.equal((await fs.readdir(backupDir)).includes(interruptedAutomaticBackup), false,
+    'confirmed erasure also removes an unpublished automatic snapshot left by a crashed backup worker');
   assert.equal(await fs.readFile(path.join(backupDir, 'unrelated.txt'), 'utf8'), 'keep');
   for (const name of ['memory-first.json', 'memory-second.json']) {
     const rewritten = JSON.parse(await fs.readFile(path.join(backupDir, name), 'utf8'));

@@ -1,5 +1,13 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — remover snapshots automáticos parciais órfãos — 2026-12-14
+
+- Identifiquei que a morte do processo depois de gravar bytes em `.memory-<timestamp>-<uuid>.partial` pode deixar um snapshot não publicado com conteúdo de memória. A reescrita de backups autorizada pela exclusão cobre arquivos `.json`; um parcial órfão não coberto podia manter os dados selecionados no diretório configurado.
+- A recuperação automática agora, sob o lock compartilhado do diretório, conclui primeiro intents duráveis de erasure e depois remove somente arquivos regulares cujo nome corresponda exatamente ao padrão de parciais gerado pelo scheduler. Entrada correspondente que não seja arquivo regular falha fechada. O recovery é usado tanto no início do scheduler quanto antes de reescrever backups durante a exclusão confirmada.
+- Acrescentei cobertura de crash real: subprocesso grava o payload do snapshot por meio do writer do scheduler e encerra com código 86; após liberar lock abandonado no fixture e reiniciar o scheduler, o parcial desaparece e o snapshot publicado restaura a missão. Outra regressão confirma que a exclusão automática também remove um parcial contendo o snapshot do alvo. Não há medição de hardware/FS sob falha física.
+- EVIDENCE local: `node --test --test-name-pattern="scheduler restart removes an automatic snapshot partial left by process death" test/memory-backup-scheduler.test.js` -> 1/1 PASS; `node --test --test-name-pattern="configured automatic snapshots are atomically rewritten and retained after targeted erasure" test/memory-erasure-backups.test.js` -> 1/1 PASS; `npm run check` -> 178 arquivos JavaScript, lint 0. Aquinas revisou o diff read-only e confirmou o fechamento da lacuna, sem novos achados; não executou testes. CI `49271466895` passou no SHA anterior `8062c0b2ece869412bc6076ec78c4ea5c83113d2`; não cobre esta alteração. CI novo pendente.
+- Nenhum requisito pai foi promovido. Tracker provisório permanece **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G03 — comprovação do limite real de recuperação do lock após crash — 2026-12-14
 
 - Atualizei o teste de crash no meio da projeção de `recordUsage`: após o subprocesso sair com código 86, a recuperação agora espera `lockStaleMs + 100` em tempo de parede e confirma que o `owner.updated_at` real passou o limite, sem editar o arquivo do lock. Defaults observados: stale 30 s, timeout 35 s. Isso demonstra a recuperação após expiração real do lock em um host local no cenário exercitado.

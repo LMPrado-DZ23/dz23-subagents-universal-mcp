@@ -53,6 +53,9 @@ um backup ao iniciar e repete no intervalo configurado, com padrão de 12 horas
 Após uma falha, tenta novamente em até 1 hora (ou no intervalo configurado,
 se menor); execuções bem-sucedidas mantêm a cadência configurada. Isso não
 comprova RPO real, que depende de ensaio representativo.
+Ao iniciar, o scheduler conclui intenções pendentes de reescrita de backups e
+remove arquivos `.partial` de snapshots automáticos deixados por processo
+interrompido, sob o lock compartilhado do diretório de backup.
 Cada snapshot é reimportado em diretório temporário e inspecionado antes da
 publicação; falhas são registradas sem interromper o servidor. Sem
 `DZ23_MEMORY_BACKUP_DIR`, o recurso permanece desligado. Backups SQLite exigem
