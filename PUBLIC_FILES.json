@@ -136,7 +136,7 @@
     },
     {
       "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
-      "sha256": "7b17e7f8896b56677161ef639ca449231249a64c54bb177dfa1af37cc258bd44"
+      "sha256": "7e269b98c137a11f7fa9c60cfc59146eb46664499ea7b9b15f1a64b95ba09f13"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/CLI_DELEGATION_TRACEABILITY.md",
-      "sha256": "563766d9abb163e0af1dd535d0cf8fe6383cb80b0b442d7d5084b886f10ba4a3"
+      "sha256": "96140b898c9203b571a963a79104b0144862bbc6b51864f918dfb643e5cf3ec4"
     },
     {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "803af54511eeed0facc772092733190c95902dea5b2a3231d644a1a5f069a32d"
+      "sha256": "76cec2003ff1c9f7c85a589b7fd48c73c41b75aad2a57d3050cec1e59b9e0977"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -524,7 +524,11 @@
     },
     {
       "path": "src/acp-jsonl-peer.js",
-      "sha256": "f3003074e055a21f743b6c588f598eee26b195a5d40524868cc66a2d5cf2ffa7"
+      "sha256": "3f2d5a7708f6d82ae297f8363d2bebb19b108cc556bf4a82c29cc436931cf2ed"
+    },
+    {
+      "path": "src/acp-session.js",
+      "sha256": "5ae7198c24df7fe87fee63bbdc1bb91a574e1d891d01270db7dd6fc8a242b200"
     },
     {
       "path": "src/audit-log.js",
@@ -972,7 +976,11 @@
     },
     {
       "path": "test/acp-jsonl-peer.test.js",
-      "sha256": "037b23422bc5820de0ec88002c74f44e16b1d35d2ee15e4a5fbdadad97d31a41"
+      "sha256": "0608ece737f529c085a242047a038522d5efd8cdea0278d45166c898ccdc1b23"
+    },
+    {
+      "path": "test/acp-session.test.js",
+      "sha256": "4e55d2265b77ed7e430ad5938be02ee3c84d0021c1c8fe62e369c9717fb6d4c4"
     },
     {
       "path": "test/advanced.test.js",

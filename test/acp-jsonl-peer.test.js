@@ -55,6 +55,14 @@ test('ACP JSONL peer rejects unavailable client capabilities, cancels permission
   assert.equal(JSON.stringify(s.lines).includes('secret.txt'), false);
 });
 
+test('ACP JSONL peer preserves the ACP JSON-RPC null request id when denying a capability', async t => {
+  const s = streams();
+  t.after(() => s.peer.close());
+  send(s.readable, {jsonrpc: '2.0', id: null, method: 'fs/read_text_file', params: {path: '/private/file'}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(s.lines, [{jsonrpc: '2.0', id: null, error: {code: -32601, message: 'Client capability is unavailable'}}]);
+});
+
 test('ACP JSONL peer bounds messages, pending calls, and request deadlines', async t => {
   const s = streams({maxMessageBytes: 128, maxPending: 1, requestTimeoutMs: 20});
   t.after(() => s.peer.close());

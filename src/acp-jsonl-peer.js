@@ -10,7 +10,7 @@ function protocolError(message) {
   return error;
 }
 
-function validId(value) { return typeof value === 'string' || Number.isSafeInteger(value); }
+function validId(value) { return value === null || typeof value === 'string' || Number.isSafeInteger(value); }
 
 /**
  * ACP v1 JSON-RPC peer over newline-delimited UTF-8 stdio.
