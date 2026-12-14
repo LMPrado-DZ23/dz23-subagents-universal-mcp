@@ -1427,3 +1427,14 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 - Limite: encerramento de processo é simulado de forma determinística no ponto da chamada de filesystem; não representa queda de energia, falha de hardware, persistência física de metadados do filesystem ou todos os sistemas operacionais. G03 permanece `IN_PROGRESS`.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G03 — crash real durante reescrita de backups de exclusão — 2026-12-14
+
+- Adicionei uma regressão com subprocesso que executa a reescrita de dois backups configurados e morre com código 86 imediatamente após fazer o rename real do primeiro arquivo. O estado observado deixa o primeiro backup sem o projeto selecionado, o segundo ainda com o original e a intenção durável presente. A recuperação subsequente conclui o segundo rename, valida os dois snapshots e confirma que o projeto não selecionado continua preservado.
+- A função de reescrita ganhou uma dependência opcional `rename` apenas no core desbloqueado para permitir a falha determinística do teste; o wrapper de produção não aceita nem encaminha opções. Defesa adicional: depois de cada rename, o arquivo publicado é lido, validado e comparado ao SHA-256 esperado antes de a intenção poder ser removida. Um teste negativo injeta um rename no-op e confirma `memory_erasure_partial`, intent preservada e recuperação correta.
+- A primeira tentativa de interceptar globalmente `fs.rename` também atingia heartbeats de lock e expirou sem alcançar a publicação; foi descartada e não entrou no commit. A revisão independente encontrou P1 na injeção encaminhada pelo wrapper; foi corrigido removendo o encaminhamento e verificando hash pós-publicação. Revisão read-only final não encontrou achados concretos restantes; o revisor não executou testes.
+- Limites: encerramento de processo é simulado imediatamente após o rename real em Windows local; não comprova power loss, persistência do hardware/FS nem todos os pontos de falha e sistemas operacionais. A autorização, guarda da operação, auditoria e retomada ponta a ponta permanecem cobertas pelas outras suítes; G03 continua aberto.
+
+EVIDENCE: `node --test test/memory-erasure-backups.test.js` -> 5/5 PASS, incluindo crash real de subprocesso e teste negativo de rename sem publicação; `npm run check` -> 178 arquivos JavaScript, zero lint. O diff desta fatia ainda requer manifesto de release/public atualizado e gates repetidos.
+
+Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.

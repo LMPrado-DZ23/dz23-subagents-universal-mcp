@@ -70,7 +70,7 @@ async function verifySnapshot(snapshot, {projectId, missionId}, parent) {
 }
 
 /** Rewrites only configured automatic snapshot files; manual backups elsewhere remain undiscovered. */
-export async function scrubAutomaticMemoryBackupsUnlocked(directory, target) {
+export async function scrubAutomaticMemoryBackupsUnlocked(directory, target, {rename = fs.rename} = {}) {
   if (!directory) return {status: 'not_configured', files_seen: 0, files_rewritten: 0};
   const destination = path.resolve(directory);
   await fs.mkdir(destination, {recursive: true, mode: 0o700});
@@ -118,7 +118,14 @@ export async function scrubAutomaticMemoryBackupsUnlocked(directory, target) {
         temporary: path.basename(item.temporary), sha256: item.sha256}))}, {durable: true});
       let committed = 0;
       try {
-        for (const item of staged) { await fs.rename(item.temporary, item.original); item.temporary = null; committed++; }
+        for (const item of staged) {
+          await rename(item.temporary, item.original);
+          if (await recoveredHash(item.original) !== item.sha256) {
+            throw new Error('Published automatic backup does not match its verified erasure snapshot');
+          }
+          item.temporary = null;
+          committed++;
+        }
         await fs.rm(intentFile, {force: true});
         preserveStaged = false;
       } catch (error) {

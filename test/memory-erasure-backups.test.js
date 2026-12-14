@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,8 @@ import {ProjectMemory} from '../src/memory.js';
 import {validateMemorySnapshot} from '../src/memory-snapshot.js';
 import {decodePortableFilesystemSnapshot} from '../src/memory-snapshot-filesystem.js';
 import {scrubAutomaticMemoryBackups} from '../src/memory-erasure-backups.js';
-import {recoverAutomaticMemoryBackupErasuresUnlocked} from '../src/memory-erasure-backups.js';
+import {recoverAutomaticMemoryBackupErasuresUnlocked, scrubAutomaticMemoryBackupsUnlocked} from '../src/memory-erasure-backups.js';
+import {withMemoryBackupLock} from '../src/memory-backup-lock.js';
 import {eraseFromPortableMemorySnapshot} from '../src/memory-erasure-snapshot.js';
 import {atomicJson} from '../src/fsutil.js';
 
@@ -91,4 +93,85 @@ test('interrupted multi-file backup rewrite rolls forward from its durable inten
     assert.equal(decodePortableFilesystemSnapshot(value).some(entry => entry.path.startsWith('projects/alpha/')), false);
   }
   assert.equal((await fs.readdir(backupDir)).some(name => name.startsWith('.dz23-erasure-pending-')), false);
+});
+
+test('process death after the first backup replacement recovers remaining configured snapshots', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-backup-process-crash-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('alpha');
+  await memory.startMission('alpha', 'remove', {goal: 'recover process interruption'});
+  await memory.appendEvent('alpha', 'remove', 'crash-fixture', {secret_fixture: 'must be erased'});
+  await memory.startMission('beta', 'keep', {goal: 'preserve unrelated data'});
+  const original = await memory.exportSnapshot();
+  const backupDir = path.join(root, 'backups');
+  await fs.mkdir(backupDir);
+  for (const name of ['memory-a.json', 'memory-b.json']) await fs.writeFile(path.join(backupDir, name), JSON.stringify(original));
+
+  const source = `
+    import fs from 'node:fs/promises';
+    import path from 'node:path';
+    const {scrubAutomaticMemoryBackupsUnlocked} = await import(${JSON.stringify(new URL('../src/memory-erasure-backups.js', import.meta.url).href)});
+    const {withMemoryBackupLock} = await import(${JSON.stringify(new URL('../src/memory-backup-lock.js', import.meta.url).href)});
+    await withMemoryBackupLock(path.resolve(process.argv[1]), () => scrubAutomaticMemoryBackupsUnlocked(process.argv[1], {projectId: 'alpha'}, {
+      rename: async (from, to) => { await fs.rename(from, to); if (path.basename(to) === 'memory-a.json') process.exit(86); }
+    }));
+  `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source, backupDir], {stdio: ['ignore', 'ignore', 'pipe']});
+  let stderr = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
+  t.after(() => child.kill());
+  const exitCode = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { child.kill(); reject(new Error(`Backup erasure crash worker timed out: ${stderr}`)); }, 120_000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    child.once('close', code => { clearTimeout(timeout); resolve(code); });
+  });
+  assert.equal(exitCode, 86, stderr);
+
+  const firstAfterCrash = JSON.parse(await fs.readFile(path.join(backupDir, 'memory-a.json'), 'utf8'));
+  const secondAfterCrash = JSON.parse(await fs.readFile(path.join(backupDir, 'memory-b.json'), 'utf8'));
+  assert.equal(decodePortableFilesystemSnapshot(firstAfterCrash).some(entry => entry.path.startsWith('projects/alpha/')), false,
+    'the first replacement was committed before the subprocess exited');
+  assert.equal(decodePortableFilesystemSnapshot(secondAfterCrash).some(entry => entry.path.startsWith('projects/alpha/')), true,
+    'the second original remains until recovery rolls its staged replacement forward');
+  assert.equal((await fs.readdir(backupDir)).filter(name => name.startsWith('.dz23-erasure-pending-')).length, 1,
+    'the durable recovery intent remains after process death');
+
+  const recovered = await recoverAutomaticMemoryBackupErasuresUnlocked(backupDir);
+  assert.equal(recovered.recovered, 1);
+  for (const name of ['memory-a.json', 'memory-b.json']) {
+    const snapshot = JSON.parse(await fs.readFile(path.join(backupDir, name), 'utf8'));
+    validateMemorySnapshot(snapshot);
+    const entries = decodePortableFilesystemSnapshot(snapshot);
+    assert.equal(entries.some(entry => entry.path.startsWith('projects/alpha/')), false);
+    assert.equal(entries.some(entry => entry.path.startsWith('projects/beta/')), true);
+  }
+  assert.equal((await fs.readdir(backupDir)).some(name => name.startsWith('.dz23-erasure-pending-')), false);
+});
+
+test('backup erasure does not clear its intent when an injected rename does not publish', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-backup-noop-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const memory = new ProjectMemory(path.join(root, 'state'));
+  await memory.initProject('alpha');
+  await memory.startMission('alpha', 'remove');
+  const original = await memory.exportSnapshot();
+  const backupDir = path.join(root, 'backups');
+  await fs.mkdir(backupDir);
+  const backupFile = path.join(backupDir, 'memory-a.json');
+  await fs.writeFile(backupFile, JSON.stringify(original));
+
+  await assert.rejects(withMemoryBackupLock(backupDir, () => scrubAutomaticMemoryBackupsUnlocked(backupDir, {projectId: 'alpha'}, {
+    rename: async () => {}
+  })), error => error.code === 'memory_erasure_partial');
+  assert.equal(decodePortableFilesystemSnapshot(JSON.parse(await fs.readFile(backupFile, 'utf8')))
+    .some(entry => entry.path.startsWith('projects/alpha/')), true);
+  assert.equal((await fs.readdir(backupDir)).filter(name => name.startsWith('.dz23-erasure-pending-')).length, 1);
+
+  const recovered = await recoverAutomaticMemoryBackupErasuresUnlocked(backupDir);
+  assert.equal(recovered.recovered, 1);
+  const repaired = JSON.parse(await fs.readFile(backupFile, 'utf8'));
+  validateMemorySnapshot(repaired);
+  assert.equal(decodePortableFilesystemSnapshot(repaired).some(entry => entry.path.startsWith('projects/alpha/')), false);
 });

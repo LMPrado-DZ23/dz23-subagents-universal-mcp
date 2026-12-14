@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "f2216e19a56ce93da77eeab53572a98b8e4fd86b88eeafbbf0e1543968765d20"
+      "sha256": "6b08c9bcf382fc201eda181b51dd36353c56481c55b4eeead3c644d0a957bc8c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md",
-      "sha256": "08a12491c8e1fc8b99d1dce9e9d1bd76e747032674ad724eecd8c251aa445304"
+      "sha256": "5cf2bbed9fcb9920d5a71ea04a05216f5d11fc67ac222c92c6f3c0af62afe5b3"
     },
     {
       "path": "docs/GOAL_V3.2_ADENDUM_TRACEABILITY.md",
@@ -664,7 +664,7 @@
     },
     {
       "path": "src/memory-erasure-backups.js",
-      "sha256": "f84fe4beed61e060367d5806774bc6238c2635930c58f400c1f4a48add575765"
+      "sha256": "651f720ad4832b56e5fbda3f2a5257c56ee14679256a894693f85dfbb0836ee7"
     },
     {
       "path": "src/memory-erasure-guard.js",
@@ -1080,7 +1080,7 @@
     },
     {
       "path": "test/memory-erasure-backups.test.js",
-      "sha256": "0ad71869c2e9d0a2791700ea24a9cac7daa803e4498ea0996c945e4df1999ce3"
+      "sha256": "d1571ca34f56de311a6bbb548159900f6ffd719c2601e0616ca13acb9429c63e"
     },
     {
       "path": "test/memory-erasure-snapshot.test.js",
