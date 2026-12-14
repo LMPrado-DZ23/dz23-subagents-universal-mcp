@@ -76,6 +76,40 @@ test('filesystem and SQLite project erasure preserve system usage and other-proj
   assert.equal(outcomes[0].betaReceipts[0].input_tokens, 10);
 });
 
+test('filesystem and SQLite mission erasure preserve system usage and unrelated missions', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erasure-mission-usage-parity-'));
+  const stores = [new ProjectMemory(path.join(base, 'filesystem')), new SQLiteMemory(path.join(base, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(base, {recursive: true, force: true}); });
+  const outcomes = [];
+  for (const store of stores) {
+    for (const [project, mission] of [['alpha', 'remove'], ['alpha', 'keep'], ['beta', 'keep']]) {
+      await store.initProject(project);
+      await store.startMission(project, mission);
+      await store.recordUsage(project, mission, {usage_id: `${project}-${mission}`, at: '2026-12-10T12:00:00.000Z',
+        status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
+    }
+    await store.recordSystemUsage({usage_id: 'system-mission-erasure', at: '2026-12-10T12:00:00.000Z',
+      status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 5, output_tokens: 1, total_tokens: 6, estimated_cost_usd: 0.10});
+    await store.eraseMission('alpha', 'remove');
+    outcomes.push({
+      daily: await store.getDailyUsage('2026-12-10'),
+      projects: await store.listProjects(),
+      alphaUsage: (await store.getProject('alpha')).usage_totals,
+      keptMission: await store.getMission('alpha', 'keep').then(({status, goal, usage}) => ({status, goal, usage})),
+      keptMissionReceipts: await store.usageRecords('alpha', 'keep'),
+      otherProjectUsage: (await store.getProject('beta')).usage_totals
+    });
+  }
+  assert.deepEqual(outcomes[0], outcomes[1]);
+  assert.deepEqual(outcomes[0].projects, ['alpha', 'beta']);
+  assert.equal(outcomes[0].daily.calls, 3);
+  assert.equal(outcomes[0].daily.input_tokens, 25);
+  assert.equal(outcomes[0].alphaUsage.calls, 1);
+  assert.equal(outcomes[0].keptMissionReceipts.length, 1);
+  assert.equal(outcomes[0].keptMissionReceipts[0].input_tokens, 10);
+  assert.equal(outcomes[0].otherProjectUsage.calls, 1);
+});
+
 test('mission erasure rewrites a portable snapshot and preserves other missions and project usage totals', async t => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erase-snapshot-'));
   t.after(() => fs.rm(base, {recursive: true, force: true}));
