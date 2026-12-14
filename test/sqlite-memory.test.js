@@ -8,6 +8,7 @@ import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
 import {SCHEMA_VERSIONS} from '../src/constants.js';
 import {assertMemoryStore, assertMemoryStoreMaintenance} from '../src/memory-store.js';
+import {claimMissionFence, releaseMissionFence} from '../src/mission-fencing.js';
 import {inspectMemory, repairMemory} from '../src/memory-repair.js';
 import {makeUnresolvedSystemProviderReconciliation, validateSystemProviderReconciliationHistory} from '../src/system-provider-reconciliations.js';
 let SQLiteMemory;
@@ -347,6 +348,69 @@ sqliteTest('filesystem and SQLite return equivalent core MemoryStore results', a
   assert.deepEqual(results[0], results[1]);
   assert.equal(results[0].missingMissionUsageError.code, 'mission_not_found');
   assert.equal(results[0].callsAfterRejectedUsage, 1);
+});
+
+sqliteTest('filesystem and SQLite enforce the same fencing behavior for mission writes', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-fence-parity-'));
+  const stores = [new ProjectMemory(path.join(dir, 'filesystem')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
+  const outcomes = [];
+  const expiresAt = new Date(Date.now() + 60_000).toISOString();
+  const checkpointCount = async store => {
+    if (store.storeType === 'sqlite-wal-prototype') {
+      return store.db.prepare('SELECT COUNT(*) AS count FROM checkpoints WHERE project_id = ? AND mission_id = ?').get('parity', 'mission').count;
+    }
+    return (await fs.readdir(store.checkpointDir('parity', 'mission'))).filter(name => /^\d{6,}\.json$/.test(name)).length;
+  };
+  for (const store of stores) {
+    await store.startMission('parity', 'mission', {goal: 'compare fenced writes'});
+    const owner = await claimMissionFence(store, 'parity', 'mission', 'current-owner', expiresAt);
+    const fence = {epoch: owner.epoch, token: 'current-owner'};
+    await store.recordAgentResult('parity', 'mission', {id: 'agent-1', role: 'worker', provider: 'local', model: 'fixture'}, 'accepted output', {fence});
+    const acceptedEvent = await store.appendEvent('parity', 'mission', 'accepted', {value: 1}, {fence});
+    const acceptedHandoff = await store.recordHandoff('parity', 'mission', {next: 'review'}, {fence});
+    await releaseMissionFence(store, 'parity', 'mission', 'current-owner');
+    const beforeStaleWrites = await store.getMission('parity', 'mission');
+    const checkpointsBeforeStaleWrites = await checkpointCount(store);
+    const staleErrors = [];
+    for (const write of [
+      () => store.recordAgentResult('parity', 'mission', {id: 'stale-agent', role: 'worker'}, 'must reject', {fence}),
+      () => store.appendEvent('parity', 'mission', 'stale', {value: 2}, {fence}),
+      () => store.recordHandoff('parity', 'mission', {next: 'must reject'}, {fence})
+    ]) {
+      await assert.rejects(write, error => {
+        assert.equal(error.code, 'mission_lease_lost');
+        staleErrors.push(error.code);
+        return true;
+      });
+    }
+    const afterStaleWrites = await store.getMission('parity', 'mission');
+    const checkpointsAfterStaleWrites = await checkpointCount(store);
+    const journal = await store.readJournal('parity', 'mission');
+    const normalizeMission = mission => {
+      const normalized = structuredClone(mission);
+      delete normalized.created_at;
+      delete normalized.updated_at;
+      delete normalized.checkpoint_at;
+      for (const output of normalized.agent_outputs || []) delete output.at;
+      return normalized;
+    };
+    assert.deepEqual(normalizeMission(afterStaleWrites), normalizeMission(beforeStaleWrites));
+    assert.equal(checkpointsAfterStaleWrites, checkpointsBeforeStaleWrites);
+    outcomes.push({
+      acceptedEvent: {seq: acceptedEvent.seq, type: acceptedEvent.type, payload: acceptedEvent.payload},
+      acceptedHandoff,
+      staleErrors,
+      mission: normalizeMission(afterStaleWrites),
+      checkpoints: checkpointsAfterStaleWrites,
+      events: journal.events.map(({seq, type, payload}) => ({seq, type, payload}))
+    });
+  }
+  assert.deepEqual(outcomes[0], outcomes[1]);
+  assert.deepEqual(outcomes[0].staleErrors, ['mission_lease_lost', 'mission_lease_lost', 'mission_lease_lost']);
+  assert.equal(outcomes[0].acceptedHandoff, true);
+  assert.equal(outcomes[0].checkpoints, 1);
+  assert.deepEqual(outcomes[0].events.map(event => event.type), ['accepted']);
 });
 
 function runUsageWorker(file, projectId, prefix, count) {

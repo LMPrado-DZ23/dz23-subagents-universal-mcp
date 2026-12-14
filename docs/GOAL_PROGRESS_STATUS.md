@@ -1666,3 +1666,14 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 EVIDENCE: `git ls-remote origin refs/heads/main refs/tags/v4.4.0 refs/tags/v4.4.1` -> main/tag only; `git show 57233db…:package.json` -> 4.4.1; `git show 85a60ea…:package.json` -> 4.4.0; `gh release list --repo LMPrado-DZ23/dz23-subagents-universal-mcp --limit 5 --json tagName,isLatest,publishedAt,isDraft,isPrerelease` -> v4.4.0 `isLatest=true`; anonymous `curl.exe` -> HTTP_STATUS=404; `npm view` -> E404. Nenhuma mudança externa.
 
 Tracker provisório **0/54 aceitos, 23 parciais, 31 pendentes**; 54 segue apenas roll-up provisório. Progresso percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+## G03 — paridade de fencing entre os adaptadores — 2026-12-14
+
+- Acrescentei um cenário comum no contrato filesystem/SQLite: ambos aceitam recordAgentResult, appendEvent e recordHandoff com o fence atual; após liberar o dono, ambos rejeitam as mesmas três escritas com mission_lease_lost.
+- O cenário compara a missão inteira, normalizando apenas timestamps gerados, verifica estado idêntico antes/depois das tentativas stale e confirma que elas não criam checkpoint nem evento órfão.
+- Revisão independente read-only encontrou um P3 inicial porque a contagem de checkpoints não era comparada. Corrigi a regressão para contar checkpoints nos dois backends e normalizar a missão completa. Follow-up do mesmo revisor: P3 fechado, nenhum issue restante nesse diff; SHA base revisado 4390b32f6585e027d58bf610ba13772217a5af99, diff local somente test/sqlite-memory.test.js.
+- Esta mudança adiciona evidência de paridade e de isolamento de escritas obsoletas, mas não prova toda a paridade dos contratos, operações e recuperação exigida por G03. Nenhum requisito-pai foi promovido.
+
+EVIDENCE final do worktree: node --test --test-name-pattern="filesystem and SQLite enforce the same fencing behavior for mission writes" test/sqlite-memory.test.js -> 1/1; node --test test/mission-fencing.test.js -> 4/4; node --test test/sqlite-memory.test.js -> 38/38; npm run check -> PASS, 178 JavaScript, 0 lint; npm run check:release -> PASS, versão 4.4.1, 301 arquivos; npm run check:public -> PASS, 302 rastreados/301 listados; git diff --check -> PASS. Revisão independente read-only final -> achado P3 fechado, nenhum restante. O CI remoto para o SHA deste teste aguarda commit/push; status NOT_RUN até o novo run concluir.
+
+Tracker provisório 0/54 aceitos, 23 parciais, 31 pendentes; G03 IN_PROGRESS; percentual oficial NOT_VERIFIED; projeto NOT_RELEASE_READY.
