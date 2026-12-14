@@ -13,12 +13,14 @@ test('CLI discovery catalog includes the requested names and keeps discovery dis
     'openbot', 'quest', 'qoder', 'windsurf', 'auggie', 'droid', 'plandex', 'cody', 'qodo']) assert.ok(aliases.has(name), `${name} should be discoverable`);
   const entries = discoverCliExecutables({PATH: ''});
   assert.ok(entries.every(entry => !entry.installed));
-  assert.equal(entries.find(entry => entry.id === 'claude-code').task_adapter, true);
-  assert.equal(entries.find(entry => entry.id === 'antigravity').task_adapter, false);
-  assert.equal(entries.find(entry => entry.id === 'github-cli').task_adapter, false);
-  assert.equal(entries.find(entry => entry.id === 'cursor-agent').task_adapter, true);
-  assert.equal(entries.find(entry => entry.id === 'cursor-editor').task_adapter, false);
-  assert.equal(entries.find(entry => entry.id === 'roo-code').task_adapter, false);
+  assert.equal(entries.find(entry => entry.id === 'claude-code').text_response_adapter, true);
+  assert.equal(entries.find(entry => entry.id === 'claude-code').agent_task_adapter, false);
+  assert.equal(entries.find(entry => entry.id === 'antigravity').text_response_adapter, false);
+  assert.equal(entries.find(entry => entry.id === 'github-cli').text_response_adapter, false);
+  assert.equal(entries.find(entry => entry.id === 'cursor-agent').text_response_adapter, true);
+  assert.equal(entries.find(entry => entry.id === 'cursor-agent').agent_task_adapter, false);
+  assert.equal(entries.find(entry => entry.id === 'cursor-editor').text_response_adapter, false);
+  assert.equal(entries.find(entry => entry.id === 'roo-code').text_response_adapter, false);
 });
 
 test('CLI discovery finds PATH executables without running them', async t => {
@@ -38,14 +40,18 @@ test('CLI discovery finds PATH executables without running them', async t => {
   const goose = entries.find(entry => entry.id === 'goose');
   assert.equal(goose.installed, true);
   assert.equal(goose.matches[0].alias, 'goose');
-  assert.equal(goose.task_adapter, false);
+  assert.equal(goose.agent_task_adapter, false);
   assert.equal(entries.find(entry => entry.id === 'qodo').installed, process.platform === 'win32');
   assert.equal(entries.find(entry => entry.id === 'cursor-editor').installed, true);
   assert.equal(entries.find(entry => entry.id === 'cursor-agent').installed, false);
   const summary = cliDiscoverySummary({PATH: dir, PATHEXT: '.EXE;.CMD;.BAT'});
   const safeStatus = summary.find(entry => entry.id === 'goose');
   assert.equal(safeStatus.capability, 'discovery_only');
-  assert.equal(safeStatus.status, 'unsupported_until_adapter_verified');
+  assert.equal(safeStatus.status, 'agent_execution_unsupported_until_adapter_and_policy_verified');
+  const claudeStatus = summary.find(entry => entry.id === 'claude-code');
+  assert.equal(claudeStatus.text_response_adapter, true);
+  assert.equal(claudeStatus.agent_task_adapter, false);
+  assert.equal(claudeStatus.capability, 'text_response_only');
   assert.equal(safeStatus.matches[0].executable, executable);
   assert.equal(JSON.stringify(summary).includes(dir), false);
   if (process.platform === 'win32') {

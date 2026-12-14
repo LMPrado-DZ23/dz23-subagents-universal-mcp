@@ -175,13 +175,20 @@ const OUTPUT_SCHEMAS = {
   accountStatus: outObject({
     accounts: outArrayOf(outObject({
       provider: {type: 'string'}, label: {type: 'string'}, installed: {type: 'boolean'}, logged_in: {type: 'boolean'},
-      method: {type: 'string'}, policy_blocked: {type: 'boolean'}, login: {type: 'string'}, verified_adapter: {type: 'boolean'}, tier: {type: 'string'},
+      method: {type: 'string'}, policy_blocked: {type: 'boolean'}, login: {type: 'string'}, verified_text_response_adapter: {type: 'boolean'}, tier: {type: 'string'},
       selected: {type: 'boolean'}
-    }, ['provider', 'label', 'installed', 'logged_in', 'method', 'policy_blocked', 'login', 'verified_adapter', 'selected'])),
+    }, ['provider', 'label', 'installed', 'logged_in', 'method', 'policy_blocked', 'login', 'verified_text_response_adapter', 'selected'])),
+    discovered: outArrayOf(outObject({
+      id: {type: 'string'}, aliases: outArrayOf({type: 'string'}), label: {type: 'string'}, category: {type: 'string'}, installed: {type: 'boolean'},
+      matches: outArrayOf(outObject({alias: {type: 'string'}, executable: {type: 'string'}}, ['alias', 'executable'])),
+      text_response_adapter: {type: 'boolean'}, agent_task_adapter: {type: 'boolean', enum: [false]},
+      capability: {type: 'string', enum: ['text_response_only', 'discovery_only']},
+      status: {type: 'string', enum: ['agent_execution_unsupported_until_adapter_and_policy_verified']}
+    }, ['id', 'aliases', 'label', 'category', 'installed', 'matches', 'text_response_adapter', 'agent_task_adapter', 'capability', 'status'])),
     selection: {type: 'string'},
     gateways: outArrayOf(outObject({provider: {type: 'string'}, configured: {type: 'boolean'}, base_url: {type: 'string'}, tier: {type: 'string'}})),
     order: {type: 'string'}, note: {type: 'string'}
-  }, ['accounts', 'selection', 'gateways', 'order', 'note'])
+  }, ['accounts', 'discovered', 'selection', 'gateways', 'order', 'note'])
 };
 
 export function buildTools(limits = toolLimits()) {

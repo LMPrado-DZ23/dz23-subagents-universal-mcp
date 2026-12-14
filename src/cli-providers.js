@@ -87,7 +87,7 @@ function locateCommand(name, env = process.env) {
 export function discoverCliExecutables(env = process.env) {
   return CLI_DISCOVERY_CATALOG.map(entry => {
     const matches = entry.aliases.map(alias => ({alias, path: locateCommand(alias, env)})).filter(item => item.path);
-    return {...entry, installed: matches.length > 0, matches, task_adapter: Object.hasOwn(CLI_SPECS, entry.id)};
+    return {...entry, installed: matches.length > 0, matches, text_response_adapter: Object.hasOwn(CLI_SPECS, entry.id), agent_task_adapter: false};
   });
 }
 // Removed from the child environment: provider/API settings that would switch a CLI to per-token billing, this
@@ -275,18 +275,18 @@ export async function cliAccountStatus(name, env = process.env, {refresh = false
   const spec = CLI_SPECS[name];
   const bin = spec.locate(env);
   if (!bin) return {provider: name, label: spec.label, installed: false, logged_in: false, method: spec.policyBlocked ? spec.policyBlockReason : 'none',
-    policy_blocked: Boolean(spec.policyBlocked), login: spec.login, verified_adapter: spec.verified};
+    policy_blocked: Boolean(spec.policyBlocked), login: spec.login, verified_text_response_adapter: spec.verified};
   const cached = statusCache.get(bin);
   if (!refresh && cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.value;
   if (spec.policyBlocked) {
     const value = {provider: name, label: spec.label, installed: true, logged_in: false, method: spec.policyBlockReason,
-      policy_blocked: true, login: spec.login, verified_adapter: spec.verified, tier: spec.tier};
+      policy_blocked: true, login: spec.login, verified_text_response_adapter: spec.verified, tier: spec.tier};
     statusCache.set(bin, {at: Date.now(), value});
     return value;
   }
   const run = (b, args) => spawnCli(b, args, {timeoutMs: 20_000});
   const state = await spec.status(bin, run).catch(() => ({logged_in: false, method: 'status_check_failed'}));
-  const value = {provider: name, label: spec.label, installed: true, ...state, policy_blocked: Boolean(spec.policyBlocked || state.policy_blocked), login: spec.login, verified_adapter: spec.verified, tier: spec.tier};
+  const value = {provider: name, label: spec.label, installed: true, ...state, policy_blocked: Boolean(spec.policyBlocked || state.policy_blocked), login: spec.login, verified_text_response_adapter: spec.verified, tier: spec.tier};
   statusCache.set(bin, {at: Date.now(), value});
   return value;
 }
@@ -294,9 +294,9 @@ export async function cliAccountStatus(name, env = process.env, {refresh = false
 export function clearCliStatusCache() { statusCache.clear(); }
 /** MCP-safe discovery projection: keep executable identity but do not disclose absolute local paths. */
 export function cliDiscoverySummary(env = process.env) {
-  return discoverCliExecutables(env).map(({id, aliases, label, category, installed, matches, task_adapter}) => ({id, aliases, label, category, installed,
-    matches: matches.map(({alias, path: executable}) => ({alias, executable: path.basename(executable)})), task_adapter,
-    capability: task_adapter ? 'text_adapter_only' : 'discovery_only', status: task_adapter ? 'adapter_policy_applies' : 'unsupported_until_adapter_verified'}));
+  return discoverCliExecutables(env).map(({id, aliases, label, category, installed, matches, text_response_adapter, agent_task_adapter}) => ({id, aliases, label, category, installed,
+    matches: matches.map(({alias, path: executable}) => ({alias, executable: path.basename(executable)})), text_response_adapter, agent_task_adapter,
+    capability: text_response_adapter ? 'text_response_only' : 'discovery_only', status: 'agent_execution_unsupported_until_adapter_and_policy_verified'}));
 }
 export function accountCliToolPolicy(name) {
   if (CLI_SPECS[name]?.policyBlocked) return {blocked: true, reason: CLI_SPECS[name].policyBlockReason};

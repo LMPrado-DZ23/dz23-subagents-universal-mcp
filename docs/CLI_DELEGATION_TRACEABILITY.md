@@ -37,11 +37,13 @@ Gemini CLI, Qwen Code, and the third real client are classified only by capabili
 
 ## Next authorized read-only implementation slice
 
-The owner supplied a catalog of officially branded CLIs, open-source agents, local runtimes, and utilities. `src/cli-providers.js` now has an automatic executable discovery catalog; `accountStatus` reports installed aliases and whether a DZ23 adapter exists. Detection searches `PATH` only, checks executable permission on Unix, and does not execute unknown binaries or inspect credentials. It also includes additional U02/V3.2 harnesses (Cursor, Roo Code, OpenBot, Quest and others). The current catalog has 43 entries and a fresh discovery in this environment found 16:
+The owner supplied a catalog of officially branded CLIs, open-source agents, local runtimes, and utilities. `src/cli-providers.js` now has an automatic executable discovery catalog; `accountStatus` reports installed aliases and whether a text-response adapter exists. Detection searches `PATH` only, checks executable permission on Unix, and does not execute unknown binaries or inspect credentials. It also includes additional U02/V3.2 harnesses (Cursor, Roo Code, OpenBot, Quest and others). The current catalog has 43 entries and a fresh discovery in this environment found 16:
 
 `claude`, `codex`, `gemini`, `copilot`, `gh`, `vibe`, `qwen`, `kimi`, `grok`, `opencode`, `aider`, `cline`, `cursor`, `cursor-agent`, `qoder`, `ollama`.
 
 `cursor` here is the editor launcher only; it is reported as `cursor-editor` with agent capability unverified. The Cursor Agent adapter is associated only with the distinct `cursor-agent` executable. Discovery of one name does not imply the other exists or is supported.
+
+The discovery result now reports `text_response_adapter` separately from `agent_task_adapter`. Every catalog entry currently has `agent_task_adapter: false`; existing CLI provider adapters generate text responses and do not run agent tasks against the user's project checkout. The MCP summary marks agent execution unsupported until a task adapter and its runtime policy are both verified. The `account_status` output schema now declares the discovered catalog and its fields; account-level adapter evidence is named `verified_text_response_adapter`.
 
 For seven CLIs, `--version` was explicitly run; those commands establish installation/version only, not login, policy, or task capability:
 

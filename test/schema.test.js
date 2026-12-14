@@ -96,3 +96,20 @@ test('every published tool schema is closed and uses only enforced keywords', ()
   assert.throws(() => assertSupportedSchema({type: 'object', oneOf: []}), /Unsupported schema keyword "oneOf"/);
   assert.throws(() => assertSupportedSchema({type: 'string', default: 3}), ValidationError);
 });
+
+test('account_status output schema documents discovery and distinguishes text from agent execution', () => {
+  const output = tools.account_status.outputSchema;
+  assert.deepEqual(output.required, ['accounts', 'discovered', 'selection', 'gateways', 'order', 'note']);
+  const discovered = output.properties.discovered.items;
+  assert.deepEqual(discovered.required, ['id', 'aliases', 'label', 'category', 'installed', 'matches', 'text_response_adapter', 'agent_task_adapter', 'capability', 'status']);
+  const result = {
+    accounts: [{provider: 'claude-code', label: 'Claude Code', installed: true, logged_in: false, method: 'none', policy_blocked: false,
+      login: 'claude auth login', verified_text_response_adapter: true, selected: false}],
+    discovered: [{id: 'claude-code', aliases: ['claude'], label: 'Claude Code', category: 'official', installed: true,
+      matches: [{alias: 'claude', executable: 'claude.exe'}], text_response_adapter: true, agent_task_adapter: false,
+      capability: 'text_response_only', status: 'agent_execution_unsupported_until_adapter_and_policy_verified'}],
+    selection: 'off', gateways: [], order: 'local first', note: 'No provider calls.'
+  };
+  assert.deepEqual(validate(output, result), result);
+  assert.throws(() => validate(output, {...result, discovered: [{...result.discovered[0], agent_task_adapter: true}]}), ValidationError);
+});

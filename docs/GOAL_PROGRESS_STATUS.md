@@ -1678,6 +1678,17 @@ Tracker provisório **0/54 aceitos, 23 parciais, 31 pendentes**; 54 segue apenas
 
 Tracker provisório permanece **0/54 aceitos, 23 parciais, 31 pendentes**; progresso funcional oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
+## U02 — distinguir resposta de texto de execução de agente — 2026-12-14
+
+- A revisão do relatório revelou que `task_adapter` era preenchido pela existência em `CLI_SPECS`, embora esses adapters só chamem a CLI para retornar texto e não executem a tarefa no checkout. Renomeei para `text_response_adapter`, adicionei `agent_task_adapter:false` explicitamente e atualizei a projeção MCP para reportar `agent_execution_unsupported_until_adapter_and_policy_verified`.
+- Testes agora garantem que Claude/Cursor possuem adapter de resposta textual mas nenhum executor de tarefa; cada CLI descoberta sem adapter permanece só descoberta.
+- Esta alteração corrige semântica do inventário, não implementa executor universal.
+- Revisão independente read-only confirmou que o resumo não anuncia execução de tarefas; apontou que `accounts[].verified_adapter` era ambíguo e que o schema `account_status` omitia `discovered`. Renomeei para `verified_text_response_adapter`, declarei `discovered` com todos os campos no output schema e restrinjo `agent_task_adapter` a `false` no catálogo atual.
+- `node --test test/cli-discovery.test.js test/schema.test.js test/account-providers-430.test.js` -> 26/26 PASS; `npm run test:contract` -> 49/49 PASS; `npm run check` -> 179 JavaScript, 0 lint; `check:release` PASS (303); `check:public` PASS (304 rastreados/303 listados); `git diff --check` PASS. Este follow-up ainda aguarda revisão independente final e CI próprio.
+- Follow-up read-only do revisor independente confirmou paridade entre os campos retornados por `accountStatus` e o `outputSchema`, sem achado restante neste diff. SHA revisado `b2b6859` + alterações locais; a revisão final não executou testes.
+
+Tracker provisório permanece **0/54 aceitos, 23 parciais, 31 pendentes**; progresso funcional oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G03 — paridade de fencing entre os adaptadores — 2026-12-14
 
 - Acrescentei um cenário comum no contrato filesystem/SQLite: ambos aceitam recordAgentResult, appendEvent e recordHandoff com o fence atual; após liberar o dono, ambos rejeitam as mesmas três escritas com mission_lease_lost.
