@@ -17,13 +17,13 @@ const source = fileURLToPath(new URL('../', import.meta.url));
 const SECRET = 'synthetic-credential-value-for-tests-only';
 const TOKEN = 'jsonrpc-test-token-not-a-real-secret-000';
 
-async function fixture(t, {caller, registry} = {}) {
+async function fixture(t, {caller, registry, maxConcurrency = 2} = {}) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-jsonrpc-'));
   t.after(() => fsp.rm(dir, {recursive: true, force: true}));
   const memory = new ProjectMemory(dir);
   const reg = registry || {local: {name: 'local', baseURL: 'http://fixture.invalid', apiKey: SECRET, keyName: 'LOCAL_KEY', credentialSource: 'env:LOCAL_KEY',
     defaultModel: 'm', tier: 'local', protocol: 'openai', location: 'local', capabilities: {text: true}, enabled: true, configured: true}};
-  const cfg = {host: '127.0.0.1', port: 0, token: TOKEN, rotation: [], allowPaid: false, policy: 'free-first', maxConcurrency: 2, maxWorkersPerTarget: 2, timeoutMs: 1000, maxContextChars: 20000};
+  const cfg = {host: '127.0.0.1', port: 0, token: TOKEN, rotation: [], allowPaid: false, policy: 'free-first', maxConcurrency, maxWorkersPerTarget: maxConcurrency, timeoutMs: 1000, maxContextChars: 20000};
   const router = new Router(cfg, memory, {registry: reg, caller: caller || (async () => ({content: 'ok'}))});
   const handler = createMcpHandler(router, memory);
   return {dir, memory, cfg, router, handler, process: createRpcProcessor(handler)};
@@ -115,6 +115,23 @@ test('tool failures are isError results; unexpected failures hide internals', as
   assert.deepEqual(internal.error, {code: -32603, message: 'Internal error', data: {request_id: 'req-internal-1'}});
   const inventory = JSON.stringify((await process(call(3, 'provider_inventory', {}))).response);
   assert.equal(inventory.includes(SECRET), false);
+});
+
+test('MCP tool ingress establishes trusted root and caps server-internal reentrant delegation at depth three', async t => {
+  let router;
+  let calls = 0;
+  let depthRejected = false;
+  const f = await fixture(t, {maxConcurrency: 4, caller: async () => {
+    calls++;
+    try { return await router.delegate({project_id: 'p', mission_id: 'depth-mcp', prompt: 'internal child'}); }
+    catch (error) { if (error.code === 'delegation_depth_exceeded') depthRejected = true; throw error; }
+  }});
+  router = f.router;
+  const response = (await f.process(call(1, 'delegate', {project_id: 'p', mission_id: 'depth-mcp', prompt: 'root'}))).response;
+  assert.equal(calls, 3);
+  assert.equal(depthRejected, true);
+  assert.equal(response.result.isError, true);
+  assert.equal(response.result.structuredContent.error.code, 'provider_effect_unknown', 'the already-dispatched provider call remains uncertain');
 });
 
 test('ToolError detail never echoes raw provider bodies', async t => {

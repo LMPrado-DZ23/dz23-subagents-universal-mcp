@@ -173,13 +173,32 @@ interpretá-los como ranking de inteligência. A seleção automática de modelo
 risco, complexidade ou falha permanece `NOT_VERIFIED` até existir uma política explícita,
 comparável e testada, que também respeite orçamento e classificação de dados.
 
-O limite de profundidade de delegação requerido pelo GOAL também permanece `NOT_VERIFIED` para
-cadeias externas de chamadas MCP: cada chamada recebida é independente e não traz ancestry
-autenticada propagada pelo servidor. O orquestrador interno atual cria chamadas de workers e
-integração; isso não prova nem impõe um limite universal de profundidade para harnesses externos.
-Não aceite metadados fornecidos pelo modelo/cliente como prova de profundidade. Até existir
-contexto de ancestry autenticado e persistido, trate qualquer claim de limite global como não
-suportado.
+`DZ23_ESCALATION_TARGET` habilita uma tentativa única para um alvo `provider:model` escolhido
+explicitamente pelo operador. O alvo precisa também estar elegível na rotação e passar pelos
+limites normais de custo e orçamento. Por padrão, os tipos `security,ops` começam por esse alvo;
+nos demais tipos ele só é tentado após a primeira falha de provider com efeito conhecido como
+não aplicado. A tentativa especial não repete nem faz failover. Os retries do alvo inicial ficam
+limitados a um quando há alvo de escalada configurado, mantendo no máximo três chamadas: duas no
+alvo inicial e uma no alvo selecionado. Não é uma certificação de robustez do modelo. O evento
+`delegation_escalation_started` identifica a seleção e o motivo. Cada invocação direta de `delegate`
+é limitada a três provider dispatches; tarefas DAG usam retries do próprio plano (sem retry interno
+do provider) e mantêm contador persistente que acumula dispatches por retry e retomada. Um redrive
+explicitamente autorizado inicia nova geração e zera o
+contador e o claim de escalada dessa geração; a recuperação pré-dispatch preserva o estado persistido.
+Ao atingir o teto, a tentativa seguinte falha antes do provider e segue o ciclo de retry/DLQ definido
+no plano, sem uma quarta chamada.
+Tarefas antigas com tentativas registradas, mas sem contador
+confiável, são tratadas como já esgotadas para não resetar o limite.
+
+O servidor impõe profundidade máxima 3 ao grafo interno de delegações na cadeia assíncrona viva.
+A profundidade começa em zero na entrada MCP e só o código do servidor pode incrementá-la; campos
+do cliente/modelo, `metadata`, IDs e prompt não podem definir nem reduzir o valor. Um job
+recuperado após reinício inicia como nova execução raiz; o runtime atual não cria delegações
+aninhadas entre jobs recuperados. Isso não limita chamadas MCP externas independentes: cada nova
+chamada é uma nova entrada raiz porque não há ancestry autenticada obrigatória entre
+processos/harnesses. O limite da cadeia viva é verificável; a profundidade histórica após restart
+e o limite universal entre chamadas externas continuam `NOT_VERIFIED` e não devem ser anunciados
+como garantidos.
 
 Cada chamada gera um registro com `input_tokens`, `output_tokens`, `total_tokens`,
 `token_source` (`provider`, `estimated`, `none`), `estimated_cost_usd` e `cost_source`
@@ -418,6 +437,8 @@ foi de fato feito).
 | `DZ23_MISSION_DEADLINE_MS` | `3600000` | 10 000–86 400 000 | Prazo total de um job de missão (`deadline_exceeded`) |
 | `DZ23_MISSION_PARALLEL_NODES` | `2` | 1–8 | Nós de um plano (`mission_start` com `plan`) executados ao mesmo tempo |
 | `DZ23_ADAPTIVE_ROUTING` | `true` | — | Reordena modelos dentro da mesma faixa de custo pelo histórico de sucesso, latência e cota (só com `free-first`) |
+| `DZ23_ESCALATION_TARGET` | vazio | `provider:model` exato | Alvo escolhido pelo operador; deve estar na rotação e continuar elegível pela política de custo. Sem claim de qualidade superior. |
+| `DZ23_ESCALATION_TASK_TYPES` | `security,ops` | tipos de tarefa existentes | Com `target=auto`, tenta o alvo escolhido primeiro para esses tipos; nos demais, tenta uma vez após a primeira falha de provider com efeito conhecido como não aplicado. |
 | `DZ23_SANDBOX_ENABLED` | `false` | — | Liga `patch_validate` (exige também `DZ23_WORKSPACE_ROOTS` e `DZ23_SANDBOX_COMMANDS`) |
 | `DZ23_SANDBOX_COMMANDS` | vazio | até 20 | Comandos permitidos, separados por `;;` (ex.: `npm test;;npm run lint`); o cliente só escolhe um deles |
 | `DZ23_SANDBOX_MODE` | `docker` | `docker`, `process` | `docker` roda com `--network none`; `process` executa o código do diff com seu usuário e rede (só com valor explícito) |

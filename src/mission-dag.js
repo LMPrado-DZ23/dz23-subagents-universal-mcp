@@ -12,6 +12,7 @@ const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const MAX_NODES = 30;
 const OUTPUT_CHARS = 4000;
 export const TASK_ATTEMPT_LIMIT = 10_000;
+export const MAX_PROVIDER_DISPATCHES_PER_TASK = 3;
 const DAG_TRANSITIONS = Object.freeze({
   pending: new Set(['pending', 'running', 'skipped']),
   running: new Set(['running', 'pending', 'retry_wait', 'done', 'failed', 'uncertain', 'dead_letter']),
@@ -81,6 +82,11 @@ function nodePrompt(goal, node, nodes, state) {
 
 function safeDagRetryDelay(error, attempt, router) {
   if (!safeDagRetryFailure(error)) return null;
+  if (error.code === 'provider_dispatch_limit_exceeded') {
+    const base = Number(router.cfg?.retryBaseDelayMs ?? 500);
+    if (!Number.isSafeInteger(base) || base < 1 || base > 60_000) return null;
+    return Math.min(30_000, base * 2 ** Math.max(0, attempt - 1));
+  }
   const failures = error.details.attempts;
   const cap = Number(router.cfg?.retryAfterCapMs ?? 30_000);
   const base = Number(router.cfg?.retryBaseDelayMs ?? 500);
@@ -95,6 +101,9 @@ function safeDagRetryDelay(error, attempt, router) {
 }
 
 function safeDagRetryFailure(error) {
+  // The dispatch cap is checked before provider submission; it is a safe, no-effect
+  // exhaustion signal that can reach the task's normal retry/DLQ terminal state.
+  if (error?.code === 'provider_dispatch_limit_exceeded') return true;
   if (error?.code !== 'all_providers_failed' || error.details?.budget_denials?.length) return false;
   const failures = error.details?.attempts;
   return Array.isArray(failures) && failures.length > 0 && failures.every(item =>
@@ -137,6 +146,8 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         ? (node.depends_on.every(id => state[id].status === 'done') ? 'ready' : 'blocked') : entry.status;
       return [node.id, {state: taskStatus, generation: entry.generation || previous[node.id]?.generation || 1,
         attempts: entry.attempts || 0, max_attempts: node.max_attempts, depends_on: [...node.depends_on], title: node.title,
+        provider_dispatches: entry.provider_dispatches || 0, max_provider_dispatches: MAX_PROVIDER_DISPATCHES_PER_TASK,
+        ...(entry.escalation_claimed ? {escalation_claimed: true} : {}),
         ...(entry.attempt_id ? {attempt_id: entry.attempt_id} : {}),
         ...(entry.attempt_status ? {attempt_status: entry.attempt_status} : {}),
         ...(entry.attempt_effect_outcome ? {attempt_effect_outcome: entry.attempt_effect_outcome} : {}),
@@ -251,6 +262,20 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       try {
         const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, task_id: node.id,
           task_attempt_id: entry.attempt_id, task_generation: entry.generation, plan_hash: fullPlanHash(nodes), signal, fence: job.fence,
+          claimEscalation: async () => {
+            if (entry.escalation_claimed) return false;
+            entry.escalation_claimed = true;
+            await persist();
+            return true;
+          },
+          claimProviderDispatch: async () => {
+            const used = Number.isSafeInteger(entry.provider_dispatches) && entry.provider_dispatches >= 0 ? entry.provider_dispatches : MAX_PROVIDER_DISPATCHES_PER_TASK;
+            if (used >= MAX_PROVIDER_DISPATCHES_PER_TASK) return false;
+            entry.provider_dispatches = used + 1;
+            await persist();
+            return true;
+          },
+          disableProviderRetries: true,
           prompt: nodePrompt(job.goal, node, nodes, state)});
         if (signal.aborted || entry.status !== 'running' || entry.attempts !== attempt) return;
         entry.attempt_status = 'returned';
@@ -387,11 +412,16 @@ export function initialDagState(nodes, persisted, hash) {
   const previous = persisted?.plan_hash === hash ? persisted.tasks || persisted.nodes || {} : {};
   return Object.fromEntries(nodes.map(n => {
     const old = previous[n.id];
+    const escalationClaim = old?.escalation_claimed === true ? {escalation_claimed: true} : {};
+    const providerDispatches = Number.isSafeInteger(old?.provider_dispatches) && old.provider_dispatches >= 0
+      ? old.provider_dispatches : old && (old.attempts || old.attempt_count || 0) > 0 ? MAX_PROVIDER_DISPATCHES_PER_TASK : 0;
+    const providerDispatchState = {provider_dispatches: providerDispatches};
     const legacy = {done: 'succeeded', running: 'uncertain'};
     const oldStatus = old?.state === 'running' ? 'uncertain' : old?.state || legacy[old?.status] || old?.status;
     const succeeded = oldStatus === 'succeeded';
     if (succeeded) return [n.id, {title: n.title, role: n.role, depends_on: n.depends_on, status: 'done',
       attempts: old.attempts || old.attempt_count || 0, generation: old.generation || 1,
+      ...escalationClaim, ...providerDispatchState,
       ...(old.output !== undefined ? {output: old.output} : {}), ...(old.provider ? {provider: old.provider} : {}), ...(old.model ? {model: old.model} : {}),
       ...(old.finished_at ? {finished_at: old.finished_at} : {})}];
     if (oldStatus === 'retry_wait') {
@@ -400,9 +430,10 @@ export function initialDagState(nodes, persisted, hash) {
       if (!Number.isFinite(nextAttempt) || old.attempt_effect_outcome !== 'failed_before_effect' ||
           old.attempt_status !== 'error_returned' || typeof old.attempt_id !== 'string' || !old.attempt_id ||
           !Number.isInteger(attempts) || attempts < 1 || attempts >= n.max_attempts) return [n.id, {title: n.title, role: n.role, depends_on: n.depends_on, status: 'failed',
-        attempts: Number.isInteger(attempts) && attempts >= 0 ? attempts : 0, generation: old.generation || 1, error: 'retry_evidence_invalid'}];
+        attempts: Number.isInteger(attempts) && attempts >= 0 ? attempts : 0, generation: old.generation || 1, ...escalationClaim, ...providerDispatchState, error: 'retry_evidence_invalid'}];
       return [n.id, {title: n.title, role: n.role, depends_on: n.depends_on, status: 'retry_wait',
         attempts, generation: old.generation || 1, attempt_id: old.attempt_id, attempt_status: old.attempt_status,
+        ...escalationClaim, ...providerDispatchState,
         next_attempt_at: new Date(nextAttempt).toISOString(),
         ...(old.attempt_effect_outcome === 'failed_before_effect' ? {attempt_effect_outcome: old.attempt_effect_outcome} : {}),
         ...(old.error ? {error: old.error} : {})}];
@@ -410,10 +441,12 @@ export function initialDagState(nodes, persisted, hash) {
     const terminal = ['failed', 'skipped', 'uncertain', 'dead_letter', 'cancelled'].includes(oldStatus);
     if (terminal) return [n.id, {title: n.title, role: n.role, depends_on: n.depends_on, status: oldStatus,
       attempts: old.attempts || old.attempt_count || 0, generation: old.generation || 1,
+      ...escalationClaim, ...providerDispatchState,
       ...(old.error ? {error: old.error} : oldStatus === 'uncertain' ? {error: 'effect_outcome_unknown'} : {}),
       ...(old.finished_at ? {finished_at: old.finished_at} : {})}];
     return [n.id, {title: n.title, role: n.role, depends_on: n.depends_on, status: 'pending',
       attempts: old ? (old.attempts || old.attempt_count || 0) : 0, generation: old?.generation || 1,
+      ...escalationClaim, ...providerDispatchState,
       ...(old?.error ? {error: old.error} : {})}];
   }));
 }

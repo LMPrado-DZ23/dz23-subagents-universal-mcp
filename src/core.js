@@ -3,31 +3,23 @@ import {ConcurrencyLimiter} from './concurrency.js';
 import {assertProviderAdapter, PROVIDER_ADAPTER_FOR_REGISTRY} from './provider-port.js';
 import {parseProviderTarget} from './provider-target.js';
 import {toProviderError, MAX_RETRY_AFTER_MS} from './provider-errors.js';
-import {ToolError, safeText, abortError, throwIfAborted} from './errors.js';
-import {assertMissionFence} from './mission-fencing.js';
+import {ToolError, safeText, abortError} from './errors.js';
 import {attemptProviderTarget} from './provider-call-attempt.js';
-import {COOLDOWN_MS, NO_FAILOVER_KINDS, ROLES, SHARED_COOLDOWN_KINDS, SWARM_ROLES} from './constants.js';
+import {COOLDOWN_MS, SHARED_COOLDOWN_KINDS, SWARM_ROLES} from './constants.js';
 import {eligibleTargets, isEligible, ineligibleReason, modelAllowed, targetKey, withRotationOptIn} from './targets.js';
-import {buildMessages} from './prompts.js';
 import {nullLogger} from './logger.js';
 import {BudgetLedger} from './budget.js';
 import {runConsensus, runSwarm} from './orchestration.js';
-import {createRoutingStats, taskTypeOf} from './routing-stats.js';
+import {createRoutingStats} from './routing-stats.js';
 import {makeSystemProviderAttemptEvent} from './system-provider-attempts.js';
+import {delegate as delegateImplementation} from './delegate.js';
+import {withDelegationChild} from './delegation-depth.js';
 const HEALTH_CHECK_MAX_OUTPUT_TOKENS = 128;
 const VERIFY_MODEL_MAX_OUTPUT_TOKENS = 128;
-const hashTaskPart = value => crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 24);
-const TASK_ATTEMPT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const SHA256 = /^[0-9a-f]{64}$/;
-function logicalTaskId(requestId, taskId) {
-  const run = typeof requestId === 'string' || typeof requestId === 'number' ? hashTaskPart(requestId) : crypto.randomUUID();
-  return `run-${run}-${hashTaskPart(taskId ?? 'delegate')}`;
-}
 /** Per-target maps accept caller-chosen model names, so they are bounded (oldest entry evicted). */
 const boundedSet = (map, key, value) => { if (!map.has(key) && map.size >= 512) map.delete(map.keys().next().value); map.set(key, value); };
 export const rolesDefault = [...SWARM_ROLES];
 const unknownCatalogCapabilities = () => ({text: true, coding: 'model-dependent', reasoning: 'model-dependent', vision: false, tools: false, embeddings: false, streaming: false});
-const allowedRoles = new Set(ROLES);
 const isoNow = () => new Date().toISOString();
 // Only this server's own codes are reported; raw errno codes and messages can carry paths.
 const errorCode = error => (error instanceof ToolError ? error.code : 'memory_write_failed');
@@ -38,20 +30,6 @@ const realSleep = (ms, signal) => new Promise(resolve => {
   const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
   signal?.addEventListener('abort', onAbort, {once: true});
 });
-
-function assertRole(role) {
-  if (!allowedRoles.has(role)) throw new ToolError('invalid_request', `Unsupported role: ${safeText(role, 40)}`);
-  return role;
-}
-
-function attemptRecord(error, attempt) {
-  return {
-    provider: error.provider, model: error.model, attempt, kind: error.kind, retryable: error.retryable,
-    ...(error.status ? {http_status: error.status} : {}),
-    ...(error.retryAfterMs ? {retry_after_ms: error.retryAfterMs} : {}),
-    error: safeText(error.message, 200)
-  };
-}
 
 export class Router {
   constructor(cfg, memory, {providerAdapter, caller, registry, discoverer, logger = nullLogger, metrics = null, sleep = realSleep, random = Math.random, clock = Date.now, budget, stats} = {}) {
@@ -394,77 +372,8 @@ export class Router {
     return attemptProviderTarget(this, target, messages, args);
   }
 
-  async delegate({project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, task_id,
-    task_attempt_id, task_generation, plan_hash, independent = false, signal, task_type, fence} = {}) {
-    if (!goal && !prompt) throw new ToolError('invalid_request', 'goal or prompt is required');
-    const correlationValues = [task_attempt_id, task_generation, plan_hash];
-    if (correlationValues.some(value => value !== undefined) &&
-        (!TASK_ATTEMPT_UUID.test(task_attempt_id || '') || !Number.isSafeInteger(task_generation) || task_generation < 1 ||
-          !SHA256.test(plan_hash || '') || typeof task_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(task_id))) {
-      throw new ToolError('invalid_request', 'DAG task correlation must contain a UUID, positive safe generation, full plan hash, and valid DAG task id');
-    }
-    assertRole(role);
-    throwIfAborted(signal);
-    const logical_task_id = logicalTaskId(request_id, task_id);
-    const preferred = this.resolvePreferred(target);
-    const log = this.logger.child({request_id, project_id, mission_id, role});
-    await this.ensureMission(project_id, mission_id, goal || ''); // explicit goal only; prompts never overwrite harness fields
-    if (fence) assertMissionFence(await this.memory.getMission(project_id, mission_id), fence);
-    await this.memory.assertHeadroom(project_id, mission_id); // a full mission fails before any billable call
-    await this.memory.appendEvent(project_id, mission_id, 'delegation_started', {role, target, metadata, request_id}, {fence});
-    await this.refreshSharedCooldowns();
-    const taskType = taskTypeOf(role, task_type);
-    const candidates = [...preferred, ...this.availableTargets(taskType).filter(t => !preferred.some(p => targetKey(p) === targetKey(t)))];
-    if (!candidates.length) {
-      await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'no_providers', request_id}, {fence});
-      throw new ToolError('no_providers', 'No eligible providers are configured or all are cooling down', {cooldowns: this.cooldowns()});
-    }
-    this.metrics?.increment('delegations_total', {role});
-    const assignment = prompt || goal;
-    // Independent reviewers (consensus) must not read answers other reviewers stored in the same mission.
-    const contextOptions = independent ? {exclude: ['recent_outputs']} : {};
-    const attempts = [];
-    const denials = [];
-    let context = await this.contextFor(project_id, mission_id, contextOptions);
-    for (const [index, candidate] of candidates.entries()) {
-      throwIfAborted(signal);
-      if (index > 0 && attempts.length) {
-        this.metrics?.increment('failovers_total');
-        log.info('provider_failover', {provider: candidate.name, model: candidate.model, candidate_index: index});
-      }
-      const messages = buildMessages(role, context, assignment, {previousTargetFailed: attempts.length > 0});
-      const outcome = await this.attemptTarget(candidate, messages, {project_id, mission_id, role, request_id, task_id: logical_task_id,
-        ...(task_attempt_id ? {task_attempt_id, task_generation, plan_hash, dag_task_id: task_id} : {}),
-        log, signal, task_type: taskType, fence});
-      attempts.push(...outcome.attempts);
-      if (outcome.denied) {
-        denials.push(outcome.denied);
-        this.metrics?.increment('budget_denials_total', {reason: outcome.denied.reason});
-        continue;
-      }
-      if (outcome.ok) return this.completeDelegation({project_id, mission_id, role, candidate, outcome, attempts, denials, request_id, log, fence});
-      if (outcome.error.code === 'provider_effect_unknown') {
-        await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'provider_effect_unknown', request_id}, {fence});
-        throw outcome.error;
-      }
-      await this.markFailure(candidate, outcome.error);
-      if (NO_FAILOVER_KINDS.has(outcome.error.kind)) {
-        await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: outcome.error.kind, request_id}, {fence});
-        throw new ToolError('invalid_request', 'Provider rejected the request as invalid; it was not sent to other providers', {attempts});
-      }
-      context = await this.contextFor(project_id, mission_id, contextOptions);
-    }
-    if (!attempts.length && denials.length) {
-      await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason: 'budget_exceeded', request_id}, {fence});
-      throw new ToolError('budget_exceeded', 'No eligible target fits the configured budget or cost policy', {limit: 'target_policy', denials});
-    }
-    // Every target said the input is too large: tell the caller to shrink it instead of reporting generic outages.
-    const reason = attempts.length && attempts.every(item => item.kind === 'context_length_exceeded') ? 'context_too_large' : 'all_providers_failed';
-    await this.memory.appendEvent(project_id, mission_id, 'delegation_failed', {reason, failed_attempts: attempts.length, request_id}, {fence});
-    if (reason === 'context_too_large') {
-      throw new ToolError('context_too_large', 'Every eligible target rejected the input as too large; shorten the prompt or start a new mission with less context', {attempts});
-    }
-    throw new ToolError('all_providers_failed', 'All eligible providers failed', {attempts, ...(denials.length ? {budget_denials: denials} : {})});
+  async delegate(args = {}) {
+    return withDelegationChild(() => delegateImplementation(this, args));
   }
 
   /** Persist a successful answer. Memory failures after the paid call become warnings, never a lost answer. */

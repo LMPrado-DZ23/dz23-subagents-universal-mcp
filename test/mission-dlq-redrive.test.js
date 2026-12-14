@@ -220,7 +220,7 @@ test('dead-letter schema 4 pre-dispatch recovery accepts only a new fenced attem
 
 for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`dead-letter redrive is admitted through MCP with durable schema 4 on ${memoryStore}`, async t => {
   let providerCalls = 0;
-  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, retryBaseDelayMs: 1, retryAfterCapMs: 10,
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, maxRetries: 0, retryBaseDelayMs: 1, retryAfterCapMs: 10,
     ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})}, caller: async target => {
     providerCalls++;
     throw new ProviderError({kind: 'provider_unavailable', provider: target.name, model: target.model, status: 503, effectOutcome: 'failed_before_effect'});
@@ -245,7 +245,7 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`dead-letter redriv
   const mission = await s.memory.getMission('p', missionId);
   const task = mission.task_state.tasks.task;
   assert.equal(task.state, 'dead_letter', JSON.stringify(task));
-  assert.equal(providerCalls, 4);
+  assert.equal(providerCalls, 3, 'one explicit new generation gets a fresh dispatch budget and succeeds on its first call');
   const preview = await s.tool('mission_task_dlq_redrive_preview', {project_id: 'p', mission_id: missionId, task_id: 'task',
     task_attempt_id: task.attempt_id, task_generation: task.generation, plan_hash: planHash, expected_sequence: mission.sequence, nodes: plan.nodes},
   {authenticated: true, identity: 'token:operator-a', scopes: new Set(['mission:reconcile', 'memory:read']), projectIds: new Set(['p'])});

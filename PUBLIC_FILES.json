@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "9ef8d0cff90ec816345d4f401d846b22d2f92f80eff652627c2639557761b92c"
+      "sha256": "b394a59bce989e519925837f97657bab6bbafe365b3e2d94ef59f17a7e82c994"
     },
     {
       "path": ".gitattributes",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "ca3ee9806e46a8197bdde07b8e6f9df9728635fc8f286fe60b16c0f4a7925bd2"
+      "sha256": "468200dbaa49b17e098841346de975e1171e133aa95d10e1bbc3bf46c965a19d"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "c208a9b7f3d4d79f3d47d8b3fd2938d17646cc2465247247d4cf9aa200e9a88a"
+      "sha256": "4592f8e450d4dd08034a81836a0ba1d207dadbe26abb11fbb350ea9775ba8a61"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -544,7 +544,7 @@
     },
     {
       "path": "src/config.js",
-      "sha256": "83955791b29148242c89f65b323cb224bd76396849114a819125d6cf6c0ab991"
+      "sha256": "6a57aebd4c5826ea0d977f13a004cdf5075b654a5e68c03dee60f2e0e9e4dbae"
     },
     {
       "path": "src/consensus.js",
@@ -568,11 +568,19 @@
     },
     {
       "path": "src/core.js",
-      "sha256": "f7463db53ede7d3c9d01b02ef5ffe13381ee21afeefb3ba12f41b47325e2b571"
+      "sha256": "2501f0f0bbf9ac5f009282d7f8781a5b583bb4a02f7d336d3f67ff8dd676d3c5"
     },
     {
       "path": "src/dashboard.js",
       "sha256": "8d7927776325c5b13c2aabcee6c348eb1d3dadb141c761bea3abb30b872c3d7d"
+    },
+    {
+      "path": "src/delegate.js",
+      "sha256": "640af1cfc8b0feacf0a52b74bf439d87a778463ac6adabcf0ef20a25eda36858"
+    },
+    {
+      "path": "src/delegation-depth.js",
+      "sha256": "4bd1487adefbd37e16b2266d129924f6ceaa6c361c3169c947cb4fea6854b1ec"
     },
     {
       "path": "src/endpoints.js",
@@ -632,7 +640,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "391c56b3a87b87a988cc72a41acceb15c9072fe1230a72acf528c207a77fb5dc"
+      "sha256": "5ace100347c55fd284f34a67e3523db5ee3c86e8ec3cab832f6a3074edce7d52"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -708,7 +716,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "c2f74cd662e50a0df715292cccffc3acd0d8c4c3f8d49817f69c21829211eb43"
+      "sha256": "3c2ae8140d016b76842256e79f27ca432302d388b31f453ff3f46d289756ead9"
     },
     {
       "path": "src/mission-dlq-redrive.js",
@@ -740,7 +748,7 @@
     },
     {
       "path": "src/mission-task-redrive-recovery.js",
-      "sha256": "2bd1f3d5676ee2544f301c504b155aa3c4d75f2341d57cc49e5aff0e68ceaa91"
+      "sha256": "4de891916bbe05770db0bb878bffad345728c8acdedafce5f83d19a2be540d1b"
     },
     {
       "path": "src/mission-task-state.js",
@@ -776,7 +784,7 @@
     },
     {
       "path": "src/provider-call-attempt.js",
-      "sha256": "f6822c222e056bad5e7949e16a3a4eaea466b9707a34b476b152e2db43b7cd7d"
+      "sha256": "1b2141852ecead57b2706317b53d2f60088365865262eba9bef4e9abcb45298b"
     },
     {
       "path": "src/provider-errors.js",
@@ -1000,7 +1008,7 @@
     },
     {
       "path": "test/cli-diagnostics.test.js",
-      "sha256": "4392f9cadc207271e5821fa5232b14f59072ed372ae25b1bc426d9cd7098a4b4"
+      "sha256": "5255bff868937f2b18ac0fd96f02ec2bf17f1074ef9d45e2b055dbbcde884385"
     },
     {
       "path": "test/cli.test.js",
@@ -1013,6 +1021,10 @@
     {
       "path": "test/dashboard-sandbox-420.test.js",
       "sha256": "820dc052c6979c8bbe2ad29ffeef4a2ff5c6362120202728f6094c55b6620ce6"
+    },
+    {
+      "path": "test/delegation-depth.test.js",
+      "sha256": "b6e7e49070f048c10774108f323b0f0f5c35a29c3e7f2d7fdc1ce0ca7b928333"
     },
     {
       "path": "test/generic-providers.test.js",
@@ -1044,7 +1056,7 @@
     },
     {
       "path": "test/jsonrpc.test.js",
-      "sha256": "550b216b6732f07190635d553e136917dc3b62cf706f5b30bb60ba7a80051ebc"
+      "sha256": "54430b274cec5aba0e2da1941a3860cd544c7afacc8f6f4f118912d3b4572374"
     },
     {
       "path": "test/mcp.test.js",
@@ -1096,7 +1108,7 @@
     },
     {
       "path": "test/mission-dlq-redrive.test.js",
-      "sha256": "44553ec2e2907c4348ef08b2a07a232b81dbbee28f0745cca8819fa92067621e"
+      "sha256": "8fa751a06afd564ee4051ab0a4389f64fa405a921f65080a714a9260b65876c3"
     },
     {
       "path": "test/mission-fencing.test.js",
@@ -1104,7 +1116,7 @@
     },
     {
       "path": "test/mission-task-reconciliation.test.js",
-      "sha256": "5b4206bb4aed745db0fc4951096c3d43ebb8ad47e385183f31400de6e494fee1"
+      "sha256": "b647d6f2a3cce12c5af276ede96a2f46f23ab800d5d74229673db04c8daee260"
     },
     {
       "path": "test/observability.test.js",
@@ -1120,7 +1132,7 @@
     },
     {
       "path": "test/provider-errors.test.js",
-      "sha256": "226d123d623ab25ab7436aeef267d4b303f7548cd2507d1badcc77f1cadb2614"
+      "sha256": "1ae3ea60e2a68bfdaba2c0f380b16de29022b48060472a989a1769b59b5a1a1f"
     },
     {
       "path": "test/providers.test.js",
@@ -1136,11 +1148,11 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "e48e0297a9a2eff9e93c5790d8a8dfa50a9a4ddc2ff3318fa040e9f694f87345"
+      "sha256": "9a04eea032f2d254698ae704107bba390a71225c33aa16c1a2a1a4a13ffd58a7"
     },
     {
       "path": "test/router.test.js",
-      "sha256": "2bfaadc8a5e9f0a45c49443e5860df69908c2ac15bd1093040732f1b94338667"
+      "sha256": "26a0d546a8cea3cf4a312bef98725ef102408c3a5c5efbeb511b7de0789923a1"
     },
     {
       "path": "test/routing.test.js",

@@ -23,6 +23,7 @@ import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus,
 import {patchValidate} from './sandbox.js';
 import {decideSystemProviderReconciliation, reconcileSystemProviderAttempt} from './budget-operations.js';
 import {missionTaskReconciliationRunners} from './mission-task-reconciliation.js';
+import {withDelegationRoot} from './delegation-depth.js';
 const DATE_VERSION = /^\d{4}-\d{2}-\d{2}$/;
 const JSON_ONLY = '\n\nReturn ONLY JSON matching the requested schema, without markdown or commentary.';
 /** Legacy initialize negotiates only revisions that define the handshake. */
@@ -45,7 +46,6 @@ const CACHE_HINTS = Object.freeze({
   'prompts/list': {ttlMs: 60_000, cacheScope: 'public'},
   'resources/read': {ttlMs: 0, cacheScope: 'private'}
 });
-
 /** Attach ttlMs/cacheScope only for revisions that define them; older clients keep the plain result. */
 function withCacheHints(method, result, ctx) {
   const version = ctx?.protocolVersion || ctx?.session?.protocolVersion;
@@ -453,7 +453,7 @@ export function createMcpHandler(router, memory, options = {}) {
     if (!isPlainObject(params)) throw new RpcError(RPC_ERRORS.INVALID_PARAMS, 'Invalid params', {field: 'params', reason: 'must be an object'});
     if (typeof params.name !== 'string' || !params.name) throw new RpcError(RPC_ERRORS.INVALID_PARAMS, 'Invalid params', {field: 'name', reason: 'must be a non-empty string'});
     try {
-      const outcome = await executeTool(params.name, params.arguments, ctx);
+      const outcome = await withDelegationRoot(() => executeTool(params.name, params.arguments, ctx));
       return outcome.ok ? successResult(outcome.value) : errorResult(outcome.error, ctx);
     } catch (error) {
       const invalidArguments = error instanceof RpcError && error.message === 'Invalid tool arguments';

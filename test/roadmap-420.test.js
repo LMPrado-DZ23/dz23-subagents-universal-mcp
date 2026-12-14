@@ -234,6 +234,51 @@ test('DAG retries only classified transient errors with trusted no-effect proof'
   assert.equal((await s.memory.getMission('p', 'non-retryable-dag')).task_state.tasks.task.state, 'failed');
 });
 
+test('DAG persists a one-use escalation claim before dispatch and carries it into resumed state', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'escalation-claim', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'run once'}]});
+  const hash = planHash(nodes);
+  const job = {id: 'escalation-claim-job', project_id: 'p', mission_id: 'escalation-claim', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller: new AbortController(), pauseRequested: false};
+  let claimed;
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {}, delegate: async ({claimEscalation}) => {
+    assert.equal(await claimEscalation({}), true);
+    claimed = (await s.memory.getMission('p', 'escalation-claim')).task_state.tasks.task.escalation_claimed;
+    assert.equal(await claimEscalation({}), false, 'the same generation cannot reclaim the one-use escalation');
+    return {content: 'complete'};
+  }}, stopError: () => new ToolError('cancelled', 'cancelled')});
+  assert.equal(result.status, 'nodes_completed');
+  assert.equal(claimed, true, 'claim is persisted before delegate returns');
+  const mission = await s.memory.getMission('p', 'escalation-claim');
+  assert.equal(initialDagState(nodes, mission.task_state, hash).task.escalation_claimed, true);
+});
+
+test('DAG cumulatively caps provider dispatches at three across task retries and restores the counter', async t => {
+  const s = await stack(t);
+  await s.memory.startMission('p', 'provider-dispatch-limit', {goal: 'g'});
+  const nodes = validatePlan({nodes: [{id: 'task', prompt: 'bounded dispatches', max_attempts: 3}]});
+  const hash = planHash(nodes);
+  const job = {id: 'provider-dispatch-limit-job', project_id: 'p', mission_id: 'provider-dispatch-limit', goal: 'g', nodes,
+    plan_hash: hash, dag: initialDagState(nodes, null, hash), controller: new AbortController(), pauseRequested: false};
+  let dispatches = 0;
+  let fourthDenied = false;
+  const result = await runDag(job, {memory: s.memory, router: {cfg: {retryBaseDelayMs: 1, retryAfterCapMs: 1}, delegate: async ({claimProviderDispatch}) => {
+    assert.equal(await claimProviderDispatch({}), true);
+    dispatches++;
+    if (dispatches === 3) fourthDenied = !(await claimProviderDispatch({}));
+    throw new ToolError('all_providers_failed', 'transient no-effect failure', {attempts: [
+      {provider: 'p', model: 'm', kind: 'provider_unavailable', retryable: true, effect_outcome: 'failed_before_effect'}
+    ]});
+  }}, stopError: () => new ToolError('cancelled', 'cancelled')});
+  const mission = await s.memory.getMission('p', 'provider-dispatch-limit');
+  assert.equal(result.status, 'failed');
+  assert.equal(dispatches, 3);
+  assert.equal(fourthDenied, true);
+  assert.equal(mission.task_state.tasks.task.provider_dispatches, 3);
+  assert.equal(initialDagState(nodes, mission.task_state, hash).task.provider_dispatches, 3);
+});
+
 test('DAG dead-letters safe transient exhaustion without another provider dispatch', async t => {
   const s = await stack(t);
   await s.memory.startMission('p', 'safe-exhausted-dag', {goal: 'g'});
@@ -445,16 +490,17 @@ test('Router and DAG correlate every provider call across failover and logical t
   const state = await s.memory.getMission('p', 'correlated-dag-retry');
   assert.ok(Array.isArray(state.provider_attempt_events), JSON.stringify({job: await s.tool('mission_status_job', {job_id: started.job_id}), task_state: state.task_state}));
   const prepared = state.provider_attempt_events.filter(event => event.state === 'prepared');
-  assert.equal((await s.tool('mission_status_job', {job_id: started.job_id})).status, 'awaiting_acceptance');
-  assert.equal(calls, 4, 'two provider calls in each of two logical task attempts');
-  assert.equal(prepared.length, 4);
+  assert.equal((await s.tool('mission_status_job', {job_id: started.job_id})).status, 'failed');
+  assert.equal(calls, 3, 'the per-task provider dispatch cap prevents a fourth call across DAG retries');
+  assert.equal(prepared.length, 4, 'the fourth prepared record is refused before provider dispatch');
   assert.equal(new Set(prepared.map(event => event.attempt_id)).size, 4, 'provider-call attempt IDs remain independent and unique');
+  assert.equal(state.task_state.tasks.task.provider_dispatches, 3);
   assert.ok(prepared.every(event => event.attempt_id !== event.task_attempt_id && event.provider_call_id !== event.task_attempt_id));
   assert.ok(prepared.every(event => event.schema === 2 && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(event.task_attempt_id)));
   assert.ok(prepared.every(event => event.plan_hash === fullPlanHash(validatePlan({nodes: [{id: 'task', prompt: 'retry and fail over safely', max_attempts: 2}]})) &&
     /^[0-9a-f]{64}$/.test(event.plan_hash) && event.task_generation === 1 && event.dag_task_id === 'task'));
   assert.equal(prepared[0].task_attempt_id, prepared[1].task_attempt_id, 'failover calls share the first logical attempt');
-  assert.equal(prepared[2].task_attempt_id, prepared[3].task_attempt_id, 'retry failover calls share the second logical attempt');
+  assert.equal(prepared[2].task_attempt_id, prepared[3].task_attempt_id, 'the refused fourth dispatch belongs to the second logical attempt');
   assert.notEqual(prepared[0].task_attempt_id, prepared[2].task_attempt_id, 'DAG retry receives a new logical task attempt ID');
   for (const providerAttempt of prepared) {
     const lifecycle = state.provider_attempt_events.filter(event => event.attempt_id === providerAttempt.attempt_id);

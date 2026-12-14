@@ -124,14 +124,14 @@ test('retryable failure is retried on the same target with exponential backoff',
   assert.equal(out.attempts.length, 1);
 });
 
-test('exhausted retries fail over and cool the target down by kind', async t => {
+test('provider dispatch limit blocks a fourth retry and cools the failed target down by kind', async t => {
   const {router, calls, sleeps, metrics, run} = await routerFixture(t, {p1: fail('provider_unavailable', {status: 503})});
-  const out = await run();
-  assert.deepEqual([out.provider, calls, sleeps], ['p2', ['p1', 'p1', 'p1', 'p2'], [100, 200]]);
-  assert.deepEqual(out.attempts.map(a => [a.provider, a.attempt, a.kind]), [['p1', 1, 'provider_unavailable'], ['p1', 2, 'provider_unavailable'], ['p1', 3, 'provider_unavailable']]);
-  assert.equal(metrics.counter('failovers_total'), 1);
+  await assert.rejects(() => run(), error => error.code === 'provider_dispatch_limit_exceeded');
+  assert.deepEqual([calls, sleeps], [['p1', 'p1', 'p1'], [100, 200]]);
+  assert.equal(metrics.counter('failovers_total'), 1, 'the metric records candidate handoff even when dispatch admission blocks the next provider');
   assert.equal(metrics.counter('provider_retries_total', {kind: 'provider_unavailable'}), 2);
   assert.deepEqual(router.cooldowns().map(c => [c.target, c.kind, c.remaining_ms]), [['p1:m1', 'provider_unavailable', 30_000]]);
+  assert.equal((await router.memory.recentEvents('p', 'm', 30)).filter(event => event.type === 'provider_failed').length, 3);
 });
 
 test('Retry-After is honored inside the cap and triggers failover beyond it', async t => {

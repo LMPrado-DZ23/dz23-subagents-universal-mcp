@@ -35,6 +35,95 @@ test('quota failover preserves mission context and continues on next provider', 
   assert.equal(state.last_output,'continued successfully');
 });
 
+test('operator-selected escalation target is tried once after first provider failure', async t => {
+  const memory = new ProjectMemory(await tmp());
+  t.after(() => fs.rm(memory.root, {recursive: true, force: true}));
+  const calls = [];
+  const router = new Router({...baseCfg, maxRetries: 0, rotation: ['p1:m1', 'p2:m2', 'p3:m3'], escalationTarget: 'p3:m3', escalationTaskTypes: ['security']}, memory, {
+    caller: async target => {
+      calls.push(target.name);
+      if (target.name !== 'p3') { const error = new Error('temporary failure'); error.kind = 'provider_unavailable'; error.effectOutcome = 'failed_before_effect'; throw error; }
+      return {content: 'done'};
+    }, registry
+  });
+  const result = await router.delegate({project_id: 'p', mission_id: 'escalate-once', prompt: 'ordinary task'});
+  assert.equal(result.provider, 'p3');
+  assert.deepEqual(calls, ['p1', 'p3']);
+  const events = await memory.recentEvents('p', 'escalate-once', 20);
+  assert.equal(events.filter(event => event.type === 'delegation_escalation_started').length, 1);
+  assert.equal(events.find(event => event.type === 'delegation_escalation_started').payload.trigger, 'first_provider_failure');
+});
+
+test('automatic escalation target gets one exact attempt with no retry or downstream failover', async t => {
+  const memory = new ProjectMemory(await tmp());
+  t.after(() => fs.rm(memory.root, {recursive: true, force: true}));
+  const calls = [];
+  const router = new Router({...baseCfg, maxRetries: 3, rotation: ['p1:m1', 'p2:m2', 'p3:m3'], escalationTarget: 'p3:m3', escalationTaskTypes: []}, memory, {
+    caller: async target => { calls.push(target.name); const error = new Error('temporary failure'); error.kind = 'provider_unavailable'; error.effectOutcome = 'failed_before_effect'; throw error; }, registry
+  });
+  await assert.rejects(() => router.delegate({project_id: 'p', mission_id: 'escalate-exact', prompt: 'ordinary task'}), error => error.code === 'all_providers_failed');
+  assert.deepEqual(calls, ['p1', 'p1', 'p3']);
+  const events = await memory.recentEvents('p', 'escalate-exact', 30);
+  assert.equal(events.filter(event => event.type === 'delegation_escalation_started').length, 1);
+  assert.equal(events.filter(event => event.type === 'delegation_escalation_failed').length, 1);
+});
+
+test('configured target already selected as the sole or explicit primary is never reinserted as a second escalation', async t => {
+  const root = await tmp();
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  for (const [mission_id, target, rotation, expected, expectedError] of [
+    ['sole-escalation-target', 'auto', ['p3:m3'], ['p3', 'p3'], 'all_providers_failed'],
+    ['explicit-escalation-target', 'p3:m3', ['p1:m1', 'p3:m3'], ['p3', 'p3', 'p1'], 'provider_dispatch_limit_exceeded']
+  ]) {
+    const calls = [];
+    const router = new Router({...baseCfg, maxRetries: 1, rotation, escalationTarget: 'p3:m3', escalationTaskTypes: []}, new ProjectMemory(path.join(root, mission_id)), {
+      caller: async provider => { calls.push(provider.name); const error = new Error('temporary failure'); error.kind = 'provider_unavailable'; error.effectOutcome = 'failed_before_effect'; throw error; }, registry
+    });
+    await assert.rejects(() => router.delegate({project_id: 'p', mission_id, prompt: 'ordinary task', target}), error => error.code === expectedError);
+    assert.deepEqual(calls, expected);
+    const events = await router.memory.recentEvents('p', mission_id, 30);
+    assert.equal(events.filter(event => event.type === 'delegation_escalation_started').length, 0);
+  }
+});
+
+test('one delegate invocation never dispatches a fourth provider call, even when retries are configured higher', async t => {
+  const memory = new ProjectMemory(await tmp());
+  t.after(() => fs.rm(memory.root, {recursive: true, force: true}));
+  let calls = 0;
+  const router = new Router({...baseCfg, maxRetries: 5, rotation: ['p1:m1']}, memory, {
+    caller: async () => { calls++; const error = new Error('temporary failure'); error.kind = 'provider_unavailable'; error.effectOutcome = 'failed_before_effect'; throw error; }, registry
+  });
+  await assert.rejects(() => router.delegate({project_id: 'p', mission_id: 'dispatch-limit', prompt: 'bounded task'}),
+    error => error.code === 'provider_dispatch_limit_exceeded');
+  assert.equal(calls, 3);
+});
+
+test('operator task-type policy selects its exact escalation target first and respects rotation eligibility', async t => {
+  const memory = new ProjectMemory(await tmp());
+  t.after(() => fs.rm(memory.root, {recursive: true, force: true}));
+  const calls = [];
+  const router = new Router({...baseCfg, rotation: ['p1:m1', 'p2:m2', 'p3:m3'], escalationTarget: 'p3:m3', escalationTaskTypes: ['security']}, memory, {
+    caller: async target => { calls.push(target.name); return {content: 'reviewed'}; }, registry
+  });
+  const result = await router.delegate({project_id: 'p', mission_id: 'escalate-security', prompt: 'review security', task_type: 'security'});
+  assert.equal(result.provider, 'p3');
+  assert.deepEqual(calls, ['p3']);
+  const events = await memory.recentEvents('p', 'escalate-security', 20);
+  assert.equal(events.find(event => event.type === 'delegation_escalation_started').payload.trigger, 'operator_task_type_policy');
+});
+
+test('high-risk task type fails closed when its configured exact escalation target is not eligible', async t => {
+  const memory = new ProjectMemory(await tmp());
+  t.after(() => fs.rm(memory.root, {recursive: true, force: true}));
+  let calls = 0;
+  const router = new Router({...baseCfg, rotation: ['p1:m1', 'p2:m2'], escalationTarget: 'p3:m3', escalationTaskTypes: ['security']}, memory, {
+    caller: async () => { calls++; return {content: 'must not be dispatched'}; }, registry
+  });
+  await assert.rejects(() => router.delegate({project_id: 'p', mission_id: 'escalate-unavailable', prompt: 'review security', task_type: 'security'}),
+    error => error.code === 'escalation_target_unavailable');
+  assert.equal(calls, 0);
+});
+
 test('checkpoint can be read by a different harness process', async()=>{
   const root=await tmp();
   const a=new ProjectMemory(root);

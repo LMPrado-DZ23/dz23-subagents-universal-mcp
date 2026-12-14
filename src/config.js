@@ -5,6 +5,7 @@ import {parsePriceTable} from './budget.js';
 import {DEFAULT_COST_WEIGHTS, TOOL_ARGUMENT_ERROR_MODES, LOG_LEVELS, COST_POLICIES} from './constants.js';
 import {ConfigError} from './errors.js';
 import {loadMcpToken, loadScopedTokens} from './auth.js';
+import {TASK_TYPES} from './routing-stats.js';
 
 export function expandHome(p) {
   if (!p) return p;
@@ -138,6 +139,15 @@ export function config(env = process.env) {
     routingPolicy = 'rotation-order';
   }
   if (!['free-first', 'rotation-order'].includes(routingPolicy)) issues.push({level: 'error', variable: 'DZ23_ROUTING_POLICY', message: 'must be free-first or rotation-order'});
+  const escalationTarget = String(env.DZ23_ESCALATION_TARGET || '').trim();
+  if (escalationTarget && !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}:.{1,256}$/.test(escalationTarget)) {
+    issues.push({level: 'error', variable: 'DZ23_ESCALATION_TARGET', message: 'must be an exact provider:model target'});
+  }
+  const escalationTaskTypesRaw = list(env, 'DZ23_ESCALATION_TASK_TYPES');
+  const escalationTaskTypes = [...new Set(escalationTaskTypesRaw.length ? escalationTaskTypesRaw : ['security', 'ops'])];
+  if (escalationTaskTypes.some(type => !TASK_TYPES.includes(type))) {
+    issues.push({level: 'error', variable: 'DZ23_ESCALATION_TASK_TYPES', message: 'contains an unsupported task type'});
+  }
   const rateLimit = {
     enabled: bool('DZ23_RATE_LIMIT_ENABLED', true),
     windowMs: int('DZ23_RATE_LIMIT_WINDOW_MS', 60_000, 1000, 3_600_000),
@@ -217,6 +227,8 @@ export function config(env = process.env) {
     privateHosts: list(env, 'DZ23_PRIVATE_HOSTS').map(host => host.toLowerCase()),
     allowGenericCredentials: bool('DZ23_ALLOW_GENERIC_CREDENTIALS'),
     rotation: list(env, 'DZ23_ROTATION'),
+    escalationTarget,
+    escalationTaskTypes: escalationTaskTypes.filter(type => TASK_TYPES.includes(type)),
     delegateDeadlineMs: int('DZ23_DELEGATE_DEADLINE_MS', 600_000, 10_000, 3_600_000),
     sharedCooldowns: bool('DZ23_SHARED_COOLDOWNS', true),
     stdioMaxInflight: int('DZ23_STDIO_MAX_INFLIGHT', 8, 1, 64),

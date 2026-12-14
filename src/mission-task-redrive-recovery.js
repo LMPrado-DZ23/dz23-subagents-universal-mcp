@@ -123,6 +123,10 @@ export function prepareMissionTaskRedriveDag(nodes, dag, redrive, {recovered = f
   target.status = 'pending';
   target.generation = redrive.next_generation;
   if (!recovered) target.attempts = 0;
+  // This generation has no provider dispatch yet (pre-dispatch recovery validates that fact).
+  // Its explicit authorization starts a fresh bounded budget; ordinary task retries keep counts.
+  target.provider_dispatches = 0;
+  delete target.escalation_claimed;
   for (const key of ['attempt_id', 'attempt_status', 'attempt_effect_outcome', 'error', 'finished_at', 'provider', 'model', 'output']) delete target[key];
   const affected = new Set([redrive.task_id]);
   for (let changed = true; changed;) {

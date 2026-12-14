@@ -66,7 +66,7 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`reconciliation pre
 
 for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`confirmed non-application admits a distinct fenced redrive generation on ${memoryStore}`, async t => {
   let providerCalls = 0;
-  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})}, caller: async () => {
+  const s = await stack(t, {cfg: {missionDeadlineMs: 300_000, maxRetries: 0, ...(memoryStore === 'sqlite-wal' ? {memoryStore} : {})}, caller: async () => {
     if (providerCalls++ === 0) throw new Error('connection reset after dispatch');
     return {content: `verified result ${providerCalls}`};
   }});

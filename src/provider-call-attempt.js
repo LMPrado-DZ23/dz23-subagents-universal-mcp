@@ -30,7 +30,7 @@ async function settleFailedAttempt(router, reservation, details, kind, target, l
 
 /** Execute one target's bounded calls while persisting fenced per-call effect outcomes. */
 export async function attemptProviderTarget(router, target, messages,
-  {project_id, mission_id, role, request_id, task_id, task_attempt_id, task_generation, plan_hash, dag_task_id, log, signal, task_type = taskTypeOf(role), fence}) {
+  {project_id, mission_id, role, request_id, task_id, task_attempt_id, task_generation, plan_hash, dag_task_id, log, signal, task_type = taskTypeOf(role), fence, disableRetries = false, maxRetriesOverride, claimProviderDispatch, beforeProviderDispatch}) {
   const attempts = [];
   const startedAt = router.clock();
   const maxTokens = router.cfg.maxOutputTokens || 4096;
@@ -76,6 +76,10 @@ export async function attemptProviderTarget(router, target, messages,
         output = await router.callTarget(target, messages, {timeoutMs: router.cfg.timeoutMs, maxTokens,
           maxResponseBytes: router.cfg.maxResponseBytes || 2 * 1024 * 1024, signal,
           beforeDispatch: async () => {
+            if (claimProviderDispatch && !(await claimProviderDispatch({provider: target.name, model: target.model}))) {
+              throw new ToolError('provider_dispatch_limit_exceeded', 'Maximum provider dispatches for this task have been reached');
+            }
+            if (beforeProviderDispatch) await beforeProviderDispatch();
             if (providerAttempt) await appendProviderAttemptEvent(router.memory, project_id, mission_id, providerAttempt, 'submitted', {fence});
             await router.budget.markSubmitted(admission.reservation);
             dispatched = true;
@@ -132,7 +136,8 @@ export async function attemptProviderTarget(router, target, messages,
           {provider: target.name, model: target.model, attempt, usage_record_failed: true}), attempts, startedAt};
         await router.memory.appendEvent(project_id, mission_id, 'provider_failed', {role, provider: target.name, model: target.model, attempt, kind: error.kind,
           retryable: error.retryable, http_status: error.status, retry_after_ms: error.retryAfterMs || 0, request_id, error: safeText(error.message, 300)}, {fence});
-        const delay = router.retryDelay(error, attempt);
+        const delay = disableRetries || (Number.isInteger(maxRetriesOverride) && attempt > maxRetriesOverride)
+          ? null : router.retryDelay(error, attempt);
         if (delay === null) return {ok: false, error, attempts, startedAt};
         router.metrics?.increment('provider_retries_total', {kind: error.kind});
         await router.sleep(delay, signal);

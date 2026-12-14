@@ -22,6 +22,16 @@ test('default worker concurrency follows GOAL V3.1 and allows a bounded override
   assert.equal(config({DZ23_MISSION_PARALLEL_NODES: '5'}).missionParallelNodes, 5);
 });
 
+test('automatic escalation is opt-in, uses exact target syntax, and validates task-type policy', () => {
+  assert.equal(config({}).escalationTarget, '');
+  assert.deepEqual(config({}).escalationTaskTypes, ['security', 'ops']);
+  const configured = config({DZ23_ESCALATION_TARGET: 'deepseek:deepseek-reasoner', DZ23_ESCALATION_TASK_TYPES: 'security,code'});
+  assert.equal(configured.escalationTarget, 'deepseek:deepseek-reasoner');
+  assert.deepEqual(configured.escalationTaskTypes, ['security', 'code']);
+  assert.ok(config({DZ23_ESCALATION_TARGET: 'bad target'}).configIssues.some(x => x.variable === 'DZ23_ESCALATION_TARGET' && x.level === 'error'));
+  assert.ok(config({DZ23_ESCALATION_TASK_TYPES: 'security,unknown'}).configIssues.some(x => x.variable === 'DZ23_ESCALATION_TASK_TYPES' && x.level === 'error'));
+});
+
 async function fixture(t) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-diag-'));
   t.after(() => fsp.rm(dir, {recursive: true, force: true}));
