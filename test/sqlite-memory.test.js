@@ -56,6 +56,49 @@ function runFreshWorker(file) {
   });
 }
 
+function runConcurrentMigrator(file, startFile, workerId) {
+  const source = `
+    import fs from 'node:fs/promises';
+    import {SQLiteMemory} from ${JSON.stringify(new URL('../src/sqlite-memory.js', import.meta.url).href)};
+    process.stdout.write('READY\\n');
+    while (true) {
+      try { await fs.access(process.argv[2]); break; }
+      catch { await new Promise(resolve => setTimeout(resolve, 5)); }
+    }
+    const memory = new SQLiteMemory(process.argv[1], {busyTimeoutMs: 15000});
+    const version = memory.db.prepare('PRAGMA user_version').get().user_version;
+    await memory.appendEvent('p', 'm', 'concurrent-migrator-complete', {worker_id: process.argv[3]});
+    memory.close();
+    process.stdout.write('DONE ' + version + '\\n');
+  `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source, file, startFile, workerId], {stdio: ['ignore', 'pipe', 'pipe']});
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', chunk => { stdout = `${stdout}${chunk}`.slice(-2000); });
+  child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
+  const ready = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { child.kill(); reject(new Error(`Concurrent SQLite migrator ${workerId} did not become ready: ${stderr}`)); }, 10_000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    const poll = () => {
+      if (stdout.startsWith('READY')) { clearTimeout(timeout); resolve(); }
+      else if (child.exitCode !== null || child.signalCode !== null) { clearTimeout(timeout); reject(new Error(`Concurrent SQLite migrator ${workerId} exited ${child.exitCode ?? child.signalCode}: ${stderr}`)); }
+      else setTimeout(poll, 10);
+    };
+    poll();
+  });
+  const exit = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { child.kill(); reject(new Error(`Concurrent SQLite migrator ${workerId} timed out: ${stderr}`)); }, 30_000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    child.once('close', code => {
+      clearTimeout(timeout);
+      code === 0 ? resolve({stdout, stderr}) : reject(new Error(`Concurrent SQLite migrator ${workerId} exited ${code}: ${stderr}`));
+    });
+  });
+  return {ready, exit, terminate: () => child.kill()};
+}
+
 function runLegacyV7Writer(file) {
   const source = `
     import {DatabaseSync} from 'node:sqlite';
@@ -497,6 +540,52 @@ sqliteTest('SQLite v1 databases migrate transactionally to v8 without losing pro
   assert.equal((await migrated.getMission('p', 'm')).goal, 'preserve');
   assert.equal((await migrated.readJournal('p', 'm')).events[0].type, 'before-migration');
   assert.equal((await migrated.getDailyUsage('2026-12-10')), null);
+  migrated.close();
+});
+
+sqliteTest('two processes can migrate the same v1 database concurrently without losing legacy or new records', async t => {
+  const file = await fixture(t);
+  const original = new SQLiteMemory(file);
+  await original.startMission('p', 'm', {goal: 'preserve across concurrent migration'});
+  await original.appendEvent('p', 'm', 'before-migration');
+  original.close();
+
+  const {DatabaseSync} = await import('node:sqlite');
+  const legacy = new DatabaseSync(file);
+  legacy.exec(`BEGIN IMMEDIATE;
+    DROP TABLE system_provider_reconciliations;
+    DROP TABLE system_provider_attempt_events;
+    DROP INDEX budget_reservations_mission;
+    DROP INDEX budget_reservations_project;
+    DROP INDEX budget_reservations_day;
+    DROP TABLE budget_reservations;
+    DROP TABLE recovery_archive;
+    DROP TABLE checkpoints;
+    DROP TABLE provider_status;
+    DROP INDEX usage_records_recent;
+    DROP TABLE usage_records;
+    DROP TABLE usage_daily;
+    PRAGMA user_version = 1;
+    COMMIT;`);
+  legacy.close();
+
+  const startFile = `${file}.start-concurrent-migrators`;
+  const workers = [runConcurrentMigrator(file, startFile, 'one'), runConcurrentMigrator(file, startFile, 'two')];
+  t.after(() => workers.forEach(worker => worker.terminate()));
+  await Promise.all(workers.map(worker => worker.ready));
+  await fs.writeFile(startFile, 'start');
+  const results = await Promise.all(workers.map(worker => worker.exit));
+  assert.ok(results.every(result => result.stdout.includes('DONE 8')));
+
+  const migrated = new SQLiteMemory(file);
+  assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version, 8);
+  assert.equal((await migrated.getMission('p', 'm')).goal, 'preserve across concurrent migration');
+  const events = (await migrated.readJournal('p', 'm', 10)).events;
+  assert.deepEqual(events.map(event => event.type), [
+    'before-migration', 'concurrent-migrator-complete', 'concurrent-migrator-complete'
+  ]);
+  assert.deepEqual(events.slice(1).map(event => event.payload.worker_id).sort(), ['one', 'two']);
+  assert.deepEqual((await migrated.inspectIntegrity()).issues, []);
   migrated.close();
 });
 

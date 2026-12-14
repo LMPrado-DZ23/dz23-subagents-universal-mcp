@@ -1350,3 +1350,13 @@ Essas métricas não medem RPO e não detetam backups manuais fora deste process
 - Nenhum pai/requisito foi promovido. Tracker provisório continua 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE local na branch `codex/goal-v3.1-g03`: `node --test test/memory-backup-scheduler.test.js test/observability.test.js` -> 12/12 PASS; `npm test` -> 644/644 PASS, zero falhas, zero skips; `npm run check` -> 178 arquivos JS, 0 lint; `npm run check:release` -> PASS/301; `npm run check:public` -> PASS, 302 tracked/301 listed; `git diff --check` -> PASS. Manifesto `PUBLIC_FILES.json` regenerado após alterações documentais. CI remoto e revisão independente deste diff ainda pendentes; nenhuma promoção de requisito.
+
+## G03 — migração SQLite concorrente entre dois processos — 2026-12-14
+
+- Adicionei uma regressão que cria dados válidos em schema v8, prepara o mesmo arquivo como schema v1 preservando projeto/missão/evento, libera dois processos por uma barreira e inicia ambos sobre o mesmo banco legado. Cada processo deve concluir abertura em schema v8 e gravar um evento; a reabertura verifica ambos os eventos, o dado legado e integridade sem issues.
+- A primeira execução do teste revelou duas falhas do harness/asserção (detecção de newline e leitura do payload do journal); ambas foram corrigidas com base na saída real. O helper aguarda fechamento dos pipes, tem limites de prontidão/execução e cleanup dos processos.
+- A cobertura demonstra duas aberturas/migrações concorrentes no perfil local Windows executado. Não prova todos os sistemas de arquivos, power-loss, disputa prolongada sob carga ou paridade cross-OS. G03 permanece aberto.
+- Revisão independente não realizada: o serviço de agentes recusou criação por limite de threads. Auto-inspeção do teste realizada; a revisão independente continua pendente e não foi tratada como PASS.
+- Nenhum requisito pai foi promovido. Tracker provisório continua 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE local na branch `codex/goal-v3.1-g03`: teste focal -> 1/1 PASS; `node --test test/sqlite-memory.test.js` -> 34/34 PASS; `npm run test:contract` -> 48/48 PASS; `npm test` -> 645/645 PASS, zero skips; `npm run check` -> 178 arquivos JS, 0 lint; `npm run check:release` -> PASS/301; `npm run check:public` -> PASS, 302 tracked/301 listed; `git diff --check` -> PASS. CI remoto deste SHA pendente.
