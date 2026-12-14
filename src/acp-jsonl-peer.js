@@ -22,10 +22,12 @@ export class AcpJsonlPeer extends EventEmitter {
   #maxMessageBytes;
   #maxPending;
   #requestTimeoutMs;
+  #requestHandler;
   #frameChunks = [];
   #frameBytes = 0;
   #nextId = 1;
   #pending = new Map();
+  #incomingPending = 0;
   #outboundBlocked = false;
   #closed = false;
 
@@ -51,6 +53,11 @@ export class AcpJsonlPeer extends EventEmitter {
 
   get closed() { return this.#closed; }
   get pendingCount() { return this.#pending.size; }
+
+  setRequestHandler(handler) {
+    if (handler !== null && typeof handler !== 'function') throw new TypeError('request handler must be a function or null');
+    this.#requestHandler = handler;
+  }
 
   notify(method, params = {}) {
     if (typeof method !== 'string' || !method) throw new TypeError('method must be a non-empty string');
@@ -158,12 +165,33 @@ export class AcpJsonlPeer extends EventEmitter {
       if (Object.hasOwn(message, 'id')) {
         if (!validId(message.id)) throw protocolError('invalid JSON-RPC request id');
         if (this.#outboundBlocked) throw protocolError('agent sent requests while ACP output was backpressured');
-        // No workspace, terminal, or permission UI is available in this transport-only slice.
-        const response = message.method === 'session/request_permission'
-          ? {jsonrpc: '2.0', id: message.id, result: {outcome: 'cancelled'}}
-          : {jsonrpc: '2.0', id: message.id, error: {code: -32601, message: 'Client capability is unavailable'}};
-        this.#send(response)
-          .catch(error => this.close(error));
+        if (message.method === 'session/request_permission') {
+          this.#send({jsonrpc: '2.0', id: message.id, result: {outcome: 'cancelled'}}).catch(error => this.close(error));
+          return;
+        }
+        if (this.#incomingPending >= this.#maxPending) {
+          // ACP has no dedicated overload code; use its generic server-error
+          // slot instead of -32002, which specifically means resource not found.
+          this.#send({jsonrpc: '2.0', id: message.id, error: {code: -32001, message: 'Too many pending client capability requests'}})
+            .catch(error => this.close(error));
+          return;
+        }
+        this.#incomingPending++;
+        const handler = this.#requestHandler;
+        Promise.resolve().then(() => handler?.(message.method, message.params ?? {})).then(response => {
+          if (this.#closed) return;
+          if (!response || response.handled !== true) {
+            return this.#send({jsonrpc: '2.0', id: message.id, error: {code: -32601, message: 'Client capability is unavailable'}});
+          }
+          return this.#send({jsonrpc: '2.0', id: message.id, result: response.result ?? {}});
+        }, error => {
+          if (this.#closed) return;
+          const invalidParams = error?.code === 'acp_invalid_params';
+          return this.#send({jsonrpc: '2.0', id: message.id, error: {
+            code: invalidParams ? -32602 : -32001,
+            message: invalidParams ? 'Invalid client capability request' : 'Client capability request denied'
+          }});
+        }).catch(error => this.close(error)).finally(() => { this.#incomingPending--; });
       } else {
         this.emit('notification', {method: message.method, params: message.params ?? {}});
       }

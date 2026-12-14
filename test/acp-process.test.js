@@ -62,6 +62,70 @@ test('ACP stdio process completes a v1 session with stderr isolated from protoco
   assert.ok(closed.exitCode !== null || closed.signal !== null);
 });
 
+test('ACP process reports unconfirmed prompt cancellation after confirming process-tree termination', async t => {
+  const cwd = await fixtureDir(t);
+  const code = `
+    const readline = require('node:readline');
+    const input = readline.createInterface({input: process.stdin});
+    const send = message => process.stdout.write(JSON.stringify(message) + '\\n');
+    input.on('line', line => {
+      const request = JSON.parse(line);
+      if (request.method === 'initialize') send({jsonrpc:'2.0', id:request.id, result:{protocolVersion:1}});
+      else if (request.method === 'session/new') send({jsonrpc:'2.0', id:request.id, result:{sessionId:'unconfirmed-session'}});
+      else if (request.method === 'session/cancel') { /* intentionally no prompt response */ }
+    });
+  `;
+  const agent = await startAcpProcess(launchOptions(cwd, code, {terminateTree: async child => {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    if (child.exitCode === null && child.signalCode === null) await once(child, 'close');
+    return true;
+  }}));
+  t.after(() => agent.close().catch(() => {}));
+  await agent.initialize();
+  await agent.newSession({cwd});
+  const prompt = agent.prompt('Wait for cancellation that never comes');
+  const rejectedPrompt = assert.rejects(prompt, error => error.code === 'ABORT_ERR');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const closed = await agent.close();
+  await rejectedPrompt;
+  assert.equal(closed.sessionCancellationConfirmed, false);
+  assert.equal(closed.processTreeTerminationConfirmed, true);
+});
+
+test('ACP process tree is still terminated when a session close listener throws', async t => {
+  const cwd = await fixtureDir(t);
+  let terminationCalls = 0;
+  const code = `
+    const readline = require('node:readline');
+    const input = readline.createInterface({input: process.stdin});
+    const send = message => process.stdout.write(JSON.stringify(message) + '\\n');
+    input.on('line', line => {
+      const request = JSON.parse(line);
+      if (request.method === 'initialize') send({jsonrpc:'2.0', id:request.id, result:{protocolVersion:1}});
+      else if (request.method === 'session/new') send({jsonrpc:'2.0', id:request.id, result:{sessionId:'listener-failure-session'}});
+      else if (request.method === 'session/cancel') { /* intentionally remain active */ }
+    });
+  `;
+  const agent = await startAcpProcess(launchOptions(cwd, code, {terminateTree: async child => {
+    terminationCalls++;
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    if (child.exitCode === null && child.signalCode === null) await once(child, 'close');
+    return true;
+  }}));
+  t.after(() => agent.close().catch(() => {}));
+  await agent.initialize();
+  await agent.newSession({cwd});
+  const prompt = agent.prompt('Close despite a faulty event consumer');
+  const rejectedPrompt = assert.rejects(prompt, error => error.code === 'ABORT_ERR' || error.code === 'acp_process_exited');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  agent.session.once('close', () => { throw new Error('consumer listener failed'); });
+  await assert.rejects(agent.close(), error => error.code === 'acp_close_listener_error'
+    && error.closeResult?.cancelConfirmed === false);
+  await rejectedPrompt;
+  assert.equal(terminationCalls, 1);
+  assert.equal(agent.exited, true);
+});
+
 test('ACP process is terminated when stdout crosses the cumulative output limit', async t => {
   const cwd = await fixtureDir(t);
   const code = `process.stdout.write('x'.repeat(4096)); setInterval(() => {}, 1000);`;
@@ -128,6 +192,7 @@ test('ACP process validates its command, working directory and explicit environm
   await assert.rejects(startAcpProcess({...valid, args: ['bad\0arg']}), /without NUL bytes/);
   await assert.rejects(startAcpProcess({...valid, cwd: 'relative'}), /absolute path/);
   await assert.rejects(startAcpProcess({...valid, env: null}), /explicit environment object/);
+  await assert.rejects(startAcpProcess({...valid, readTextFile: true}), /readTextFile/);
 });
 
 test('ACP process reports a real spawn failure', async t => {

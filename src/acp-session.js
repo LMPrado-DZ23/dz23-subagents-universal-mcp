@@ -1,6 +1,16 @@
 import {EventEmitter} from 'node:events';
 import path from 'node:path';
 
+const DEFAULT_CANCEL_CLOSE_WAIT_MS = 1000;
+
+function settleWithin(promise, timeoutMs) {
+  let timer;
+  return Promise.race([
+    promise.then(() => true, () => false),
+    new Promise(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); })
+  ]).finally(() => clearTimeout(timer));
+}
+
 function stateError(state, operation) {
   return Object.assign(new Error(`ACP session cannot ${operation} while ${state}`), {code: 'acp_session_state'});
 }
@@ -13,15 +23,24 @@ export class AcpSession extends EventEmitter {
   #state = 'new';
   #sessionId;
   #agentCapabilities;
+  #readTextFile;
   #notificationHandler;
   #operations = new Set();
+  #activePrompt;
+  #closePromise;
 
-  constructor({peer} = {}) {
+  constructor({peer, readTextFile} = {}) {
     super();
     if (!peer || typeof peer.request !== 'function' || typeof peer.notify !== 'function' || typeof peer.on !== 'function') {
       throw new TypeError('an ACP JSON-RPC peer is required');
     }
+    if (readTextFile !== undefined && typeof readTextFile !== 'function') throw new TypeError('readTextFile must be a function');
+    if (readTextFile && typeof peer.setRequestHandler !== 'function') throw new TypeError('peer must support client request handlers for filesystem access');
     this.#peer = peer;
+    this.#readTextFile = readTextFile;
+    if (readTextFile) {
+      peer.setRequestHandler((method, params) => this.#handleClientRequest(method, params));
+    }
     this.#notificationHandler = notification => {
       if (notification.method !== 'session/update') {
         this.emit('notification', notification);
@@ -71,7 +90,7 @@ export class AcpSession extends EventEmitter {
       const result = await this.#peer.request('initialize', {
         protocolVersion: 1,
         clientInfo: {name: clientInfo.name, version: clientInfo.version},
-        clientCapabilities: {}
+        clientCapabilities: this.#readTextFile ? {fs: {readTextFile: true}} : {}
       }, {signal: operation.controller.signal, ...(timeoutMs === undefined ? {} : {timeoutMs})});
       if (this.#state === 'closed') throw sessionError('acp_session_closed', 'ACP session was closed during initialize');
       if (!result || typeof result !== 'object' || result.protocolVersion !== 1
@@ -133,24 +152,58 @@ export class AcpSession extends EventEmitter {
     if (typeof text !== 'string' || !text.trim()) throw new TypeError('prompt text must be non-empty');
     if (signal?.aborted) throw Object.assign(new Error('ACP prompt cancelled'), {code: 'ABORT_ERR'});
     this.#state = 'prompting';
-    const operation = this.#beginOperation(signal);
+    const operation = this.#beginOperation();
+    let cancelSent;
+    let cancellationRequested = false;
+    const requestCancellation = () => {
+      if (cancellationRequested) return;
+      cancellationRequested = true;
+      cancelSent = Promise.resolve().then(() => this.#peer.notify('session/cancel', {sessionId: this.#sessionId}))
+        .then(() => true, () => false);
+    };
+    const onAbort = () => requestCancellation();
+    signal?.addEventListener('abort', onAbort, {once: true});
+    let finishPrompt;
+    const promptFinished = new Promise(resolve => { finishPrompt = resolve; });
+    const activePrompt = {operation, requestCancellation, finished: promptFinished};
+    this.#activePrompt = activePrompt;
     try {
       const result = await this.#peer.request('session/prompt', {
         sessionId: this.#sessionId,
         prompt: [{type: 'text', text}]
       }, {signal: operation.controller.signal, ...(timeoutMs === undefined ? {} : {timeoutMs})});
-      if (this.#state === 'closed') throw sessionError('acp_session_closed', 'ACP session was closed during prompt');
       if (!result || typeof result.stopReason !== 'string' || !result.stopReason) {
         this.#state = 'uncertain';
         throw sessionError('acp_protocol_error', 'ACP session/prompt returned no valid stopReason');
       }
+      if (this.#state === 'closed') {
+        if (result.stopReason === 'cancelled') activePrompt.cancellationConfirmed = true;
+        throw sessionError('acp_session_closed', 'ACP session was closed during prompt');
+      }
+      if (cancellationRequested && result.stopReason !== 'cancelled') {
+        const sent = await settleWithin(cancelSent, DEFAULT_CANCEL_CLOSE_WAIT_MS);
+        if (sent !== true) {
+          this.#state = 'uncertain';
+          throw sessionError('acp_cancel_unconfirmed', 'ACP cancellation delivery is uncertain; session cannot be reused');
+        }
+      }
       this.#state = 'ready';
+      if (cancellationRequested && result.stopReason === 'cancelled') {
+        throw Object.assign(new Error('ACP prompt cancelled'), {code: 'ABORT_ERR', cancellationConfirmed: true});
+      }
       return result;
     } catch (error) {
-      if (error.code === 'ABORT_ERR' || error.code === 'ETIMEDOUT') {
-        if (this.#state !== 'closed') this.#state = 'uncertain';
-        try { await this.#peer.notify('session/cancel', {sessionId: this.#sessionId}); } catch {}
-      } else if (this.#state === 'closed') {
+      if (error.cancellationConfirmed) {
+        this.#state = 'ready';
+        throw error;
+      }
+      if (this.#state === 'closed') {
+        throw error;
+      } else if (error.code === 'ETIMEDOUT' || error.code === 'ABORT_ERR') {
+        this.#state = 'uncertain';
+        if (!cancellationRequested) requestCancellation();
+      } else if (error.code === 'acp_cancel_unconfirmed') {
+        this.#state = 'uncertain';
         throw error;
       } else if (error.code === 'acp_remote_error' && error.rpcCode === -32000) {
         this.#state = 'auth_required';
@@ -162,17 +215,68 @@ export class AcpSession extends EventEmitter {
       }
       throw error;
     } finally {
+      signal?.removeEventListener('abort', onAbort);
+      if (this.#activePrompt === activePrompt) this.#activePrompt = null;
+      finishPrompt();
       this.#finishOperation(operation);
     }
   }
 
-  close() {
-    if (this.#state === 'closed') return;
+  close({cancelTimeoutMs = DEFAULT_CANCEL_CLOSE_WAIT_MS} = {}) {
+    if (this.#closePromise) return this.#closePromise;
+    if (!Number.isSafeInteger(cancelTimeoutMs) || cancelTimeoutMs < 1 || cancelTimeoutMs > 30_000) {
+      throw new RangeError('cancelTimeoutMs is outside its allowed range');
+    }
+    let resolveClose;
+    let rejectClose;
+    this.#closePromise = new Promise((resolve, reject) => { resolveClose = resolve; rejectClose = reject; });
     this.#state = 'closed';
-    for (const operation of this.#operations) operation.controller.abort();
     this.#peer.removeListener('notification', this.#notificationHandler);
     this.#peer.removeListener('close', this.#onPeerClose);
-    this.emit('close');
+    const activePrompt = this.#activePrompt;
+    const cleanup = (async () => {
+      let cancelConfirmed = null;
+      if (activePrompt) {
+        activePrompt.requestCancellation();
+        const settled = await settleWithin(activePrompt.finished, cancelTimeoutMs);
+        cancelConfirmed = settled === true && activePrompt.cancellationConfirmed === true;
+      }
+      for (const operation of this.#operations) operation.controller.abort();
+      return {cancelConfirmed};
+    })();
+    let listenerError;
+    try { this.emit('close'); } catch (error) { listenerError = error; }
+    cleanup.then(result => {
+      if (listenerError) {
+        const failure = sessionError('acp_close_listener_error', 'ACP session close listener failed');
+        failure.cause = listenerError;
+        failure.closeResult = result;
+        rejectClose(failure);
+      } else resolveClose(result);
+    }, rejectClose);
+    return this.#closePromise;
+  }
+
+  async #handleClientRequest(method, params) {
+    if (method !== 'fs/read_text_file' || !this.#readTextFile) return undefined;
+    if (!params || typeof params !== 'object' || Array.isArray(params)
+        || typeof params.sessionId !== 'string' || !params.sessionId
+        || params.sessionId !== this.#sessionId
+        || typeof params.path !== 'string' || params.path.includes('\0') || !path.isAbsolute(params.path)
+        || ((params.line !== undefined && params.line !== null) && (!Number.isSafeInteger(params.line) || params.line < 0))
+        || ((params.limit !== undefined && params.limit !== null) && (!Number.isSafeInteger(params.limit) || params.limit < 0 || params.limit > 10_000))) {
+      throw sessionError('acp_invalid_params', 'invalid ACP filesystem request');
+    }
+    if (this.#state !== 'ready' && this.#state !== 'prompting') return undefined;
+    const sessionId = this.#sessionId;
+    const content = await this.#readTextFile({sessionId, path: params.path,
+      ...(params.line === undefined || params.line === null ? {} : {line: params.line}),
+      ...(params.limit === undefined || params.limit === null ? {} : {limit: params.limit})});
+    if (this.#state === 'closed' || this.#sessionId !== sessionId) {
+      throw sessionError('acp_session_closed', 'ACP session closed during filesystem request');
+    }
+    if (typeof content !== 'string') throw sessionError('acp_capability_denied', 'ACP filesystem reader returned an invalid result');
+    return {handled: true, result: {content}};
   }
 
   #onPeerClose = () => {

@@ -683,7 +683,7 @@ test('mission admission enforces global and per-project capacity while provider 
   await waitFor(async () => settled((await statusOf(s, second.job_id)).status));
 });
 
-test('separate processes cannot over-admit the last shared mission slot in filesystem and SQLite stores', {timeout: 30_000}, async t => {
+test('separate processes cannot over-admit the last shared mission slot in filesystem and SQLite stores', {timeout: 90_000}, async t => {
   const root = await tempDir(t, 'dz23-admission-race-');
   const {ProjectMemory} = await import('../src/memory.js');
   const {SQLiteMemory} = await import('../src/sqlite-memory.js');

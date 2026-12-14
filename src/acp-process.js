@@ -12,7 +12,7 @@ const DEFAULT_MAX_STDERR_BYTES = 1024 * 1024;
 
 function processError(code, message) { return Object.assign(new Error(message), {code}); }
 
-function validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutMs, maxStdoutBytes, maxStderrBytes}) {
+function validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, readTextFile}) {
   if (typeof command !== 'string' || !path.isAbsolute(command) || command.includes('\0')) {
     throw new TypeError('command must be an absolute executable path');
   }
@@ -24,6 +24,7 @@ function validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutM
       || Object.entries(env).some(([key, value]) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof value !== 'string' || value.includes('\0'))) {
     throw new TypeError('env must be an explicit environment object with string values');
   }
+  if (readTextFile !== undefined && typeof readTextFile !== 'function') throw new TypeError('readTextFile must be a function');
   for (const [name, value, min, max] of [
     ['startTimeoutMs', startTimeoutMs, 1, 60_000], ['closeTimeoutMs', closeTimeoutMs, 1, 60_000],
     ['maxStdoutBytes', maxStdoutBytes, 128, 256 * 1024 * 1024], ['maxStderrBytes', maxStderrBytes, 0, 64 * 1024 * 1024]
@@ -39,9 +40,9 @@ function validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutM
  */
 export async function startAcpProcess({command, args = [], cwd, env = {}, startTimeoutMs = DEFAULT_START_TIMEOUT_MS,
   closeTimeoutMs = DEFAULT_CLOSE_TIMEOUT_MS, maxStdoutBytes = DEFAULT_MAX_STDOUT_BYTES,
-  maxStderrBytes = DEFAULT_MAX_STDERR_BYTES, spawnProcess = spawn, terminateTree = killProcessTree,
+  maxStderrBytes = DEFAULT_MAX_STDERR_BYTES, readTextFile, spawnProcess = spawn, terminateTree = killProcessTree,
   peerOptions = {}, clientInfo} = {}) {
-  validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutMs, maxStdoutBytes, maxStderrBytes});
+  validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, readTextFile});
   let child;
   try {
     child = spawnProcess(command, args, {
@@ -91,7 +92,7 @@ export async function startAcpProcess({command, args = [], cwd, env = {}, startT
     throw error;
   }
 
-  return new AcpProcessAgent({child, terminateTree, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, peerOptions, clientInfo});
+  return new AcpProcessAgent({child, terminateTree, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, peerOptions, clientInfo, readTextFile});
 }
 
 class AcpProcessAgent {
@@ -107,7 +108,7 @@ class AcpProcessAgent {
   #outputError;
   #stats = {stdoutBytes: 0, stderrBytes: 0, stderrTruncated: false, exitCode: null, signal: null};
 
-  constructor({child, terminateTree, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, peerOptions, clientInfo}) {
+  constructor({child, terminateTree, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, peerOptions, clientInfo, readTextFile}) {
     this.#child = child;
     this.#terminateTree = terminateTree;
     this.#closeTimeoutMs = closeTimeoutMs;
@@ -117,7 +118,7 @@ class AcpProcessAgent {
       this.#stats.exitCode = exitCode;
       this.#stats.signal = signal;
       this.#peer?.close(processError('acp_process_exited', 'ACP process exited'));
-      this.session?.close();
+      void this.session?.close().catch(() => {});
       resolve({...this.#stats});
     }));
     child.on('error', error => this.#peer?.close(error));
@@ -135,7 +136,7 @@ class AcpProcessAgent {
       }
     });
     this.#peer = new AcpJsonlPeer({...peerOptions, readable: child.stdout, writable: child.stdin});
-    this.session = new AcpSession({peer: this.#peer});
+    this.session = new AcpSession({peer: this.#peer, readTextFile});
     if (clientInfo) this.clientInfo = structuredClone(clientInfo);
   }
 
@@ -149,8 +150,16 @@ class AcpProcessAgent {
 
   async close() {
     if (this.#closePromise) return this.#closePromise;
-    this.session.close();
     this.#closePromise = (async () => {
+      // Give an active prompt a short window to receive session/cancel and
+      // report its final state before terminating the process tree.
+      let sessionClose;
+      let sessionCloseError;
+      try { sessionClose = await this.session.close(); }
+      catch (error) {
+        sessionCloseError = error;
+        sessionClose = error.closeResult ?? {cancelConfirmed: false};
+      }
       const killed = await this.#requestTreeTermination();
       if (!killed) throw processError('acp_process_tree_kill_unconfirmed', 'ACP process tree termination could not be confirmed');
       let timer;
@@ -161,7 +170,9 @@ class AcpProcessAgent {
         })
       ]).finally(() => clearTimeout(timer));
       if (this.#outputError) throw this.#outputError;
-      return result;
+      if (sessionCloseError) throw sessionCloseError;
+      return {...result, sessionCancellationConfirmed: sessionClose.cancelConfirmed,
+        processTreeTerminationConfirmed: true};
     })();
     return this.#closePromise;
   }

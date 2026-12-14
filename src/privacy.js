@@ -3,6 +3,8 @@
 // are not corrupted.
 
 const SECRET_PATTERNS = [
+  // URI/DSN userinfo often contains credentials without words such as "password".
+  /\b([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi,
   /\b(?:sk|pk|rk)-(?:ant-|proj-|or-v1-|live-|test-)?[A-Za-z0-9_-]{20,}/g,
   /\b(?:gsk|xai|hf|nvapi|glpat|ghp|gho|ghu|ghs|ghr|github_pat|xox[abprs])[_-][A-Za-z0-9_-]{16,}/g,
   /\bAIza[0-9A-Za-z_-]{30,}/g,
@@ -65,7 +67,8 @@ const INJECTION = /ignore\s+(?:all\s+|any\s+)?(?:previous|prior|above)\s+(?:inst
 
 export function maskSecrets(text) {
   let value = String(text ?? '');
-  for (const re of SECRET_PATTERNS) value = value.replace(re, (match, prefix) => (typeof prefix === 'string' && prefix && match.startsWith(prefix) ? `${prefix}[SECRET_REDACTED]` : '[SECRET_REDACTED]'));
+  value = value.replace(SECRET_PATTERNS[0], (_match, scheme) => `${scheme}[SECRET_REDACTED]@`);
+  for (const re of SECRET_PATTERNS.slice(1)) value = value.replace(re, (match, prefix) => (typeof prefix === 'string' && prefix && match.startsWith(prefix) ? `${prefix}[SECRET_REDACTED]` : '[SECRET_REDACTED]'));
   return value;
 }
 

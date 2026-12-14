@@ -46,7 +46,7 @@ test('ACP JSONL peer rejects unavailable client capabilities, cancels permission
   send(s.readable, {jsonrpc: '2.0', id: 78, method: 'session/request_permission', params: {sessionId: 's1', toolCall: {toolCallId: 't1'}}});
   send(s.readable, {jsonrpc: '2.0', method: 'session/update', params: {sessionId: 's1', update: {sessionUpdate: 'agent_message_chunk'}}});
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(s.lines, [
+  assert.deepEqual([...s.lines].sort((a, b) => a.id - b.id), [
     {jsonrpc: '2.0', id: 77, error: {code: -32601, message: 'Client capability is unavailable'}},
     {jsonrpc: '2.0', id: 78, result: {outcome: 'cancelled'}}
   ]);
@@ -61,6 +61,27 @@ test('ACP JSONL peer preserves the ACP JSON-RPC null request id when denying a c
   send(s.readable, {jsonrpc: '2.0', id: null, method: 'fs/read_text_file', params: {path: '/private/file'}});
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(s.lines, [{jsonrpc: '2.0', id: null, error: {code: -32601, message: 'Client capability is unavailable'}}]);
+});
+
+test('ACP JSONL peer bounds concurrent incoming capability requests', async t => {
+  const s = streams({maxPending: 1});
+  t.after(() => s.peer.close());
+  const release = [];
+  s.peer.setRequestHandler(async () => {
+    await new Promise(resolve => release.push(resolve));
+    return {handled: true, result: {content: 'bounded'}};
+  });
+  send(s.readable, {jsonrpc: '2.0', id: 1, method: 'fs/read_text_file', params: {}});
+  send(s.readable, {jsonrpc: '2.0', id: 2, method: 'fs/read_text_file', params: {}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(s.lines, [{jsonrpc: '2.0', id: 2,
+    error: {code: -32001, message: 'Too many pending client capability requests'}}]);
+  release[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([...s.lines].sort((a, b) => a.id - b.id), [
+    {jsonrpc: '2.0', id: 1, result: {content: 'bounded'}},
+    {jsonrpc: '2.0', id: 2, error: {code: -32001, message: 'Too many pending client capability requests'}}
+  ]);
 });
 
 test('ACP JSONL peer bounds messages, pending calls, and request deadlines', async t => {
