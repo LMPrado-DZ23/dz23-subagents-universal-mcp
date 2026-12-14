@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## G00 — lacunas do GOAL §10 e adendo V3.2 §15 — 2026-12-14
+
+- CI do checkpoint anterior terminou SUCCESS no SHA `9b12d1d85998d12b8a05bff97f5a6d7bc893f646` (run `49284381082`). Isso verifica o commit anterior, não estas alterações documentais.
+- Revisão independente encontrou que `GOAL_V3.1_18_CRITERIA_CROSSWALK.md` cobria os 18 critérios do Plano §10, mas não os entregáveis próprios do GOAL §10; o crosswalk V3.2 também não reconciliava todo §15. Acrescentei checklists separados com obrigação de origem, evidência/aceite, verificação e status `NOT_VERIFIED` para os entregáveis, campos do relatório/checkpoint e condições de §15.
+- Os vínculos são rastreabilidade, não aprovação, não equivalência e não novas unidades já aprovadas para o denominador. Sem promoção de requisitos ou alteração de percentuais; G00 continua sem freeze e `NOT_RELEASE_READY`.
+- Follow-up independente da revisão: constatou as omissões antes da correção; requer nova revisão do diff atualizado para fechar apenas o achado documental. Não atribuo aprovação pós-correção ainda.
+
+EVIDENCE: workflow run `49284381082` -> `completed/success` no SHA exato anterior `9b12d1d85998d12b8a05bff97f5a6d7bc893f646`; revisão independente read-only dos crosswalks e das fontes GOAL §10 / Adendo §§13–15; edits locais em `docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md`, `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` e neste status. G00 progress count remains provisional 0/54 accepted, 23 partial, 31 pending; official percentage `NOT_VERIFIED`.
+
 ## G03 — remover snapshots automáticos parciais órfãos — 2026-12-14
 
 - Identifiquei que a morte do processo depois de gravar bytes em `.memory-<timestamp>-<uuid>.partial` pode deixar um snapshot não publicado com conteúdo de memória. A reescrita de backups autorizada pela exclusão cobre arquivos `.json`; um parcial órfão não coberto podia manter os dados selecionados no diretório configurado.

@@ -60,3 +60,44 @@ EVIDENCE: leitura literal do Plan Master §10 e comparação com a matriz/tracea
 atuais, corroborada por revisão independente read-only de G00 -> critérios §10
 ligados a IDs-pai e não somados como novas linhas do roll-up provisório; isso não
 prova equivalência nem deduplicação no nível atômico; G00 segue aberto.
+
+## GOAL V3.1 §10 — entrega e retomada (checklist separado)
+
+Revisão independente apontou que os 18 critérios acima são do **Plano V3.1 §10**,
+e não cobrem os entregáveis da seção **GOAL V3.1 §10**. A tabela abaixo rastreia
+cada obrigação textual do GOAL. Os vínculos são analíticos; nenhuma obrigação é
+considerada concluída só por existir documentação relacionada. Todas permanecem
+`NOT_VERIFIED` até conferência do artefato, conteúdo, SHA e aceite no checkpoint
+canônico.
+
+| ID de origem | Obrigação literal resumida do GOAL §10 | Evidência/artefato a conferir | Critério de aceite verificável | Teste/verificação | Estado |
+| --- | --- | --- | --- | --- | --- |
+| `GOAL.S10.CODE` | Código integrado localmente | Checkout e diff do SHA candidato | Código requerido integrado sem sobrescrever alterações alheias; SHA registrado | `git status`, `git diff`, revisão dos commits e CI do SHA | `NOT_VERIFIED` |
+| `GOAL.S10.PACKAGE` | Pacote instalável | Arquivo/artefato construído e manifesto | Instalação limpa do pacote exato executa a CLI e contém os arquivos necessários | Build e smoke de instalação isolada, com versão/SHA/exit code | `NOT_VERIFIED` |
+| `GOAL.S10.CONFIG` | Configuração de exemplo sem segredos | `.env.example` e configuração distribuída | Chaves/documentação correspondem ao schema atual e não contêm segredos | Validador de configuração + busca de padrões de segredo; inspeção do pacote | `NOT_VERIFIED` |
+| `GOAL.S10.CLIENT_GUIDES` | Instruções por cliente/perfil | Guias por host, perfil e versão | Cada combinação anunciada tem setup, uso, limites e evidência; desconhecidos são explícitos | Revisão de matriz; seguir instruções em instalação limpa por perfil | `NOT_VERIFIED` |
+| `GOAL.S10.ARCH` | Arquitetura | Documento de arquitetura versionado | Componentes, fronteiras e fluxos refletem o SHA real | Comparar diagrama/texto com entrypoints e módulos; reviewer read-only | `NOT_VERIFIED` |
+| `GOAL.S10.ADR` | ADRs | Diretório/registro de decisões | Decisões arquiteturais materiais têm contexto, escolha, alternativas e estado | Conferir decisões contra implementação e histórico | `NOT_VERIFIED` |
+| `GOAL.S10.TOOLS` | Inventário de tools/provedores | Inventário versionado com capacidades e limites | Cada integração usada/anunciada tem identidade, versão/capacidade e estado verificado ou desconhecido | Comparar inventário com registro/código/config e probes permitidos | `NOT_VERIFIED` |
+| `GOAL.S10.TEST_REPORTS` | Testes e relatórios | Resultados associados a SHA/ambiente | Comandos aplicáveis, resultados, exit codes e limites registrados sem tratar fixture como integração real | Reexecutar suite/gates requeridos e conferir relatórios do SHA | `NOT_VERIFIED` |
+| `GOAL.S10.SBOM` | SBOM | SBOM do artefato candidato | Componentes e versões correspondem ao pacote instalado e ao SHA | Gerar/validar SBOM e comparar com inventário de dependências do pacote | `NOT_VERIFIED` |
+| `GOAL.S10.HASHES` | Hashes | Manifesto de hashes | Hashes identificam exatamente fonte, pacote e evidências referidas | Recalcular SHA-256 e comparar manifesto | `NOT_VERIFIED` |
+| `GOAL.S10.RUNBOOKS` | Runbooks | Procedimentos operacionais | Procedimentos cobrem operação, falha e recuperação das capacidades anunciadas | Exercício controlado documentado por runbook | `NOT_VERIFIED` |
+| `GOAL.S10.BACKUP_RESTORE` | Backup/restore | Procedimento e artefato de ensaio | Restauração demonstrada com integridade e limitações/RPO/RTO medidos declarados | Restore isolado, validação de dados e registro de duração/perda | `NOT_VERIFIED` |
+| `GOAL.S10.ROLLBACK` | Rollback | Plano e artefato/versão anterior | Reversão restaura serviço/dados conforme escopo sem perda não declarada | Exercício de rollback isolado e verificação pós-rollback | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.SHA_PROFILE` | Relatório: SHA e perfil | Relatório final por candidato | SHA completo e perfil avaliado identificam o objeto de homologação | Comparar relatório, checkout e pacote instalado | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.REQUIREMENTS` | Relatório: requisitos PASS/FAIL/BLOCKED | Matriz de aceite final | Cada requisito obrigatório tem estado, evidência e bloqueio rastreável | Conferência contra matriz canônica congelada e reexecução amostral | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.COMMANDS` | Relatório: comandos e exit codes | Log de execução redigido | Comandos e códigos são reproduzíveis e associados a ambiente/SHA | Reexecutar comandos críticos e comparar resultados | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.METRICS` | Relatório: métricas antes/depois | Registros brutos comparáveis | Ambiente, método, amostra e métricas antes/depois são comparáveis; ausência é declarada | Repetir benchmark/protocolo congelado e verificar dados brutos | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.COSTS` | Relatório: custos reais conhecidos | Ledger/redação do custo | Custos observados e desconhecidos separados, sem estimativa apresentada como gasto real | Reconciliar ledger, chamadas e faturas quando disponíveis | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.RISKS` | Relatório: riscos residuais | Registro de riscos | Riscos abertos, impacto, mitigação e evidência são explícitos | Revisão adversarial contra diff e threat model | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.DECISIONS` | Relatório: decisões autônomas | Registro de decisões | Decisões assumidas sem orientação estão identificadas e justificadas | Comparar alterações materiais e ADRs com instruções/GOAL | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.PRESERVED` | Relatório: funcionalidades preservadas | Matriz de regressão | Funcionalidades preexistentes relevantes têm cobertura/regressão rastreada | Executar testes existentes e regressões por ferramenta | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.BLOCKERS` | Relatório: bloqueios, responsável e ação mínima | Registro de bloqueio | Cada bloqueio externo tem evidência, responsável e próxima ação mínima | Revisão contra dependências externas e tentativa registrada | `NOT_VERIFIED` |
+| `GOAL.S10.REPORT.NEXT` | Relatório: próximo comando exato | Checkpoint retomável | Comando seguinte é seguro, específico e compatível com o estado/branch/SHA | Validar pré-condições e executar quando autorizado | `NOT_VERIFIED` |
+| `GOAL.S10.CHECKPOINT` | Se houver limite de sessão, checkpoint com branch, SHA, arquivos alterados, testes pendentes, tarefas independentes e ordem de retomada | Checkpoint persistente e legível | Todos os campos obrigatórios refletem estado real e permitem retomada sem inferência | Retomar em sessão limpa e validar branch/SHA/diff e próximo passo | `NOT_VERIFIED` |
+
+Este checklist não cria IDs de produto adicionais nem altera denominador. É uma
+reconciliação de entregáveis e campos de relatório expressamente exigidos pelo
+GOAL §10. A cobertura e o estado precisam ser incorporados ao G00 canônico e
+revisados no mesmo SHA antes de qualquer freeze.

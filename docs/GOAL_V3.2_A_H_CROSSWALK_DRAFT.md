@@ -60,3 +60,40 @@ Para cada H, o adendo requer comando, versão, SHA, ambiente, exit code, evidên
 - A aceitação numérica ausente nas fontes é `UNKNOWN`; estabelecer metas somente conforme a sequência normativa, antes do teste/implementação pertinente.
 
 EVIDENCE: leitura do Plan §3–§5/§10, GOAL §5–§7 e adendo A/H; inventário independente read-only -> 36 IDs-pai presentes, mas compostos; links H aqui explicitamente analíticos; G00 continua aberto. Este documento não congela nem recalcula o roll-up.
+
+## Adendo V3.2 §15 — critério 10/10 e entrega (checklist de obrigações)
+
+Revisão independente confirmou que a tabela A/H não reconcilia o conjunto de
+obrigações da seção §15. Esta tabela separa essas obrigações do mapeamento A/H.
+Os vínculos a G/U/A/H são analíticos, salvo quando o texto da fonte declara a
+relação. Cada linha permanece `NOT_VERIFIED` até o perfil completo e o SHA/artefato
+serem avaliados. Não se inferem estados `BLOCKED` sem evidência da dependência.
+
+| ID de origem | Obrigação literal resumida de §15 | Evidência/aceite requerido | Teste/verificação | Estado |
+| --- | --- | --- | --- | --- |
+| `V32.S15.QUALITY` | Todos os requisitos obrigatórios do perfil completo e gates anteriores comprovados | Matriz congelada, cada requisito obrigatório PASS com evidência vinculada ao perfil e SHA | Reexecutar gates aplicáveis e auditar cada linha da matriz congelada | `NOT_VERIFIED` |
+| `V32.S15.FINDINGS` | Zero falhas críticas/altas conhecidas não tratadas e nenhuma regressão obrigatória | Registro de achados e regressões com resolução, exceção autorizada ou estado aberto explícito | Revisão adversarial independente; reproduzir achados e rodar regressões | `NOT_VERIFIED` |
+| `V32.S15.CLAIMS` | Nenhuma alegação de compatibilidade sem evidência | Matriz de claims por perfil/host/runtime/versão, ligada a execução real | Verificar cada claim contra evidência real; separar fixture e teste de contrato | `NOT_VERIFIED` |
+| `V32.S15.INDEPENDENT_AUDIT` | Auditoria independente aprovada | Revisor distinto da implementação avalia SHA final e artefato instalado, com achados rastreados | Auditoria read-only/adversarial e follow-up no mesmo SHA/artefato | `NOT_VERIFIED` |
+| `V32.S15.BENCHMARK_CRITERIA` | Critérios de benchmark definidos antes da execução e não ajustados depois | Protocolo versionado com métrica, amostra, ambiente, orçamento e limiares pré-fixados | Conferir timestamp/histórico do protocolo e repetir benchmark sem alteração de critério | `NOT_VERIFIED` |
+| `V32.S15.SCOPE_SEPARATION` | Qualidade do plano, código e release avaliadas separadamente | Relatório com dimensões independentes, critérios e estados próprios | Inspecionar relatório e confirmar que um estado não é inferido do outro | `NOT_VERIFIED` |
+| `V32.S15.EXTERNAL_BLOCKERS` | Impedimentos de credencial, quota, hardware, licença ou permissão marcados como dependência externa com evidência e ação mínima do dono | Registro identifica dependência, prova, responsável e ação necessária; sem converter impedimento em sucesso | Verificar dependência com falha real/read-only e auditar classificação/ação | `NOT_VERIFIED` |
+| `V32.S15.PARTIAL_PROFILES` | Perfil parcial pode ser entregue com escopo explícito, mas não substitui perfil completo | Matriz distingue perfil parcial/completo e lista claims, exclusões e bloqueios | Comparar pacote e documentação com matriz; confirmar que nenhum claim do completo é herdado | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.CODE` | Código integrado e commits rastreáveis | SHA/commits e diff associados ao candidato | Conferir histórico, diff e CI no SHA | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.ARTIFACT` | Artefato instalável | Pacote exato e instruções para obter/instalar localmente | Instalação limpa e smoke no artefato | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.COMPAT` | Matriz de compatibilidade | Resultados por host, runtime, OS, versão, transporte e perfil, marcando UNKNOWN | Validar amostra real por combinação anunciada e conferir versão/resultado | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.DOCS` | Documentação PT/EN e guia por host | Documentos sincronizados para as combinações anunciadas | Verificação de links/comandos e execução dos guias em instalação limpa | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.EVIDENCE` | Evidências | Ledger de comando, ambiente, exit code, SHA, resultado e artefato | Reproduzir gates críticos e comparar evidência com ledger | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.SECURITY` | Relatório de segurança | Threat model, escopo, métodos, achados e remediações vinculados ao SHA | Revisão de segurança independente e reexecução dos casos críticos | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.BENCHMARKS` | Benchmarks | Dados brutos, protocolo congelado e comparação contra referências definidas | Repetir protocolo e verificar orçamento/ambiente/amostra equivalentes | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.MIGRATION` | Migração e rollback | Plano/versionamento, compatibilidade de estado e reversão | Exercitar migração e rollback em cópia descartável com validação de dados | `NOT_VERIFIED` |
+| `V32.S15.DELIVERABLE.LIMITATIONS` | Limitações e lista de bloqueios | Limites por perfil, `NOT_VERIFIED` e bloqueios com responsável/ação | Revisão cruzada entre documentação, matriz e código/CI | `NOT_VERIFIED` |
+| `V32.S15.PUBLICATION_GUARD` | Não publicar npm, fazer deploy, force-push ou gerar gastos sem autorização | Registro de ações confirma nenhuma operação proibida sem autorização específica; custo pago autorizado e limitado | Inspecionar histórico/logs e configuração de workflows; conferir autorizações aplicáveis | `NOT_VERIFIED` |
+| `V32.S15.CONTINUITY` | Ao atingir limite de sessão, persistir checkpoint e comando de retomada | Checkpoint com branch, SHA, diff, testes pendentes, tarefas independentes e sequência | Retomada em contexto novo e comparação com estado real | `NOT_VERIFIED` |
+| `V32.S15.COMPLETION_CONDITION` | Continuar até gates aprovados ou impossibilidade real; não encerrar após produzir relatório | Estado final apoiado por gates executados ou bloqueio externo/técnico provado, com frentes independentes concluídas | Conferir gates, dependências e tarefas independentes abertas no checkpoint | `NOT_VERIFIED` |
+
+As linhas são decomposição de rastreabilidade de §15, não uma declaração de que
+cada frase é um requisito de produto independente ou uma unidade adicional do
+denominador. G00 deve decidir unidade de contagem, aplicabilidade, perfil e
+eventuais sobreposições sem eliminar assertions distintas. Não há mudança de
+status funcional nem de percentual neste draft.
