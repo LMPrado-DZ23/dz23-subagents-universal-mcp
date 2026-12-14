@@ -1,5 +1,12 @@
 # DZ23 GOAL progress snapshot
 
+## ACP universal CLI delegation — transport slice A prototype — 2026-12-14
+
+- Added `src/acp-jsonl-peer.js`, a JSONL/JSON-RPC v1 transport primitive over supplied streams, plus eleven in-memory tests. It validates correlation, notifications, message/pending/deadline bounds, malformed frames and UTF-8, denies unavailable client capabilities, handles fragmented frames and normal request bursts, closes safely under output backpressure (including stream close before drain), and supports local cancellation without tombstone growth.
+- This does not launch or authenticate any CLI, does not send ACP `session/cancel`, does not provide filesystem/terminal access, does not prove process isolation or crash recovery, and does not enable task execution. Every catalog `agent_task_adapter` remains false; CLI execution via this transport is NOT_VERIFIED.
+- CI run `49328203300` on preceding SHA `d28b0590f12d83c8e8d5184b1ecf871d493add6d` failed because the `docs/ACP_AGENT_RUNTIME_ADR.md` integrity hash in the manifest was stale. Recompute the manifest and obtain a green exact-SHA CI run before marking this slice integrated.
+- Independent transport review found six P2 issues over four passes; the final pass confirmed all closed and no additional P1/P2 in scope. Focused tests pass 11/11. `npm run check` -> syntax checked 181 JS files; lint 0 problems. `npm test` is `FAIL/INCOMPLETE`: a swarm concurrency test exceeded 60.55 s and a transition-history test failed after 232.14 s under host load; an earlier round showed mission deadline failures, and the two isolated cases passed after increasing only their test deadlines to 60 s. The full suite was stopped after additional unrelated slow failures. Release/public-manifest checks passed immediately before this final documentation edit and must be regenerated/repeated. Overall provisional roll-up remains 0/54 accepted, 23 partial, 31 pending; official percent `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
 ## G03 — recuperação depois da persistência do manifesto transacional — 2026-12-14
 
 - Acrescentei um hook exclusivamente de teste após a gravação durável do manifesto e antes da primeira projeção; o subprocesso encerra com código 86 nesse ponto. A matriz do teste agora cobre cinco pontos: manifesto, missão, log de uso, projeto e agregado diário.

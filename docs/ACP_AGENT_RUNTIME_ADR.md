@@ -1,6 +1,6 @@
 # ADR: usar ACP como protocolo de agentes CLI no DZ23
 
-Status: PROPOSED — não implementado nem aprovado como runtime de produção
+Status: PROPOSED — fatia A de transporte implementada localmente; runtime de agente não implementado nem aprovado para produção
 Data: 2026-12-14
 Escopo: adaptadores de execução de agentes CLI para o GOAL V3.1/V3.2
 
@@ -80,4 +80,8 @@ O ACP `session/request_permission` é um pedido do agente ao cliente, não prova
 
 ## Situação presente
 
-O projeto ainda não tem cliente ACP nem `agent_task_adapter` executável. O CI do catálogo em `b2b68593b45732ad99cf273d620afc8cf4419c18` concluiu 19/19 jobs; o follow-up de schema/nomenclatura no SHA `48eb1890438c8ae0f148cf3f8d8ecf5b519e0272`, run `49326279062`, também concluiu SUCCESS 19/19. A aprovação deste ADR, a escolha do primeiro agente e os gates G08 continuam pendentes. Este documento é uma proposta de arquitetura, não evidência de implementação.
+`src/acp-jsonl-peer.js` implementa uma fatia de transporte em memória sobre streams JSONL UTF-8: correlação de chamadas concorrentes, notificações, limites de tamanho/fila/tempo, rejeição de JSON-RPC inválido e UTF-8 inválido, cancelamento local de promessa, acumulação incremental de frames e fechamento seguro se a saída continuar sob backpressure. Os testes usam streams locais; não iniciam CLI, não executam handshake contra agente real, não testam stderr nem processo filho, não enviam `session/cancel`, e não oferecem filesystem, terminal, workspace ou provedor. Portanto isso não atende sozinho a fatia A completa e nenhum `agent_task_adapter` foi habilitado.
+
+EVIDENCE: `node --test test/acp-jsonl-peer.test.js` -> PASS 11/11 nesta árvore local, incluindo regressões para cancelamento repetido e resposta atrasada, rajada normal num evento de dados, frame fragmentado, backpressure real e fechamento do stream antes de `drain`. Revisão read-only independente encontrou seis problemas em quatro passes (IDs de cancelamento sem limite, saída recebida sem limite, falso fechamento de rajada, cópia quadrática de fragmentos, late response após rollover e promessa pendente quando o stream fecha sob backpressure); todos foram corrigidos com teste focal. A revisão final confirmou que esses achados estão fechados e não encontrou P1/P2 adicionais no transporte. `npm run check` -> sintaxe de 181 arquivos JavaScript, lint 0 problemas. `git diff --check` precisa ser executado após a edição final. `npm test` foi interrompido após falhas locais em testes não ACP sob carga: um teste de swarm excedeu 60,55 s e um teste de limite de transições falhou após 232,14 s; outra rodada anterior também mostrou deadlines nos testes de missão, dois dos quais passaram em execução isolada após aumentar o deadline configurado apenas no teste para 60 s. A suíte global está `FAIL/INCOMPLETE`, não PASS. CI anterior no SHA `d28b0590f12d83c8e8d5184b1ecf871d493add6d`, run `49328203300`, concluiu FAILURE por `Integrity mismatch: docs/ACP_AGENT_RUNTIME_ADR.md`; não é evidência contra o runtime nem deve ser reportado como verde. O manifesto precisa ser regenerado após estas alterações e o CI exato precisa ser executado.
+
+A aprovação deste ADR, a escolha do primeiro agente, a conclusão da fatia A, o runtime seguro das fatias B/C e os gates G08 continuam pendentes. Este documento é uma proposta em evolução, e a implementação local descrita acima não prova execução de subagente.

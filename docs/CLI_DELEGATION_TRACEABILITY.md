@@ -37,6 +37,10 @@ Gemini CLI, Qwen Code, and the third real client are classified only by capabili
 
 ## Next authorized read-only implementation slice
 
+### ACP transport slice A — local prototype status (2026-12-14)
+
+`src/acp-jsonl-peer.js` now provides an in-memory, stream-based ACP JSONL transport primitive. Its eleven focused tests cover concurrent response correlation, notifications, deny-by-default client capability requests, message/pending/deadline bounds, malformed JSON-RPC/batches, invalid UTF-8, repeated abort and late responses, normal request bursts, fragmented frames, real writable backpressure, and closure before `drain`. Independent read-only review found six P2 issues across four passes; fixes and regression tests address them, with final confirmation of the latest fix pending. This test-only transport does not launch a CLI, conduct a real ACP handshake, implement `session/cancel`, expose stderr, broker workspace files or terminals, enforce an OS sandbox, or prove crash recovery. No catalog entry has `agent_task_adapter: true`; all remain non-executors. The project CI at the preceding ADR SHA failed because its public/release manifest hash was stale; the corrected manifest and exact-SHA rerun are pending.
+
 The owner supplied a catalog of officially branded CLIs, open-source agents, local runtimes, and utilities. `src/cli-providers.js` now has an automatic executable discovery catalog; `accountStatus` reports installed aliases and whether a text-response adapter exists. Detection searches `PATH` only, checks executable permission on Unix, and does not execute unknown binaries or inspect credentials. It also includes additional U02/V3.2 harnesses (Cursor, Roo Code, OpenBot, Quest and others). The current catalog has 43 entries and a fresh discovery in this environment found 16:
 
 `claude`, `codex`, `gemini`, `copilot`, `gh`, `vibe`, `qwen`, `kimi`, `grok`, `opencode`, `aider`, `cline`, `cursor`, `cursor-agent`, `qoder`, `ollama`.

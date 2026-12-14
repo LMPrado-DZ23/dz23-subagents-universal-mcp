@@ -453,7 +453,7 @@ test('job transition validation rechecks the persisted state inside the atomic m
 });
 
 test('completion needs test evidence recorded after the job started; old evidence is not enough', async t => {
-  const s = await stack(t);
+  const s = await stack(t, {cfg: {delegateDeadlineMs: 60_000}});
   await s.tool('memory_checkpoint', {project_id: 'p', mission_id: 'm', tests: {passed: ['npm test (old run)']}});
   const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'm', goal: 'g', roles: ['qa'], max_iterations: 1, acceptance_criteria: ['tests pass']});
   await waitFor(async () => settled((await statusOf(s, job.job_id)).status));
@@ -475,7 +475,7 @@ test('active job checkpoints require the returned token and persist atomically u
 test('resume keeps the original goal, roles and remaining iterations; cancel never rewrites a finished job', async t => {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
-  const s = await stack(t, {caller: async (target, messages) => { await gate; return {content: `ok ${JSON.stringify(messages).length}`}; }});
+  const s = await stack(t, {cfg: {delegateDeadlineMs: 60_000}, caller: async (target, messages) => { await gate; return {content: `ok ${JSON.stringify(messages).length}`}; }});
   const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'm', goal: 'original goal text', roles: ['security'], max_iterations: 3});
   await s.tool('mission_pause', {job_id: job.job_id});
   release();
