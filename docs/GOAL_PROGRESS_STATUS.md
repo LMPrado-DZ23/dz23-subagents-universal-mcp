@@ -1420,6 +1420,15 @@ EVIDENCE local: `node --test --test-name-pattern="scheduler restart after a mode
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
+## G03 — CI do lock de backup e auditoria nominal de adaptadores — 2026-12-14
+
+- GitHub Actions run `49228159571` concluiu `SUCCESS`, 19/19 jobs, zero falhas, no SHA exato `79bd8a3db34b61f57c71472005e9a5a187ca6fea`. Fecha o CI pendente da política de lock registrada acima; não fecha G03.
+- Reflexão sobre os protótipos atuais encontrou todos os métodos declarados presentes nos dois stores: API de domínio v2, manutenção v2 e orçamento v7. Resultado limitado à presença de métodos/versões; paridade comportamental permanece NOT_VERIFIED e exige comparação de resultados e falhas para operações compartilhadas.
+- Limite operacional registrado: o timeout de 65 s pode atrasar operações de backup; lock genérico e critérios de owner/stale continuam sem exceção.
+- Nenhum requisito-pai foi promovido. Tracker provisório: 0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes; progresso oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: `gh run view 49228159571 --json status,conclusion,headSha,jobs` -> completed/success, 19/19 jobs; SHA `79bd8a3db34b61f57c71472005e9a5a187ca6fea`. Reflexão Node sobre `ProjectMemory` e `SQLiteMemory` comparada às listas exportadas de métodos -> missing `[]` para os três contratos em ambos; esta verificação estática não exercita comportamento.
+
 ## G03 — crash imediatamente antes da publicação de backup/restore SQLite — 2026-12-14
 
 - Ampliei o worker de crash para morrer dentro da chamada de publicação por hard link: no modo `before-link`, encerra sem criar o destino; o modo existente continua encerrando após o link. O novo cenário exercita ambos os caminhos, backup e restore: comprova ausência do destino após o crash, executa retry, verifica cópia íntegra e os dados restaurados, limpa apenas staging órfão com marcador de processo morto e preserva um diretório staging alheio sem marcador.
@@ -1446,6 +1455,6 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 - O teste de crash real agora comprova que o subprocesso morreu, marca o heartbeat do lock como stale (>30 s) no fixture e então executa recuperação através do wrapper bloqueado do startup. Isso prova recuperação para lock stale com dono morto; não mede uma espera real de 31 s nem recuperação antes do limiar natural. Outra regressão confirma que proprietário vivo mantém o lock até liberá-lo, e lock ownerless recém-criado não é removível.
 - Primeiro revisor detectou o risco do override imediato; removido. Revisões de acompanhamento da política substituta estão pendentes.
 
-EVIDENCE final local: `node --test test/memory-erasure-backups.test.js` -> 6/6 PASS; `node --test test/memory-v2.test.js` -> 12/12 PASS; `npm run check` -> 178 arquivos JS, zero lint. Release/public checks e `git diff --check` serão repetidos após esta atualização do checkpoint e manifesto. Dois revisores independentes fizeram leitura estática desta política substituta e não encontraram achados concretos; nenhum executou testes. CI da política substituta ainda não executado. Nenhum requisito-pai foi promovido.
+EVIDENCE final: `node --test test/memory-erasure-backups.test.js` -> 6/6 PASS; `node --test test/memory-v2.test.js` -> 12/12 PASS; `npm run check` -> 178 arquivos JS, zero lint; `npm run check:release` -> PASS (301 arquivos); `npm run check:public` -> PASS (302 rastreados/301 listados); `git diff --check` -> PASS. Dois revisores independentes fizeram leitura estática desta política substituta e não encontraram achados concretos; nenhum executou testes. CI da política substituta concluiu SUCCESS 19/19 em `49228159571`, SHA exato `79bd8a3db34b61f57c71472005e9a5a187ca6fea`. Nenhum requisito-pai foi promovido.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
