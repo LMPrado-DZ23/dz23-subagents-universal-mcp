@@ -97,6 +97,18 @@ test('filesystem snapshot import rejects unsafe paths and corrupt state without 
   assert.equal(await fs.stat(destinationPath).then(() => true, error => error.code !== 'ENOENT'), false);
 });
 
+test('filesystem snapshots reject non-file SQLite adapter paths at the state root', async t => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-snapshot-sqlite-path-'));
+  t.after(() => fs.rm(base, {recursive: true, force: true}));
+  for (const name of ['memory.sqlite', 'memory.sqlite-wal', 'memory.sqlite-shm']) {
+    const root = path.join(base, name);
+    await fs.mkdir(root);
+    const memory = new ProjectMemory(root);
+    await fs.mkdir(path.join(root, name));
+    await assert.rejects(memory.exportSnapshot(), /non-regular SQLite adapter path/);
+  }
+});
+
 test('concurrent filesystem imports to the same absent destination serialize without overwriting the winner', async t => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-snapshot-concurrent-'));
   t.after(() => fs.rm(base, {recursive: true, force: true}));

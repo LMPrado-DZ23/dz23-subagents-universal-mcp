@@ -62,6 +62,31 @@ antes de ativar a cadência. A cada execução, o job exige espaço livre sufici
 para o snapshot mais 10 MiB; armazenamento cheio gera erro no log e nova
 tentativa no próximo ciclo. Configure monitoramento/alertas do volume e planeje
 capacidade, pois o histórico é ilimitado por decisão do proprietário.
+
+#### Rollback operacional de SQLite para filesystem
+
+O rollback verificado restaura uma cópia para um novo diretório e exige troca
+deliberada da configuração. Não há troca automática nem reconciliação de
+escritas divergentes. Para limitar perda entre o snapshot e a retomada, pare
+todos os processos que escrevem no estado antes do backup final e mantenha-os
+parados até concluir a troca:
+
+1. Preserve o diretório SQLite original e confirme que há espaço no destino.
+2. Com `DZ23_MEMORY_STORE=sqlite-wal` e `DZ23_STATE_DIR` apontando ao estado
+   atual, execute `memory backup` para um volume de backup separado.
+3. Restaure com `DZ23_MEMORY_STORE=filesystem` para um diretório novo, fora do
+   estado atual. Confirme a saída `integrity_issues: 0`.
+4. Faça uma leitura de missão e dos dados críticos no diretório restaurado.
+5. Configure o serviço com `DZ23_MEMORY_STORE=filesystem` e
+   `DZ23_STATE_DIR` apontando ao diretório restaurado; reinicie e confira o
+   estado com `doctor` e `missions show`.
+6. Retome os escritores somente após a verificação. Preserve o SQLite original
+   até validar a operação e o backup.
+
+O ensaio automatizado exercita a sequência de backup, restore, leitura pelo CLI
+filesystem e preservação do banco SQLite original. Ele não mede RPO/RTO sob
+carga real, não cobre parada de serviço ou falha de máquina e não reconcilia
+escritas aceitas depois do snapshot; esses cenários permanecem `NOT_VERIFIED`.
 O teste automatizado injeta capacidade insuficiente no `statfs`, verifica `ENOSPC`
 antes da publicação (sem snapshot parcial) e confirma recuperação no ciclo seguinte
 quando há espaço reportado. Outro teste grava parte do arquivo temporário, injeta

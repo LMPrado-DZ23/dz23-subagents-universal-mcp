@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "bc25d9f7cf5e85b8f7c7aab42cf21f1105402ebde8f1446a2048211d562b8519"
+      "sha256": "817e2621a5c9256567e8c06e7f03610874acd4d4d52797e9f46d90ecca27d293"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "9ec5eb05e1a78f77e53a3b7f766a76f63a3bc48ecdcdf247a14e60a898820cb5"
+      "sha256": "d34ff2f2660872bb840a6e9bda30997d8272998256c1b2e6a21e174f3c5f8322"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -688,7 +688,7 @@
     },
     {
       "path": "src/memory-snapshot-filesystem.js",
-      "sha256": "ace04a2e33f90c6c8e33033caa79c9bd6f82eec3ec374050a424c0dc5295ef7d"
+      "sha256": "a133bebd4c634538d4ecbbacaba8d32d4927ab2672d6dc625fc1ec7a518861a6"
     },
     {
       "path": "src/memory-snapshot.js",
@@ -1016,7 +1016,7 @@
     },
     {
       "path": "test/cli.test.js",
-      "sha256": "4b1f262a1a3b1d9d1baa96a028b537bfb3847761da4c6c86b72b435d7bed99e3"
+      "sha256": "6c1aa03d5cb57a5d07515dd853001da4d9fb73ae43fc6d88b5633577ecb994f1"
     },
     {
       "path": "test/coordination.test.js",
@@ -1096,7 +1096,7 @@
     },
     {
       "path": "test/memory-snapshot.test.js",
-      "sha256": "36dcc900ce924390802cf5d093a9b6921e4639c7b4ebbd0f9f294ddc5bc675d9"
+      "sha256": "ab91f5ea05b83e7bfd95d8bcec9865645fabe168133470dbd385c30dfefb2374"
     },
     {
       "path": "test/memory-store-factory.test.js",

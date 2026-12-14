@@ -43,6 +43,12 @@ async function collectFiles(dir, prefix = '', budget = {bytes: 0}) {
     const relative = prefix ? `${prefix}/${child.name}` : child.name;
     const stat = await fs.lstat(filename);
     if (stat.isSymbolicLink()) throw new Error(`Snapshot refused a symbolic link: ${relative}`);
+    // SQLite state is stored by its own adapter and must never be interpreted as
+    // UTF-8 filesystem-memory entries during legacy-memory detection.
+    if (!prefix && ['memory.sqlite', 'memory.sqlite-wal', 'memory.sqlite-shm'].includes(child.name)) {
+      if (!stat.isFile()) throw new Error(`Snapshot refused a non-regular SQLite adapter path: ${relative}`);
+      continue;
+    }
     if (relative === 'usage/daily/budget-reservations.json') continue;
     // Learned routing telemetry is disposable and is not part of the portable memory contract.
     if (relative === 'providers/routing-stats.json') continue;

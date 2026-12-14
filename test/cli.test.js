@@ -13,6 +13,8 @@ import {sha256Hex} from '../src/auth.js';
 const source = fileURLToPath(new URL('../', import.meta.url));
 const SECRET = 'cli-provider-secret-value-0000';
 const TOKEN = 'cli-http-token-value-for-tests-000000';
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const sqliteAvailable = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
 
 async function fixture(t) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-cli-'));
@@ -244,6 +246,68 @@ test('memory backup creates a unique verified portable snapshot and restore writ
   const refused = await cli(f, ['memory', 'restore', '--input', tamperedFile, '--destination', tamperedTarget, '--yes', '--json']);
   assert.equal(refused.status, 1);
   await assert.rejects(fsp.stat(tamperedTarget), {code: 'ENOENT'});
+});
+
+test('SQLite memory backup can be restored into a verified filesystem rollback profile', {
+  skip: !sqliteAvailable && 'node:sqlite requires --experimental-sqlite on Node 22.5-22.12 and 23.0-23.3'
+}, async t => {
+  const f = await fixture(t);
+  await fsp.mkdir(f.state, {recursive: true});
+  const {SQLiteMemory} = await import('../src/sqlite-memory.js');
+  const sqlite = new SQLiteMemory(path.join(f.state, 'memory.sqlite'));
+  await sqlite.startMission('rollback-project', 'rollback-mission', {goal: 'verify portable SQLite rollback'});
+  await sqlite.appendEvent('rollback-project', 'rollback-mission', 'post-upgrade-write', {revision: 'sqlite-only'});
+  await sqlite.recordCheckpoint('rollback-project', 'rollback-mission', {summary: 'checkpoint after SQLite writes'});
+  await sqlite.recordUsage('rollback-project', 'rollback-mission', {
+    usage_id: 'rollback-usage-1', schema: 1, at: '2026-12-14T12:00:00.000Z', provider: 'local', model: 'rollback-fixture',
+    role: 'worker', status: 'success', input_tokens: 3, output_tokens: 2, total_tokens: 5,
+    estimated_cost_usd: 0.001, cost_source: 'configured_price'
+  });
+  await sqlite.updateProviderStatus('rollback-fixture', current => ({...current, healthy: true, verified_at: '2026-12-14T12:00:00.000Z'}));
+  assert.deepEqual(sqlite.inspectIntegrity().issues, []);
+  assert.equal((await sqlite.exportSnapshot()).source.adapter, 'sqlite-wal-prototype');
+  await fsp.stat(path.join(f.state, 'memory.sqlite-wal'));
+  await fsp.stat(path.join(f.state, 'memory.sqlite-shm'));
+
+  const backupDir = path.join(f.dir, 'sqlite-portable-backups');
+  await fsp.mkdir(backupDir);
+  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json'], {env: {DZ23_MEMORY_STORE: 'sqlite-wal'}});
+  sqlite.close();
+  assert.equal(backup.status, 0, `${backup.stderr}\n${backup.stdout}`);
+  assert.equal(backup.json().adapter, 'sqlite-wal-prototype');
+  const sqliteSnapshot = JSON.parse(await fsp.readFile(backup.json().path, 'utf8'));
+  assert.equal(sqliteSnapshot.source.adapter, 'sqlite-wal-prototype');
+
+  const rollbackDir = path.join(f.dir, 'filesystem-rollback-state');
+  const restored = await cli(f, ['memory', 'restore', '--input', backup.json().path, '--destination', rollbackDir, '--yes', '--json'], {
+    env: {DZ23_MEMORY_STORE: 'filesystem'}
+  });
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.equal(restored.json().integrity_issues, 0);
+  await assert.rejects(fsp.stat(path.join(rollbackDir, 'memory.sqlite')), {code: 'ENOENT'});
+
+  const filesystem = new ProjectMemory(rollbackDir);
+  assert.equal((await filesystem.getMission('rollback-project', 'rollback-mission')).goal, 'verify portable SQLite rollback');
+  const events = (await filesystem.readJournal('rollback-project', 'rollback-mission')).events;
+  assert.deepEqual(events.map(event => [event.type, event.payload.revision]), [['post-upgrade-write', 'sqlite-only']]);
+  assert.equal((await filesystem.listMissions('rollback-project')).length, 1);
+  assert.equal((await filesystem.usageRecords('rollback-project', 'rollback-mission')).length, 1);
+  const checkpointDir = path.join(rollbackDir, 'projects', 'rollback-project', 'missions', 'rollback-mission', 'checkpoints');
+  const checkpointFiles = await fsp.readdir(checkpointDir);
+  assert.equal(checkpointFiles.length, 1);
+  assert.equal(JSON.parse(await fsp.readFile(path.join(checkpointDir, checkpointFiles[0]), 'utf8')).summary, 'checkpoint after SQLite writes');
+  assert.equal((await filesystem.getDailyUsage('2026-12-14')).calls, 1);
+  assert.equal((await filesystem.getProviderStatus()).providers['rollback-fixture'].healthy, true);
+  assert.deepEqual((await filesystem.inspectIntegrity()).issues, []);
+
+  const reopened = await cli({...f, state: rollbackDir, env: {...f.env, DZ23_STATE_DIR: rollbackDir, DZ23_MEMORY_STORE: 'filesystem'}}, ['missions', 'show', 'rollback-project', 'rollback-mission', '--json']);
+  assert.equal(reopened.status, 0, reopened.stderr);
+  assert.equal(reopened.json().state.goal, 'verify portable SQLite rollback');
+
+  const original = new SQLiteMemory(path.join(f.state, 'memory.sqlite'));
+  assert.equal(original.db.prepare('PRAGMA user_version').get().user_version, 8);
+  assert.equal((await original.getMission('rollback-project', 'rollback-mission')).goal, 'verify portable SQLite rollback');
+  original.close();
 });
 
 test('memory backup refuses the active state path and restore refuses an existing target', async t => {
