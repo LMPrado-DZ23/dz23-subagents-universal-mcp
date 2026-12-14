@@ -66,7 +66,7 @@ Esta reconciliação reduz a lacuna de localização por tipo de registro, mas n
 
 ### Revisão independente da reconciliação — 2026-12-14
 
-Pauli revisou read-only esta reconciliação contra GOAL §8: confirmou os oito conjuntos de campos, nenhuma omissão normativa e nenhuma alegação de execução/aceite. Apontou (P2) que “checkpoint persistido do harness” não tinha caminho verificável e (P3) que a linha TASKS não nomeava os testes. Corrigi a primeira lacuna para declarar que nenhum checkpoint versionado do harness foi localizado e listei os quatro arquivos de teste relacionados com o limite explícito de que são fatias, não prova integrada. O revisor não executou testes; G00/U15/U17 continuam abertos.
+Um revisor independente read-only comparou esta reconciliação ao GOAL §8: confirmou os oito conjuntos de campos, nenhuma omissão normativa e nenhuma alegação de execução/aceite. Apontou (P2) que “checkpoint persistido do harness” não tinha caminho verificável e (P3) que a linha TASKS não nomeava os testes. Corrigi a primeira lacuna para declarar que nenhum checkpoint versionado do harness foi localizado e listei os quatro arquivos de teste relacionados com o limite explícito de que são fatias, não prova integrada. O revisor não executou testes; G00/U15/U17 continuam abertos.
 
 ## Limites e decisões em aberto
 
