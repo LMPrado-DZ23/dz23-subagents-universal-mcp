@@ -136,7 +136,7 @@
     },
     {
       "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
-      "sha256": "b8562afba4d6cd3ae5e20cebb81e6299f7e4f81aad32e0ac697abf4c3d466df8"
+      "sha256": "7b17e7f8896b56677161ef639ca449231249a64c54bb177dfa1af37cc258bd44"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -144,7 +144,7 @@
     },
     {
       "path": "docs/CLI_DELEGATION_TRACEABILITY.md",
-      "sha256": "35f0157f9dad7353f905d652dec9fee379195eedd4a7fd70b01c1f34281115ee"
+      "sha256": "563766d9abb163e0af1dd535d0cf8fe6383cb80b0b442d7d5084b886f10ba4a3"
     },
     {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "76c5cea38994be8079685ff05f39867df1d4e45a52e8ad7d301e7dc485748ede"
+      "sha256": "803af54511eeed0facc772092733190c95902dea5b2a3231d644a1a5f069a32d"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
