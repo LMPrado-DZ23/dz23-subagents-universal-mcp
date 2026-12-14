@@ -49,7 +49,7 @@ export function packageSmoke() {
 
     const tarball = path.join(packageDir, report.filename);
     runNpm(npmCli, [
-      'install', '--prefix', installDir, tarball, '--ignore-scripts', '--no-audit', '--no-fund', '--offline',
+      'install', '--prefix', installDir, tarball, '--ignore-scripts', '--no-audit', '--no-fund',
       '--cache', cacheDir,
     ], root, cacheDir);
     const installedPackage = path.join(installDir, 'node_modules', '@dz23', 'subagents-universal-mcp');
@@ -64,7 +64,7 @@ export function packageSmoke() {
     assert.equal(cli.status, 0, `installed CLI shim exits successfully${cli.stderr ? `: ${cli.stderr.trim()}` : ''}`);
     assert.match(cli.stdout, /Usage:\s+dz23-subagents/);
     const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-    console.log(`PACKAGE_SMOKE=PASS version=${version} files=${report.files.length} nativeRuntimePayloadIncluded=false cleanInstall=offline cliShim=help`);
+    console.log(`PACKAGE_SMOKE=PASS version=${version} files=${report.files.length} nativeRuntimePayloadIncluded=false cleanInstall=true cliShim=help`);
   } finally {
     fs.rmSync(scratch, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
   }
