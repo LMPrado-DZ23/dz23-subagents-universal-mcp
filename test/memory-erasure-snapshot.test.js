@@ -20,6 +20,11 @@ async function seededMemory(root) {
   return memory;
 }
 
+async function readStoredDailyUsage(store, day) {
+  if (typeof store.dailyUsageStored === 'function') return store.dailyUsageStored(day);
+  return JSON.parse(await fs.readFile(path.join(store.usageDir(), `${day}.json`), 'utf8'));
+}
+
 test('filesystem and SQLite mission/project erasure return the same public result shape', async t => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-erasure-adapter-parity-'));
   const stores = [new ProjectMemory(path.join(base, 'filesystem')), new SQLiteMemory(path.join(base, 'memory.sqlite'))];
@@ -51,29 +56,37 @@ test('filesystem and SQLite project erasure preserve system usage and other-proj
   t.after(async () => { stores[1].close(); await fs.rm(base, {recursive: true, force: true}); });
   const outcomes = [];
   for (const store of stores) {
-    for (const [project, mission] of [['alpha', 'one'], ['beta', 'one']]) {
+    for (const [project, mission, inputTokens, outputTokens] of [['alpha', 'one', 10, 2], ['beta', 'one', 20, 3]]) {
       await store.initProject(project);
       await store.startMission(project, mission);
       await store.recordUsage(project, mission, {usage_id: `${project}-usage`, at: '2026-12-10T12:00:00.000Z',
-        status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
+        status: 'success', provider: 'fixture', model: 'fixture', input_tokens: inputTokens, output_tokens: outputTokens,
+        total_tokens: inputTokens + outputTokens, estimated_cost_usd: inputTokens / 40});
     }
     await store.recordSystemUsage({usage_id: 'system-usage', at: '2026-12-10T12:00:00.000Z',
       status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 5, output_tokens: 1, total_tokens: 6, estimated_cost_usd: 0.10});
-    await store.eraseProject('alpha');
+    const erasure = await store.eraseProject('alpha');
     outcomes.push({
+      erasure,
       daily: await store.getDailyUsage('2026-12-10'),
+      storedDaily: await readStoredDailyUsage(store, '2026-12-10'),
       remainingProjects: await store.listProjects(),
       betaUsage: (await store.getProject('beta')).usage_totals,
       betaReceipts: await store.usageRecords('beta', 'one')
     });
   }
   assert.deepEqual(outcomes[0], outcomes[1]);
+  assert.equal(outcomes[0].erasure.usage_removed.input_tokens, 10);
   assert.deepEqual(outcomes[0].remainingProjects, ['beta']);
   assert.equal(outcomes[0].daily.calls, 2);
-  assert.equal(outcomes[0].daily.input_tokens, 15);
-  assert.equal(outcomes[0].betaUsage.calls, 1);
+  assert.equal(outcomes[0].daily.input_tokens, 25);
+  assert.equal(outcomes[0].betaUsage.input_tokens, 20);
   assert.equal(outcomes[0].betaReceipts.length, 1);
-  assert.equal(outcomes[0].betaReceipts[0].input_tokens, 10);
+  assert.equal(outcomes[0].betaReceipts[0].input_tokens, 20);
+  assert.deepEqual(Object.keys(outcomes[0].storedDaily._usage_attribution), ['beta']);
+  assert.equal(outcomes[0].storedDaily._usage_attribution.beta.one.input_tokens, 20);
+  assert.deepEqual(outcomes[0].storedDaily._usage_receipt_attribution, {['beta-usage']: {project_id: 'beta', mission_id: 'one'}});
+  assert.deepEqual(Object.keys(outcomes[0].storedDaily._usage_receipts).sort(), ['beta-usage', 'system-usage']);
 });
 
 test('filesystem and SQLite mission erasure preserve system usage and unrelated missions', async t => {
@@ -82,17 +95,20 @@ test('filesystem and SQLite mission erasure preserve system usage and unrelated 
   t.after(async () => { stores[1].close(); await fs.rm(base, {recursive: true, force: true}); });
   const outcomes = [];
   for (const store of stores) {
-    for (const [project, mission] of [['alpha', 'remove'], ['alpha', 'keep'], ['beta', 'keep']]) {
+    for (const [project, mission, inputTokens, outputTokens] of [['alpha', 'remove', 10, 1], ['alpha', 'keep', 20, 2], ['beta', 'keep', 30, 3]]) {
       await store.initProject(project);
       await store.startMission(project, mission);
       await store.recordUsage(project, mission, {usage_id: `${project}-${mission}`, at: '2026-12-10T12:00:00.000Z',
-        status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 10, output_tokens: 2, total_tokens: 12, estimated_cost_usd: 0.25});
+        status: 'success', provider: 'fixture', model: 'fixture', input_tokens: inputTokens, output_tokens: outputTokens,
+        total_tokens: inputTokens + outputTokens, estimated_cost_usd: inputTokens / 40});
     }
     await store.recordSystemUsage({usage_id: 'system-mission-erasure', at: '2026-12-10T12:00:00.000Z',
       status: 'success', provider: 'fixture', model: 'fixture', input_tokens: 5, output_tokens: 1, total_tokens: 6, estimated_cost_usd: 0.10});
-    await store.eraseMission('alpha', 'remove');
+    const erasure = await store.eraseMission('alpha', 'remove');
     outcomes.push({
+      erasure,
       daily: await store.getDailyUsage('2026-12-10'),
+      storedDaily: await readStoredDailyUsage(store, '2026-12-10'),
       projects: await store.listProjects(),
       alphaUsage: (await store.getProject('alpha')).usage_totals,
       keptMission: await store.getMission('alpha', 'keep').then(({status, goal, usage}) => ({status, goal, usage})),
@@ -101,13 +117,23 @@ test('filesystem and SQLite mission erasure preserve system usage and unrelated 
     });
   }
   assert.deepEqual(outcomes[0], outcomes[1]);
+  assert.equal(outcomes[0].erasure.usage_removed.input_tokens, 10);
   assert.deepEqual(outcomes[0].projects, ['alpha', 'beta']);
   assert.equal(outcomes[0].daily.calls, 3);
-  assert.equal(outcomes[0].daily.input_tokens, 25);
+  assert.equal(outcomes[0].daily.input_tokens, 55);
   assert.equal(outcomes[0].alphaUsage.calls, 1);
   assert.equal(outcomes[0].keptMissionReceipts.length, 1);
-  assert.equal(outcomes[0].keptMissionReceipts[0].input_tokens, 10);
-  assert.equal(outcomes[0].otherProjectUsage.calls, 1);
+  assert.equal(outcomes[0].keptMissionReceipts[0].input_tokens, 20);
+  assert.equal(outcomes[0].otherProjectUsage.input_tokens, 30);
+  assert.deepEqual(Object.keys(outcomes[0].storedDaily._usage_attribution).sort(), ['alpha', 'beta']);
+  assert.equal(outcomes[0].storedDaily._usage_attribution.alpha.keep.input_tokens, 20);
+  assert.equal(Object.hasOwn(outcomes[0].storedDaily._usage_attribution.alpha, 'remove'), false);
+  assert.equal(outcomes[0].storedDaily._usage_attribution.beta.keep.input_tokens, 30);
+  assert.deepEqual(outcomes[0].storedDaily._usage_receipt_attribution, {
+    ['alpha-keep']: {project_id: 'alpha', mission_id: 'keep'},
+    ['beta-keep']: {project_id: 'beta', mission_id: 'keep'}
+  });
+  assert.deepEqual(Object.keys(outcomes[0].storedDaily._usage_receipts).sort(), ['alpha-keep', 'beta-keep', 'system-mission-erasure']);
 });
 
 test('mission erasure rewrites a portable snapshot and preserves other missions and project usage totals', async t => {

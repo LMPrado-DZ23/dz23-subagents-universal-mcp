@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "d880caa10385e27fe23c2d62727b5f40cf31ad4c54f94d889d42c3878deaab12"
+      "sha256": "5ef66fddbd72632b9ce19c740527e441853357c78f73c1924cf221e10c390712"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -1084,7 +1084,7 @@
     },
     {
       "path": "test/memory-erasure-snapshot.test.js",
-      "sha256": "ec5e343d4a366f416352f381c81b00ab822dfd6ac4f502050d320724a49b9d7b"
+      "sha256": "8675c1bf6db113d5ee8b28caffef385c657f530a93f2e8d17ea725b2426be1dd"
     },
     {
       "path": "test/memory-erasure-startup.test.js",
