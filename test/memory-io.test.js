@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,56 @@ async function tempMemory(t) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-memio-'));
   t.after(() => fsp.rm(dir, {recursive: true, force: true}));
   return {dir, memory: new ProjectMemory(dir)};
+}
+
+function spawnFilesystemUsageWriter(root, startFile, workerId, count) {
+  const source = `
+    import fs from 'node:fs/promises';
+    import {ProjectMemory} from ${JSON.stringify(new URL('../src/memory.js', import.meta.url).href)};
+    const memory = new ProjectMemory(process.argv[1]);
+    process.stdout.write('READY\\n');
+    while (true) {
+      try { await fs.access(process.argv[2]); break; }
+      catch { await new Promise(resolve => setTimeout(resolve, 5)); }
+    }
+    for (let i = 0; i < Number(process.argv[4]); i++) {
+      await memory.recordUsage('shared', 'mission', {
+        usage_id: process.argv[3] + '-' + i,
+        at: '2026-12-10T12:00:00.000Z', status: 'success', provider: 'fixture', model: 'fixture',
+        input_tokens: 1, output_tokens: 2, total_tokens: 3, estimated_cost_usd: 0.001
+      });
+    }
+    process.stdout.write('DONE\\n');
+  `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source, root, startFile, workerId, String(count)], {stdio: ['ignore', 'pipe', 'pipe']});
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', chunk => { stdout = `${stdout}${chunk}`.slice(-2000); });
+  child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
+  const ready = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { child.kill(); reject(new Error(`Filesystem usage writer ${workerId} did not become ready: ${stderr}`)); }, 15_000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    const poll = () => {
+      if (stdout.includes('READY')) { clearTimeout(timeout); resolve(); }
+      else if (child.exitCode !== null || child.signalCode !== null) {
+        clearTimeout(timeout);
+        reject(new Error(`Filesystem usage writer ${workerId} exited before ready: ${stderr}`));
+      } else setTimeout(poll, 10);
+    };
+    poll();
+  });
+  const exit = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { child.kill(); reject(new Error(`Filesystem usage writer ${workerId} timed out: ${stderr}`)); }, 120_000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    child.once('close', code => {
+      clearTimeout(timeout);
+      code === 0 && stdout.includes('DONE') ? resolve() : reject(new Error(`Filesystem usage writer ${workerId} exited ${code}: ${stderr}`));
+    });
+  });
+  exit.catch(() => {});
+  return {ready, exit, terminate: () => child.kill()};
 }
 
 // Regression: on Windows, renaming state.json failed with EPERM while budget admission
@@ -34,6 +85,39 @@ test('state writes survive concurrent unlocked readers', {timeout: 60_000}, asyn
   const state = await memory.getMission('p', 'm');
   assert.deepEqual([state.usage.calls, state.sequence, state.usage.cost_usd], [12, 12, 0.012]);
   assert.deepEqual((await fsp.readdir(memory.missionDir('p', 'm'))).filter(name => name.endsWith('.tmp')), []);
+});
+
+test('filesystem usage accounting does not lose writes from concurrent processes', {timeout: 180_000}, async t => {
+  const {dir, memory} = await tempMemory(t);
+  await memory.initProject('shared');
+  await memory.startMission('shared', 'mission');
+  const startFile = path.join(dir, 'start-concurrent-usage-writers');
+  const workers = [
+    spawnFilesystemUsageWriter(dir, startFile, 'writer-a', 12),
+    spawnFilesystemUsageWriter(dir, startFile, 'writer-b', 12)
+  ];
+  t.after(async () => {
+    for (const worker of workers) worker.terminate();
+    await Promise.allSettled(workers.map(worker => worker.exit));
+  });
+  await Promise.all(workers.map(worker => worker.ready));
+  await fsp.writeFile(startFile, 'start');
+  await Promise.all(workers.map(worker => worker.exit));
+
+  const [mission, project, daily, receipts] = await Promise.all([
+    memory.getMission('shared', 'mission'), memory.getProject('shared'), memory.getDailyUsage('2026-12-10'),
+    memory.usageRecords('shared', 'mission', 100)
+  ]);
+  assert.deepEqual([mission.usage.calls, project.usage_totals.calls, daily.calls, receipts.length], [24, 24, 24, 24]);
+  assert.deepEqual([daily.input_tokens, daily.output_tokens, daily.total_tokens, daily.cost_usd], [24, 48, 72, 0.024]);
+  const receiptStore = JSON.parse(await fsp.readFile(path.join(memory.usageDir(), '2026-12-10.json'), 'utf8'));
+  const usageIds = Array.from({length: 12}, (_, index) => [`writer-a-${index}`, `writer-b-${index}`]).flat().sort();
+  assert.deepEqual(Object.keys(receiptStore._usage_receipts).sort(), usageIds);
+  assert.deepEqual(Object.keys(receiptStore._usage_receipt_attribution).sort(), usageIds);
+  assert.deepEqual(receiptStore._usage_attribution.shared.mission, {
+    calls: 24, failed_calls: 0, input_tokens: 24, output_tokens: 48, total_tokens: 72, cost_usd: 0.024, unknown_cost_calls: 0
+  });
+  assert.ok(Object.values(receiptStore._usage_receipt_attribution).every(owner => owner.project_id === 'shared' && owner.mission_id === 'mission'));
 });
 
 test('atomic writes retry transient sharing errors and clean up after persistent failure', {timeout: 60_000}, async t => {
