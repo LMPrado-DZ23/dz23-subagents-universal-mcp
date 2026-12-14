@@ -16,6 +16,64 @@ const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Loc
 const exe = name => (process.platform === 'win32' ? `${name}.exe` : name);
 const npmBin = (...parts) => path.join(APPDATA, 'npm', 'node_modules', ...parts);
 const STATUS_TTL_MS = 5 * 60 * 1000;
+// Discovery catalog only: finding an executable never enables or executes it. A task adapter and its policy
+// must be explicitly implemented and verified before a discovered CLI can receive work.
+export const CLI_DISCOVERY_CATALOG = Object.freeze([
+  {id: 'claude-code', aliases: ['claude'], label: 'Claude Code', category: 'official'},
+  {id: 'codex-cli', aliases: ['codex'], label: 'OpenAI Codex CLI', category: 'official'},
+  {id: 'antigravity', aliases: ['agy'], label: 'Google Antigravity CLI', category: 'official'},
+  {id: 'gemini-cli', aliases: ['gemini'], label: 'Gemini CLI', category: 'official'},
+  {id: 'copilot-cli', aliases: ['copilot'], label: 'GitHub Copilot CLI', category: 'official'},
+  {id: 'github-cli', aliases: ['gh'], label: 'GitHub CLI (not Copilot agent capability)', category: 'utility'},
+  {id: 'kiro', aliases: ['kiro', 'kiro-cli'], label: 'Kiro CLI', category: 'official'},
+  {id: 'mistral-vibe', aliases: ['vibe'], label: 'Mistral Vibe CLI', category: 'official'},
+  {id: 'qwen-code', aliases: ['qwen'], label: 'Qwen Code', category: 'official'},
+  {id: 'kimi-code', aliases: ['kimi'], label: 'Kimi Code', category: 'official'},
+  {id: 'grok-build', aliases: ['grok'], label: 'Grok Build CLI', category: 'official'},
+  {id: 'opencode', aliases: ['opencode'], label: 'OpenCode', category: 'multi-provider'},
+  {id: 'aider', aliases: ['aider'], label: 'Aider', category: 'multi-provider'},
+  {id: 'goose', aliases: ['goose'], label: 'Goose', category: 'multi-provider'},
+  {id: 'cline', aliases: ['cline'], label: 'Cline CLI', category: 'multi-provider'},
+  {id: 'kilo', aliases: ['kilo'], label: 'Kilo CLI', category: 'multi-provider'},
+  {id: 'continue', aliases: ['cn'], label: 'Continue CLI', category: 'multi-provider'},
+  {id: 'crush', aliases: ['crush'], label: 'Crush', category: 'multi-provider'},
+  {id: 'pi', aliases: ['pi'], label: 'Pi', category: 'multi-provider'},
+  {id: 'openhands', aliases: ['openhands'], label: 'OpenHands', category: 'multi-provider'},
+  {id: 'hermes', aliases: ['hermes'], label: 'Hermes Agent', category: 'multi-provider'},
+  {id: 'amp', aliases: ['amp'], label: 'Amp', category: 'multi-provider'},
+  {id: 'deepseek-harness', aliases: ['deepseek'], label: 'DeepSeek Harness', category: 'multi-provider'},
+  {id: 'ollama', aliases: ['ollama'], label: 'Ollama', category: 'local-runtime'},
+  {id: 'llama-cpp', aliases: ['llama-cli', 'llama-server'], label: 'llama.cpp', category: 'local-runtime'},
+  {id: 'lm-studio', aliases: ['lms'], label: 'LM Studio CLI', category: 'local-runtime'},
+  {id: 'llm', aliases: ['llm'], label: 'LLM CLI', category: 'utility'},
+  {id: 'shell-gpt', aliases: ['sgpt'], label: 'ShellGPT', category: 'utility'},
+  {id: 'fabric', aliases: ['fabric'], label: 'Fabric', category: 'utility'},
+  {id: 'mods', aliases: ['mods'], label: 'Mods', category: 'utility'},
+  {id: 'amux', aliases: ['amux'], label: 'amux', category: 'orchestration'}
+]);
+
+function locateCommand(name, env = process.env) {
+  const dirs = String(env.PATH || env.Path || '').split(path.delimiter).filter(Boolean);
+  const extensions = process.platform === 'win32'
+    ? [...new Set([...String(env.PATHEXT || '.EXE;.CMD;.BAT;.COM').split(';'), '.PS1'].filter(Boolean).map(ext => ext.toLowerCase()))]
+    : [''];
+  for (const dir of dirs) {
+    const candidates = process.platform === 'win32' && path.extname(name) ? [name] : extensions.map(ext => `${name}${ext}`);
+    for (const candidate of candidates) {
+      const full = path.join(dir, candidate);
+      try { if (fs.statSync(full).isFile()) return full; } catch { /* continue search */ }
+    }
+  }
+  return null;
+}
+
+/** Locate known CLI names without executing unknown programs or inspecting credential files. */
+export function discoverCliExecutables(env = process.env) {
+  return CLI_DISCOVERY_CATALOG.map(entry => {
+    const matches = entry.aliases.map(alias => ({alias, path: locateCommand(alias, env)})).filter(item => item.path);
+    return {...entry, installed: matches.length > 0, matches, task_adapter: Object.hasOwn(CLI_SPECS, entry.id)};
+  });
+}
 // Removed from the child environment: provider/API settings that would switch a CLI to per-token billing, this
 // server's own settings, and anything that looks like a credential. The CLI keeps its own login files in the user profile.
 const API_KEY_ENV = /^(?:ANTHROPIC_|OPENAI_|GOOGLE_GENAI|GOOGLE_API|VERTEX|DASHSCOPE_|OPENROUTER_|DZ23_|CLAUDECODE|CLAUDE_CODE_|AWS_|AZURE_)|API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY/i;

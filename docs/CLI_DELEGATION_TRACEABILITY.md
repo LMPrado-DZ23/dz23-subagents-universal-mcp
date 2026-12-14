@@ -1,0 +1,65 @@
+# CLI subagents: traceability and current evidence
+
+Date: 2026-12-14
+Owner addendum: `STATE/DZ23_ADENDO_CLI_REAL_DELEGATION.txt`
+Source SHA-256: `988F5CEF100E1BE5F871C2821D27729D04F023AFAB58333F5FF16DE3D31BAF9D`
+Read-only implementation audit base: `7510f63b83261df592f289a30ec95122c1052f71`
+
+## Scope and reporting rule
+
+The addendum details existing gates U02, U06, U09, U11, U21 and U24. It does not add a new parent requirement ID. G00 has not frozen the atomized denominator, so the official project percentage remains `NOT_VERIFIED`; this addendum may require new subchecks in the candidate matrix, which must be reconciled during G00 rather than silently counted or excluded.
+
+Report each CLI separately by exact version and operation. A CLI advertised as an account text provider is not thereby a workspace agent, an MCP client, or a resumable cross-harness session. Use the Plan's states (`VERIFIED_NATIVE`, `VERIFIED_MCP`, `VERIFIED_ADAPTER`, `UNSUPPORTED`, `NOT_VERIFIED`) only for the operation and client/version proved by evidence. Fixture-only coverage does not establish a real runtime capability.
+
+## Capability inventory from the current code
+
+| Operation | Current observation | State |
+|---|---|---|
+| Host connects to DZ23 over MCP | Existing evidence covers MCP Inspector and a read-only Codex app-server tool call in the existing matrix. It does not establish every CLI as an MCP host or prove agent-task execution. | `VERIFIED_MCP` for the cited client/operation only; full matrix `NOT_VERIFIED` |
+| DZ23 invokes an account CLI for a text response | `src/cli-providers.js:257-289` routes a prompt through `callCli`, creates a fresh temporary directory, parses text, and returns it. Account status and policy are checked first. Runtime calls with authenticated CLIs were not exercised in this audit. | Implemented adapter; runtime `NOT_VERIFIED` |
+| Child CLI reads an authorized project checkout as an agent | The current `callCli` sets `cwd` to the newly created temporary directory (`src/cli-providers.js:272-276`). The Codex adapter is read-only but targets that temporary directory; Claude disables tools and uses an empty MCP configuration. Existing context attachment is data in a prompt, not child-process workspace access. | `NOT_VERIFIED` |
+| Child CLI writes a scoped isolated worktree | The text provider path has no per-task worktree or file-scope enforcement. G08-gated write scenarios are not implemented or exercised by this audit. | `NOT_VERIFIED`; execute only after G08 policy authorizes the slice |
+| Another harness resumes the same DZ23 mission after restart | Durable DZ23 jobs, leases, and checkpoints exist, but these do not prove that a native child CLI session can be transferred or resumed by another client. | `NOT_VERIFIED` |
+
+The temporary directory in `callCli` is not an OS sandbox. Environment filtering, timeouts, process-tree cancellation, and output caps do not prove filesystem, network, credential, or tool isolation. Gemini is policy-blocked for third-party OAuth; several other CLI adapters are disabled pending tool-isolation policy. A capability must fail closed if the actual environment cannot enforce its required boundary.
+
+## Addendum scenarios mapped to existing gates
+
+| Scenario | Existing gate mapping | Acceptance evidence required | Current state |
+|---|---|---|---|
+| CLI-01 Claude Code → DZ23 MCP → Codex CLI, read-only review | U02, U06, U09, U11, U21 | Exact client/CLI versions, approved checkout SHA, effective read-only policy, child result linked to mission/task/job, unchanged worktree, sanitized output. | `NOT_VERIFIED`; no runtime call performed |
+| CLI-02 Codex → DZ23 MCP → Claude Code, timeout/cancel/restart | U02, U06, U11, U21, U24 | Reverse flow; client-visible timeout/cancellation, child process tree terminated, durable terminal state and evidence after DZ23 restart. | `NOT_VERIFIED`; no runtime call performed |
+| CLI-03 missing CLI, invalid login/quota, invalid output, write attempt, out-of-root access | U06, U09, U11, U21 | Per-failure reason and state; fail closed; record an authorized fallback and its actual capability without treating text fallback as workspace execution. | `NOT_VERIFIED`; fixtures are not runtime proof |
+| CLI-04 controlled code change in isolated worktree | G08, U09, U11, U21 | Only after G08 authorizes writes: task-scoped worktree and permissions, allowlisted test, diff/evidence, untouched main worktree until explicit integration, reconciliation before retry after uncertain effects. | `NOT_VERIFIED`; G08 gate not accepted |
+| CLI-05 direct vs DZ23 vs PAL Clink comparison | U14, U24 | Same task/SHA/CLI/model/policy where feasible; checkout of test; comparable permissions; measured success, intervention, duration and recovery. Report observed tools separately when equivalent setup is impossible. | `NOT_VERIFIED`; PAL availability and runs not checked |
+
+Gemini CLI, Qwen Code, and the third real client are classified only by capabilities demonstrated for their exact version and operation. Login, license, quota, policy, or environment failures remain attached to the relevant matrix row; they do not become support claims.
+
+## Next authorized read-only implementation slice
+
+The owner supplied a catalog of officially branded CLIs, open-source agents, local runtimes, and utilities. `src/cli-providers.js` now has an automatic executable discovery catalog; `accountStatus` reports installed aliases and whether a DZ23 adapter exists. Detection searches `PATH` only and does not execute unknown binaries or inspect credentials. This session discovered these 13 entries in `PATH`:
+
+`claude`, `codex`, `gemini`, `copilot`, `gh`, `vibe`, `qwen`, `kimi`, `grok`, `opencode`, `aider`, `cline`, `ollama`.
+
+For seven CLIs, `--version` was explicitly run; those commands establish installation/version only, not login, policy, or task capability:
+
+| Command | Observed version | Capability in DZ23 |
+|---|---|---|
+| `codex` | 0.172.0 | Existing text adapter; workspace agent NOT_VERIFIED |
+| `claude` | 2.1.346 | Existing text adapter; workspace agent NOT_VERIFIED |
+| `gemini` | 0.71.1 | Existing adapter remains policy-blocked |
+| `qwen` | 0.29.1 | Existing text adapter; workspace agent NOT_VERIFIED |
+| `aider` | 0.86.2 | Discovered only; no task adapter |
+| `cline` | 3.0.76 | Discovered only; no task adapter |
+| `opencode` | 1.19.6 | Existing adapter remains policy-blocked |
+
+Detected but not version-checked: `copilot`, `gh`, `vibe`, `kimi`, `grok`, `ollama`. For the remaining catalog aliases, installation was not detected on this host at this check. Account authentication states were not queried. `gh` is identified as GitHub CLI and is not represented as Copilot agent capability. `llama-server` is a local inference server command; discovery does not establish it as an autonomous CLI agent. The `copilot` executable is discovered, but its current provider adapter is policy-blocked pending tool isolation evidence.
+
+1. Extend the catalog when new CLIs are appropriate; discovery remains separate from execution support.
+2. Specify a versioned task-adapter contract separate from text completion, including read/write scope, effect class, workspace identity, timeout, cancellation, network policy, output limits, and result linkage to `mission_id`, `task_id`, and `job_id`.
+3. Verify whether each host CLI can actually enforce the requested policy on this OS. A prompt-level role or a temporary directory is not enforcement. If a required policy cannot be enforced, mark that operation `UNSUPPORTED` for the profile and do not launch it.
+4. Implement one read-only end-to-end slice only after the contract, policy boundary, and exact authorized client are verified. Keep CLI-04 conditional on G08. Do not change unrelated gate denominators or claim native-session portability.
+
+## Evidence and limitations
+
+Read-only audit inspected `src/cli-providers.js`, `src/providers.js`, account-provider tests, job/resume tools and the current requirements matrix. No actual CLI subprocess, login status command, prompt, provider, or PAL Clink run was executed as part of that audit. Exact current CLI versions and authentication states are therefore `NOT_VERIFIED` here. Historical MCP client evidence remains scoped to the versions and SHA recorded in `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` and `docs/GOAL_PROGRESS_STATUS.md`.

@@ -11,7 +11,7 @@ import {newProject, newMission, migrateProject, migrateMission} from './memory-s
 import {buildContext} from './context.js';
 import {isPlainObject} from './schema.js';
 import {nullLogger} from './logger.js';
-import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, MEMORY_STORE_BUDGET_API_VERSION, filesystemStoreSchemaVersion} from './memory-store.js';
+import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, MEMORY_STORE_BUDGET_API_VERSION, assertMissionMutationResult, filesystemStoreSchemaVersion} from './memory-store.js';
 import {withUsageTransactions, recoverUsageTransactionsIfNeeded} from './usage-transactions.js';
 import {exportFilesystemMemory, importFilesystemMemory} from './memory-snapshot-filesystem.js';
 import {eraseFilesystemMemory, recoverFilesystemMemoryErasures} from './memory-erase-filesystem.js';
@@ -250,7 +250,7 @@ export class ProjectMemory {
     return this.withLock(projectId, async () => {
       const current = await this.readRecord(this.missionFile(projectId, missionId), migrateMission);
       if (!current) throw new ToolError('mission_not_found', 'Mission not found');
-      const next = mutate(current);
+      const next = assertMissionMutationResult(mutate(current));
       await this.write(this.missionFile(projectId, missionId), next);
       return next;
     }, missionId);

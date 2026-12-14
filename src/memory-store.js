@@ -18,6 +18,13 @@ export const MEMORY_STORE_METHODS = Object.freeze([
   'updateProviderStatus', 'listProjects', 'listMissions', 'checkIds'
 ]);
 
+export function assertMissionMutationResult(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.then === 'function') {
+    throw new TypeError('Mission mutator must return a synchronous object');
+  }
+  return value;
+}
+
 function supportedSchemaVersion(store) {
   if (store?.storeType === 'sqlite-wal-prototype') return store.storeSchemaVersion === 8;
   if (store?.storeType !== 'filesystem') return false;

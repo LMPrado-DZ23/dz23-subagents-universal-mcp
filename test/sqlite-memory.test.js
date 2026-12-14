@@ -350,6 +350,21 @@ sqliteTest('filesystem and SQLite return equivalent core MemoryStore results', a
   assert.equal(results[0].callsAfterRejectedUsage, 1);
 });
 
+sqliteTest('filesystem and SQLite reject async mission mutators without changing persisted state', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-async-mutate-parity-'));
+  const stores = [new ProjectMemory(path.join(dir, 'filesystem')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(async () => { stores[1].close(); await fs.rm(dir, {recursive: true, force: true}); });
+  for (const store of stores) {
+    await store.startMission('parity', 'mission', {goal: 'preserve this mission'});
+    const before = await store.getMission('parity', 'mission');
+    await assert.rejects(
+      store.mutateMission('parity', 'mission', async current => ({...current, goal: 'must not persist'})),
+      error => error instanceof TypeError && /Mission mutator must return a synchronous object/.test(error.message)
+    );
+    assert.deepEqual(await store.getMission('parity', 'mission'), before);
+  }
+});
+
 sqliteTest('filesystem and SQLite enforce the same fencing behavior for mission writes', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-fence-parity-'));
   const stores = [new ProjectMemory(path.join(dir, 'filesystem')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];

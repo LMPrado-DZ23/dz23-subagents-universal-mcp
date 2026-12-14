@@ -139,6 +139,10 @@
       "sha256": "957f03a99e40bac12322f6bfb0b234c9b4d0b62fbe9087400f1d9b4adc31c769"
     },
     {
+      "path": "docs/CLI_DELEGATION_TRACEABILITY.md",
+      "sha256": "75450102d286961181574850598b15e09ff9fa085f6ddbbcb00735039e480ecb"
+    },
+    {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
       "sha256": "ba342dcb4de12d60a4cab09d33b51f78329ed08d909dfc05e7fb584b4c1d8095"
     },
@@ -288,7 +292,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "70d839de0919817081ea4acb77beec7b30d7f16e2ce3a03a1cde95b1ca1929fb"
+      "sha256": "2c89b947e617a30ae23646d2053f496c1ff8b04de05f50d68cdaf393db8e2c43"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -536,7 +540,7 @@
     },
     {
       "path": "src/cli-providers.js",
-      "sha256": "cb097905bec975ec2edf9bad16a30b0293d41d1541996175c18a89089f0e23ab"
+      "sha256": "c52da2bfd2d505d55dbe8d2f1794daf89573bed61317e9bed3ef76d8233d1ab7"
     },
     {
       "path": "src/cli.js",
@@ -624,7 +628,7 @@
     },
     {
       "path": "src/insight-tools.js",
-      "sha256": "072bbb8808c1bd395d460191c011d6e07a40b526ce736686f83aca12738c9c46"
+      "sha256": "2c13933a4d601cbe6f56b49e7a169eafda2c6455dd45042a2d52f6a1d1d9bd6a"
     },
     {
       "path": "src/journal.js",
@@ -700,11 +704,11 @@
     },
     {
       "path": "src/memory-store.js",
-      "sha256": "1bc262be1479929a4cd1ddc843b5e41bc1e1897ce6136d6ea707dab361f48c96"
+      "sha256": "8369f85864879bac24a2787e2dfb7796bc06c1e21510f425592b086a95e9b3bb"
     },
     {
       "path": "src/memory.js",
-      "sha256": "8b43d16d0ae833170935c93c935cdfb864683e6f77f04bcc3c96826b72d5d37d"
+      "sha256": "8b30c97f5f5e2e4019bb95e8d80b19dde05ceb37f0b080de8fb8d9fc3eaae5e0"
     },
     {
       "path": "src/metrics.js",
@@ -872,7 +876,7 @@
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "5a8244eacaca71efdbec746a2207249fd696965a3500e8649de446cb7e29fee1"
+      "sha256": "9ebf9b569fc31b37f1323ea0b94cadca4c3e7d17e2a31b7ce70798fba8e10136"
     },
     {
       "path": "src/sqlite-mission-task-reconciliation.js",
@@ -1013,6 +1017,10 @@
     {
       "path": "test/cli-diagnostics.test.js",
       "sha256": "5255bff868937f2b18ac0fd96f02ec2bf17f1074ef9d45e2b055dbbcde884385"
+    },
+    {
+      "path": "test/cli-discovery.test.js",
+      "sha256": "d59178a7480d02b27942ca8999cbd8c192854ce79c1b067e1497257209cf32fe"
     },
     {
       "path": "test/cli.test.js",
@@ -1176,7 +1184,7 @@
     },
     {
       "path": "test/sqlite-memory.test.js",
-      "sha256": "15a503c5ae8ab026a48bf1299a6262dd221093f7a8a0548edceeb2de60e8b333"
+      "sha256": "26cab1dc7d7cb42af06a05bd9aab5a210fb4a65c8a60649bce75b6f2353bfc8e"
     },
     {
       "path": "test/structured-output-escalation.test.js",

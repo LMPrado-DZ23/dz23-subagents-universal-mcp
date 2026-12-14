@@ -8,7 +8,7 @@ import {assertMissionFence} from './mission-fencing.js';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
 import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
-import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, MEMORY_STORE_BUDGET_API_VERSION} from './memory-store.js';
+import {MEMORY_STORE_API_VERSION, MEMORY_STORE_MAINTENANCE_API_VERSION, MEMORY_STORE_BUDGET_API_VERSION, assertMissionMutationResult} from './memory-store.js';
 import {addUsage, addUsageAttribution, usageAttributionMetadata, validateUsageAttribution, emptyUsage} from './usage.js';
 import {buildContext} from './context.js';
 import {DEFAULT_MAX_LIST_ITEMS, mergeCheckpointFields} from './memory.js';
@@ -227,8 +227,7 @@ export class SQLiteMemory {
       this.assertProjectId(projectId); this.assertMissionId(projectId, missionId);
       const raw = this.read('missions', 'project_id = ? AND mission_id = ?', [projectId, missionId]);
       if (!raw) throw new ToolError('mission_not_found', 'Mission not found');
-      const next = mutate(migrateMission(raw));
-      if (!next || typeof next !== 'object' || Array.isArray(next) || typeof next.then === 'function') throw new TypeError('Mission mutator must return a synchronous object');
+      const next = assertMissionMutationResult(mutate(migrateMission(raw)));
       this.db.prepare('UPDATE missions SET data = ? WHERE project_id = ? AND mission_id = ?').run(JSON.stringify(next), projectId, missionId);
       return next;
     }));
