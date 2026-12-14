@@ -328,6 +328,9 @@ sqliteTest('filesystem and SQLite return equivalent core MemoryStore results', a
     const journal = await store.readJournal('parity', 'mission');
     const daily = await store.getDailyUsage('2026-12-10');
     const providers = await store.getProviderStatus();
+    let missingMissionUsageError;
+    try { await store.recordUsage('parity', 'missing', usageRecord('missing-mission-usage')); }
+    catch (error) { missingMissionUsageError = {code: error.code, message: error.message}; }
     results.push({
       project: {summary: project.summary, usage_totals: project.usage_totals},
       mission: {goal: mission.goal, status: mission.status, summary: mission.summary, sequence: mission.sequence, usage: mission.usage},
@@ -337,10 +340,14 @@ sqliteTest('filesystem and SQLite return equivalent core MemoryStore results', a
         total_tokens: daily.total_tokens, cost_usd: daily.cost_usd, unknown_cost_calls: daily.unknown_cost_calls},
       usage: (await store.usageRecords('parity', 'mission')).map(({usage_id, status, input_tokens, output_tokens, total_tokens, estimated_cost_usd}) =>
         ({usage_id, status, input_tokens, output_tokens, total_tokens, estimated_cost_usd})),
-      provider_healthy: providers.providers.provider.healthy
+      provider_healthy: providers.providers.provider.healthy,
+      missingMissionUsageError,
+      callsAfterRejectedUsage: (await store.getDailyUsage('2026-12-10')).calls
     });
   }
   assert.deepEqual(results[0], results[1]);
+  assert.equal(results[0].missingMissionUsageError.code, 'mission_not_found');
+  assert.equal(results[0].callsAfterRejectedUsage, 1);
 });
 
 function runUsageWorker(file, projectId, prefix, count) {

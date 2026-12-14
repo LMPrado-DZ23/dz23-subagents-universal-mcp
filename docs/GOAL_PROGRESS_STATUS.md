@@ -1435,11 +1435,11 @@ Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; 
 ## G03 — comparação comportamental core filesystem/SQLite — 2026-12-14
 
 - Acrescentei teste que executa a mesma sequência de operações nos dois adaptadores: projeto, início/atualização da missão, evento, checkpoint, receipt de uso, agregados diários, histórico e atualização de status de provider. Compara os campos públicos estáveis e a sequência do journal.
-- A amostra não encontrou divergência nesse recorte. Em conjunto com o teste separado de exclusão, aumenta a cobertura comportamental comparativa, mas não é auditoria completa de todos os métodos nem de todos os erros e concorrência.
+- A amostra não encontrou divergência nesse recorte. O follow-up também compara erro de `recordUsage` para missão inexistente: mesmo código/mensagem nos dois stores e nenhum incremento no agregado diário. Em conjunto com o teste separado de exclusão, aumenta a cobertura comportamental comparativa, mas não é auditoria completa de todos os métodos nem de toda concorrência.
 - EBUSY inicial ocorreu só porque a fixture SQLite foi removida antes de fechar a conexão; teardown foi corrigido com ordem explícita. Nenhum defeito de comportamento foi ocultado por esse erro, e o teste final passa.
-- Revisão independente e CI deste SHA ainda não concluídos. Revisores-agente estão sem vaga nesta sessão e o custo máximo para provedores externos não está configurado, então nenhuma revisão externa foi invocada. G03 permanece `IN_PROGRESS`; nenhum requisito-pai promovido.
+- Revisão independente não disponível: revisores-agente sem vaga nesta sessão, e o estimador não comprovou custo máximo para provedores externos dentro do teto autorizado; nenhuma revisão externa foi invocada. O commit base `21534609840cf4fd8641aa04fb87d8eb4a2091f2` passou no CI `49236073025`, 19/19 jobs. O follow-up do caso negativo é local e ainda aguarda CI próprio. G03 permanece `IN_PROGRESS`; nenhum requisito-pai promovido.
 
-EVIDENCE local: `node --test --test-name-pattern="equivalent core MemoryStore results|schema migration waits at BEGIN IMMEDIATE" test/sqlite-memory.test.js` -> 2/2 PASS; `npm run check` -> PASS, 178 JavaScript, zero lint. Release/public audit após atualizar manifesto e CI remoto ainda pendentes.
+EVIDENCE local: `node --test --test-name-pattern="equivalent core MemoryStore results|schema migration waits at BEGIN IMMEDIATE" test/sqlite-memory.test.js` -> 2/2 PASS no commit base; após acrescentar o caso negativo, `node --test --test-name-pattern="equivalent core MemoryStore results" test/sqlite-memory.test.js` -> 1/1 PASS; `npm run check` -> PASS, 178 JavaScript, zero lint. Release/public gates após atualização do manifesto e CI do follow-up ainda pendentes.
 
 Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; progresso oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
