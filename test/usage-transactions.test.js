@@ -75,7 +75,7 @@ test('filesystem usage transaction recovers every projection and retries idempot
   assert.equal(fs.existsSync(path.join(root, 'usage', 'transactions', 'pending-usage-attempt-1.json')), false);
 });
 
-test('filesystem usage transaction recovers after process death between durable projections', {timeout: 60_000}, async t => {
+test('filesystem usage transaction recovers after process death between durable projections', {timeout: 90_000}, async t => {
   const {root, memory} = await temp(t);
   await memory.startMission('p', 'm', {goal: 'recover real process death'});
   const usage = record('usage-crash-mid-transaction');
@@ -103,8 +103,9 @@ test('filesystem usage transaction recovers after process death between durable 
   assert.equal(recovered.lockTimeoutMs, 35_000, 'default timeout includes recovery grace above the stale threshold');
   const ownerFile = path.join(pendingDir, '.lock', 'owner.json');
   const owner = JSON.parse(await fsp.readFile(ownerFile, 'utf8'));
-  owner.updated_at = new Date(Date.now() - recovered.lockStaleMs - 1000).toISOString();
-  await fsp.writeFile(ownerFile, JSON.stringify(owner));
+  await new Promise(resolve => setTimeout(resolve, recovered.lockStaleMs + 100));
+  assert.ok(Date.now() - Date.parse(owner.updated_at) > recovered.lockStaleMs,
+    'the crashed process lock must age past the real default stale threshold');
   const daily = await recovered.getDailyUsage('2026-12-10');
   assert.equal(daily.calls, 1);
   assert.equal((await recovered.getMission('p', 'm')).usage.calls, 1);

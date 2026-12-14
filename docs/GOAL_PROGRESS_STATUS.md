@@ -1,5 +1,14 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — comprovação do limite real de recuperação do lock após crash — 2026-12-14
+
+- Atualizei o teste de crash no meio da projeção de `recordUsage`: após o subprocesso sair com código 86, a recuperação agora espera `lockStaleMs + 100` em tempo de parede e confirma que o `owner.updated_at` real passou o limite, sem editar o arquivo do lock. Defaults observados: stale 30 s, timeout 35 s. Isso demonstra a recuperação após expiração real do lock em um host local no cenário exercitado.
+- Aumentei o timeout do teste de 60 s para 90 s após revisão independente apontar margem insuficiente; o revisor confirmou o fechamento e não encontrou outro problema concreto.
+- EVIDENCE: `node --test --test-name-pattern="recovers after process death between durable projections" test/usage-transactions.test.js` -> 1/1 PASS, 31.5 s após ajuste do timeout; `node --test test/usage-transactions.test.js` -> 9/9 PASS antes do ajuste apenas do timeout; `npm run check` -> syntax check de 178 arquivos, lint 0 antes do ajuste do timeout; `npm run check:release`, `npm run check:public`, `git diff --check` -> PASS após regenerar o manifesto. CI `49270153294` -> `SUCCESS` no SHA anterior `2e57625f5a88a363df291a9c72fdcc07f9c7538c`; não valida esta atualização de teste. Revisão read-only Dirac confirmou path/branch/SHA base, classificou o antigo timeout 60 s como margem apertada, e no follow-up confirmou timeout 90 s suficiente, sem outros achados; não executou testes.
+- Limites: um ponto de crash/projeção em filesystem local e um host; não cobre todos os pontos de falha, sistemas de arquivos, SOs ou todos os estados de concorrência. Nenhum requisito pai foi promovido.
+
+Tracker provisório permanece **0/54 aceitos, 23/54 parciais (42,6%), 31 pendentes**; progresso oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G03 — recuperação de transação de uso após crash do processo — 2026-12-14
 
 - Acrescentei worker subprocess que executa `recordUsage` e encerra com código 86 imediatamente após o rename real do primeiro arquivo de projeção da missão. Antes de reiniciar o store, o teste verifica o manifesto durável, missão já atualizada, agregado do projeto antigo e agregado diário ainda ausente. A primeira leitura após restart recupera o restante do journal transacional; missão, projeto, receipt e diário ficam coerentes uma vez; replay do mesmo ID permanece idempotente.
