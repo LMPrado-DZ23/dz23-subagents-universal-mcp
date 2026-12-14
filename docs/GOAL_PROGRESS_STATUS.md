@@ -1401,3 +1401,11 @@ EVIDENCE: teste focal `node --test --test-name-pattern="SQLite memory backup can
 ### G03 rollback SQLite → filesystem — CI remoto
 
 EVIDENCE: GitHub Actions `49216888047` -> `completed/success`, 19/19 jobs, zero falhas, SHA exato `aabcabf398f82a55b11f05906c1219ba3b13eaeb`. Incluiu testes completos da matriz Node 22/24/26 em Ubuntu, Windows e macOS, cobertura, Inspector MCP e builds/provas nativas Linux/Windows. CI remoto passou; as falhas locais nos três testes de workflow permanecem registradas como evidência divergente, sem promoção do requisito pai.
+
+## G03 — restart do scheduler após outage modelado — 2026-12-14
+
+- Acrescentei uma regressão com dois subprocessos Node independentes por adaptador (filesystem e SQLite): o primeiro inicializa o scheduler e publica um snapshot verificado; sem processo de scheduler ativo, um segundo registro é gravado; após reinício com relógio avançado sinteticamente em 24 horas, o scheduler publica um novo snapshot e o restore contém a gravação intermediária com integridade limpa.
+- O ensaio confirma o backup imediato no startup após restart e atravessa limites de processo nos dois stores. Não mede 24 horas reais, workload representativo, falha física de host/volume nem RPO de produção. Meta delegada de RPO permanece `NOT_MEASURED`/`NOT_VERIFIED`; não há promoção do requisito G03.
+- Roll-up provisório permanece 0/54 aceitos; 23/54 parciais (42,6%); 31/54 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE local: `node --test --test-name-pattern="scheduler restart after a modeled 24-hour outage" test/memory-backup-scheduler.test.js` -> 1/1 PASS; `node --test test/memory-backup-scheduler.test.js` -> 10/10 PASS, zero skips. Lovelace realizou revisão independente estática sem achados; não executou testes. Confirmou que o relógio injetado cobre métricas do scheduler, mas não `new Date()` nem timestamps internos das stores. CI deste SHA ainda pendente.

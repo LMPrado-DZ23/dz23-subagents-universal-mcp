@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {spawn} from 'node:child_process';
 import {ProjectMemory} from '../src/memory.js';
 import {Metrics} from '../src/metrics.js';
 import {startMemoryBackupScheduler} from '../src/memory-backup-scheduler.js';
@@ -10,6 +11,22 @@ import {activateMemoryErasureGuard, clearMemoryErasureGuard} from '../src/memory
 
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 const sqliteBuiltinReady = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
+
+function runBackupProcess(source, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, ...args], {stdio: ['ignore', 'pipe', 'pipe']});
+    let stdout = '';
+    let stderr = '';
+    const timeout = setTimeout(() => child.kill(), 30_000);
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', error => { clearTimeout(timeout); reject(error); });
+    child.on('close', status => {
+      clearTimeout(timeout);
+      resolve({status, stdout, stderr});
+    });
+  });
+}
 
 test('opt-in scheduler writes a verified restorable snapshot and does not purge history', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-scheduler-'));
@@ -160,6 +177,95 @@ test('scheduled backup metrics quantify recovery-point age across a missed caden
     await scheduler.stop();
   }
   assert.equal(recoveryTimer.cancelled, true);
+});
+
+test('scheduler restart after a modeled 24-hour outage writes a verified recovery point in a new process', async t => {
+  if (!sqliteBuiltinReady) {
+    t.skip('node:sqlite requires --experimental-sqlite on Node 22.5-22.12 and 23.0-23.3');
+    return;
+  }
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-backup-restart-rpo-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50}));
+  const memoryModule = new URL('../src/memory.js', import.meta.url).href;
+  const sqliteModule = new URL('../src/sqlite-memory.js', import.meta.url).href;
+  const schedulerModule = new URL('../src/memory-backup-scheduler.js', import.meta.url).href;
+  const metricsModule = new URL('../src/metrics.js', import.meta.url).href;
+  const childSource = `
+    import path from 'node:path';
+    import {ProjectMemory} from ${JSON.stringify(memoryModule)};
+    import {SQLiteMemory} from ${JSON.stringify(sqliteModule)};
+    import {startMemoryBackupScheduler} from ${JSON.stringify(schedulerModule)};
+    import {Metrics} from ${JSON.stringify(metricsModule)};
+    const [stateDir, backupDir, adapter, nowValue] = process.argv.slice(1);
+    const modeledNow = Number(nowValue);
+    const metrics = new Metrics();
+    const memory = adapter === 'sqlite-wal' ? new SQLiteMemory(path.join(stateDir, 'memory.sqlite')) : new ProjectMemory(stateDir);
+    let scheduler;
+    const timeout = setTimeout(() => { console.error('initial backup timed out'); process.exitCode = 2; memory.close?.(); }, 30000);
+    scheduler = startMemoryBackupScheduler({memory, directory: backupDir, intervalMs: 60000, clock: () => modeledNow, metrics, logger: {
+      info(event, fields) {
+        if (event !== 'memory_backup_verified') return;
+        clearTimeout(timeout);
+        void scheduler.stop().then(() => {
+          memory.close?.();
+          console.log(JSON.stringify({event, ...fields, modeled_now_ms: modeledNow,
+            backup_age_seconds: metrics.snapshot().gauges.memory_backup_age_seconds,
+            last_success_timestamp_seconds: metrics.snapshot().gauges.memory_backup_last_success_timestamp_seconds}));
+        });
+      },
+      error(event, fields) { clearTimeout(timeout); console.error(JSON.stringify({event, ...fields})); process.exitCode = 1; memory.close?.(); }
+    }});
+  `;
+
+  for (const adapter of ['filesystem', 'sqlite-wal']) {
+    const stateDir = path.join(root, adapter, 'state');
+    const backupDir = path.join(root, adapter, 'backups');
+    await fs.mkdir(stateDir, {recursive: true});
+    const sourceMemory = adapter === 'sqlite-wal'
+      ? new (await import('../src/sqlite-memory.js')).SQLiteMemory(path.join(stateDir, 'memory.sqlite'))
+      : new ProjectMemory(stateDir);
+    await sourceMemory.initProject('outage-project', {summary: 'before modeled outage'});
+    sourceMemory.close?.();
+
+    const t0 = 1_800_000_000_000;
+    const first = await runBackupProcess(childSource, [stateDir, backupDir, adapter, String(t0)]);
+    assert.equal(first.status, 0, `${first.stderr}\n${first.stdout}`);
+    const firstResult = JSON.parse(first.stdout.trim());
+    assert.equal(firstResult.event, 'memory_backup_verified');
+    assert.equal(firstResult.bytes > 0, true);
+    assert.match(firstResult.sha256, /^[a-f0-9]{64}$/);
+    assert.equal(firstResult.modeled_now_ms, t0);
+    assert.equal(firstResult.last_success_timestamp_seconds, t0 / 1000);
+    assert.equal(firstResult.backup_age_seconds, 0);
+    const firstPaths = (await fs.readdir(backupDir)).filter(name => name.endsWith('.json'));
+    assert.equal(firstPaths.length, 1);
+    const firstPath = path.join(backupDir, firstPaths[0]);
+
+    const duringOutage = adapter === 'sqlite-wal'
+      ? new (await import('../src/sqlite-memory.js')).SQLiteMemory(path.join(stateDir, 'memory.sqlite'))
+      : new ProjectMemory(stateDir);
+    await duringOutage.initProject('outage-write', {summary: 'written while scheduler process was absent'});
+    duringOutage.close?.();
+
+    const restarted = await runBackupProcess(childSource, [stateDir, backupDir, adapter, String(t0 + 24 * 60 * 60 * 1000)]);
+    assert.equal(restarted.status, 0, `${restarted.stderr}\n${restarted.stdout}`);
+    const restartResult = JSON.parse(restarted.stdout.trim());
+    assert.equal(restartResult.event, 'memory_backup_verified');
+    assert.equal(restartResult.bytes > 0, true);
+    assert.match(restartResult.sha256, /^[a-f0-9]{64}$/);
+    assert.equal(restartResult.modeled_now_ms, t0 + 24 * 60 * 60 * 1000);
+    assert.equal(restartResult.last_success_timestamp_seconds, (t0 + 24 * 60 * 60 * 1000) / 1000);
+    assert.equal(restartResult.backup_age_seconds, 0);
+    const backupPaths = (await fs.readdir(backupDir)).filter(name => name.endsWith('.json'));
+    assert.equal(backupPaths.length, 2);
+    const restartPath = backupPaths.map(name => path.join(backupDir, name)).find(name => name !== firstPath);
+    assert.ok(restartPath);
+
+    const restored = new ProjectMemory(path.join(root, adapter, 'restored'));
+    await restored.importSnapshot(JSON.parse(await fs.readFile(restartPath, 'utf8')));
+    assert.equal((await restored.getProject('outage-write')).summary, 'written while scheduler process was absent');
+    assert.equal((await restored.inspectIntegrity()).issues.length, 0);
+  }
 });
 
 test('automatic backup fails closed before publication when capacity is insufficient and recovers on retry', async t => {

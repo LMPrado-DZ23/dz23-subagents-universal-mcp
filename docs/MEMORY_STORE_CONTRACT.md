@@ -241,6 +241,17 @@ modeled recovery-point accounting, not elapsed wall-clock behavior, a real
 storage fault, production workload, or the delegated RPO objective. The RPO
 gate remains `NOT_VERIFIED` pending a representative fault-injection rehearsal.
 
+A separate scheduler restart rehearsal launches two fresh Node processes for
+both filesystem and SQLite profiles. The first process creates the initial
+verified backup and exits; state is then changed while no scheduler process is
+running; the restarted process immediately publishes another verified backup,
+which restores the intervening write with zero integrity issues. The clock is
+advanced synthetically by 24 hours. This proves startup behavior across process
+boundaries and recovers modeled state after a scheduler outage; it does not
+measure 24 hours of elapsed wall time, a production workload, real storage or
+host failure, nor the delegated RPO target. The RPO gate remains
+`NOT_VERIFIED`.
+
 An active WAL database must not be backed up by copying only the main `.db`
 file. Use SQLite's online backup API or a documented quiesce/checkpoint plus
 verified copy procedure. Restore must target a separate directory, run
