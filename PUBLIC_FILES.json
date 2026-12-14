@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "9b3b8a7263eae138ffb00f5350a309eceffabd3a8d56a3b004ac074ebecd8f61"
+      "sha256": "ad2754ba8ffc88c7f59cfb3e5f9a8e35dd0e1f8a36ab2908f251ee8defe7b53c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -1040,7 +1040,7 @@
     },
     {
       "path": "test/audit-round5.test.js",
-      "sha256": "438c0603f392ffc4d878169d2884df4c0a0bb7625766f431d026d7b177cee193"
+      "sha256": "c8642b687258e723f38aa0736bd28feaa6736c99cc32edd0b8136debc05a8973"
     },
     {
       "path": "test/budget-reservation.test.js",
@@ -1152,7 +1152,7 @@
     },
     {
       "path": "test/memory-v2.test.js",
-      "sha256": "b6177d2c7ca6b85fa248fec6da1ccda4c112a00d413fb7b6658252a3caba0159"
+      "sha256": "a12fc30111ce7453e514948c8d09d16052d9a8ffc5e3c7ab299bcf1e431f6271"
     },
     {
       "path": "test/mission-dlq-redrive.test.js",

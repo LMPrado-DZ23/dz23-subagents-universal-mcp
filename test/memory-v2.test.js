@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {ProjectMemory} from '../src/memory.js';
 import {inspectLock} from '../src/locks.js';
@@ -11,6 +12,7 @@ import {buildContext} from '../src/context.js';
 import {inspectMemory, repairMemory} from '../src/memory-repair.js';
 import {createLogger} from '../src/logger.js';
 import {ToolError} from '../src/errors.js';
+import {hostIdentity} from '../src/host-identity.js';
 
 async function temp(t, options = {}) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dz23-memv2-'));
@@ -78,13 +80,14 @@ test('locks carry owner metadata and disappear on release', async t => {
   assert.equal(fs.existsSync(path.join(memory.projectDir('p'), '.lock')), false);
 });
 
-function plantLock(dir, owner, ageMs = 0) {
+async function plantLock(dir, owner, ageMs = 0) {
   const lock = path.join(dir, '.lock');
   fs.mkdirSync(lock, {recursive: true});
   const at = new Date(Date.now() - ageMs).toISOString();
   // created_at stays after this host's boot (CI runners may have booted minutes ago); staleness comes from updated_at.
   const createdAt = new Date(Date.now() - Math.min(ageMs, 1000)).toISOString();
-  if (owner) fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({lock_version: 2, created_at: createdAt, updated_at: at, ...owner}));
+  if (owner) fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({lock_version: 2, created_at: createdAt, updated_at: at,
+    owner_token: crypto.randomUUID(), host_identity: await hostIdentity(), ...owner}));
   else fs.utimesSync(lock, new Date(Date.now() - ageMs), new Date(Date.now() - ageMs));
   return lock;
 }
@@ -93,6 +96,7 @@ test('orphan detection only removes locks whose owner is provably gone', async t
   const {memory, lines} = await temp(t, {lockTimeoutMs: 400, lockStaleMs: 30_000});
   const deadPid = spawnSync(process.execPath, ['-e', 'process.exit(0)']).pid;
   const dirOf = name => { const dir = path.join(memory.root, name); fs.mkdirSync(dir, {recursive: true}); return dir; };
+  const localHostIdentity = await hostIdentity();
   const old = 10 * 60_000;
   const cases = [
     ['dead', {pid: deadPid, hostname: os.hostname()}, old, true, 'owner_process_not_running'],
@@ -103,14 +107,21 @@ test('orphan detection only removes locks whose owner is provably gone', async t
     ['fresh-legacy', null, 40_000, false, 'no_owner_metadata']
   ];
   for (const [name, owner, age, removable, reason] of cases) {
-    const inspection = await inspectLock(plantLock(dirOf(name), owner, age), {staleMs: 30_000});
-    assert.deepEqual([inspection.removable, inspection.reason], [removable, reason], name);
+    const inspection = await inspectLock(await plantLock(dirOf(name), owner, age), {staleMs: 30_000});
+    const expected = name !== 'recent' && owner && owner.hostname === os.hostname() && !localHostIdentity
+      ? [false, 'owner_host_identity_unknown'] : [removable, reason];
+    assert.deepEqual([inspection.removable, inspection.reason], expected, name);
   }
-  plantLock(memory.projectDir('dead-owner'), {pid: deadPid, hostname: os.hostname()}, old);
-  await memory.initProject('dead-owner');
-  assert.ok(lines.some(entry => entry.event === 'memory_lock_recovered' && entry.reason === 'owner_process_not_running'));
-  plantLock(memory.projectDir('busy'), {pid: process.pid, hostname: os.hostname()}, old);
-  await assert.rejects(memory.initProject('busy'), error => error.code === 'lock_timeout' && error.details.lock.reason === 'owner_process_running' && error.details.lock.owner === undefined);
+  await plantLock(memory.projectDir('dead-owner'), {pid: deadPid, hostname: os.hostname()}, old);
+  if (localHostIdentity) {
+    await memory.initProject('dead-owner');
+    assert.ok(lines.some(entry => entry.event === 'memory_lock_recovered' && entry.reason === 'owner_process_not_running'));
+  } else {
+    await assert.rejects(memory.initProject('dead-owner'), error => error.code === 'lock_timeout' && error.details.lock.reason === 'owner_host_identity_unknown');
+  }
+  await plantLock(memory.projectDir('busy'), {pid: process.pid, hostname: os.hostname()}, old);
+  await assert.rejects(memory.initProject('busy'), error => error.code === 'lock_timeout'
+    && error.details.lock.reason === (localHostIdentity ? 'owner_process_running' : 'owner_host_identity_unknown') && error.details.lock.owner === undefined);
   assert.ok(fs.existsSync(path.join(memory.projectDir('busy'), '.lock')), 'a live owner lock is never removed');
 });
 
@@ -146,14 +157,23 @@ test('memory repair inspects, dry-runs, then restores without deleting data', as
   fs.writeFileSync(memory.missionFile('p', 'm'), '{corrupt');
   fs.appendFileSync(memory.journalFile('p', 'm'), '{"seq":5,"type":"half');
   const deadPid = spawnSync(process.execPath, ['-e', 'process.exit(0)']).pid;
-  plantLock(memory.projectDir('p'), {pid: deadPid, hostname: os.hostname()}, 10 * 60_000);
+  await plantLock(memory.projectDir('p'), {pid: deadPid, hostname: os.hostname()}, 10 * 60_000);
+  const localHostIdentity = await hostIdentity();
   const report = await inspectMemory(memory);
-  assert.deepEqual(report.issues.filter(i => i.repairable).map(i => i.type).sort(), ['corrupt_mission_state', 'journal_incomplete_line', 'stale_lock']);
+  const expectedRepairable = ['corrupt_mission_state', 'journal_incomplete_line', ...(localHostIdentity ? ['stale_lock'] : [])].sort();
+  assert.deepEqual(report.issues.filter(i => i.repairable).map(i => i.type).sort(), expectedRepairable);
   const dry = await repairMemory(memory, report);
   assert.deepEqual([dry.applied, dry.actions.every(a => a.status === 'planned')], [false, true]);
   assert.equal(fs.readFileSync(memory.missionFile('p', 'm'), 'utf8'), '{corrupt', 'dry run changes nothing');
+  if (!localHostIdentity) {
+    await assert.rejects(repairMemory(memory, report, {apply: true}), error => error.code === 'lock_timeout'
+      && error.details.lock.reason === 'owner_host_identity_unknown');
+    assert.equal(fs.readFileSync(memory.missionFile('p', 'm'), 'utf8'), '{corrupt', 'unknown host identity blocks mutation');
+    return;
+  }
   const applied = await repairMemory(memory, report, {apply: true});
-  assert.deepEqual(applied.actions.map(a => [a.type, a.status]), [['stale_lock', 'removed'], ['corrupt_mission_state', 'restored'], ['journal_incomplete_line', 'closed']]);
+  const expectedActions = [...(localHostIdentity ? [['stale_lock', 'removed']] : []), ['corrupt_mission_state', 'restored'], ['journal_incomplete_line', 'closed']];
+  assert.deepEqual(applied.actions.map(a => [a.type, a.status]), expectedActions);
   const restored = await memory.getMission('p', 'm');
   assert.deepEqual([restored.goal, restored.decisions, restored.restored_from_checkpoint], ['recover me', ['d1'], '000001.json']);
   const preserved = fs.readdirSync(memory.missionDir('p', 'm')).filter(name => name.startsWith('state.json.corrupt-'));

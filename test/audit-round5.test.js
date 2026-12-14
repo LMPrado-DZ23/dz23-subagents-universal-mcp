@@ -7,6 +7,8 @@ import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
 import {runCli} from '../src/cli.js';
 import {inspectLock} from '../src/locks.js';
+import {hostIdentity} from '../src/host-identity.js';
+import crypto from 'node:crypto';
 
 // CLI regressions for the fifth audit round (product re-verification of round 4).
 
@@ -53,12 +55,13 @@ test('on a freshly booted host a live owner created after boot is still trusted'
   fs.mkdirSync(lockPath);
   const now = Date.now();
   fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify({pid: process.pid, hostname: os.hostname(), lock_version: 2,
+    owner_token: crypto.randomUUID(), host_identity: await hostIdentity(),
     created_at: new Date(now - 1000).toISOString(), updated_at: new Date(now - 120_000).toISOString()}));
   const originalUptime = os.uptime;
   os.uptime = () => 30; // GitHub runners may have booted seconds before the tests start
   try {
     const inspection = await inspectLock(lockPath);
-    assert.deepEqual([inspection.removable, inspection.reason], [false, 'owner_process_running']);
+    assert.deepEqual([inspection.removable, inspection.reason], [false, inspection.owner.host_identity ? 'owner_process_running' : 'owner_host_identity_unknown']);
   } finally {
     os.uptime = originalUptime;
   }
