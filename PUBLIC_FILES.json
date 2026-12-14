@@ -135,6 +135,10 @@
       "sha256": "3184d802c25dd0a440d6baac4712370e42eb5a578aef4faa901aeb2f1a520ca6"
     },
     {
+      "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
+      "sha256": "980ae6de062f2dd99a5e34ebd88cbb16130d6344caab07b7fd9431f24837e72b"
+    },
+    {
       "path": "docs/ARCHITECTURE.md",
       "sha256": "957f03a99e40bac12322f6bfb0b234c9b4d0b62fbe9087400f1d9b4adc31c769"
     },
@@ -292,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "3e00041cc0f167e7fac1b312fb557f4739da2d2755b908fd4dcdad4717ba05fa"
+      "sha256": "f2f51497b90b1fd94cf5f7ab5eb05fe2be5bdd81caa22d6011338b21be42b6dd"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",

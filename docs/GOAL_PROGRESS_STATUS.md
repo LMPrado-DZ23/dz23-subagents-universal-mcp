@@ -1684,8 +1684,17 @@ Tracker provisório permanece **0/54 aceitos, 23 parciais, 31 pendentes**; progr
 - Testes agora garantem que Claude/Cursor possuem adapter de resposta textual mas nenhum executor de tarefa; cada CLI descoberta sem adapter permanece só descoberta.
 - Esta alteração corrige semântica do inventário, não implementa executor universal.
 - Revisão independente read-only confirmou que o resumo não anuncia execução de tarefas; apontou que `accounts[].verified_adapter` era ambíguo e que o schema `account_status` omitia `discovered`. Renomeei para `verified_text_response_adapter`, declarei `discovered` com todos os campos no output schema e restrinjo `agent_task_adapter` a `false` no catálogo atual.
-- `node --test test/cli-discovery.test.js test/schema.test.js test/account-providers-430.test.js` -> 26/26 PASS; `npm run test:contract` -> 49/49 PASS; `npm run check` -> 179 JavaScript, 0 lint; `check:release` PASS (303); `check:public` PASS (304 rastreados/303 listados); `git diff --check` PASS. Este follow-up ainda aguarda revisão independente final e CI próprio.
+- `node --test test/cli-discovery.test.js test/schema.test.js test/account-providers-430.test.js` -> 26/26 PASS; `npm run test:contract` -> 49/49 PASS; `npm run check` -> 179 JavaScript, 0 lint; `check:release` PASS (303); `check:public` PASS (304 rastreados/303 listados); `git diff --check` PASS. CI do SHA `48eb1890438c8ae0f148cf3f8d8ecf5b519e0272`, run `49326279062` -> SUCCESS, 19/19 jobs.
 - Follow-up read-only do revisor independente confirmou paridade entre os campos retornados por `accountStatus` e o `outputSchema`, sem achado restante neste diff. SHA revisado `b2b6859` + alterações locais; a revisão final não executou testes.
+
+Tracker provisório permanece **0/54 aceitos, 23 parciais, 31 pendentes**; progresso funcional oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G08 — registrar arquitetura candidata ACP — 2026-12-14
+
+- A pesquisa das fontes oficiais confirma ACP como protocolo JSON-RPC sobre stdio para cliente/agente; agentes podem pedir operações de filesystem/terminal. O cliente controla essas capacidades. O registro ACP lista implementações atuais para vários CLIs do catálogo, mas o registro não comprova instalação, autenticação, versão local nem isolamento. A referência de código é `docs/ACP_AGENT_RUNTIME_ADR.md`; registry não é executado nem usado para auto-instalação.
+- ADR `PROPOSED` seleciona ACP como caminho de interoperabilidade apenas quando a versão/distribuição real for verificada; wrappers fixos continuam necessários para os demais CLIs. O documento separa os perfis V3.2 e determina sandbox OS, deny-by-default, credencial sem HOME do host, limites de rede/recursos e patch descartável.
+- Revisão independente read-only encontrou P2 de recuperação/retry e janela TOCTOU do binário. Corrigi critérios da fatia C para persistência de `mission/task/job/attempt`, reconciliação antes de retry após crash, e artefato de execução imutável verificado por digest (inclui wrapper/runtime/dependências). Falha de prova implica `UNSUPPORTED`.
+- ADR não está aprovado/implementado; nenhum agente passa a executar tarefa. Ainda faltam escolher um CLI com política de credencial e sandbox provada, implementar teste TCK/cliente ACP, broker de recursos, runtime isolado, crash recovery, E2E e homologação G08.
 
 Tracker provisório permanece **0/54 aceitos, 23 parciais, 31 pendentes**; progresso funcional oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 

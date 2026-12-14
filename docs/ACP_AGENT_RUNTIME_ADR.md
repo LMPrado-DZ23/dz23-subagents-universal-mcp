@@ -1,0 +1,83 @@
+# ADR: usar ACP como protocolo de agentes CLI no DZ23
+
+Status: PROPOSED — não implementado nem aprovado como runtime de produção
+Data: 2026-12-14
+Escopo: adaptadores de execução de agentes CLI para o GOAL V3.1/V3.2
+
+## Contexto
+
+O catálogo DZ23 detecta comandos locais, e os adapters em `src/cli-providers.js` executam respostas de texto numa pasta temporária. Eles não dão ao CLI acesso ao checkout, não gerenciam operações de agente e não constituem delegação real. O campo de descoberta declara `agent_task_adapter: false` até haver execução e política verificadas.
+
+O [ACP v1](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/docs/protocol/v1/overview.mdx) oferece uma interface cliente-agente baseada em JSON-RPC 2.0, normalmente sobre stdio. O fluxo base inclui inicialização, autenticação quando requerida, criação de sessão, prompt, atualizações, cancelamento e fim da resposta. O agente pode solicitar ao cliente capacidades como leitura/escrita de arquivos e criação/encerramento de terminais; o cliente é responsável por administrar acesso a esses recursos.
+
+O [registro ACP oficial](https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json) lista, entre outros, Gemini CLI, GitHub Copilot CLI, Cursor Agent, Kiro CLI, Kimi Code, Qwen Code, Mistral Vibe, Cline, OpenCode, Claude Agent ACP e Codex ACP. O registro muda independentemente do DZ23 e descreve distribuições/comandos; sua presença não prova instalação, autenticação, disponibilidade de inferência, identidade do binário nem isolamento. Não executar comandos, argumentos, URLs ou variáveis provenientes diretamente do registro remoto.
+
+## Decisão proposta
+
+1. Usar ACP como protocolo comum somente para agentes que tenham compatibilidade e modo de inicialização verificados para a versão, plataforma e distribuição instaladas. Manter adaptadores nativos versionados para CLIs sem ACP.
+2. Manter discovery, `text_response_adapter`, suporte ACP, `agent_task_adapter`, autenticação e estado de isolamento como fatos independentes. A detecção nunca habilita execução.
+3. Implementar um cliente ACP com JSON-RPC sobre stdio e handshake estrito. Não passar a linha de comando ACP como texto livre; cada entrada permitida usa executável e argv fixados no catálogo/revisão local.
+4. Tratar toda saída do agente como dado não confiável. Rejeitar versões/protocolos/métodos desconhecidos. Nunca aceitar a solicitação de permissão do agente como consentimento do proprietário.
+5. Aplicar perfis por operação, sem herança implícita:
+   - `ANALYSIS_ONLY`: execução desabilitada; planejamento textual.
+   - `READ_ONLY_REVIEW`: leitura somente de raiz autorizada; escritas e terminal negados.
+   - `PATCH_PROPOSAL`: gravação somente numa cópia descartável isolada; sem integração no checkout original.
+   - `ISOLATED_EXECUTION`: execução e rede conforme política explícita no sandbox, com limites.
+   - `APPROVED_INTEGRATION`: promoção de patch exige autorização separada e evidência de validação.
+6. Exigir um sandbox de sistema operacional comprovado para qualquer perfil que inicie um agente de código. O `cwd` temporário, worktree Git e prompts de “somente leitura” não são isolamento. Se a plataforma não conseguir aplicar o perfil, responder `UNSUPPORTED` sem iniciar o CLI.
+7. Preferir checkout descartável sem secrets, com política de rede explícita e allowlist do endpoint do provedor. Não montar o diretório pessoal inteiro, socket Docker, SSH, credenciais de nuvem ou tokens do host no agente. A autenticação por sessão CLI permanece indisponível até um método de credencial isolado, revogável e aprovado ser demonstrado.
+8. Não auto-instalar CLIs nem wrappers do registro. O proprietário instala separadamente o executável; o DZ23 detecta a instalação e verifica somente a identidade/versão por estratégia aprovada, sem executar candidatos desconhecidos durante discovery.
+
+## Ameaças e controles obrigatórios
+
+| Ameaça | Controle antes de habilitar tarefa |
+|---|---|
+| Binário homônimo no PATH / shadowing / troca entre validação e spawn | Executar somente runtime imutável protegido por identidade/digest verificados; incluir entrypoint, wrapper, interpretador e dependências carregadas no artefato fixado. Arquivo no PATH mutável ou cuja identidade de execução atômica não possa ser provada resulta em `UNSUPPORTED` |
+| Prompt injection em arquivos ou resposta | Contexto como dado não confiável; ACP client valida cada request; nenhuma permissão concedida pelo conteúdo |
+| Escrita fora do projeto isolado | API de filesystem limitada a raiz real/cópia temporária, sem seguir symlinks para fora |
+| Comando ou terminal arbitrário | Terminal negado por padrão; se autorizado, executado dentro do sandbox com limite de comandos/tempo/recursos |
+| Saída ou stream sem limites | Limites de bytes, mensagens, sessões, duração, fila e custo; término confirmado de toda árvore de processos |
+| Exfiltração via rede | Egress negado por padrão; allowlist de provedor aplicada no sistema de rede, não no prompt |
+| Vazamento de sessão/API | Sem HOME do proprietário; credencial curta e isolada quando suportada; nunca registrar args/env/stdin secretos |
+| Resposta parcial ou cancelamento ignorado | `session/cancel` mais término da árvore de processos após deadline; status permanece incerto até término confirmado |
+| Protocolo incompatível ou agente malformado | Version negotiation, schemas fechados, IDs correlacionados, timeouts, limites e encerramento seguro |
+
+O ACP `session/request_permission` é um pedido do agente ao cliente, não prova de política imposta. A permissão efetiva permanece no broker de ferramentas do DZ23 e no sandbox de OS.
+
+## Fatias e critérios de aceite
+
+### A — Transporte ACP sem acesso ao workspace
+
+- Cliente stdio validado com fixture local controlada e protocolo oficial versionado.
+- Testar handshake, JSON-RPC IDs, notifications, progress, resposta final, cancelamento, stderr, truncamento, timeout, saída inválida e morte do processo.
+- Fixture não acessa provedores, arquivos do projeto ou rede.
+- Nenhuma CLI de usuário fica marcada como executor por completar esta fatia.
+
+### B — broker de capacidades sem terminal
+
+- `READ_ONLY_REVIEW` só serve arquivos contidos na raiz autorizada e bloqueia escrita, terminal, symlink escape, path traversal, URLs e pedidos desconhecidos.
+- `PATCH_PROPOSAL` só escreve numa cópia temporária; o checkout original conserva hash/dirty state.
+- Evidência inclui testes de cross-platform e revisão de segurança independente.
+
+### C — runtime isolado para um agente ACP
+
+- Selecionar um CLI por decisão técnica após verificar seu protocolo, processo de autenticação e suporte ao sandbox em Windows/Linux/macOS alvo.
+- Sandbox contém só CLI, workspace descartável e credencial específica, sem home, sockets ou segredos do host.
+- Provar rede, filesystem, processo, memória, CPU, output, cancelamento e cleanup adversarialmente.
+- Persistir `mission_id`, `task_id`, `job_id`, tentativa, runtime digest, sessão ACP, timestamps e estado antes de iniciar efeitos externos; vincular resultado/artefatos/hash e evidência de validação ao mesmo job. Depois de crash, detectar tentativa incerta e reconciliar efeitos antes de retomar/repetir; nunca disparar automaticamente um prompt novo quando o estado do agente/provedor não puder ser provado.
+- Provar retomada após encerramento do DZ23 nas fronteiras antes/depois do spawn, envio de prompt, efeitos de arquivo, resposta ACP, armazenamento do resultado e integração do patch. Garantir cancelamento/timeout idempotentes e que retry conserva o mesmo plano/escopo.
+- Verificar o digest do runtime imutável utilizado pelo sandbox, incluindo CLI ACP, wrapper, runtime de linguagem, dependências e configuração de inicialização; trocar o artefato entre verificação e execução deve ser impossível pela fronteira do OS. Se houver path do host gravável ou componente carregado sem identidade fixada, responder `UNSUPPORTED`.
+- Teste ponta a ponta: host A → DZ23 → agente ACP B → patch isolado → testes allowlisted → patch/hash/result → integração somente em cópia com autorização.
+- Só depois da evidência deste agente pode `agent_task_adapter` ser verdadeiro para aquela distribuição/plataforma/perfil. Não generalizar aprovação para outros agentes.
+
+## Fora de escopo desta decisão
+
+- Afirmar que todo CLI suporta ACP.
+- Confiar em qualquer campo ou comando remoto do registry sem revisão local.
+- Reusar a pasta pessoal do host como credential store do sandbox.
+- Usar ACP como substituto de isolamento, autorização, auditoria, cancelamento ou política de rede.
+- Promover patch, commit, push, merge ou deploy automaticamente.
+
+## Situação presente
+
+O projeto ainda não tem cliente ACP nem `agent_task_adapter` executável. O CI do catálogo em `b2b68593b45732ad99cf273d620afc8cf4419c18` concluiu 19/19 jobs; o follow-up de schema/nomenclatura no SHA `48eb1890438c8ae0f148cf3f8d8ecf5b519e0272`, run `49326279062`, também concluiu SUCCESS 19/19. A aprovação deste ADR, a escolha do primeiro agente e os gates G08 continuam pendentes. Este documento é uma proposta de arquitetura, não evidência de implementação.
