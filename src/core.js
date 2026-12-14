@@ -134,7 +134,9 @@ export class Router {
         status: !x.baseURL ? 'MISSING_BASE_URL' : !x.defaultModel ? 'MISSING_MODEL' : !x.configured ? (x.location === 'local' ? 'DEFAULT_ENDPOINT_NOT_CONFIGURED' : 'MISSING_API_KEY') : 'CONFIGURED',
         status_flags: {
           configured: Boolean(x.baseURL && x.defaultModel),
-          credential_present: Boolean(x.credentialSource && x.credentialSource !== 'none'),
+          // Configuring the ADC route only selects a credential mechanism; it does
+          // not prove that local Google credentials exist or can mint a token.
+          credential_present: x.authMode === 'google-cloud-adc' ? false : Boolean(x.credentialSource && x.credentialSource !== 'none'),
           credential_required: x.location !== 'local',
           catalog_discovered: Boolean(status.catalog?.ok),
           inference_verified: Boolean(verification?.inference_verified)

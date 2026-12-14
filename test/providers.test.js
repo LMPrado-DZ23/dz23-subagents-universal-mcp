@@ -1,6 +1,64 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {callProvider,classifyHttpFailure} from '../src/providers.js';
+import {callProvider,classifyHttpFailure,discoverModels,parseTarget,providerRegistry} from '../src/providers.js';
+
+test('Gemini API-key and Vertex OAuth are distinct provider modes', async()=>{
+  const registry = providerRegistry({
+    GEMINI_API_KEY: 'developer-api-key',
+    DZ23_GEMINI_MODEL: 'google/model-fixture',
+    DZ23_GEMINI_VERTEX_PROJECT_ID: 'example-project-12345',
+    DZ23_GEMINI_VERTEX_LOCATION: 'global',
+    DZ23_GEMINI_VERTEX_MODEL: 'google/model-fixture'
+  });
+  assert.equal(registry.gemini.baseURL, 'https://generativelanguage.googleapis.com/v1beta/openai');
+  assert.equal(registry.gemini.apiKey, 'developer-api-key');
+  assert.equal(registry.gemini_vertex.baseURL, 'https://aiplatform.googleapis.com/v1/projects/example-project-12345/locations/global/endpoints/openapi');
+  assert.equal(registry.gemini_vertex.authMode, 'google-cloud-adc');
+  assert.equal(registry.gemini_vertex.apiKey, '');
+  assert.equal(registry.gemini_vertex.credentialSource, 'google_adc');
+
+  const old = globalThis.fetch; let request;
+  globalThis.fetch = async(url, opts) => {
+    request = {url, opts};
+    return new Response(JSON.stringify({choices:[{message:{content:'vertex-ok'}}]}), {status:200});
+  };
+  try {
+    const response = await callProvider(parseTarget('gemini_vertex', registry), [{role:'user', content:'hello'}], {
+      getGoogleAccessToken: async() => 'short-lived-access-token', timeoutMs:1000
+    });
+    assert.equal(response.content, 'vertex-ok');
+    assert.equal(request.url, `${registry.gemini_vertex.baseURL}/chat/completions`);
+    assert.equal(request.opts.headers.authorization, 'Bearer short-lived-access-token');
+    assert.equal(request.opts.headers['x-goog-api-key'], undefined);
+    const apiResponse = await callProvider(parseTarget('gemini', registry), [{role:'user', content:'hello'}], {
+      getGoogleAccessToken: async() => { throw new Error('OAuth must not be consulted for the API-key route'); }, timeoutMs:1000
+    });
+    assert.equal(apiResponse.content, 'vertex-ok');
+    assert.equal(request.url, `${registry.gemini.baseURL}/chat/completions`);
+    assert.equal(request.opts.headers.authorization, 'Bearer developer-api-key');
+    const models = await discoverModels(parseTarget('gemini_vertex', registry), {
+      getGoogleAccessToken: async() => 'short-lived-access-token', timeoutMs:1000
+    });
+    assert.deepEqual(models, {ok:false, models:[], kind:'catalog_unavailable', error:'catalog_unavailable'});
+    assert.equal(request.url, `${registry.gemini.baseURL}/chat/completions`, 'catalog fallback must not make an undocumented request');
+  } finally { globalThis.fetch = old; }
+});
+
+test('Vertex model discovery is unavailable without a documented catalog endpoint', async()=>{
+  const target = parseTarget('gemini_vertex', providerRegistry({
+    DZ23_GEMINI_VERTEX_PROJECT_ID: 'example-project-12345',
+    DZ23_GEMINI_VERTEX_MODEL: 'google/model-fixture'
+  }));
+  await assert.doesNotReject(async()=>{
+    const result = await discoverModels(target, {getGoogleAccessToken: async()=>{ throw new Error('must not request ADC for catalog'); }});
+    assert.equal(result.kind, 'catalog_unavailable');
+  });
+});
+
+test('Vertex OAuth configuration rejects invalid project and location values', ()=>{
+  assert.throws(()=>providerRegistry({DZ23_GEMINI_VERTEX_PROJECT_ID:'bad/project'}), /DZ23_GEMINI_VERTEX_PROJECT_ID or DZ23_GEMINI_VERTEX_LOCATION is invalid/);
+  assert.throws(()=>providerRegistry({DZ23_GEMINI_VERTEX_PROJECT_ID:'example-project-12345', DZ23_GEMINI_VERTEX_LOCATION:'https://evil.invalid'}), /DZ23_GEMINI_VERTEX_PROJECT_ID or DZ23_GEMINI_VERTEX_LOCATION is invalid/);
+});
 
 test('Anthropic native Messages API adapter maps system/user and output', async()=>{
   const old=globalThis.fetch; let request;

@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "40c7f4e46bd21437c39c52235ea5b03773b348ea839f16dd9d80794a8e408733"
+      "sha256": "b3ce05d56bd15dfbb48922a82b5359518bb05396d3ff90cc2aca236d20f069d7"
     },
     {
       "path": ".gitattributes",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "e259cae8121d75f9d1c3f8dfa2d32efdb378edf84bc1c11d1dc5410c462a83c9"
+      "sha256": "8fe930d34fd8aa61896aef41c7659d29756ca99bf73f3f4959f168664870219f"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -356,7 +356,7 @@
     },
     {
       "path": "docs/PROVIDER_ARCHITECTURE.md",
-      "sha256": "92426ce32f9731f2af1970b6eec6045953ee3ad8afb0bcbd00604e1696610d39"
+      "sha256": "76a1acb1dfd9b853e075c4d480402679f30441e171b44f537430994beb21aad4"
     },
     {
       "path": "docs/PUBLISH_GITHUB.md",
@@ -456,11 +456,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "c2899084902dad4597b314746f5a5021103a18c9ba28483f559ef7cc134d0bd6"
+      "sha256": "036502b3f0540617fab1cec4433a308d9f10b796458d6bc082b4fa63f0827be1"
     },
     {
       "path": "package.json",
-      "sha256": "e422704748c290ccfd4fa91565e3a2e8140b6b56fbfe640584337d00fbb3556c"
+      "sha256": "d087e618a9c4f5c538b7588e4a7c5e0bed1ffe2546c2bf7c6b5cd4abed3fd1bd"
     },
     {
       "path": "scripts/audit-public-files.mjs",
@@ -596,7 +596,7 @@
     },
     {
       "path": "src/core.js",
-      "sha256": "2501f0f0bbf9ac5f009282d7f8781a5b583bb4a02f7d336d3f67ff8dd676d3c5"
+      "sha256": "5026f5a3db7b0466d28e7d5b40bbb037b1628fc4f0bb2571cef8c6e6bf022fb7"
     },
     {
       "path": "src/dashboard.js",
@@ -836,7 +836,7 @@
     },
     {
       "path": "src/providers.js",
-      "sha256": "3bd9cc206eb3dd78d7d9c647613ca70ee6aed2124eda7f04de912e38c4513033"
+      "sha256": "799821e553c2de900fbfdc644286ced6e30a1127556c348fb3d9ffecc0263116"
     },
     {
       "path": "src/ratelimit.js",
@@ -1072,7 +1072,7 @@
     },
     {
       "path": "test/cli.test.js",
-      "sha256": "6c1aa03d5cb57a5d07515dd853001da4d9fb73ae43fc6d88b5633577ecb994f1"
+      "sha256": "4a81fba0e8a8deff90e7ab8686e164928dae4e191f7b64b8efe10084c3b6cf6f"
     },
     {
       "path": "test/coordination.test.js",
@@ -1196,7 +1196,7 @@
     },
     {
       "path": "test/providers.test.js",
-      "sha256": "1e7cf288be941e1d5950497d7a939e29111fe1643b1fe1079cf9c63951bc9da6"
+      "sha256": "56388ee831cea9bfb154087226d6880d9781c23557f4274c795b972637c25740"
     },
     {
       "path": "test/publication.test.js",

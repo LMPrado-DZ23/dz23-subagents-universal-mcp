@@ -66,5 +66,8 @@
     "shared-memory",
     "ai",
     "self-hosted"
-  ]
+  ],
+  "dependencies": {
+    "google-auth-library": "11.4.0"
+  }
 }

@@ -1,6 +1,6 @@
 # Registro de providers e configuração
 
-Este inventário foi gerado do código v4.0.0, sem chamadas de rede e sem valores de
+Este inventário descreve o código v4.4.1, sem chamadas de rede e sem valores de
 credencial. Endpoints/modelos sugeridos são configuração, não prova de serviço
 atual, gratuidade, autenticação ou entitlement. Descubra/valide modelos na sua conta.
 Um campo de modelo vazio exige MODEL configurado ou alvo provider:model explícito.
@@ -9,7 +9,8 @@ Um campo de modelo vazio exige MODEL configurado ou alvo provider:model explíci
 | --- | --- | --- | --- | --- | --- |
 | `openai` | OpenAI-compatible | `OPENAI_API_KEY` | `https://api.openai.com/v1` | `gpt-4o` | paid |
 | `anthropic` | Anthropic Messages | `ANTHROPIC_API_KEY` | `https://api.anthropic.com/v1` | `` | paid |
-| `gemini` | OpenAI-compatible | `GEMINI_API_KEY` | `https://generativelanguage.googleapis.com/v1beta/openai` | `` | mixed |
+| `gemini` | OpenAI-compatible, Gemini Developer API | `GEMINI_API_KEY` | `https://generativelanguage.googleapis.com/v1beta/openai` | `` | mixed |
+| `gemini_vertex` | OpenAI-compatible, Vertex AI via Google Cloud ADC/OAuth | ADC (`google-auth-library`) | `https://aiplatform.googleapis.com/v1/projects/<project>/locations/<location>/endpoints/openapi` | `DZ23_GEMINI_VERTEX_MODEL` | mixed |
 | `openrouter` | OpenAI-compatible | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` | `openrouter/auto` | mixed |
 | `deepseek` | OpenAI-compatible | `DEEPSEEK_API_KEY` | `https://api.deepseek.com/v1` | `deepseek-chat` | low-cost |
 | `groq` | OpenAI-compatible | `GROQ_API_KEY` | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | free-tier |
@@ -45,6 +46,12 @@ Provedores de nuvem só aceitam sobrescrever endpoint e modelo com `DZ23_<PROVID
 privado (IP de loopback ou privado, `localhost`, `host.docker.internal` ou host em `DZ23_PRIVATE_HOSTS`);
 os demais endereços exigem HTTPS. `<CHAVE>_FILE` lê um arquivo de segredo; arquivo ilegível falha
 explicitamente. Together aceita o alias TogetherAIAPI_KEY.
+
+`gemini` (Developer API) and `gemini_vertex` (Vertex AI) are separate targets. The Developer API endpoint uses a Gemini API key. Vertex OAuth uses Google Application Default Credentials with the `cloud-platform` scope and requires `DZ23_GEMINI_VERTEX_PROJECT_ID`; `DZ23_GEMINI_VERTEX_LOCATION` defaults to `global`, and the model must be set in `DZ23_GEMINI_VERTEX_MODEL` or explicitly in the routing target. Do not send Google Cloud OAuth tokens to the `generativelanguage.googleapis.com` Developer API endpoint. Live inference was not exercised by this implementation slice; configured ADC is not proof that credentials, billing, IAM, quotas or model access work. No `/models` call is made for Vertex because that catalog endpoint was not established from the official OpenAI-compatibility documentation; `discover_models` returns `catalog_unavailable`, so configure a model ID explicitly. The inventory does not claim `credential_present` for ADC until a real token check is implemented and verified.
+
+To configure the local OAuth/ADC route, authenticate ADC independently with the [Google Cloud authentication instructions](https://cloud.google.com/docs/authentication/provide-credentials-adc#local-dev), then set the three `DZ23_GEMINI_VERTEX_*` values from `.env.example`. Vertex AI inference can incur Google Cloud charges; the existing `mixed` cost policy still applies. The DZ23 process does not open a login browser, save OAuth refresh tokens itself, or call Google during startup.
+
+The installed `gemini-cli` remains a separate CLI integration. Its personal Google-account OAuth must not be harvested or reused by DZ23; the CLI task executor remains blocked until a compliant credential mode and isolated runtime are verified. The [Gemini CLI terms](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/tos-privacy.md) prohibit third-party software directly accessing the services behind its OAuth; the [Gemini CLI FAQ](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/faq.md) directs third-party coding agents to Vertex AI or an AI Studio API key.
 
 Credenciais genéricas (`GITHUB_TOKEN`, `HF_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AUTH_TOKEN`) só
 habilitam o provider quando `DZ23_ROTATION` o cita ou com `DZ23_ALLOW_GENERIC_CREDENTIALS=true`; caso

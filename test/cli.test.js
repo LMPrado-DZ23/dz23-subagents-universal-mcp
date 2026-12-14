@@ -149,6 +149,19 @@ test('providers prints inventory flags without secret values', async t => {
   assert.match((await cli(f, ['providers'])).stdout, /^PROVIDER\s+STATUS/m);
 });
 
+test('providers does not claim ADC credentials are present before authentication is exercised', async t => {
+  const f = await fixture(t);
+  const out = await cli(f, ['providers', '--json'], {env: {
+    DZ23_GEMINI_VERTEX_PROJECT_ID: 'example-project-12345',
+    DZ23_GEMINI_VERTEX_MODEL: 'google/model-fixture'
+  }});
+  assert.equal(out.status, 0, out.stderr);
+  const vertex = out.json().find(entry => entry.provider === 'gemini_vertex');
+  assert.equal(vertex.status_flags.configured, true);
+  assert.equal(vertex.status_flags.credential_present, false);
+  assert.equal(vertex.status_flags.inference_verified, false);
+});
+
 test('health requires --yes; with it, exactly one real generation per target', async t => {
   let requests = 0;
   const server = http.createServer((req, res) => {

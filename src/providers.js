@@ -43,6 +43,20 @@ const defs = {
   omniroute: {baseURL: 'http://127.0.0.1:20128/api/v1', keyName: 'OMNIROUTE_API_KEY', defaultModel: 'auto', tier: 'account', protocol: 'openai', location: 'local', capabilities: C()}
 };
 
+function vertexProviderDef(env) {
+  const project = String(env.DZ23_GEMINI_VERTEX_PROJECT_ID || '').trim();
+  const location = String(env.DZ23_GEMINI_VERTEX_LOCATION || 'global').trim();
+  if (!project) return {};
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project) || !/^(?:global|[a-z]+-[a-z]+[0-9])$/.test(location)) {
+    throw new Error('DZ23_GEMINI_VERTEX_PROJECT_ID or DZ23_GEMINI_VERTEX_LOCATION is invalid');
+  }
+  return {gemini_vertex: {
+    baseURL: `https://aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/endpoints/openapi`,
+    keyName: null, defaultModel: String(env.DZ23_GEMINI_VERTEX_MODEL || '').trim(), tier: 'mixed', protocol: 'openai', location: 'cloud',
+    authMode: 'google-cloud-adc', credentialSource: 'google_adc', capabilities: C()
+  }};
+}
+
 // Unprefixed <PROVIDER>_BASE_URL / _MODEL variables (OPENAI_BASE_URL, OLLAMA_BASE_URL, GROQ_MODEL...) are commonly set
 // for other tools; silently redirecting this server's cloud keys or models through them would be unsafe. Cloud providers
 // read only DZ23_<PROVIDER>_*; the local adapters keep their own specific legacy names (CUSTOM_BASE_URL, ...).
@@ -100,7 +114,7 @@ function validateBaseURL(raw, name, privateHosts) {
 
 export function providerRegistry(env = process.env) {
   const privateHosts = privateHostList(env.DZ23_PRIVATE_HOSTS);
-  const registry = {...cliRegistryEntries(env, C), ...apiRegistry(env, privateHosts, genericProviderDefs(env))};
+  const registry = {...cliRegistryEntries(env, C), ...apiRegistry(env, privateHosts, {...genericProviderDefs(env), ...vertexProviderDef(env)})};
   Object.defineProperty(registry, PROVIDER_ADAPTER_FOR_REGISTRY, {value: Object.freeze({
     contractVersion: 1,
     registry,
@@ -127,10 +141,12 @@ function apiRegistry(env, privateHosts, extraDefs = {}) {
     const tier = local && baseURL && !privateEndpoint ? 'mixed' : d.tier;
     return [name, {
       name, baseURL, privateEndpoint, apiKey: local ? (secret.value || 'local') : secret.value,
-      keyName: d.keyName, credentialSource: secret.source, ...(generic.value && !useGeneric ? {ignoredCredentialSource: generic.source} : {}),
+      keyName: d.keyName, credentialSource: d.credentialSource || secret.source, authMode: d.authMode || null,
+      ...(generic.value && !useGeneric ? {ignoredCredentialSource: generic.source} : {}),
       defaultModel: providerEnv(name, 'MODEL', env) || d.defaultModel,
       tier, protocol: d.protocol, location: d.location, capabilities: {...d.capabilities},
-      enabled: explicitLocal || (!local && Boolean(secret.value)), configured: explicitLocal || (!local && Boolean(secret.value))
+      enabled: explicitLocal || (!local && Boolean(secret.value)) || Boolean(d.authMode && baseURL),
+      configured: explicitLocal || (!local && Boolean(secret.value)) || Boolean(d.authMode && baseURL)
     }];
   }));
 }
@@ -189,9 +205,11 @@ function noContent(target) {
   return new ProviderError({provider: target.name, model: target.model, kind: 'response_invalid', detail: 'No assistant content'});
 }
 
-export async function callOpenAICompatible(target, messages, {timeoutMs = 90_000, signal, temperature = 0.2, maxTokens = 4096, maxResponseBytes = 2 * 1024 * 1024} = {}) {
+export async function callOpenAICompatible(target, messages, {timeoutMs = 90_000, signal, temperature = 0.2, maxTokens = 4096,
+  maxResponseBytes = 2 * 1024 * 1024, getGoogleAccessToken = googleCloudAccessToken} = {}) {
   const headers = {'content-type': 'application/json'};
-  if (target.apiKey && target.apiKey !== 'local') headers.authorization = `Bearer ${target.apiKey}`;
+  if (target.authMode === 'google-cloud-adc') headers.authorization = `Bearer ${await getGoogleAccessToken()}`;
+  else if (target.apiKey && target.apiKey !== 'local') headers.authorization = `Bearer ${target.apiKey}`;
   const limits = {};
   const data = await requestJson(target, `${target.baseURL.replace(/\/$/, '')}/chat/completions`, {
     headers, timeoutMs, signal, maxResponseBytes, limits, body: {model: target.model, messages, temperature, max_tokens: maxTokens}
@@ -199,6 +217,21 @@ export async function callOpenAICompatible(target, messages, {timeoutMs = 90_000
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== 'string' || !content.trim()) throw noContent(target);
   return {content, usage: data.usage || null, ...(Object.keys(limits).length ? {rate_limits: limits} : {})};
+}
+
+let googleAuthClientPromise;
+async function googleCloudAccessToken() {
+  try {
+    const {GoogleAuth} = await import('google-auth-library');
+    googleAuthClientPromise ??= new GoogleAuth({scopes: ['https://www.googleapis.com/auth/cloud-platform']}).getClient();
+    const client = await googleAuthClientPromise;
+    const result = await client.getAccessToken();
+    const token = typeof result === 'string' ? result : result?.token;
+    if (typeof token !== 'string' || !token) throw new Error('missing access token');
+    return token;
+  } catch {
+    throw new ProviderError({provider: 'gemini_vertex', kind: 'configuration_error', detail: 'Google Cloud ADC credentials are unavailable'});
+  }
 }
 
 function anthropicMessages(messages) {
@@ -250,12 +283,18 @@ export function catalogCapabilities(model = {}) {
   };
 }
 
-export async function discoverModels(target, {timeoutMs = 15_000} = {}) {
+export async function discoverModels(target, {timeoutMs = 15_000, getGoogleAccessToken = googleCloudAccessToken} = {}) {
   if (target.protocol === 'cli') return {ok: true, models: (await listCliModels(target.name)).map(m => ({...m, catalog_capabilities: catalogCapabilities(m)}))};
   if (!target.baseURL) return {ok: false, models: [], kind: 'configuration_error', error: 'missing_base_url'};
+  // Vertex's OpenAI-compatible docs cover chat completions, not a `/models` catalog.
+  // Avoid guessing that endpoint or contacting Google merely to populate discovery.
+  if (target.authMode === 'google-cloud-adc') return {ok: false, models: [], kind: 'catalog_unavailable', error: 'catalog_unavailable'};
   const headers = {};
   if (target.protocol === 'anthropic') { headers['x-api-key'] = target.apiKey; headers['anthropic-version'] = '2023-06-01'; }
-  else if (target.apiKey && target.apiKey !== 'local') headers.authorization = `Bearer ${target.apiKey}`;
+  else if (target.authMode === 'google-cloud-adc') {
+    try { headers.authorization = `Bearer ${await getGoogleAccessToken()}`; }
+    catch (error) { return {ok: false, models: [], kind: error.kind || 'configuration_error', error: error.kind || 'configuration_error'}; }
+  } else if (target.apiKey && target.apiKey !== 'local') headers.authorization = `Bearer ${target.apiKey}`;
   try {
     const data = await requestJson(target, `${target.baseURL.replace(/\/$/, '')}/models`, {method: 'GET', headers, timeoutMs});
     const list = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : [];
