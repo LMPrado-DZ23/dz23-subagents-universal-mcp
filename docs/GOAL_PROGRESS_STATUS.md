@@ -1467,6 +1467,16 @@ EVIDENCE local: `node --test --test-name-pattern="scheduler restart after a mode
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
 
+## G08 — verificação local da suíte de patch sandbox — 2026-12-14
+
+- Reexecutei a suíte completa de sandbox no SHA `b3a3eb68eee663b90fcd3fbb491482e09d5fffa4`, sem alterações no worktree. Resultado: 22/22 PASS, 0 FAIL, 0 skipped; duração 513.507 ms.
+- A cobertura executada incluiu feature desligada por padrão, allowlist, staging em cópia sem alterar o checkout original, limites de tamanho, timeout, rede ausente no Docker, filesystem temporário limitado, remoção dos containers e encerramento do par produtor/consumidor em timeout de staging.
+- Evidência local reforça a fatia técnica de G08. Não promove requisito-pai: continuam pendentes o freeze/auditoria G00, cobertura completa dos critérios e revisão independente de release no escopo integral. A suíte local também não demonstra suporte de sandbox seguro em todos os perfis/plataformas.
+
+EVIDENCE: `node --test test/dashboard-sandbox-420.test.js` -> exit code 0, 22/22 PASS, SHA `b3a3eb68eee663b90fcd3fbb491482e09d5fffa4`; `docker ps --filter name=dz23-sandbox-` após a suíte -> nenhum container de teste DZ23 remanescente.
+
+Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
 ## G03 — tornar injeção de crash de transação de uso multiplataforma — 2026-12-14
 
 - O CI do commit `70e2d21` mostrou que monkey-patch global de `fs.rename` não intercepta a publicação em macOS/Windows (processo terminava em 87). Mudar import estático para dinâmico também falhou em macOS no commit `1d2b0b0`; portanto essa primeira tentativa está rejeitada.
