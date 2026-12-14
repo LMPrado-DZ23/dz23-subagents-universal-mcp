@@ -1532,3 +1532,14 @@ Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%),
 EVIDENCE final: `node --test test/memory-erasure-backups.test.js` -> 6/6 PASS; `node --test test/memory-v2.test.js` -> 12/12 PASS; `npm run check` -> 178 arquivos JS, zero lint; `npm run check:release` -> PASS (301 arquivos); `npm run check:public` -> PASS (302 rastreados/301 listados); `git diff --check` -> PASS. Dois revisores independentes fizeram leitura estática desta política substituta e não encontraram achados concretos; nenhum executou testes. CI da política substituta concluiu SUCCESS 19/19 em `49228159571`, SHA exato `79bd8a3db34b61f57c71472005e9a5a187ca6fea`. Nenhum requisito-pai foi promovido.
 
 Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+## G03 — alinhamento do timeout com recuperação segura de locks — 2026-12-14
+
+- Corrigi a incompatibilidade geral em que `staleMs=30 s` permitia que um processo terminasse a espera em `timeoutMs=20 s` antes que um lock de dono morto pudesse ser removido pelas regras existentes. O timeout padrão agora é 35 s; ao personalizar `DZ23_LOCK_STALE_MS`, o default passa a ser `max(35 s, stale + 5 s)`. Configurações explícitas menores que `stale + 5 s` são erro de configuração. O limite máximo de timeout acompanha o stale máximo de 1 h mais a margem de 5 s.
+- Propaguei as opções para `SQLiteMemory`, que antes mantinha valores hardcoded, e alinhei os timeouts de coordenação e audit log com o default comum. A regra conservadora de recuperação não mudou: continua exigindo lock stale e prova de dono morto local; dono remoto, vivo, desconhecido ou lock ownerless recente não é removido.
+- A regressão de recuperação pós-crash usa o default e envelhece explicitamente o timestamp do fixture para testar o caminho stale sem aguardar 30 s. Isso não mede recuperação por espera natural, nem prova queda de energia ou persistência física do filesystem.
+- Revisão independente read-only do diff atual: nenhum bug concreto encontrado. Risco de compatibilidade registrado: a espera padrão sobe de 20 para 35 s e os caminhos de coordenação de 10 para 35 s, aumentando a latência máxima de `lock_timeout` sob contenção.
+
+EVIDENCE: `node --test test/usage-transactions.test.js test/memory-store-factory.test.js test/coordination.test.js test/audit-round5.test.js` -> 21/21 PASS; `npm run check` -> PASS, 178 JavaScript, zero lint; `npm run check:release` -> PASS, 301 arquivos sem padrões de segredo; `npm run check:public` -> PASS, 302 rastreados/301 listados; `git diff --check` -> PASS. Revisão independente não executou os gates; a revisão foi somente leitura. CI remoto desta mudança ainda não existe.
+
+Tracker provisório permanece **0/54 requisitos aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; percentual oficial `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.

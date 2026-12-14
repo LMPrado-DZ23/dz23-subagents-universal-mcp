@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {ToolError} from './errors.js';
-import {withDirLock} from './locks.js';
+import {DEFAULT_LOCK_TIMEOUT_MS, withDirLock} from './locks.js';
 import {ID_PATTERN} from './constants.js';
 import {assertNoErasureGuardAt} from './memory-erasure-guard.js';
 import {assertMissionFence, claimMissionFence, releaseMissionFence} from './mission-fencing.js';
@@ -82,7 +82,7 @@ export async function clearExpiredLeasesForScope(cfg, project_id, mission_id) {
 export async function withMissionLeaseGuard(cfg, project_id, fn) {
   const dir = leaseDir(cfg.stateDir, project_id);
   await fs.mkdir(dir, {recursive: true});
-  return withDirLock(dir, fn, {timeoutMs: 10_000});
+  return withDirLock(dir, fn, {timeoutMs: DEFAULT_LOCK_TIMEOUT_MS});
 }
 
 /** Throws mission_busy when another holder has a live lease and the caller did not present its token. */
@@ -129,7 +129,7 @@ export async function claimMission(cfg, {project_id, mission_id, identity, lease
       else await fs.rm(file, {force: true});
       throw error;
     }
-  }, {timeoutMs: 10_000});
+  }, {timeoutMs: DEFAULT_LOCK_TIMEOUT_MS});
 }
 
 export async function releaseMission(cfg, {project_id, mission_id, token}, memory) {
@@ -144,7 +144,7 @@ export async function releaseMission(cfg, {project_id, mission_id, token}, memor
     await releaseMissionFence(memory, project_id, mission_id, token);
     await fs.rm(file, {force: true});
     return {released: true, project_id, mission_id};
-  }, {timeoutMs: 10_000});
+  }, {timeoutMs: DEFAULT_LOCK_TIMEOUT_MS});
 }
 
 const bullets = items => (items?.length ? items.map(x => `- ${typeof x === 'string' ? x : JSON.stringify(x)}`).join('\n') : '- none');

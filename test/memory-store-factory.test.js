@@ -31,6 +31,20 @@ test('memory store configuration preserves filesystem as the default and rejects
   assert.throws(() => config({DZ23_MEMORY_STORE: 'remote'}), /DZ23_MEMORY_STORE must be filesystem or sqlite-wal/);
 });
 
+test('lock timeout defaults and custom values leave room for safe stale-lock recovery', () => {
+  const defaults = config({});
+  assert.deepEqual([defaults.lockTimeoutMs, defaults.lockStaleMs], [35_000, 30_000]);
+  const customStale = config({DZ23_LOCK_STALE_MS: '60000'});
+  assert.deepEqual([customStale.lockTimeoutMs, customStale.lockStaleMs], [65_000, 60_000]);
+  const customPair = config({DZ23_LOCK_TIMEOUT_MS: '75000', DZ23_LOCK_STALE_MS: '60000'});
+  assert.deepEqual([customPair.lockTimeoutMs, customPair.lockStaleMs], [75_000, 60_000]);
+  assert.equal(customPair.configIssues.some(issue => issue.variable === 'DZ23_LOCK_TIMEOUT_MS' && issue.level === 'error'), false);
+  const invalidPair = config({DZ23_LOCK_TIMEOUT_MS: '60000', DZ23_LOCK_STALE_MS: '60000'});
+  assert.equal(invalidPair.configIssues.some(issue => issue.variable === 'DZ23_LOCK_TIMEOUT_MS' && issue.level === 'error'), true);
+  const maximumStale = config({DZ23_LOCK_STALE_MS: '3600000'});
+  assert.deepEqual([maximumStale.lockTimeoutMs, maximumStale.lockStaleMs], [3_605_000, 3_600_000]);
+});
+
 test('store factory keeps the filesystem adapter as default', async t => {
   const {root} = await tempRoot(t);
   const stateDir = path.join(root, 'state');
@@ -48,8 +62,19 @@ sqliteTest('store factory opens a validated SQLite store only when explicitly se
   assert.equal(memory.root, stateDir);
   assert.equal(assertMemoryStore(memory).ok, true);
   assert.equal(assertMemoryStoreMaintenance(memory).ok, true);
+  assert.deepEqual([memory.lockTimeoutMs, memory.lockStaleMs], [35_000, 30_000]);
   await memory.initProject('alpha');
   assert.deepEqual(await memory.listProjects(), ['alpha']);
+});
+
+sqliteTest('store factory passes configured lock recovery bounds to SQLite', async t => {
+  const scope = await tempRoot(t);
+  const stateDir = path.join(scope.root, 'state');
+  const cfg = config({DZ23_MEMORY_STORE: 'sqlite-wal', DZ23_STATE_DIR: stateDir,
+    DZ23_LOCK_TIMEOUT_MS: '75000', DZ23_LOCK_STALE_MS: '60000'});
+  const memory = await createMemoryStore(cfg);
+  scope.setClose(() => memory.close());
+  assert.deepEqual([memory.lockTimeoutMs, memory.lockStaleMs], [75_000, 60_000]);
 });
 
 sqliteTest('store factory refuses to silently switch back to empty filesystem memory while a SQLite database exists', async t => {

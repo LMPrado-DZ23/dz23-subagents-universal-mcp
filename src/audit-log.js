@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {redact} from './redact.js';
-import {withDirLock} from './locks.js';
+import {DEFAULT_LOCK_TIMEOUT_MS, withDirLock} from './locks.js';
 
 // Hash-chained tool-call log. Appends are serialized in this process and locked across processes
 // sharing the state directory, so concurrent calls never fork the chain. It detects edits made
@@ -40,7 +40,7 @@ async function append(root, event, secrets) {
     const hash = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
     await fs.appendFile(file, `${JSON.stringify({...body, hash})}\n`);
     return {hash, previous_hash: previousHash};
-  }, {timeoutMs: 10_000});
+  }, {timeoutMs: DEFAULT_LOCK_TIMEOUT_MS});
 }
 
 export function appendAudit(root, event, secrets = []) {

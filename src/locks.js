@@ -6,6 +6,15 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
 import {sleep, ensureDir} from './fsutil.js';
 
+export const DEFAULT_LOCK_STALE_MS = 30_000;
+export const LOCK_RECOVERY_GRACE_MS = 5_000;
+export const DEFAULT_LOCK_TIMEOUT_MS = DEFAULT_LOCK_STALE_MS + LOCK_RECOVERY_GRACE_MS;
+export const MAX_LOCK_TIMEOUT_MS = 3_600_000 + LOCK_RECOVERY_GRACE_MS;
+
+export function defaultLockTimeoutFor(staleMs = DEFAULT_LOCK_STALE_MS) {
+  return Math.max(DEFAULT_LOCK_TIMEOUT_MS, staleMs + LOCK_RECOVERY_GRACE_MS);
+}
+
 const TRANSIENT = new Set(['EEXIST', 'EPERM', 'EBUSY', 'ENOTEMPTY', 'EACCES']);
 const PROCESS_STARTED_AT = new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString();
 export const OWNER_FILE = 'owner.json';
@@ -131,7 +140,7 @@ async function ownsLock(lockPath, owner, ownerWritten) {
 }
 
 /** Cross-process lock using an exclusive directory plus owner metadata refreshed by a heartbeat. */
-export async function withDirLock(dir, fn, {timeoutMs = 20_000, staleMs = 30_000, onRecovered} = {}) {
+export async function withDirLock(dir, fn, {timeoutMs = DEFAULT_LOCK_TIMEOUT_MS, staleMs = DEFAULT_LOCK_STALE_MS, onRecovered} = {}) {
   await ensureDir(dir);
   const lockPath = path.join(dir, '.lock');
   const deadline = Date.now() + timeoutMs;

@@ -462,7 +462,8 @@ foi de fato feito).
 | `DZ23_MAX_AGENT_OUTPUTS` | `16` | 1–32 | Respostas de agentes mantidas por missão |
 | `DZ23_MAX_JOURNAL_BYTES` | `1048576` | 65 536–4 194 304 | Tamanho do journal antes da rotação |
 | `DZ23_MAX_CHECKPOINTS` | `8` | 1–16 | Checkpoints mantidos por missão |
-| `DZ23_LOCK_TIMEOUT_MS` | `20000` | 1000–120 000 | Espera máxima por um lock de memória |
+| `DZ23_LOCK_TIMEOUT_MS` | `35000` | 1000–3 605 000 | Espera máxima por um lock; deve ser ao menos 5 s maior que `DZ23_LOCK_STALE_MS` |
+| `DZ23_LOCK_STALE_MS` | `30000` | 5000–3 600 000 | Idade mínima antes de avaliar recuperação automática de lock abandonado |
 | `DZ23_MAX_STDIO_FRAME_BYTES` | `524288` | 65 536–2 097 152 | Mensagem stdio máxima |
 | `DZ23_STDIO_MAX_INFLIGHT` | `8` | 1–64 | Requisições stdio processadas ao mesmo tempo; até 256 esperam na fila, acima disso `-32003 Server busy` |
 | `DZ23_DELEGATE_DEADLINE_MS` | `600000` | 10 000–3 600 000 | Prazo total de `delegate`, `consensus` e `swarm_run` (`deadline_exceeded`) |

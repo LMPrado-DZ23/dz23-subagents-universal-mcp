@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "b394a59bce989e519925837f97657bab6bbafe365b3e2d94ef59f17a7e82c994"
+      "sha256": "40c7f4e46bd21437c39c52235ea5b03773b348ea839f16dd9d80794a8e408733"
     },
     {
       "path": ".gitattributes",
@@ -288,7 +288,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "b2882f23183457a8760a8dcabb6997efb9f2358f8ebf26362cb0a2654cd42ade"
+      "sha256": "4baec6e8baac6c9cd370ee18c0c5690b286c361dcafe15394574927704797a24"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "d34ff2f2660872bb840a6e9bda30997d8272998256c1b2e6a21e174f3c5f8322"
+      "sha256": "bc2b02c450f44c12073fc470fad117d25bdd92ced685b414d4bb401646f264b3"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -516,7 +516,7 @@
     },
     {
       "path": "src/audit-log.js",
-      "sha256": "f0d38b3c6fddcd8f22001b57f26ea0797f1ff7024cc2df425d27ba9c3522309c"
+      "sha256": "0ea1178993a60928cfd80a6e6491caf4f7c6c9521148a2a9f40acdffd3526a7b"
     },
     {
       "path": "src/auth.js",
@@ -548,7 +548,7 @@
     },
     {
       "path": "src/config.js",
-      "sha256": "6a57aebd4c5826ea0d977f13a004cdf5075b654a5e68c03dee60f2e0e9e4dbae"
+      "sha256": "bec6fbd307e97906e5310094137a72ae6eba2e3c5abe1d1692490cd93c229c46"
     },
     {
       "path": "src/consensus.js",
@@ -568,7 +568,7 @@
     },
     {
       "path": "src/coordination.js",
-      "sha256": "fb984276e704c893a6cd67492538ce12a35ab4f71e7bba5caf0381326b352b23"
+      "sha256": "e8003d7560c4443219569a51679e051728557746c12c3318fd0bdcb8d2ae8e18"
     },
     {
       "path": "src/core.js",
@@ -632,7 +632,7 @@
     },
     {
       "path": "src/locks.js",
-      "sha256": "577cd15c727a7a0b558f8fb3ab9449c629173e109d9a343f3db8a8bc3aeffe71"
+      "sha256": "c18e4e6d55902c9ab08c50bcd078c0845fdd43d47d8b98029422f399e803cdb1"
     },
     {
       "path": "src/logger.js",
@@ -704,7 +704,7 @@
     },
     {
       "path": "src/memory.js",
-      "sha256": "47eb2437ab9f495118d3e1b90e9e6a19c7587f32a31324d6bdee6353de3f9d66"
+      "sha256": "8b43d16d0ae833170935c93c935cdfb864683e6f77f04bcc3c96826b72d5d37d"
     },
     {
       "path": "src/metrics.js",
@@ -872,7 +872,7 @@
     },
     {
       "path": "src/sqlite-memory.js",
-      "sha256": "191ac7244e4892a9bfdf77c3f74486a316d02a5f4b899fa1fefd44b28a5b08b8"
+      "sha256": "5a8244eacaca71efdbec746a2207249fd696965a3500e8649de446cb7e29fee1"
     },
     {
       "path": "src/sqlite-mission-task-reconciliation.js",
@@ -1100,7 +1100,7 @@
     },
     {
       "path": "test/memory-store-factory.test.js",
-      "sha256": "cdc5b9f7988dff48151f67184098fdcb8ebce9b648171e04696bb4d4bd3ad1c0"
+      "sha256": "7475e8fb9f22e1e0edbac37b8ffa6f9e804729036bea2a2daf29b1d01cb183ca"
     },
     {
       "path": "test/memory-store.test.js",
@@ -1196,7 +1196,7 @@
     },
     {
       "path": "test/usage-transactions.test.js",
-      "sha256": "f83c7182dab7a0d9b9f47aa7f378519c09f770ce7e787b3041ee488fff4c3e4a"
+      "sha256": "17596dd73bb08449a7bada14d20ffcdc91e58553d6eb46d8e36a58b6c78d1d1f"
     },
     {
       "path": "test/verify.test.js",

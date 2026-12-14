@@ -98,7 +98,13 @@ test('filesystem usage transaction recovers after process death between durable 
   assert.equal(JSON.parse(await fsp.readFile(memory.projectFile('p'), 'utf8')).usage_totals.calls, 0, 'later projection has not yet been published');
   await assert.rejects(fsp.stat(path.join(memory.usageDir(), '2026-12-10.json')), {code: 'ENOENT'});
 
-  const recovered = new ProjectMemory(root, {lockTimeoutMs: 15_000, lockStaleMs: 5_000});
+  const recovered = new ProjectMemory(root);
+  assert.equal(recovered.lockStaleMs, 30_000);
+  assert.equal(recovered.lockTimeoutMs, 35_000, 'default timeout includes recovery grace above the stale threshold');
+  const ownerFile = path.join(pendingDir, '.lock', 'owner.json');
+  const owner = JSON.parse(await fsp.readFile(ownerFile, 'utf8'));
+  owner.updated_at = new Date(Date.now() - recovered.lockStaleMs - 1000).toISOString();
+  await fsp.writeFile(ownerFile, JSON.stringify(owner));
   const daily = await recovered.getDailyUsage('2026-12-10');
   assert.equal(daily.calls, 1);
   assert.equal((await recovered.getMission('p', 'm')).usage.calls, 1);

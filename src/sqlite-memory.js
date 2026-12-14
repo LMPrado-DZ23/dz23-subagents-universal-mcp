@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import {withDirLock} from './locks.js';
+import {DEFAULT_LOCK_STALE_MS, defaultLockTimeoutFor, withDirLock} from './locks.js';
 import {assertNoErasureGuardAt} from './memory-erasure-guard.js';
 import {assertMissionFence} from './mission-fencing.js';
 import {newProject, newMission, migrateProject, migrateMission} from './memory-schema.js';
@@ -69,7 +69,7 @@ function checkId(value) {
 
 /** Local SQLite prototype. WAL databases must live on a local filesystem. */
 export class SQLiteMemory {
-  constructor(file, {busyTimeoutMs = 5000, caseInsensitive, maxJournalBytes = 1024 * 1024, maxStoredOutputChars = 12_000, maxAgentOutputs = 16, maxCheckpoints = 8, maxStateBytes = 4 * 1024 * 1024, maxListItems = DEFAULT_MAX_LIST_ITEMS} = {}) {
+  constructor(file, {busyTimeoutMs = 5000, caseInsensitive, maxJournalBytes = 1024 * 1024, maxStoredOutputChars = 12_000, maxAgentOutputs = 16, maxCheckpoints = 8, maxStateBytes = 4 * 1024 * 1024, maxListItems = DEFAULT_MAX_LIST_ITEMS, lockTimeoutMs, lockStaleMs = DEFAULT_LOCK_STALE_MS} = {}) {
     this.storeApiVersion = MEMORY_STORE_API_VERSION;
     this.maintenanceApiVersion = MEMORY_STORE_MAINTENANCE_API_VERSION;
     this.budgetApiVersion = MEMORY_STORE_BUDGET_API_VERSION;
@@ -77,8 +77,8 @@ export class SQLiteMemory {
     this.storeSchemaVersion = 8;
     this.file = path.resolve(file);
     this.root = path.dirname(this.file);
-    this.lockTimeoutMs = 20_000;
-    this.lockStaleMs = 30_000;
+    this.lockTimeoutMs = lockTimeoutMs ?? defaultLockTimeoutFor(lockStaleMs);
+    this.lockStaleMs = lockStaleMs;
     this.transactionActive = false;
     this.caseInsensitive = caseInsensitive ?? this.probeCaseInsensitive(path.dirname(path.resolve(file)));
     if (!Number.isInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 60_000) throw new TypeError('busyTimeoutMs must be an integer from 0 to 60000');

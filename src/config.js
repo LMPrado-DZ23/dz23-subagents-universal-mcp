@@ -6,6 +6,7 @@ import {DEFAULT_COST_WEIGHTS, TOOL_ARGUMENT_ERROR_MODES, LOG_LEVELS, COST_POLICI
 import {ConfigError} from './errors.js';
 import {loadMcpToken, loadScopedTokens} from './auth.js';
 import {TASK_TYPES} from './routing-stats.js';
+import {DEFAULT_LOCK_STALE_MS, LOCK_RECOVERY_GRACE_MS, MAX_LOCK_TIMEOUT_MS, defaultLockTimeoutFor} from './locks.js';
 
 export function expandHome(p) {
   if (!p) return p;
@@ -148,6 +149,12 @@ export function config(env = process.env) {
   if (escalationTaskTypes.some(type => !TASK_TYPES.includes(type))) {
     issues.push({level: 'error', variable: 'DZ23_ESCALATION_TASK_TYPES', message: 'contains an unsupported task type'});
   }
+  const lockStaleMs = int('DZ23_LOCK_STALE_MS', DEFAULT_LOCK_STALE_MS, 5000, 3_600_000);
+  const lockTimeoutMinimumMs = lockStaleMs + LOCK_RECOVERY_GRACE_MS;
+  const lockTimeoutMs = int('DZ23_LOCK_TIMEOUT_MS', defaultLockTimeoutFor(lockStaleMs), 1000, MAX_LOCK_TIMEOUT_MS);
+  if (lockTimeoutMs < lockTimeoutMinimumMs) {
+    issues.push({level: 'error', variable: 'DZ23_LOCK_TIMEOUT_MS', message: `must be at least ${lockTimeoutMinimumMs} when DZ23_LOCK_STALE_MS is ${lockStaleMs}`});
+  }
   const rateLimit = {
     enabled: bool('DZ23_RATE_LIMIT_ENABLED', true),
     windowMs: int('DZ23_RATE_LIMIT_WINDOW_MS', 60_000, 1000, 3_600_000),
@@ -190,8 +197,8 @@ export function config(env = process.env) {
     maxCheckpoints: int('DZ23_MAX_CHECKPOINTS', 8, 1, 16),
     maxStateBytes: int('DZ23_MAX_STATE_BYTES', 4 * 1024 * 1024, 262_144, 33_554_432),
     maxListItems: int('DZ23_MAX_CHECKPOINT_LIST_ITEMS', 500, 10, 5000),
-    lockTimeoutMs: int('DZ23_LOCK_TIMEOUT_MS', 20_000, 1000, 120_000),
-    lockStaleMs: int('DZ23_LOCK_STALE_MS', 30_000, 5000, 3_600_000),
+    lockTimeoutMs,
+    lockStaleMs,
     durableWrites: bool('DZ23_MEMORY_FSYNC', true),
     maxStdioFrameBytes: int('DZ23_MAX_STDIO_FRAME_BYTES', 512 * 1024, 65_536, 2 * 1024 * 1024),
     maxPromptChars: int('DZ23_MAX_PROMPT_CHARS', 32_000, 1000, 200_000),
