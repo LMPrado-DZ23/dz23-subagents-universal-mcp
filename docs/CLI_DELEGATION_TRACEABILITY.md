@@ -37,9 +37,11 @@ Gemini CLI, Qwen Code, and the third real client are classified only by capabili
 
 ## Next authorized read-only implementation slice
 
-The owner supplied a catalog of officially branded CLIs, open-source agents, local runtimes, and utilities. `src/cli-providers.js` now has an automatic executable discovery catalog; `accountStatus` reports installed aliases and whether a DZ23 adapter exists. Detection searches `PATH` only and does not execute unknown binaries or inspect credentials. This session discovered these 13 entries in `PATH`:
+The owner supplied a catalog of officially branded CLIs, open-source agents, local runtimes, and utilities. `src/cli-providers.js` now has an automatic executable discovery catalog; `accountStatus` reports installed aliases and whether a DZ23 adapter exists. Detection searches `PATH` only, checks executable permission on Unix, and does not execute unknown binaries or inspect credentials. It also includes additional U02/V3.2 harnesses (Cursor, Roo Code, OpenBot, Quest and others). The current catalog has 43 entries and a fresh discovery in this environment found 16:
 
-`claude`, `codex`, `gemini`, `copilot`, `gh`, `vibe`, `qwen`, `kimi`, `grok`, `opencode`, `aider`, `cline`, `ollama`.
+`claude`, `codex`, `gemini`, `copilot`, `gh`, `vibe`, `qwen`, `kimi`, `grok`, `opencode`, `aider`, `cline`, `cursor`, `cursor-agent`, `qoder`, `ollama`.
+
+`cursor` here is the editor launcher only; it is reported as `cursor-editor` with agent capability unverified. The Cursor Agent adapter is associated only with the distinct `cursor-agent` executable. Discovery of one name does not imply the other exists or is supported.
 
 For seven CLIs, `--version` was explicitly run; those commands establish installation/version only, not login, policy, or task capability:
 
@@ -53,9 +55,26 @@ For seven CLIs, `--version` was explicitly run; those commands establish install
 | `cline` | 3.0.76 | Discovered only; no task adapter |
 | `opencode` | 1.19.6 | Existing adapter remains policy-blocked |
 
-Detected but not version-checked: `copilot`, `gh`, `vibe`, `kimi`, `grok`, `ollama`. For the remaining catalog aliases, installation was not detected on this host at this check. Account authentication states were not queried. `gh` is identified as GitHub CLI and is not represented as Copilot agent capability. `llama-server` is a local inference server command; discovery does not establish it as an autonomous CLI agent. The `copilot` executable is discovered, but its current provider adapter is policy-blocked pending tool isolation evidence.
+Detected but not version-checked by the direct PowerShell inventory: `copilot`, `gh`, `vibe`, `kimi`, `grok`, `ollama`, `cursor`, `qoder`. For the remaining catalog aliases, installation was not detected on this host at this check. Account authentication states were not queried by the PATH discovery. `gh` is identified as GitHub CLI and is not represented as Copilot agent capability. `llama-server` is a local inference server command; discovery does not establish it as an autonomous CLI agent. The `copilot` executable is discovered, but its current provider adapter is policy-blocked pending tool isolation evidence.
 
-1. Extend the catalog when new CLIs are appropriate; discovery remains separate from execution support.
+The local AI Bridge was independently inspected through its read-only management API: health returned `ok=true`, version `1.0.0`, platform `win32`, `execution_enabled=false`; agent inventory returned 30 records, 17 discovered, 12 not found, one `wrapper_rejected`, and `executable=0`. This proves an inventory capability only; it cannot execute subagents in this session. A read-only `--help` capability scan reported these installed CLI profiles and flag strings (flags are observations from help matching, not verified security policy):
+
+| CLI/version from Bridge | Observed noninteractive/task flags | Dangerous/auto-approve flag surfaced | Runtime state |
+|---|---|---|---|
+| Codex `0.172.0` | `exec`, `review`, `--sandbox`, `--model`, `--cd` | `--dangerously-bypass-approvals-and-sandbox` | Bridge execution disabled |
+| Claude Code `2.1.346` | `-p`, `--print`, `--output-format`, `--allowedTools`, `--add-dir` | `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions` | Bridge execution disabled |
+| Gemini CLI `0.71.1` (local `--version`; Bridge help profile returned no parsed version) | Help scan completed; no safe task flags retained in its parsed `flags` map | `--yolo` | DZ23 adapter policy-blocked |
+| Qwen Code `0.29.1` | `-p`, `--prompt`, `--model`, `--output-format` | `--yolo` | Bridge execution disabled |
+| GitHub Copilot CLI `1.0.121` | `-p`, `--prompt`, `--model`, `--output-format` | `--yolo` | Bridge execution disabled |
+| OpenCode `1.19.6` | `opencode run`, `--model` | none reported | DZ23 adapter policy-blocked |
+| Aider `0.86.2` (local `--version`; Bridge help profile had no parsed version) | `--message`, `--model`, `--yes`, `--yes-always` | none reported | Bridge execution disabled |
+| Mistral Vibe `3.1.5` | `--prompt`, `-p` | `--yolo` | Bridge execution disabled |
+| Kimi CLI `2.8.1` | `-p`, `--prompt`, `--model`, `--output-format` | `--yolo` | Bridge execution disabled |
+| Grok CLI `1.0.104` | No flags recognized by this help scan | none reported | Bridge execution disabled |
+
+No help flag alone establishes an enforced sandbox. In particular, never pass dangerous bypass/YOLO flags. Official CLI documentation distinguishes these controls: [Codex security](https://developers.openai.com/codex/security), [Claude Code sandboxing](https://code.claude.com/docs/en/sandboxing), [Gemini CLI sandboxing](https://google-gemini.github.io/gemini-cli/docs/get-started/configuration.html#sandboxing), and [Qwen Code sandboxing](https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/sandbox.md). Gemini sandbox is disabled by default; Qwen's current sandbox documentation notes the CLI/auth/session remain on host and broad reads may remain, so a “sandbox” label must be checked against the exact profile and platform. No version's runtime security has been validated through the DZ23 adapter here.
+
+1. Extend the catalog when new CLIs are appropriate; discovery remains separate from execution support. The catalog now includes the named U02/V3.2 targets beyond the original owner list.
 2. Specify a versioned task-adapter contract separate from text completion, including read/write scope, effect class, workspace identity, timeout, cancellation, network policy, output limits, and result linkage to `mission_id`, `task_id`, and `job_id`.
 3. Verify whether each host CLI can actually enforce the requested policy on this OS. A prompt-level role or a temporary directory is not enforcement. If a required policy cannot be enforced, mark that operation `UNSUPPORTED` for the profile and do not launch it.
 4. Implement one read-only end-to-end slice only after the contract, policy boundary, and exact authorized client are verified. Keep CLI-04 conditional on G08. Do not change unrelated gate denominators or claim native-session portability.

@@ -140,7 +140,7 @@
     },
     {
       "path": "docs/CLI_DELEGATION_TRACEABILITY.md",
-      "sha256": "75450102d286961181574850598b15e09ff9fa085f6ddbbcb00735039e480ecb"
+      "sha256": "c430915a01f0f341e8cf5cdd040ed64cdc97586fb801b505fddf702435fc9ced"
     },
     {
       "path": "docs/COMPLEMENTOS_E_REFERENCIAS.md",
@@ -292,7 +292,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "2c89b947e617a30ae23646d2053f496c1ff8b04de05f50d68cdaf393db8e2c43"
+      "sha256": "5b473d9ee3f9519ebe473bd014dedcf34127baaafab1fa078c78d49f5053b09a"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -540,7 +540,7 @@
     },
     {
       "path": "src/cli-providers.js",
-      "sha256": "c52da2bfd2d505d55dbe8d2f1794daf89573bed61317e9bed3ef76d8233d1ab7"
+      "sha256": "c3576581ea4ecac1fab8437e66633596d95538ff3cf650a11ae73df6c400a879"
     },
     {
       "path": "src/cli.js",
@@ -628,7 +628,7 @@
     },
     {
       "path": "src/insight-tools.js",
-      "sha256": "2c13933a4d601cbe6f56b49e7a169eafda2c6455dd45042a2d52f6a1d1d9bd6a"
+      "sha256": "9cfc8edf5570f2bca18e14a20bdeed511051461b8b35b3beaf3e16fac4a697d0"
     },
     {
       "path": "src/journal.js",
@@ -972,7 +972,7 @@
     },
     {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "982857a81b5998922e3ad7040bfe40a9bfa36b37e4a0cc2cbc3e52afa8010a9a"
+      "sha256": "dba31413cee0d8f13e02b13e8f7428888bd92a5d4f4f462c620c8dd213d20717"
     },
     {
       "path": "test/audit-410-tools.test.js",
@@ -1020,7 +1020,7 @@
     },
     {
       "path": "test/cli-discovery.test.js",
-      "sha256": "d59178a7480d02b27942ca8999cbd8c192854ce79c1b067e1497257209cf32fe"
+      "sha256": "ac28c80f681efe1afd945d9844854c5249564f57bae5021a63e2f85c078f60ac"
     },
     {
       "path": "test/cli.test.js",
@@ -1032,7 +1032,7 @@
     },
     {
       "path": "test/dashboard-sandbox-420.test.js",
-      "sha256": "820dc052c6979c8bbe2ad29ffeef4a2ff5c6362120202728f6094c55b6620ce6"
+      "sha256": "44a6f3d4a177cb483e67cedb6ceeb9deea79529769ae2c3b80b4b0d2f80ef8ee"
     },
     {
       "path": "test/delegation-depth.test.js",

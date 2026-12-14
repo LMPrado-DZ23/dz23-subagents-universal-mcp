@@ -42,6 +42,18 @@ export const CLI_DISCOVERY_CATALOG = Object.freeze([
   {id: 'hermes', aliases: ['hermes'], label: 'Hermes Agent', category: 'multi-provider'},
   {id: 'amp', aliases: ['amp'], label: 'Amp', category: 'multi-provider'},
   {id: 'deepseek-harness', aliases: ['deepseek'], label: 'DeepSeek Harness', category: 'multi-provider'},
+  {id: 'cursor-agent', aliases: ['cursor-agent'], label: 'Cursor Agent', category: 'official'},
+  {id: 'cursor-editor', aliases: ['cursor'], label: 'Cursor editor launcher (agent capability unverified)', category: 'utility'},
+  {id: 'roo-code', aliases: ['roo', 'roo-code'], label: 'Roo Code', category: 'official'},
+  {id: 'openbot', aliases: ['openbot'], label: 'OpenBot', category: 'multi-provider'},
+  {id: 'quest', aliases: ['quest'], label: 'Quest', category: 'multi-provider'},
+  {id: 'qoder', aliases: ['qoder'], label: 'Qoder', category: 'official'},
+  {id: 'windsurf', aliases: ['windsurf'], label: 'Windsurf', category: 'official'},
+  {id: 'augment-code', aliases: ['auggie'], label: 'Augment Code', category: 'official'},
+  {id: 'factory-droid', aliases: ['droid'], label: 'Factory Droid', category: 'official'},
+  {id: 'plandex', aliases: ['plandex'], label: 'Plandex', category: 'multi-provider'},
+  {id: 'sourcegraph-cody', aliases: ['cody'], label: 'Sourcegraph Cody', category: 'official'},
+  {id: 'qodo', aliases: ['qodo'], label: 'Qodo', category: 'official'},
   {id: 'ollama', aliases: ['ollama'], label: 'Ollama', category: 'local-runtime'},
   {id: 'llama-cpp', aliases: ['llama-cli', 'llama-server'], label: 'llama.cpp', category: 'local-runtime'},
   {id: 'lm-studio', aliases: ['lms'], label: 'LM Studio CLI', category: 'local-runtime'},
@@ -61,7 +73,11 @@ function locateCommand(name, env = process.env) {
     const candidates = process.platform === 'win32' && path.extname(name) ? [name] : extensions.map(ext => `${name}${ext}`);
     for (const candidate of candidates) {
       const full = path.join(dir, candidate);
-      try { if (fs.statSync(full).isFile()) return full; } catch { /* continue search */ }
+      try {
+        if (!fs.statSync(full).isFile()) continue;
+        if (process.platform !== 'win32') fs.accessSync(full, fs.constants.X_OK);
+        return full;
+      } catch { /* continue search */ }
     }
   }
   return null;
@@ -276,6 +292,12 @@ export async function cliAccountStatus(name, env = process.env, {refresh = false
 }
 
 export function clearCliStatusCache() { statusCache.clear(); }
+/** MCP-safe discovery projection: keep executable identity but do not disclose absolute local paths. */
+export function cliDiscoverySummary(env = process.env) {
+  return discoverCliExecutables(env).map(({id, aliases, label, category, installed, matches, task_adapter}) => ({id, aliases, label, category, installed,
+    matches: matches.map(({alias, path: executable}) => ({alias, executable: path.basename(executable)})), task_adapter,
+    capability: task_adapter ? 'text_adapter_only' : 'discovery_only', status: task_adapter ? 'adapter_policy_applies' : 'unsupported_until_adapter_verified'}));
+}
 export function accountCliToolPolicy(name) {
   if (CLI_SPECS[name]?.policyBlocked) return {blocked: true, reason: CLI_SPECS[name].policyBlockReason};
   if (name === 'qwen-code') return {safeMode: true, maxToolCalls: 0};

@@ -2,7 +2,7 @@ import {ToolError, RpcError, safeText} from './errors.js';
 import {targetKey, targetReport, effectiveTier} from './targets.js';
 import {taskTypeOf} from './routing-stats.js';
 import {getPrompt, listPrompts} from './mcp-resources.js';
-import {CLI_SPECS, cliAccountStatus, discoverCliExecutables, selectedAccountProviders} from './cli-providers.js';
+import {CLI_SPECS, cliAccountStatus, cliDiscoverySummary, selectedAccountProviders} from './cli-providers.js';
 export {listProjectBudgetReservations, listSystemBudgetReservations} from './budget-operations.js';
 
 const CHARS_PER_TOKEN = 4;
@@ -57,9 +57,7 @@ export async function accountStatus(router, {refresh = false} = {}) {
   const accounts = (await Promise.all(Object.keys(CLI_SPECS).map(name => cliAccountStatus(name, process.env, {refresh}))))
     .map(account => ({...account, selected: selected.has(account.provider)}));
   const gateway = router.registry.omniroute;
-  const discovered = discoverCliExecutables().map(({id, aliases, label, category, installed, matches, task_adapter}) => ({id, aliases, label, category, installed,
-    matches: matches.map(({alias, path: executable}) => ({alias, executable: executable.split(/[\\/]/).at(-1)})), task_adapter,
-    capability: task_adapter ? 'text_adapter_only' : 'discovery_only', status: task_adapter ? 'adapter_policy_applies' : 'unsupported_until_adapter_verified'}));
+  const discovered = cliDiscoverySummary();
   return {accounts, discovered, selection: process.env.DZ23_ACCOUNT_PROVIDERS || 'off', gateways: gateway ? [{provider: 'omniroute', configured: gateway.enabled, base_url: gateway.baseURL, tier: gateway.tier}] : [],
     order: 'local models, then accounts (logged-in CLIs and account gateways), then free-tier APIs, then the rest; paid stays blocked without DZ23_ALLOW_PAID',
     note: 'Only account CLIs with an approved runtime policy can be used; Gemini OAuth terms and Copilot/OpenCode/Cursor tool isolation remain unresolved and those adapters are blocked. The server never uses a CLI that is logged in with an API key.'};

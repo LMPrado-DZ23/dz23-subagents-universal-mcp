@@ -575,7 +575,7 @@ test('patch_validate stages the streamed Git pack and patch inside a capped tmpf
   assert.deepEqual(leakedIds, [], 'producer and consumer containers are removed after timeout');
 });
 
-test('patch_validate timeout terminates an active Git producer and consumer container', {skip: !hasGit || !hasDocker, timeout: 180_000}, async t => {
+test('patch_validate timeout terminates an active Git producer and consumer container', {skip: !hasGit || !hasDocker, timeout: 300_000}, async t => {
   const baseImage = 'dz23/sandbox-node22:local';
   const built = spawnSync(process.execPath, ['scripts/build-sandbox-image.mjs'], {cwd: process.cwd(), encoding: 'utf8', timeout: 240000});
   if (built.status !== 0) { t.skip(`sandbox image build failed or Docker base image unavailable: ${built.stderr?.slice(-500) || built.error?.message || built.status}`); return; }
@@ -602,7 +602,7 @@ test('patch_validate timeout terminates an active Git producer and consumer cont
   const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js'],
     sandboxTimeoutMs: 120_000, sandboxMode: 'docker', sandboxImage: image}});
   const listSandboxContainers = () => {
-    const result = spawnSync('docker', ['ps', '--format', '{{.ID}} {{.Names}}', '--filter', 'name=dz23-sandbox-'], {encoding: 'utf8', timeout: 5000});
+    const result = spawnSync('docker', ['ps', '--format', '{{.ID}} {{.Names}}', '--filter', 'name=dz23-sandbox-'], {encoding: 'utf8', timeout: 30_000});
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim().split(/\r?\n/).filter(Boolean).map(line => {
       const [id, ...names] = line.split(' ');
