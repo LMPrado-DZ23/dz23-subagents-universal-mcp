@@ -1432,6 +1432,17 @@ EVIDENCE: três execuções de `node --test --test-name-pattern="schema migratio
 
 Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; progresso oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
+## G03 — comparação comportamental core filesystem/SQLite — 2026-12-14
+
+- Acrescentei teste que executa a mesma sequência de operações nos dois adaptadores: projeto, início/atualização da missão, evento, checkpoint, receipt de uso, agregados diários, histórico e atualização de status de provider. Compara os campos públicos estáveis e a sequência do journal.
+- A amostra não encontrou divergência nesse recorte. Em conjunto com o teste separado de exclusão, aumenta a cobertura comportamental comparativa, mas não é auditoria completa de todos os métodos nem de todos os erros e concorrência.
+- EBUSY inicial ocorreu só porque a fixture SQLite foi removida antes de fechar a conexão; teardown foi corrigido com ordem explícita. Nenhum defeito de comportamento foi ocultado por esse erro, e o teste final passa.
+- Revisão independente e CI deste SHA ainda não concluídos. Revisores-agente estão sem vaga nesta sessão e o custo máximo para provedores externos não está configurado, então nenhuma revisão externa foi invocada. G03 permanece `IN_PROGRESS`; nenhum requisito-pai promovido.
+
+EVIDENCE local: `node --test --test-name-pattern="equivalent core MemoryStore results|schema migration waits at BEGIN IMMEDIATE" test/sqlite-memory.test.js` -> 2/2 PASS; `npm run check` -> PASS, 178 JavaScript, zero lint. Release/public audit após atualizar manifesto e CI remoto ainda pendentes.
+
+Tracker provisório: **0/54 aceitos, 23/54 parciais (42,6%), 31/54 pendentes**; progresso oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
 ## G03 — CI do lock de backup e auditoria nominal de adaptadores — 2026-12-14
 
 - GitHub Actions run `49228159571` concluiu `SUCCESS`, 19/19 jobs, zero falhas, no SHA exato `79bd8a3db34b61f57c71472005e9a5a187ca6fea`. Fecha o CI pendente da política de lock registrada acima; não fecha G03.

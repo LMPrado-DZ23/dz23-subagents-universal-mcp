@@ -309,6 +309,40 @@ function usageRecord(id, overrides = {}) {
     input_tokens: 10, output_tokens: 5, total_tokens: 15, estimated_cost_usd: 0.001, cost_source: 'configured_price', ...overrides};
 }
 
+sqliteTest('filesystem and SQLite return equivalent core MemoryStore results', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-memory-core-parity-'));
+  const stores = [new ProjectMemory(path.join(dir, 'filesystem')), new SQLiteMemory(path.join(dir, 'memory.sqlite'))];
+  t.after(() => stores[1].close());
+  t.after(() => fs.rm(dir, {recursive: true, force: true}));
+  const results = [];
+  for (const store of stores) {
+    await store.initProject('parity', {summary: 'shared project'});
+    await store.startMission('parity', 'mission', {goal: 'shared behavior'});
+    await store.updateMission('parity', 'mission', {summary: 'updated'});
+    await store.appendEvent('parity', 'mission', 'started', {source: 'parity-test'});
+    await store.checkpoint('parity', 'mission', {summary: 'checkpointed'});
+    await store.recordUsage('parity', 'mission', usageRecord('parity-usage'));
+    await store.updateProviderStatus('provider', current => ({...current, healthy: true}));
+    const project = await store.getProject('parity');
+    const mission = await store.getMission('parity', 'mission');
+    const journal = await store.readJournal('parity', 'mission');
+    const daily = await store.getDailyUsage('2026-12-10');
+    const providers = await store.getProviderStatus();
+    results.push({
+      project: {summary: project.summary, usage_totals: project.usage_totals},
+      mission: {goal: mission.goal, status: mission.status, summary: mission.summary, sequence: mission.sequence, usage: mission.usage},
+      journal: {last_seq: journal.last_seq, invalid_lines: journal.invalid_lines,
+        events: journal.events.map(({seq, type, payload}) => ({seq, type, payload}))},
+      daily: {calls: daily.calls, failed_calls: daily.failed_calls, input_tokens: daily.input_tokens, output_tokens: daily.output_tokens,
+        total_tokens: daily.total_tokens, cost_usd: daily.cost_usd, unknown_cost_calls: daily.unknown_cost_calls},
+      usage: (await store.usageRecords('parity', 'mission')).map(({usage_id, status, input_tokens, output_tokens, total_tokens, estimated_cost_usd}) =>
+        ({usage_id, status, input_tokens, output_tokens, total_tokens, estimated_cost_usd})),
+      provider_healthy: providers.providers.provider.healthy
+    });
+  }
+  assert.deepEqual(results[0], results[1]);
+});
+
 function runUsageWorker(file, projectId, prefix, count) {
   const source = `
     import {SQLiteMemory} from ${JSON.stringify(new URL('../src/sqlite-memory.js', import.meta.url).href)};
