@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {ProjectMemory} from '../src/memory.js';
 import {Router} from '../src/core.js';
-import {inspectLock, withDirLock} from '../src/locks.js';
+import {inspectLock, removeStaleLock, withDirLock} from '../src/locks.js';
 import {config} from '../src/config.js';
 import {ToolError} from '../src/errors.js';
 
@@ -63,13 +63,14 @@ test('a lock owned by an earlier process with the same PID (restarted container)
   fs.mkdirSync(lockPath);
   const at = new Date(Date.now() - 120_000).toISOString();
   // created_at after boot (CI runners may have booted minutes ago); staleness comes from updated_at.
-  const owner = {pid: process.pid, hostname: os.hostname(), created_at: new Date(Date.now() - 1000).toISOString(), updated_at: at, lock_version: 1, process_started_at: '1999-01-01T00:00:00.000Z'};
+  const owner = {pid: process.pid, hostname: os.hostname(), created_at: new Date(Date.now() - 1000).toISOString(), updated_at: at, lock_version: 1,
+    process_started_at: '1999-01-01T00:00:00.000Z', host_identity: 'test-host', process_start_identity: 'test-process:old'};
   fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(owner));
-  const inspection = await inspectLock(lockPath);
+  const inspection = await inspectLock(lockPath, {getHostIdentity: async () => 'test-host'});
   assert.deepEqual([inspection.removable, inspection.reason], [true, 'owner_pid_reused']);
-  const {process_started_at: _unknown, ...withoutStart} = owner;
+  const {process_started_at: _unknown, process_start_identity: _unknownIdentity, ...withoutStart} = owner;
   fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(withoutStart));
-  assert.equal((await inspectLock(lockPath)).removable, false, 'without a start time the running PID is trusted');
+  assert.equal((await inspectLock(lockPath, {getHostIdentity: async () => 'test-host'})).removable, false, 'without a start time the running PID is trusted');
 });
 
 test('a stale lock is recoverable when its live PID now identifies a different process', async t => {
@@ -77,32 +78,75 @@ test('a stale lock is recoverable when its live PID now identifies a different p
   fs.mkdirSync(lockPath);
   const at = new Date(Date.now() - 120_000).toISOString();
   const owner = {pid: process.pid + 100_000, hostname: os.hostname(), created_at: new Date(Date.now() - 1000).toISOString(),
-    updated_at: at, lock_version: 1, process_start_identity: 'process-start:old'};
+    updated_at: at, lock_version: 1, process_start_identity: 'process-start:old', host_identity: 'test-host'};
   fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(owner));
   const reused = await inspectLock(lockPath, {
+    getHostIdentity: async () => 'test-host',
     getProcessStartIdentity: async pid => { assert.equal(pid, owner.pid); return 'process-start:new'; },
     isProcessAlive: pid => { assert.equal(pid, owner.pid); return true; }
   });
   assert.deepEqual([reused.removable, reused.reason], [true, 'owner_pid_reused']);
 
-  const unknown = await inspectLock(lockPath, {getProcessStartIdentity: async () => null, isProcessAlive: () => true});
+  const unknown = await inspectLock(lockPath, {getHostIdentity: async () => 'test-host', getProcessStartIdentity: async () => null, isProcessAlive: () => true});
   assert.deepEqual([unknown.removable, unknown.reason], [false, 'owner_process_running'],
     'unavailable identity evidence keeps the lock conservative');
+});
+
+test('same hostname with a different or unknown host identity never permits stale-lock removal', async t => {
+  const lockPath = path.join(await tempDir(t), '.lock');
+  fs.mkdirSync(lockPath);
+  const at = new Date(Date.now() - 120_000).toISOString();
+  const owner = {pid: process.pid, hostname: os.hostname(), created_at: new Date(Date.now() - 1000).toISOString(),
+    updated_at: at, lock_version: 1, host_identity: 'host-a', process_start_identity: 'linux:boot-a:1'};
+  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(owner));
+  const otherHost = await inspectLock(lockPath, {getHostIdentity: async () => 'host-b', isProcessAlive: () => true});
+  assert.deepEqual([otherHost.removable, otherHost.reason], [false, 'owner_on_other_host']);
+  const unknownHost = await inspectLock(lockPath, {getHostIdentity: async () => null, isProcessAlive: () => false});
+  assert.deepEqual([unknownHost.removable, unknownHost.reason], [false, 'owner_host_identity_unknown']);
+  const legacyOwner = {...owner};
+  delete legacyOwner.host_identity;
+  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(legacyOwner));
+  const legacy = await inspectLock(lockPath, {getHostIdentity: async () => 'host-a', isProcessAlive: () => false});
+  assert.deepEqual([legacy.removable, legacy.reason], [false, 'owner_host_identity_unknown']);
+});
+
+test('stale-lock removal revalidates host and process identities after parking', async t => {
+  const lockPath = path.join(await tempDir(t), '.lock');
+  fs.mkdirSync(lockPath);
+  const at = new Date(Date.now() - 120_000).toISOString();
+  const owner = {pid: 42, hostname: os.hostname(), created_at: new Date(Date.now() - 1000).toISOString(),
+    updated_at: at, lock_version: 1, host_identity: 'host-a', process_start_identity: 'linux:boot-a:1'};
+  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(owner));
+  const inspection = {exists: true, owner, stale_ms: 30_000};
+  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify({...owner, host_identity: 'host-b'}));
+  assert.equal(await removeStaleLock(lockPath, inspection), false);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(lockPath, 'owner.json'), 'utf8')).host_identity, 'host-b');
+});
+
+test('stale-lock removal refuses owner records without a unique token', async t => {
+  const lockPath = path.join(await tempDir(t), '.lock');
+  fs.mkdirSync(lockPath);
+  const owner = {pid: 42, hostname: os.hostname(), created_at: new Date(Date.now() - 1000).toISOString(),
+    updated_at: new Date(Date.now() - 120_000).toISOString(), lock_version: 1, host_identity: 'host-a'};
+  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(owner));
+  assert.equal(await removeStaleLock(lockPath, {exists: true, owner, stale_ms: 30_000}), false);
+  assert.equal(fs.existsSync(lockPath), true);
 });
 
 test('a process releases only its own lock', async t => {
   const dir = await tempDir(t);
   const lockPath = path.join(dir, '.lock');
-  const now = new Date().toISOString();
-  const foreign = {pid: 999999, hostname: os.hostname(), created_at: now, updated_at: now, lock_version: 1};
+  let foreign;
   const value = await withDirLock(dir, async () => {
+    const own = JSON.parse(fs.readFileSync(path.join(lockPath, 'owner.json'), 'utf8'));
     fs.renameSync(lockPath, `${lockPath}.parked`);
     fs.mkdirSync(lockPath);
+    foreign = {...own, owner_token: 'different-owner-token', host_identity: 'other-host'};
     fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify(foreign));
     return 'done';
   });
   assert.equal(value, 'done');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(lockPath, 'owner.json'), 'utf8')).pid, 999999);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(lockPath, 'owner.json'), 'utf8')), foreign);
 });
 
 test('a paid delegate result is returned even when the handoff checkpoint exceeds the state cap', async t => {

@@ -216,8 +216,9 @@ test('stale lock removal never deletes a recreated lock; owners from before boot
   assert.equal(await removeStaleLock(lockPath, {exists: true, owner: null, stale_ms: 30_000}), false);
   assert.equal(fs.existsSync(lockPath), true);
   const old = '2000-01-01T00:00:00.000Z';
-  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify({pid: process.pid, hostname: os.hostname(), created_at: old, updated_at: old, lock_version: 1}));
-  const inspection = await inspectLock(lockPath);
+  fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify({pid: process.pid, hostname: os.hostname(), created_at: old, updated_at: old,
+    lock_version: 1, owner_token: 'test-token', host_identity: 'test-host'}));
+  const inspection = await inspectLock(lockPath, {getHostIdentity: async () => 'test-host'});
   assert.deepEqual([inspection.removable, inspection.reason], [true, 'owner_before_system_boot']);
   assert.equal(await removeStaleLock(lockPath, inspection), true);
   assert.equal(fs.existsSync(lockPath), false);

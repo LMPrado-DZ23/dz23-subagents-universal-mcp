@@ -267,11 +267,13 @@ fornecedores e ser revisados periodicamente.
 ## Memory locks
 
 Um `lock_timeout` informa idade e motivo. `pid` e `hostname` do dono aparecem apenas em
-`memory repair`, para o operador, e nunca para clientes da ferramenta. O servidor remove sozinho
-apenas locks velhos cujo dono comprovadamente terminou neste host (processo inexistente ou lock
-criado antes do último boot, ou com o PID deste processo mas outro horário de início, como o PID 1
-de um container reiniciado) ou, sem metadados de dono, com mais que o dobro de
-`DZ23_LOCK_STALE_MS`. Para os demais:
+`memory repair`, para o operador, e nunca para clientes da ferramenta. Locks novos guardam um
+hash da identidade persistente do host. Recuperação por PID, reutilização de PID ou boot anterior
+só ocorre quando a identidade do host coincide. Hostnames iguais não bastam: máquinas podem montar
+o mesmo volume e compartilhar nome ou PID. Em plataformas sem identidade persistente disponível,
+ou para locks antigos que ainda não guardam essa identidade, o servidor não remove automaticamente
+um lock com dono. Sem metadados de dono, continua removendo apenas diretórios mais antigos que o
+dobro de `DZ23_LOCK_STALE_MS`. Para locks que não podem ser provados como locais:
 
 1. Confirme que nenhum processo do DZ23 Subagents está escrevendo nesse diretório de estado
    (inclusive em outras máquinas que montem o mesmo volume).

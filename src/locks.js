@@ -6,6 +6,7 @@ import {SCHEMA_VERSIONS} from './constants.js';
 import {ToolError} from './errors.js';
 import {sleep, ensureDir} from './fsutil.js';
 import {processStartIdentity} from './process-identity.js';
+import {hostIdentity} from './host-identity.js';
 
 export const DEFAULT_LOCK_STALE_MS = 30_000;
 export const LOCK_RECOVERY_GRACE_MS = 5_000;
@@ -20,6 +21,8 @@ const TRANSIENT = new Set(['EEXIST', 'EPERM', 'EBUSY', 'ENOTEMPTY', 'EACCES']);
 const PROCESS_STARTED_AT = new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString();
 let currentProcessStartIdentity;
 let currentProcessStartIdentityLoaded = false;
+let currentHostIdentity;
+let currentHostIdentityLoaded = false;
 export const OWNER_FILE = 'owner.json';
 
 /**
@@ -65,7 +68,7 @@ export function processAlive(pid) {
  * Locks owned by other hosts are never removed automatically.
  */
 export async function inspectLock(lockPath, {staleMs = 30_000, now = Date.now(), hostname = os.hostname(),
-  getProcessStartIdentity = processStartIdentity, isProcessAlive = processAlive} = {}) {
+  getProcessStartIdentity = processStartIdentity, getHostIdentity = hostIdentity, isProcessAlive = processAlive} = {}) {
   let stat;
   try { stat = await fs.stat(lockPath); } catch (error) { if (error.code === 'ENOENT') return {exists: false}; throw error; }
   let owner = null;
@@ -78,24 +81,30 @@ export async function inspectLock(lockPath, {staleMs = 30_000, now = Date.now(),
   if (!stale) reason = 'recent';
   else if (!owner) { removable = ageMs > staleMs * 2; reason = removable ? 'no_owner_metadata_and_old' : 'no_owner_metadata'; }
   else if (owner.hostname !== hostname) reason = 'owner_on_other_host';
-  else if (Date.parse(owner.created_at) < now - os.uptime() * 1000 - 5000) {
-    // Created before this host last booted: the owner is gone even if its PID was reused.
-    removable = true;
-    reason = 'owner_before_system_boot';
-  } else if (owner.pid === process.pid && owner.process_started_at && owner.process_started_at !== PROCESS_STARTED_AT) {
-    // Our PID but another start time: an earlier process, e.g. PID 1 of a restarted container.
-    removable = true;
-    reason = 'owner_pid_reused';
-  } else {
-    const observedIdentity = typeof owner.process_start_identity === 'string'
-      ? await Promise.resolve().then(() => getProcessStartIdentity(owner.pid)).catch(() => null) : null;
-    if (observedIdentity && observedIdentity !== owner.process_start_identity) {
+  else {
+    const observedHostIdentity = Object.hasOwn(owner, 'host_identity')
+      ? await Promise.resolve().then(() => getHostIdentity()).catch(() => null) : null;
+    const sameHostProven = Boolean(owner.host_identity && observedHostIdentity && observedHostIdentity === owner.host_identity);
+    if (!sameHostProven) reason = owner.host_identity && observedHostIdentity ? 'owner_on_other_host' : 'owner_host_identity_unknown';
+    if (!reason && sameHostProven && Date.parse(owner.created_at) < now - os.uptime() * 1000 - 5000) {
+      // Created before this proven host last booted: the owner is gone even if its PID was reused.
+      removable = true;
+      reason = 'owner_before_system_boot';
+    } else if (!reason && sameHostProven && owner.pid === process.pid && owner.process_started_at && owner.process_started_at !== PROCESS_STARTED_AT) {
+      // Our PID but another start time: an earlier process, e.g. PID 1 of a restarted container.
       removable = true;
       reason = 'owner_pid_reused';
-    } else {
-      const alive = isProcessAlive(owner.pid);
-      removable = alive === false;
-      reason = alive === false ? 'owner_process_not_running' : alive ? 'owner_process_running' : 'owner_process_unknown';
+    } else if (!reason && sameHostProven) {
+      const observedIdentity = typeof owner.process_start_identity === 'string'
+        ? await Promise.resolve().then(() => getProcessStartIdentity(owner.pid)).catch(() => null) : null;
+      if (observedIdentity && observedIdentity !== owner.process_start_identity) {
+        removable = true;
+        reason = 'owner_pid_reused';
+      } else {
+        const alive = isProcessAlive(owner.pid);
+        removable = alive === false;
+        reason = alive === false ? 'owner_process_not_running' : alive ? 'owner_process_running' : 'owner_process_unknown';
+      }
     }
   }
   return {exists: true, owner, age_ms: Math.round(ageMs), stale, removable, reason, stale_ms: staleMs};
@@ -116,7 +125,10 @@ export async function removeStaleLock(lockPath, inspection) {
   try { owner = JSON.parse(await fs.readFile(path.join(parked, OWNER_FILE), 'utf8')); } catch { owner = null; }
   let same;
   if (inspection.owner) {
-    same = Boolean(owner) && owner.pid === inspection.owner.pid && owner.created_at === inspection.owner.created_at;
+    same = Boolean(owner) && Boolean(inspection.owner.owner_token) && owner.owner_token === inspection.owner.owner_token
+      && owner.pid === inspection.owner.pid && owner.created_at === inspection.owner.created_at
+      && owner.host_identity === inspection.owner.host_identity
+      && owner.process_start_identity === inspection.owner.process_start_identity;
   } else {
     // Owner-less: only the same old directory qualifies. A lock recreated after inspection has a fresh
     // mtime (or metadata), so it is put back instead of being deleted.
@@ -141,7 +153,10 @@ async function ownsLock(lockPath, owner, ownerWritten) {
   for (let attempt = 1; ; attempt++) {
     try {
       const current = JSON.parse(await fs.readFile(path.join(lockPath, OWNER_FILE), 'utf8'));
-      return current?.pid === owner.pid && current?.created_at === owner.created_at;
+      return current?.owner_token === owner.owner_token && Boolean(owner.owner_token)
+        && current?.pid === owner.pid && current?.created_at === owner.created_at
+        && current?.host_identity === owner.host_identity
+        && current?.process_start_identity === owner.process_start_identity;
     } catch (error) {
       if (error?.code === 'ENOENT') return !ownerWritten;
       if (!TRANSIENT.has(error?.code) || attempt >= 5) return true;
@@ -183,8 +198,13 @@ export async function withDirLock(dir, fn, {timeoutMs = DEFAULT_LOCK_TIMEOUT_MS,
     currentProcessStartIdentity = await processStartIdentity(process.pid);
     currentProcessStartIdentityLoaded = true;
   }
-  const owner = {lock_version: SCHEMA_VERSIONS.lock, pid: process.pid, hostname: os.hostname(), created_at: createdAt, updated_at: createdAt,
-    process_started_at: PROCESS_STARTED_AT, ...(currentProcessStartIdentity ? {process_start_identity: currentProcessStartIdentity} : {})};
+  if (!currentHostIdentityLoaded) {
+    currentHostIdentity = await hostIdentity();
+    currentHostIdentityLoaded = true;
+  }
+  const owner = {lock_version: SCHEMA_VERSIONS.lock, owner_token: crypto.randomUUID(), pid: process.pid, hostname: os.hostname(), created_at: createdAt, updated_at: createdAt,
+    process_started_at: PROCESS_STARTED_AT, process_start_identity: currentProcessStartIdentity || null,
+    host_identity: currentHostIdentity || null};
   // Atomic owner writes: readers never see a torn owner.json, and each rename refreshes the lock directory mtime.
   let ownerWritten = false;
   const writeOwner = async () => {
