@@ -19,20 +19,21 @@ function record(usageId, at = '2026-12-10T12:00:00.000Z') {
     input_tokens: 10, output_tokens: 5, total_tokens: 15, estimated_cost_usd: 0.001, cost_source: 'configured_price'};
 }
 
-function startUsageTransactionCrashWorker(root, missionStateFile, usage) {
+function startUsageTransactionCrashWorker(root, projectionFile, usage, lock = {}) {
   const source = `
     import path from 'node:path';
-    const missionStateFile = path.resolve(process.argv[2]);
+    const projectionFile = path.resolve(process.argv[2]);
     const {ProjectMemory} = await import(${JSON.stringify(new URL('../src/memory.js', import.meta.url).href)});
     const memory = new ProjectMemory(process.argv[1], {
+      ...JSON.parse(process.argv[4]),
       _testHooks: {afterUsageProjectionPublished: relative => {
-        if (path.resolve(process.argv[1], relative) === missionStateFile) process.exit(86);
+        if (path.resolve(process.argv[1], relative) === projectionFile) process.exit(86);
       }}
     });
     await memory.recordUsage('p', 'm', JSON.parse(process.argv[3]));
     process.exit(87);
   `;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', source, root, missionStateFile, JSON.stringify(usage)], {stdio: ['ignore', 'ignore', 'pipe']});
+  const child = spawn(process.execPath, ['--input-type=module', '-e', source, root, projectionFile, JSON.stringify(usage), JSON.stringify(lock)], {stdio: ['ignore', 'ignore', 'pipe']});
   let stderr = '';
   child.stderr.setEncoding('utf8');
   child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-2000); });
@@ -116,6 +117,48 @@ test('filesystem usage transaction recovers after process death between durable 
 
   await recovered.recordUsage('p', 'm', usage);
   assert.equal((await recovered.getDailyUsage('2026-12-10')).calls, 1, 'retry after recovery remains idempotent');
+});
+
+test('filesystem usage transaction recovers process death after every durable projection', {timeout: 120_000}, async t => {
+  const lock = {lockStaleMs: 5_000, lockTimeoutMs: 10_000};
+  const boundaries = ['mission', 'usage-log', 'project', 'daily'];
+  for (const boundary of boundaries) {
+    const root = await fsp.mkdtemp(path.join(os.tmpdir(), `dz23-usage-crash-${boundary}-`));
+    t.after(() => fsp.rm(root, {recursive: true, force: true}));
+    const memory = new ProjectMemory(root, lock);
+    await memory.startMission('p', 'm', {goal: `recover crash after ${boundary}`});
+    const usage = record(`usage-crash-${boundary}`);
+    const projectionFile = {
+      mission: memory.missionFile('p', 'm'),
+      'usage-log': path.join(memory.missionDir('p', 'm'), 'usage.jsonl'),
+      project: memory.projectFile('p'),
+      daily: path.join(memory.usageDir(), '2026-12-10.json')
+    }[boundary];
+    const {child, closed} = startUsageTransactionCrashWorker(root, projectionFile, usage, lock);
+    t.after(async () => {
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+      await closed;
+    });
+    const timeout = setTimeout(() => child.kill(), 30_000);
+    const crashed = await closed;
+    clearTimeout(timeout);
+    assert.equal(crashed.code, 86, `${boundary}: ${crashed.stderr}`);
+
+    const manifest = path.join(root, 'usage', 'transactions', `pending-usage-crash-${boundary}.json`);
+    assert.equal(fs.existsSync(manifest), true, `${boundary}: recovery intent survives process death`);
+    const recovered = new ProjectMemory(root, lock);
+    const ownerFile = path.join(root, 'usage', 'transactions', '.lock', 'owner.json');
+    const owner = JSON.parse(await fsp.readFile(ownerFile, 'utf8'));
+    await new Promise(resolve => setTimeout(resolve, recovered.lockStaleMs + 100));
+    assert.ok(Date.now() - Date.parse(owner.updated_at) > recovered.lockStaleMs, `${boundary}: owner crossed stale threshold`);
+    assert.equal((await recovered.getDailyUsage('2026-12-10')).calls, 1, `${boundary}: daily total`);
+    assert.equal((await recovered.getMission('p', 'm')).usage.calls, 1, `${boundary}: mission total`);
+    assert.equal((await recovered.getProject('p')).usage_totals.calls, 1, `${boundary}: project total`);
+    assert.equal((await recovered.usageRecords('p', 'm')).length, 1, `${boundary}: usage log`);
+    assert.equal(fs.existsSync(manifest), false, `${boundary}: recovered intent removed`);
+    await recovered.recordUsage('p', 'm', usage);
+    assert.equal((await recovered.getDailyUsage('2026-12-10')).calls, 1, `${boundary}: idempotent replay`);
+  }
 });
 
 test('system usage is idempotent and keeps receipt metadata out of its public result', async t => {

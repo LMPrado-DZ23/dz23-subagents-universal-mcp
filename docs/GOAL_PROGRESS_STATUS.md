@@ -1,5 +1,13 @@
 # DZ23 GOAL progress snapshot
 
+## G03 — crash recovery após todas as projeções de uso — 2026-12-14
+
+- Ampliei o worker subprocess de teste para aceitar uma projeção-alvo e encerrar com código 86 após a publicação real. A nova matriz cobre crash após missão, `usage.jsonl`, projeto e agregado diário.
+- Em cada fronteira, a recuperação espera o owner realmente ultrapassar o stale configurado, aplica o restante do manifesto, confirma missão/projeto/diário/log com uma única chamada e verifica replay idempotente. A matriz usa stale 5 s/timeout 10 s para manter duração razoável; o teste separado continua exercitando defaults de 30 s/35 s com idade real do heartbeat.
+- Suite focal integral: 10/10, zero falhas/skips. Ainda não cobre cada fronteira de promoção/remoção do manifesto, crashes em hardware/energia, sistemas de arquivos remotos, nem todas as plataformas; não fecha G03 nem altera roll-up.
+
+EVIDENCE: `node --test test/usage-transactions.test.js` -> 10/10 PASS, zero failures/skips, 108.6 s; novo teste `filesystem usage transaction recovers process death after every durable projection` -> quatro fronteiras, cada uma encerra subprocesso em código 86 e recupera/replay sem duplicar; timeout de teste 120 s para margem sobre execução local observada de 57.2 s. Mudança local posterior ao SHA `5684dd997af1ff2dba1bd51502bd6448d4700865`; `npm run check`, gates release/public e CI exato ainda pendentes. Roll-up permanece provisório 0/54 aceitos, 23 parciais, 31 pendentes; percentual oficial `NOT_VERIFIED`.
+
 ## G03 — corrigir evidência obsoleta e reexecutar recuperação com defaults — 2026-12-14
 
 - A matriz ainda dizia que o teste de transação usava `lockStaleMs=5s`/`lockTimeoutMs=15s` e descrevia defaults antigos de 20s/30s. A fonte executável atual usa defaults de 30s stale e 35s timeout; corrigi a descrição, preservando a limitação de que o teste não cobre todos os pontos de crash, plataformas ou filesystems.
