@@ -2255,3 +2255,9 @@ EVIDENCE: a fonte local foi lida como bytes; SHA-256 confere com o hash do ledge
 - A revisão independente final reproduziu os casos de cabeçalho duplicado/alterado, linha inválida e texto inesperado; todos falharam como esperado. Nenhum outro falso PASS foi reproduzido no escopo dos dois arquivos; a revisão não aprovou backlinks semânticos.
 
 EVIDENCE: revisões independentes read-only encontraram casos reproduzíveis de drift de texto, linha malformada, cabeçalho alterado, conteúdo inesperado e linha fonte inválida; revisão final repetiu ataques anteriores sem novo achado; regressões desses casos, BOM/CRLF/NFC, duplicidade e menções analíticas; suíte focal G00 14/14; verificador do Plano fornecido PASS; `npm run test:contract` -> PASS 49/49; `npm run check` -> PASS 195 JS/0 lint; `check:release` -> PASS 326; `check:public` -> PASS 327/326; `check:package` -> PASS 215 arquivos/instalação limpa/CLI help. Status oficial permanece `NOT_VERIFIED`; produto `NOT_RELEASE_READY`.
+
+### Gemini — verificação de coexistência das três rotas — 2026-12-15
+
+- Adicionei uma regressão de configuração que ativa simultaneamente `gemini` (Developer API/key), `gemini_vertex` (Vertex/Google ADC) e `gemini-cli` (CLI oficial/key), e confere `enabled`, protocolo, auth mode e origem de credencial separados.
+- `node --test test/account-providers-430.test.js test/providers.test.js` -> PASS 21/21; somente fixture local, sem request de rede, login OAuth ou inferência Google.
+- Isso comprova descoberta/configuração simultânea das três rotas no registro do DZ23; não comprova credenciais Google válidas, inferência real, nem suporte a CLI como agente de workspace. A tela e o erro de conector da captura pertencem a outro app e não são alterados por este teste.

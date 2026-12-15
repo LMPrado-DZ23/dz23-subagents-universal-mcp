@@ -83,6 +83,33 @@ test('account providers are off unless DZ23_ACCOUNT_PROVIDERS selects them', () 
   }
 });
 
+test('Gemini API, Vertex OAuth and CLI routes can be configured together', async () => {
+  const dir = await tmp();
+  try {
+    const gemini = await fakeCli(dir, 'gemini', "console.log(JSON.stringify({response: 'fixture'}));");
+    const routes = providerRegistry({
+      GEMINI_API_KEY: 'fixture-developer-key',
+      DZ23_GEMINI_MODEL: 'gemini-api-model',
+      DZ23_GEMINI_VERTEX_PROJECT_ID: 'example-project-12345',
+      DZ23_GEMINI_VERTEX_LOCATION: 'global',
+      DZ23_GEMINI_VERTEX_MODEL: 'gemini-vertex-model',
+      DZ23_ACCOUNT_PROVIDERS: 'gemini-cli',
+      DZ23_CLI_GEMINI_PATH: gemini.file
+    });
+    assert.equal(routes.gemini.enabled, true);
+    assert.equal(routes.gemini.authMode, null);
+    assert.equal(routes.gemini.credentialSource, 'env:GEMINI_API_KEY');
+    assert.equal(routes.gemini_vertex.enabled, true);
+    assert.equal(routes.gemini_vertex.authMode, 'google-cloud-adc');
+    assert.equal(routes.gemini_vertex.credentialSource, 'google_adc');
+    assert.equal(routes['gemini-cli'].enabled, true);
+    assert.equal(routes['gemini-cli'].protocol, 'cli');
+    assert.equal(routes['gemini-cli'].credentialSource, 'env:GEMINI_API_KEY');
+  } finally {
+    await fs.rm(dir, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
+  }
+});
+
 test('Gemini CLI OAuth is blocked while the API-key route is explicitly eligible; Qwen denies tool execution', async () => {
   const gemini = await withEnv({GEMINI_API_KEY: ''}, async () => accountCliToolPolicy('gemini-cli'));
   assert.deepEqual(gemini, {blocked: true, reason: 'third_party_oauth_policy_unresolved'});
