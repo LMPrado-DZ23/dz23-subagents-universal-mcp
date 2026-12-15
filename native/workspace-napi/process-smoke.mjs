@@ -49,7 +49,8 @@ try {
 
   const rootExit = await handle.waitRootExit(15_000);
   assert.equal(nativeEventError, undefined, `native process reported an error: ${JSON.stringify(nativeEventError)}`);
-  assert.deepEqual(rootExit, {code: 0, signal: null}, 'fixture root must exit successfully without a signal');
+  assert.equal(rootExit.code, 0, 'fixture root must exit successfully');
+  assert.ok(rootExit.signal == null, 'fixture root must exit without a signal');
   const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
   assert.ok(Number.isSafeInteger(marker.pid) && marker.pid > 0, 'descendant fixture must publish its PID');
 

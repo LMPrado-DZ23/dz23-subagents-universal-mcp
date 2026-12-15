@@ -8,7 +8,7 @@ const options = (overrides = {}) => ({
   maxStdoutBytes: 32, maxStderrBytes: 16, ...overrides
 });
 
-function addonFixture({onStart, onWrite, onTerminate} = {}) {
+function addonFixture({onStart, onWrite, onTerminate, onWait} = {}) {
   const state = {events: [], writes: [], closes: 0, terminations: 0, disposals: 0, waits: 0};
   let emit;
   const addon = {
@@ -21,7 +21,7 @@ function addonFixture({onStart, onWrite, onTerminate} = {}) {
         pid: 4312,
         writeStdin: async data => { state.writes.push(Buffer.from(data)); await onWrite?.(data, state); },
         closeStdin: () => { state.closes++; },
-        waitRootExit: async timeoutMs => { state.waits++; state.timeoutMs = timeoutMs; return {code: 0, signal: null}; },
+        waitRootExit: async timeoutMs => { state.waits++; state.timeoutMs = timeoutMs; return onWait ? onWait(timeoutMs, state) : {code: 0, signal: null}; },
         terminateAndWait: async timeoutMs => {
           state.terminations++; state.timeoutMs = timeoutMs;
           return onTerminate ? onTerminate(timeoutMs, state) : {confirmed: true, activeProcesses: 0};
@@ -324,6 +324,12 @@ test('wait, termination confirmation, and dispose are validated and idempotent',
   assert.equal(fixture.state.disposals, 1);
   assert.equal(terminationCalls, 2);
   await assert.rejects(child.waitRootExit(100), error => error.code === 'windows_job_process_closed');
+});
+
+test('normalizes an omitted null signal from the native N-API result', async () => {
+  const fixture = addonFixture({onWait: async () => ({code: 0})});
+  const child = await startWindowsJobProcess(options(), {addon: fixture.addon});
+  assert.deepEqual(await child.waitRootExit(100), {code: 0, signal: null});
 });
 
 test('root exit confirms descendant cleanup before disposing native handles', async () => {

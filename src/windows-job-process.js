@@ -391,9 +391,10 @@ export class WindowsJobChild extends EventEmitter {
     validateTimeout(timeoutMs);
     if (!this.#handle || this.#disposed) return Promise.reject(safeError('windows_job_process_closed', 'Windows process is unavailable'));
     return Promise.resolve().then(() => this.#handle.waitRootExit(timeoutMs)).then(result => {
+      const signal = result?.signal ?? null;
       if (!result || !(result.code === null || Number.isInteger(result.code))
-          || !(result.signal === null || (typeof result.signal === 'string' && /^SIG[A-Z0-9]+$/.test(result.signal)))) throw safeError('windows_job_process_native_error', 'Windows process exit wait failed');
-      return {code: result.code, signal: result.signal};
+          || !(signal === null || (typeof signal === 'string' && /^SIG[A-Z0-9]+$/.test(signal)))) throw safeError('windows_job_process_native_error', 'Windows process exit wait failed');
+      return {code: result.code, signal};
     }, () => { throw safeError('windows_job_process_native_error', 'Windows process exit wait failed'); });
   }
 
