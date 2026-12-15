@@ -13,8 +13,8 @@ const addonPath = path.resolve(addonArgument);
 const require = createRequire(import.meta.url);
 const loaded = require(addonPath);
 const addon = loaded.default ?? loaded;
-assert.equal(typeof addon.agent_process_abi_version, 'function', 'native addon must export agent_process_abi_version');
-assert.equal(addon.agent_process_abi_version(), 1, 'native process ABI must be version 1');
+assert.equal(typeof addon.agentProcessAbiVersion, 'function', 'native addon must export agentProcessAbiVersion');
+assert.equal(addon.agentProcessAbiVersion(), 1, 'native process ABI must be version 1');
 assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'native addon must export WindowsJobProcess.start');
 
 const fixturePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../test-fixtures/windows-acp-descendant.mjs');

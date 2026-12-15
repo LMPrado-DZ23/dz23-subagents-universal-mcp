@@ -56,8 +56,10 @@ test('rejects missing or mismatched ABI without exposing provider details', asyn
 test('loads no native addon except on Windows and requires an absolute path', async () => {
   if (process.platform !== 'win32') {
     await assert.rejects(loadWindowsJobProcessAddon('C:\\dz23\\agent.node'), error => error.code === 'windows_job_process_unsupported_platform');
+    await assert.rejects(loadWindowsJobProcessAddon('relative.node'), error => error.code === 'windows_job_process_unsupported_platform');
+  } else {
+    await assert.rejects(loadWindowsJobProcessAddon('relative.node'), error => error instanceof TypeError);
   }
-  await assert.rejects(loadWindowsJobProcessAddon('relative.node'), error => error instanceof TypeError);
 });
 
 test('provides a synchronous spawnProcess-compatible factory with explicit output caps', async () => {
