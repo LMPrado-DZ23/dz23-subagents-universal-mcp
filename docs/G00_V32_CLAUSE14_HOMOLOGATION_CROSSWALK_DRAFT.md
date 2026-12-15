@@ -28,7 +28,7 @@ Status: **crosswalk de evidência, não homologação aprovada.** A matriz H01�
 
 ## Critério geral de encerramento
 
-- Para cada H aplicável ao perfil anunciado, registrar command, version, SHA, ambiente, exit code, esperado/observado e evidência redigida no artefato/caso; marcar `NOT_VERIFIED` se faltar qualquer dimensão obrigatória.
+- Para cada cenário H individual aplicável ao perfil anunciado, registrar command, version, SHA, ambiente, exit code, esperado/observado e evidência redigida no artefato/caso; não basta registrar esses campos uma vez para um grupo H01–H18. Marcar `NOT_VERIFIED` se faltar qualquer dimensão obrigatória.
 - A matriz H pode ser fechada somente após evidência integrada no SHA/artefato que será liberado e revisão independente final. Não transformar CI verde em commit documental ou passing fixtures em `VERIFIED_REAL`.
 - Recalcular perfil anunciado e plataformas do release antes de classificar H condicional; não excluir cenário sem decisão de escopo documentada.
 - Um H aprovado não promove automaticamente G/U; a matriz canônica conserva seu próprio critério e status.
