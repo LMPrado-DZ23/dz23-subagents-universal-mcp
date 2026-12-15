@@ -1952,3 +1952,9 @@ Revisão independente de aff0c31 revalidada em 0dbe3d8: o override spawnProcess 
 - A suíte global no diff anterior à última propagação dos campos summary terminou com 766 testes: 753 PASS, 1 FAIL, 12 SKIP. A falha foi `test/audit-410-missions.test.js:635`, `the current lease owner can cancel a paused job after an authorized handoff`, por `condition not reached` após 111,6 s; a repetição isolada do mesmo teste passou. Não classificar a suíte global como PASS. Os focados finais cobrem o código atual do swarm.
 - Nenhum provedor externo foi chamado. Revisão Gemini/DeepSeek por nuvem continua `NOT_RUN`: a estimativa de custo registrada é desconhecida (`max_total_cost_usd=null`), portanto o teto previamente autorizado de US$0,10 não pôde ser comprovado.
 - Este bloco ainda não foi commitado nem enviado. O CI remoto do novo SHA ainda não existe. Estados G00–G11/U01–U24 e denominador oficial não foram alterados; não há base para percentual global.
+
+### Atualização do envio e CI — 2026-12-15
+
+- Retificação do registro acima: o bloco foi commitado como `17508a248b73e4d9f95ef9d2ae398ba5d96b0c24` e enviado para `origin/codex/goal-v3.1-g03` (push confirmado).
+- O GitHub Actions run `49494356100` para esse SHA terminou `completed/success`; todos os 18 jobs passaram, incluindo cobertura, matriz Node 22/24/26 em Ubuntu/Windows/macOS, MCP Inspector e build/provas nativas Windows e Linux.
+- O resultado integral local continua registrado sem mascarar a falha sob carga do teste de handoff, aprovada ao repetir isoladamente; os testes focados no diff final passaram.
