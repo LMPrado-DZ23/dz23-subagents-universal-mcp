@@ -1875,3 +1875,10 @@ A fixture foi reproduzida localmente sem o addon nativo: Node raiz com filho `de
 Roll-up provisório: **0/54 aceitos, 23 parciais, 31 pendentes**; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 CI run `49464388450` terminou `failure` no SHA `0f418cebd4b8fc50fdb4fe28d4fc3b3e1d7736a8`: o job nativo Windows (MSVC, supervisor, workspace smoke, heartbeat/cleanup) passou; os jobs de regressão ACP falharam em Node 22/24/26 após carregar o addon. O log mostrou `windows_job_process_native_error`, mas o adaptador havia descartado o código nativo específico; cinco testes ACP falharam em cada versão do Node. Adicionei instrumentação segura que mantém somente identificadores em formato uppercase underscore e converte qualquer valor arbitrário para `UNKNOWN`, com teste de regressão. Root cause permanece `NOT_VERIFIED` até novo CI expor o código fixo.
+
+### CI `49465627915` e normalização do evento exit
+
+- No SHA `72bb831dbae3feb894f025b74bb9acdd9ab100d0`, o job nativo Windows passou, inclusive o smoke que comprova que o PID descendente deixa de existir após a terminação. A matriz ACP falhou em Node 22/24/26.
+- Os logs permanecem com erro genérico `Windows job process failed`, não com um dos códigos fixos do supervisor. A inspeção do contrato N-API e a reproducibilidade do teste identificaram a causa: `NativeEvent::Exit` também usa `Option::None` para `signal`, propriedade omitida no objeto JavaScript; `acceptNativeEvent` exigia que ela fosse explicitamente `null`. O handler agora normaliza `undefined` para `null` e a regressão focal cobre o resultado de `waitRootExit` e o evento callback.
+- Validação local após a mudança: ACP/wrapper focal -> 29 PASS, 0 FAIL, 9 SKIP (sem addon Windows local); `npm run check` precisa terminar e os gates de manifesto/publicação precisam ser repetidos antes do commit.
+- O run `49465627915` não valida essa correção posterior. Próximo gate é novo CI no SHA atualizado; verificar especificamente a matriz Windows e o smoke nativo.

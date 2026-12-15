@@ -341,6 +341,10 @@ test('normalizes an omitted null signal from the native N-API result', async () 
   const fixture = addonFixture({onWait: async () => ({code: 0})});
   const child = await startWindowsJobProcess(options(), {addon: fixture.addon});
   assert.deepEqual(await child.waitRootExit(100), {code: 0, signal: null});
+  const exit = once(child, 'exit');
+  fixture.emit({type: 'exit', code: 0});
+  assert.deepEqual(await exit, [0, null]);
+  assert.equal(child.signalCode, null);
 });
 
 test('root exit confirms descendant cleanup before disposing native handles', async () => {

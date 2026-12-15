@@ -259,11 +259,12 @@ export class WindowsJobChild extends EventEmitter {
     }
     if (event.type === 'exit') {
       if (this.#exitSeen) return;
+      const signal = event.signal === undefined ? null : event.signal;
       if (!(event.code === null || Number.isInteger(event.code))
-          || !(event.signal === null || (typeof event.signal === 'string' && /^SIG[A-Z0-9]+$/.test(event.signal)))) return this.#fail();
+          || !(signal === null || (typeof signal === 'string' && /^SIG[A-Z0-9]+$/.test(signal)))) return this.#fail();
       this.#exitSeen = true;
       this.exitCode = event.code;
-      this.signalCode = event.signal;
+      this.signalCode = signal;
       this.stdin.destroy();
       this.emit('exit', this.exitCode, this.signalCode);
       void this.#requestCleanup();
