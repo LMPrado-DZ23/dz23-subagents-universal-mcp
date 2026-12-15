@@ -24,8 +24,33 @@ test('trusted internal ancestry allows depth three and rejects depth four before
   await withDelegationRoot(() => withDelegationChild(() => withDelegationChild(() => router.delegate({prompt: 'allowed'}))));
   assert.equal(calls(), 1);
   await assert.rejects(() => withDelegationRoot(() => withDelegationChild(() => withDelegationChild(() => withDelegationChild(() => router.delegate({prompt: 'blocked'}))))),
-    error => error.code === 'delegation_depth_exceeded' && error.details.max_depth === 3);
+    error => error.code === 'delegation_depth_exceeded' && error.details.max_depth === 3 && error.details.attempted_depth === 4);
   assert.equal(calls(), 1);
+});
+
+test('depth rejection restores parent context and concurrent chains keep independent depth', async () => {
+  await withDelegationRoot(async () => {
+    await withDelegationChild(async () => {
+      assert.equal(currentDelegationDepth(), 1);
+      assert.throws(() => withDelegationChild(() => withDelegationChild(() => withDelegationChild(() => {}))),
+        error => error.code === 'delegation_depth_exceeded' && error.details.attempted_depth === 4);
+      assert.equal(currentDelegationDepth(), 1);
+    });
+    assert.equal(currentDelegationDepth(), 0);
+  });
+
+  const depths = await Promise.all([
+    withDelegationRoot(async () => withDelegationChild(async () => {
+      await new Promise(resolve => setImmediate(resolve));
+      return currentDelegationDepth();
+    })),
+    withDelegationRoot(async () => withDelegationChild(() => withDelegationChild(async () => {
+      await new Promise(resolve => setImmediate(resolve));
+      return currentDelegationDepth();
+    })))
+  ]);
+  assert.deepEqual(depths, [1, 2]);
+  assert.equal(currentDelegationDepth(), 0);
 });
 
 test('client or model metadata cannot set or reset trusted delegation depth', async t => {

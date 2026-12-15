@@ -32,7 +32,7 @@
     },
     {
       "path": ".github/workflows/release.yml",
-      "sha256": "b681fedc5e83466024fd37314eb4f34a832521caaae63c8bac7e71fad8f7d9d0"
+      "sha256": "7196cb2ccb8dcf2fcc07e1bbe63a59da1e480dfaf6cac39e51e31202cea6afdf"
     },
     {
       "path": ".gitignore",
@@ -80,11 +80,11 @@
     },
     {
       "path": "README.en.md",
-      "sha256": "0725a6a2b25b94785d993474c98703ca3855e9c2bce37aebed351bac276042e6"
+      "sha256": "9b26ccf1fd960b7019abce4304d04dbd9cd1390adab6e38ca25a5d2f78ef61b7"
     },
     {
       "path": "README.md",
-      "sha256": "b0801db583e13c5e0e083548a931cb3e67026d69b4dcc44de21526405df1410d"
+      "sha256": "c65cc343c4c31bb1143ee4fedf440b464525aa9fb8d79ab0e45456c986a8f8ab"
     },
     {
       "path": "SBOM.spdx.json",
@@ -308,7 +308,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "edaa2bc3e78bb5c76f1d66c8d52b4856bc4810fd527999d38d849f0a4d07ca20"
+      "sha256": "23fcac008b9e04333ae8ef7b329de1492071aa3bcc46c594c759deae9ff64cae"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -389,6 +389,10 @@
     {
       "path": "docs/TOOLS.md",
       "sha256": "8a9c1ae826ce2a7ca2981495312e9aa62383c3f3a82cdc0490ca17222c8086b9"
+    },
+    {
+      "path": "docs/V32_HOMOLOGATION_EVIDENCE.schema.json",
+      "sha256": "322ef1ac015b4133250f53739e6288d946c2fc1839706001f9fd76e1ca83550e"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -547,6 +551,10 @@
       "sha256": "e7c66759e440bb769006f16e6ae8c83d6185b34ab6f63281deca1cc2f73cfd3c"
     },
     {
+      "path": "scripts/verify-v32-homologation-evidence.mjs",
+      "sha256": "1355aa443a6a2a96dbbb4ce479c6127c3d2804ed5e6a63eb702d0d22ef4403c7"
+    },
+    {
       "path": "src/acp-jsonl-peer.js",
       "sha256": "1159fe0b0eeecbf28e0cb3d6ab532ddcb2427c1093fb67f4a514ae74e62f7980"
     },
@@ -632,7 +640,7 @@
     },
     {
       "path": "src/delegation-depth.js",
-      "sha256": "4bd1487adefbd37e16b2266d129924f6ceaa6c361c3169c947cb4fea6854b1ec"
+      "sha256": "039ded8e063b47e9a002c923c090ccb554e4462ddb316f6d4fc9c58dccc0da1f"
     },
     {
       "path": "src/endpoints.js",
@@ -1028,7 +1036,7 @@
     },
     {
       "path": "test/account-providers-430.test.js",
-      "sha256": "94cdfef8e0ab776e739e75a65aea1cf70345f01814335d21f5aeff767f0de3c6"
+      "sha256": "9a3fc69964ee876a5ad03b6778d9cf46481fd50933342e8f57193b847b328b17"
     },
     {
       "path": "test/acp-jsonl-peer.test.js",
@@ -1124,7 +1132,7 @@
     },
     {
       "path": "test/delegation-depth.test.js",
-      "sha256": "b6e7e49070f048c10774108f323b0f0f5c35a29c3e7f2d7fdc1ce0ca7b928333"
+      "sha256": "7b1a4c4cb594cf0747651cc23b8c420956a7e32d21dff89273e78b78b44f278f"
     },
     {
       "path": "test/g00-atomization-parity.test.js",
@@ -1133,6 +1141,10 @@
     {
       "path": "test/g00-plan10-ledger.test.js",
       "sha256": "7a3169ca9d7aee90a1309a452561cb7ac9bf44bd418a810f402f0b870e75cf48"
+    },
+    {
+      "path": "test/gemini-routing-policy.test.js",
+      "sha256": "c4af88ed2839d7ad5dadc404ad90cd7cb2ba5c9dad162240ceb9d294cfd53e43"
     },
     {
       "path": "test/generic-providers.test.js",
@@ -1301,6 +1313,10 @@
     {
       "path": "test/usage-transactions.test.js",
       "sha256": "37d4e014d0299630af40a85dab7daceb108bc74759ba81f260fea3bf8cca7229"
+    },
+    {
+      "path": "test/v32-homologation-evidence.test.js",
+      "sha256": "5e84654f9c7b37e54b43a75dcaaf78327b16e904eb38c8832f30bbfd4494b5c4"
     },
     {
       "path": "test/verify.test.js",

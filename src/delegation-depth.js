@@ -15,7 +15,10 @@ export function withDelegationChild(operation) {
   const parent = context.getStore();
   const depth = (parent?.depth ?? 0) + 1;
   if (depth > MAX_DELEGATION_DEPTH) {
-    throw new ToolError('delegation_depth_exceeded', 'Maximum internal delegation depth exceeded', {max_depth: MAX_DELEGATION_DEPTH});
+    throw new ToolError('delegation_depth_exceeded', 'Maximum internal delegation depth exceeded', {
+      max_depth: MAX_DELEGATION_DEPTH,
+      attempted_depth: depth
+    });
   }
   return context.run({depth}, operation);
 }

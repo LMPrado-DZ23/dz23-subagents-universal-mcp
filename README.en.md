@@ -30,6 +30,54 @@ not hidden model thoughts or unrecorded client conversations.
   isolated temporary profile. Gemini CLI is not an account-subscription or zero-cost route; personal
   Google-account OAuth through third-party orchestration is blocked by the official CLI policy.
 
+### Configure Gemini: three independent choices
+
+Use only the block for your chosen authentication method. Put values in the installation's `.env`;
+never put a real key in examples, issues, or Git. Replace `YOUR_MODEL` with a model ID available to
+your account. All three routes are classified as `mixed`: with `DZ23_ALLOW_PAID=false`, a route is
+eligible only when its exact model is listed in `DZ23_FREE_MODELS` and is truly free for your account;
+otherwise, consciously enable paid usage.
+
+**1. Google Cloud ADC/OAuth with Vertex AI (`gemini_vertex`)** — authenticate the server environment
+with Google Cloud Application Default Credentials, then set project, location, and model. No
+`GEMINI_API_KEY` is needed:
+
+```env
+DZ23_GEMINI_VERTEX_PROJECT_ID=my-google-project
+DZ23_GEMINI_VERTEX_LOCATION=global
+DZ23_GEMINI_VERTEX_MODEL=YOUR_MODEL
+DZ23_ROTATION=gemini_vertex:YOUR_MODEL
+```
+
+**2. Gemini Developer API (`gemini`)** — use a Gemini Developer API key:
+
+```env
+GEMINI_API_KEY=your-developer-api-key
+DZ23_GEMINI_MODEL=YOUR_MODEL
+DZ23_ROTATION=gemini:YOUR_MODEL
+```
+
+**3. Official Gemini CLI (`gemini-cli`) with an explicit API key** — install the official Gemini CLI
+and provide a Developer API key. The CLI route is opt-in through `DZ23_ACCOUNT_PROVIDERS`:
+
+```env
+GEMINI_API_KEY=your-developer-api-key
+DZ23_ACCOUNT_PROVIDERS=gemini-cli
+DZ23_CLI_GEMINI_PATH=
+DZ23_ROTATION=gemini-cli:YOUR_MODEL
+```
+
+Leave `DZ23_CLI_GEMINI_PATH` empty for automatic `PATH` discovery; set it only when the executable
+is installed elsewhere. The `gemini-cli` route uses the Developer API and may incur usage charges.
+Personal Gemini CLI OAuth cannot be used through this third-party integration under the Gemini CLI
+policy; use `gemini_vertex` for Google Cloud OAuth.
+
+You can configure one, two, or all three routes at the same time. For fallback, list each target and
+its model in `DZ23_ROTATION`, separated by commas. The default `DZ23_ROUTING_POLICY=free-first` may
+reorder targets by cost tier; set `DZ23_ROUTING_POLICY=rotation-order` to honor the listed order. DZ23
+keeps each target's authentication method explicit and does not convert OAuth to API automatically;
+after a failure it may try another configured target, subject to routing and retry/failover rules.
+
 ## What 4.2.0 provides
 
 - **Model choice and graphs (4.2.0)**: the server picks the model (cost tier first, then the best observed free model for the task type, with provider quota headers), `routing_explain`, `cost_estimate`, task-graph missions with parallel nodes and resume, `mission_list`/`playbook_get` for harnesses without MCP resources/prompts, a read-only local `dashboard` and `patch_validate` (off by default) that tests a diff on a throwaway clone.

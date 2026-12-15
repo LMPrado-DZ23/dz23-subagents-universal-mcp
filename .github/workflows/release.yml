@@ -36,6 +36,8 @@ jobs:
         run: npm run check
       - name: Regression tests
         run: npm test
+      - name: Clean tarball install and CLI smoke
+        run: npm run check:package
       - name: Release manifest, public allowlist and secret patterns
         run: |
           npm run check:release

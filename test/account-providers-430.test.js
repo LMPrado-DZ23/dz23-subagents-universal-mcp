@@ -110,6 +110,40 @@ test('Gemini API, Vertex OAuth and CLI routes can be configured together', async
   }
 });
 
+test('DZ23_ROTATION selects each Gemini auth route independently and preserves explicit fallback order', () => {
+  const baseEnv = {
+    GEMINI_API_KEY: 'fixture-gemini-key',
+    DZ23_GEMINI_MODEL: 'gemini-api-fixture-model',
+    DZ23_GEMINI_VERTEX_PROJECT_ID: 'fixture-project-12345',
+    DZ23_GEMINI_VERTEX_LOCATION: 'global',
+    DZ23_GEMINI_VERTEX_MODEL: 'gemini-vertex-fixture-model',
+    DZ23_ACCOUNT_PROVIDERS: 'gemini-cli',
+    DZ23_CLI_GEMINI_PATH: '/fixture/bin/gemini'
+  };
+  const routes = [
+    {id: 'gemini_vertex', target: 'gemini_vertex:gemini-vertex-fixture-model', authMode: 'google-cloud-adc', credentialSource: 'google_adc'},
+    {id: 'gemini', target: 'gemini:gemini-api-fixture-model', authMode: null, credentialSource: 'env:GEMINI_API_KEY'},
+    {id: 'gemini-cli', target: 'gemini-cli:default', authMode: null, credentialSource: 'env:GEMINI_API_KEY'}
+  ];
+
+  for (const route of routes) {
+    const registry = providerRegistry({...baseEnv, DZ23_ROTATION: route.target});
+    const selected = eligibleTargets({rotation: [route.target], allowPaid: true, policy: 'rotation-order'}, registry);
+    assert.deepEqual(selected.map(target => `${target.name}:${target.model}`), [route.target], `${route.id} can be selected alone`);
+    assert.equal(selected[0].authMode ?? null, route.authMode, `${route.id} keeps its configured auth mode`);
+    assert.equal(selected[0].credentialSource, route.credentialSource, `${route.id} keeps its credential source`);
+  }
+
+  const fallbackOrder = routes.map(route => route.target);
+  const registry = providerRegistry({...baseEnv, DZ23_ROTATION: fallbackOrder.join(',')});
+  const candidates = eligibleTargets({rotation: fallbackOrder, allowPaid: true, policy: 'rotation-order'}, registry);
+  assert.deepEqual(candidates.map(target => `${target.name}:${target.model}`), fallbackOrder,
+    'explicit DZ23_ROTATION order is the candidate fallback order');
+  assert.deepEqual(candidates.map(target => target.authMode ?? null), ['google-cloud-adc', null, null],
+    'selecting fallback candidates does not switch any route auth mode');
+  assert.deepEqual(candidates.map(target => target.credentialSource), ['google_adc', 'env:GEMINI_API_KEY', 'env:GEMINI_API_KEY']);
+});
+
 test('Gemini CLI OAuth is blocked while the API-key route is explicitly eligible; Qwen denies tool execution', async () => {
   const gemini = await withEnv({GEMINI_API_KEY: ''}, async () => accountCliToolPolicy('gemini-cli'));
   assert.deepEqual(gemini, {blocked: true, reason: 'third_party_oauth_policy_unresolved'});

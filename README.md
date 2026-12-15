@@ -112,6 +112,56 @@ DZ23_ALLOW_PAID=false
 Para nuvem: configure a chave em privado, rode `discover_models`, confirme com
 `verify_model` (`confirm_billable: true`) e só então acrescente `provider:model` à rotação.
 
+### Configurar Gemini: três caminhos independentes
+
+Escolha o bloco correspondente ao seu método de autenticação. Configure os valores no `.env` da
+instalação; não use uma chave real em exemplos, issues ou no Git. Substitua `SEU_MODELO` por um
+identificador de modelo disponível na sua conta. As três rotas são classificadas como `mixed`:
+com `DZ23_ALLOW_PAID=false`, só ficam elegíveis se o modelo exato estiver em `DZ23_FREE_MODELS`
+e for realmente gratuito para sua conta; do contrário, habilite uso pago conscientemente.
+
+**1. Google Cloud ADC/OAuth com Vertex AI (`gemini_vertex`)** — autentique o ambiente do servidor
+com Application Default Credentials do Google Cloud e informe projeto, região e modelo. Não requer
+`GEMINI_API_KEY`:
+
+```env
+DZ23_GEMINI_VERTEX_PROJECT_ID=meu-projeto-google
+DZ23_GEMINI_VERTEX_LOCATION=global
+DZ23_GEMINI_VERTEX_MODEL=SEU_MODELO
+DZ23_ROTATION=gemini_vertex:SEU_MODELO
+```
+
+**2. Gemini Developer API (`gemini`)** — use uma chave da Gemini Developer API:
+
+```env
+GEMINI_API_KEY=sua-chave-da-developer-api
+DZ23_GEMINI_MODEL=SEU_MODELO
+DZ23_ROTATION=gemini:SEU_MODELO
+```
+
+**3. Gemini CLI oficial (`gemini-cli`) com chave explícita** — instale o Gemini CLI oficial e
+forneça a chave da Developer API. A rota CLI fica opt-in e é habilitada por `DZ23_ACCOUNT_PROVIDERS`:
+
+```env
+GEMINI_API_KEY=sua-chave-da-developer-api
+DZ23_ACCOUNT_PROVIDERS=gemini-cli
+DZ23_CLI_GEMINI_PATH=
+DZ23_ROTATION=gemini-cli:SEU_MODELO
+```
+
+Deixe `DZ23_CLI_GEMINI_PATH` vazio para descoberta automática pelo `PATH`; preencha-o somente se
+precisar indicar o executável instalado em outro local. O modo `gemini-cli` usa a Developer API e
+pode gerar cobrança por uso. O login OAuth pessoal do Gemini CLI não pode ser usado por esta
+integração de terceiros, conforme a política do Gemini CLI; para OAuth Google Cloud, use
+`gemini_vertex`.
+
+Você pode configurar uma, duas ou as três rotas ao mesmo tempo. Para fallback, liste os alvos em
+`DZ23_ROTATION`, separados por vírgula, com o modelo de cada rota. `DZ23_ROUTING_POLICY=free-first`
+(padrão) pode reordenar alvos por faixa de custo; use `DZ23_ROUTING_POLICY=rotation-order` para
+respeitar a ordem listada. O DZ23 mantém o método de autenticação próprio de cada alvo e não converte
+OAuth em API automaticamente; após uma falha, pode tentar outro alvo que você configurou, conforme
+a política de roteamento e as regras de retry/failover.
+
 ### Qualquer API, sem editar código
 
 Provedor fora do catálogo entra pelo próprio `.env` — qualquer endpoint compatível com OpenAI

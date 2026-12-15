@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dz23.example/schemas/v32-homologation-evidence.schema.json",
+  "title": "DZ23 V3.2 Homologation Evidence Records",
+  "description": "Structural evidence inventory for supplied A01-A09 and H01-H18 records. VERIFIED_REAL is deliberately excluded because this automated checker cannot certify factual authenticity; structural validity does not establish project completion.",
+  "type": "object",
+  "required": ["records"],
+  "additionalProperties": false,
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/record"}
+    }
+  },
+  "$defs": {
+    "status": {
+      "type": "string",
+      "enum": ["FIXTURE_ONLY", "UNSUPPORTED", "BLOCKED_EXTERNAL", "NOT_IMPLEMENTED", "NOT_VERIFIED"]
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["path", "redacted", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "pattern": ".*\\S.*"},
+        "redacted": {"const": true},
+        "kind": {"enum": ["REAL", "FIXTURE"]}
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^(A0[1-9]|H(0[1-9]|1[0-8]))$"},
+        "status": {"$ref": "#/$defs/status"},
+        "procedure": {"type": "string", "pattern": ".*\\S.*"},
+        "version": {"type": "string", "pattern": ".*\\S.*"},
+        "code_sha": {"type": "string", "pattern": "^([a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"},
+        "environment_profile": {"type": "string", "pattern": ".*\\S.*"},
+        "expected": {"type": "string", "pattern": ".*\\S.*"},
+        "observed": {"type": "string", "pattern": ".*\\S.*"},
+        "evidence": {"$ref": "#/$defs/evidence"},
+        "exit_code": {"type": "integer"},
+        "reason": {"type": "string", "pattern": ".*\\S.*"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"id": {"pattern": "^H"}}, "required": ["id"]},
+          "then": {
+            "required": ["procedure", "version", "code_sha", "environment_profile", "expected", "observed", "evidence"],
+            "anyOf": [
+              {"properties": {"exit_code": {"type": "integer"}}, "required": ["exit_code"]},
+              {"properties": {"reason": {"type": "string", "pattern": ".*\\S.*"}}, "required": ["reason"]}
+            ]
+          }
+        }
+      ],
+      "additionalProperties": true
+    }
+  }
+}
