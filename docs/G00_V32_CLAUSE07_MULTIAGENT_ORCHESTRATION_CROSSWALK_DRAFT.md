@@ -4,7 +4,7 @@ Status: **crosswalk analítico; nenhum vínculo fecha requisito ou prova integra
 
 ## Fontes
 
-- `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt`, §07, linha 23.
+- `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt`, §07, linhas 23–24.
 - `STATE/PLAN_MASTER_V3.1.txt`: U03 linha 38; U04 linha 41; G07 linha 24; U06 linha 47; U07 linha 50; U08 linha 53; U17 linha 79; U21 linha 88.
 - Inventários candidatos G00: `G00_ATOMS_G00_G02_U01_U06_DRAFT.md`, `G00_ATOMS_G03_G05_U07_U12_DRAFT.md`, `G00_ATOMS_G06_G08_U13_U18_DRAFT.md`, `G00_ATOMS_G09_G11_U19_U24_DRAFT.md`.
 

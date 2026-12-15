@@ -260,7 +260,7 @@
     },
     {
       "path": "docs/G00_V32_CLAUSE07_MULTIAGENT_ORCHESTRATION_CROSSWALK_DRAFT.md",
-      "sha256": "3afc6afa6dedf752176660ac9fec40f2cd5407cc746fe8c6dd4779374bec9dd0"
+      "sha256": "768d651d7fdb77ff8bbecdcd440c3ba8bc7840991f2486c9dfa5fa85214d0811"
     },
     {
       "path": "docs/G00_V32_CLAUSE08_DURABLE_JOBS_RECOVERY_CROSSWALK_DRAFT.md",
@@ -296,11 +296,11 @@
     },
     {
       "path": "docs/G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md",
-      "sha256": "b0ef976703e73eea6aa470714b12998c79c898fb140f5c8f02ca4165c2ec77be"
+      "sha256": "ce77f9a80dfa13273c79c1ba4f12562abaac2393bb68fd3f82751626e4d21865"
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "e1eb96f95875c3897acc758d4b0b4b0c35244f737d05bcb5cfe77507b4979ae8"
+      "sha256": "9ddb22724407d7d140e2ee55d88e8621936562084d30c80118cc448e6ce4a65d"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
