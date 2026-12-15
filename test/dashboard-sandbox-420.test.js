@@ -580,6 +580,55 @@ test('patch_validate stages the streamed Git pack and patch inside a capped tmpf
   assert.deepEqual(leakedIds, [], 'producer and consumer containers are removed after timeout');
 });
 
+test('patch_validate runs an ACP fixture inside Docker with isolated workspace and confirmed cleanup', {
+  skip: !hasGit || !hasDocker,
+  timeout: 300_000
+}, async t => {
+  const image = 'dz23/sandbox-node22:local';
+  const built = spawnSync(process.execPath, ['scripts/build-sandbox-image.mjs'], {cwd: process.cwd(), encoding: 'utf8', timeout: 240_000});
+  if (built.status !== 0) { t.skip(`sandbox image build failed or Docker base image unavailable: ${built.stderr?.slice(-500) || built.error?.message || built.status}`); return; }
+  const s0 = await stack(t);
+  const {dir, fix, git} = await repo(s0.root);
+  const fixtures = path.join(process.cwd(), 'test-fixtures');
+  await fs.mkdir(path.join(dir, 'test-fixtures'));
+  await fs.copyFile(path.join(fixtures, 'acp-sandbox-agent.mjs'), path.join(dir, 'test-fixtures', 'acp-sandbox-agent.mjs'));
+  await fs.copyFile(path.join(fixtures, 'acp-sandbox-driver.mjs'), path.join(dir, 'test-fixtures', 'acp-sandbox-driver.mjs'));
+  await fs.mkdir(path.join(dir, 'src'));
+  for (const module of ['acp-process.js', 'acp-jsonl-peer.js', 'acp-session.js', 'process-tree.js']) {
+    await fs.copyFile(path.join(process.cwd(), 'src', module), path.join(dir, 'src', module));
+  }
+  await fs.writeFile(path.join(dir, 'agent-output.txt'), 'original-workspace-content\n');
+  git('add', 'test-fixtures', 'src', 'agent-output.txt');
+  const fixtureCommit = git('commit', '-qm', 'add isolated ACP integration fixture');
+  assert.equal(fixtureCommit.status, 0, fixtureCommit.stderr);
+
+  const command = 'node test-fixtures/acp-sandbox-driver.mjs';
+  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: [command],
+    sandboxTimeoutMs: 180_000, sandboxMode: 'docker', sandboxImage: image,
+    sandboxMaxStagingBytes: 64 * 1024 * 1024, sandboxMaxOutputChars: 65_536}});
+  const before = spawnSync('docker', ['ps', '-aq', '--filter', 'name=dz23-sandbox-'], {encoding: 'utf8'});
+  assert.equal(before.status, 0, before.stderr);
+  const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command});
+  assert.equal(out.passed, true, JSON.stringify(out));
+  assert.deepEqual([out.mode, out.network, out.exit_code, out.original_workspace_modified], ['docker', 'none', 0, false]);
+  assert.match(out.stdout, /ACP_SANDBOX_FIXTURE=PASS/);
+  const evidenceLine = out.stdout.split(/\r?\n/).find(line => line.startsWith('ACP_SANDBOX_FIXTURE=PASS '));
+  assert.ok(evidenceLine, out.stdout);
+  const evidence = JSON.parse(evidenceLine.slice('ACP_SANDBOX_FIXTURE=PASS '.length));
+  assert.deepEqual([evidence.protocolVersion, evidence.mcpServers, evidence.network, evidence.credentialsPassed], [1, 0, 'none', false]);
+  assert.equal(evidence.sessionCancellationConfirmed, true);
+  assert.equal(evidence.processTreeTerminationConfirmed, true);
+  assert.equal(evidence.descendantTerminationConfirmed, true);
+  assert.match(evidence.diffSha256, /^[a-f0-9]{64}$/);
+  assert.equal(await fs.readFile(path.join(dir, 'agent-output.txt'), 'utf8'), 'original-workspace-content\n', 'the ACP process must not write to the original workspace');
+  assert.equal(git('status', '--porcelain').stdout.trim(), '', 'the original checkout remains clean');
+  const after = spawnSync('docker', ['ps', '-aq', '--filter', 'name=dz23-sandbox-'], {encoding: 'utf8'});
+  assert.equal(after.status, 0, after.stderr);
+  const beforeIds = new Set(before.stdout.trim().split(/\r?\n/).filter(Boolean));
+  const leaked = after.stdout.trim().split(/\r?\n/).filter(Boolean).filter(id => !beforeIds.has(id));
+  assert.deepEqual(leaked, [], 'the task container must be removed after ACP completion');
+});
+
 test('patch_validate timeout terminates an active Git producer and consumer container', {skip: !hasGit || !hasDocker, timeout: 300_000}, async t => {
   const baseImage = 'dz23/sandbox-node22:local';
   const built = spawnSync(process.execPath, ['scripts/build-sandbox-image.mjs'], {cwd: process.cwd(), encoding: 'utf8', timeout: 240000});

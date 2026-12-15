@@ -983,6 +983,14 @@
       "sha256": "b36552ca9ee512aab55183241c31ef70960f4771f232cf7e89d93eab4f2eb54c"
     },
     {
+      "path": "test-fixtures/acp-sandbox-agent.mjs",
+      "sha256": "36c1fdf7d27c7d4e6728a223ec643ae55d49c30866d69387a62ce61eac0d1cf6"
+    },
+    {
+      "path": "test-fixtures/acp-sandbox-driver.mjs",
+      "sha256": "c53a705a53368e46c54010101c9cf5588eb5179c0524ddd4e682c441ddf80f74"
+    },
+    {
       "path": "test-fixtures/budget-reservation-worker.mjs",
       "sha256": "888d321b4e8b4337dbdeb5a24760d5760e08eceef375f56a000f49a809e6515a"
     },
@@ -1112,7 +1120,7 @@
     },
     {
       "path": "test/dashboard-sandbox-420.test.js",
-      "sha256": "4aae3664ccda5c50dd2f9a762f1fbd63645bc4e783f879e504ce848ad58cf58f"
+      "sha256": "83b6ae1c724521f458224759ca12f8a2cba5b583d7f8f6619abf1c595afae83a"
     },
     {
       "path": "test/delegation-depth.test.js",
