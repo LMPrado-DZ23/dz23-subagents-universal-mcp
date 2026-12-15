@@ -136,7 +136,7 @@
     },
     {
       "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
-      "sha256": "494d8b5ebf4948accaf31f0fc9b52b4fa923d583948ef9044d912f9cf599840f"
+      "sha256": "1653660b55d52a2d114585926e2bd86272ae2b30d2534c9ec9e0475b71929092"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "756943a838f67240863e2d301fcee4c3f97b3c18de5b7707ddb8e98bc691d39b"
+      "sha256": "0980bc955972e9410dc8c52fdade7a463cc00b8f0616b59f4aea5b7b4c400a0c"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -444,7 +444,7 @@
     },
     {
       "path": "native/workspace-napi/process-smoke.mjs",
-      "sha256": "a631ea8dc27fde6cf6e7d5fe53afd77bb5db6be02600adf70b7e73cd919299ad"
+      "sha256": "ac1c373cedd9cbe1623f63d093dc8123d1fc8743f87570416c0f496547a7ed3e"
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
@@ -960,7 +960,7 @@
     },
     {
       "path": "src/windows-job-process.js",
-      "sha256": "71d3ceda94a622e6e57239a6a31874e517fd0674e91dbef5f87186af527ec58e"
+      "sha256": "3a102ce7f674109c38543f119e3033b4bf353f71843177d0979ce8f4a48f09cb"
     },
     {
       "path": "src/workspace.js",
@@ -1276,7 +1276,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "9c15144d293c360486cf13cff040daf2bbd98ab4b2f270f986779b4af72b67e0"
+      "sha256": "eff318374bb79444909b2f68ace40498811abf5434f0d34ce9a851f3506bb552"
     },
     {
       "path": "test/workspace.test.js",

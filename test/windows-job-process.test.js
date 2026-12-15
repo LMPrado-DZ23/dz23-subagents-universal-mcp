@@ -301,10 +301,21 @@ test('native errors are de-duplicated, sanitized, and trigger one cleanup attemp
   fixture.emit({type: 'error', code: 'second'});
   const error = await errorPromise;
   assert.equal(error.code, 'windows_job_process_native_error');
+  assert.match(error.message, /Windows job process failed \(UNKNOWN\)/);
   assert.equal(error.message.includes('secret'), false);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(fixture.state.terminations, 1);
   assert.equal(fixture.state.disposals, 1);
+});
+
+test('reports a fixed native supervisor error code without reflecting arbitrary event text', async () => {
+  const fixture = addonFixture();
+  const child = await startWindowsJobProcess(options(), {addon: fixture.addon});
+  const errorPromise = listenError(child);
+  fixture.emit({type: 'error', code: 'JOB_ACCOUNTING_QUERY_FAILED'});
+  const error = await errorPromise;
+  assert.equal(error.code, 'windows_job_process_native_error');
+  assert.match(error.message, /JOB_ACCOUNTING_QUERY_FAILED/);
 });
 
 test('wait, termination confirmation, and dispose are validated and idempotent', async () => {

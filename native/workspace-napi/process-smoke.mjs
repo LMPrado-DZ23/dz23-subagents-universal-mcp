@@ -17,6 +17,19 @@ assert.equal(typeof addon.agentProcessAbiVersion, 'function', 'native addon must
 assert.equal(addon.agentProcessAbiVersion(), 1, 'native process ABI must be version 1');
 assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'native addon must export WindowsJobProcess.start');
 
+async function waitForPidExit(pid, timeoutMs) {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
+    try { process.kill(pid, 0); }
+    catch (error) {
+      if (error?.code === 'ESRCH') return;
+      if (error?.code !== 'EPERM') throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.fail(`descendant PID ${pid} remains alive after native Job Object termination`);
+}
+
 const fixturePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../test-fixtures/windows-acp-descendant.mjs');
 const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-job-proof-'));
 const markerPath = path.join(tempDir, 'descendant.json');
@@ -69,8 +82,9 @@ try {
   const result = await handle.terminateAndWait(10_000);
   assert.equal(result?.confirmed, true, 'native Job Object must confirm termination');
   assert.equal(result?.activeProcesses, 0, 'native Job Object accounting must report zero active processes');
+  await waitForPidExit(marker.pid, 5_000);
   terminationConfirmed = true;
-  console.log(`PASS: root PID ${handle.pid} exited while descendant PID ${marker.pid} heartbeat advanced; Job Object reported ${result.activeProcesses} active processes after termination.`);
+  console.log(`PASS: root PID ${handle.pid} exited while descendant PID ${marker.pid} heartbeat advanced; Job Object reported ${result.activeProcesses} active processes and the descendant PID exited after termination.`);
 } finally {
   if (handle) {
     if (!terminationConfirmed) {

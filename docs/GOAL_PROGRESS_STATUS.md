@@ -1863,3 +1863,15 @@ Run `49462355942` falhou no requisito de que o heartbeat do filho continue aumen
 ### Causa da falha de heartbeat isolada — fixture Node no Windows
 
 A fixture foi reproduzida localmente sem o addon nativo: Node raiz com filho `detached:false` terminou e o filho também encerrou (`ticks 0 -> 0`). Com `detached:true` mais `unref()` no filho, ele persistiu e atualizou ticks de 0 para 7 em 800 ms. A falha no run `49462875005` era comportamento da fixture/libuv ao encerrar a raiz, não evidência suficiente contra o Job Object do DZ23. Corrigi a fixture para desacoplar a vida do filho da raiz; o CI Windows do novo SHA é o primeiro teste de contenção integrado válido. A integração continua sem promoção até esse runtime passar.
+
+## Checkpoint — prova do descendente Windows após revisão — 2026-12-15
+
+- ABI do addon: o CI anterior mostrou a exportação JavaScript camelCase `agentProcessAbiVersion`; loader e testes locais foram alinhados. Commit `0f418ce` já está enviado e seu CI `49464388450` ainda precisa ser consultado até o estado terminal.
+- Revisão independente encontrou que o smoke aceitava `activeProcesses: 0` sem confirmar a saída do PID descendente. Corrigi `native/workspace-napi/process-smoke.mjs`: após a confirmação do Job Object, aguarda até 5 s com `performance.now()` e exige `ESRCH` em `process.kill(pid, 0)`. Follow-up independente considerou a correção suficiente para o smoke; limite residual: PID pode ser reutilizado raramente antes da checagem. Revisores não executaram testes.
+- Verificações locais antes da última alteração do smoke: ACP focal 28 PASS/0 FAIL/9 SKIP (addon Windows ausente); `npm run check` 192 arquivos/0 lint; `check:release` 320 arquivos PASS; `check:public` 321 rastreados/320 listados PASS. Após a última alteração, o manifesto foi regenerado, mas os gates de release/public precisam ser repetidos.
+- Próximo: repetir lint, gates, diff check; revisar o diff; commit e push autorizados; acompanhar CI exato no novo SHA, incluindo `Prove Windows Job Object descendant containment` e os testes ACP em Node 22/24/26. Não promover requisito antes desses resultados.
+- Gemini segue com três rotas de produto documentadas: Vertex ADC/OAuth, Developer API por chave, e CLI com chave. OAuth pessoal da CLI segue bloqueado pela nota oficial de termos e não pode ser apresentado como rota suportada.
+
+Roll-up provisório: **0/54 aceitos, 23 parciais, 31 pendentes**; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+CI run `49464388450` terminou `failure` no SHA `0f418cebd4b8fc50fdb4fe28d4fc3b3e1d7736a8`: o job nativo Windows (MSVC, supervisor, workspace smoke, heartbeat/cleanup) passou; os jobs de regressão ACP falharam em Node 22/24/26 após carregar o addon. O log mostrou `windows_job_process_native_error`, mas o adaptador havia descartado o código nativo específico; cinco testes ACP falharam em cada versão do Node. Adicionei instrumentação segura que mantém somente identificadores em formato uppercase underscore e converte qualquer valor arbitrário para `UNKNOWN`, com teste de regressão. Root cause permanece `NOT_VERIFIED` até novo CI expor o código fixo.

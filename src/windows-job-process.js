@@ -269,7 +269,12 @@ export class WindowsJobChild extends EventEmitter {
       void this.#requestCleanup();
       return;
     }
-    if (event.type === 'error') return this.#fail();
+    if (event.type === 'error') {
+      // Native codes are fixed identifiers; reject arbitrary strings so paths or other
+      // attacker-controlled data cannot be reflected through the process error.
+      const nativeCode = typeof event.code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(event.code) ? event.code : 'UNKNOWN';
+      return this.#fail(safeError('windows_job_process_native_error', `Windows job process failed (${nativeCode})`));
+    }
     this.#fail();
   }
 
