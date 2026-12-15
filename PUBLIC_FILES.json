@@ -180,11 +180,15 @@
     },
     {
       "path": "docs/G00_BASELINE_ATOMIC_EVIDENCE_CROSSWALK_DRAFT.md",
-      "sha256": "779ce69c9c71cdd707806c48110c655bae2cca7ea100c13ce88660f72c9b217d"
+      "sha256": "3fab86d0428cfff3597711f03750d2aaafbeeeaf6644f4eb5d0e0e9d90880290"
     },
     {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
       "sha256": "e953eac78b3e3298d6e830103b6c8a15fdc2d57e20f8783c8a45953dc87543a4"
+    },
+    {
+      "path": "docs/G00_CANONICAL_ATOMIZATION_RULES_DRAFT.md",
+      "sha256": "d4a0e2fc4625d231cc22afa3c491e46cbba53e19d5ffb8a17944e4783cdccd3e"
     },
     {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
@@ -300,7 +304,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "46dd5ce0b81d513858cad1641ca4d61fbbf78bb222022454b4d61a4564cd6d44"
+      "sha256": "e6286ac0be3e07773ce52ddaba6aa167c510fa331088de7c32c38326c6a1ca26"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
