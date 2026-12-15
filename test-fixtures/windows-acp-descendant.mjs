@@ -6,10 +6,8 @@ import {fileURLToPath} from 'node:url';
 const [mode, markerPath] = process.argv.slice(2);
 if (mode === '--descendant') {
   if (!markerPath || !path.isAbsolute(markerPath)) process.exit(2);
-  const temporaryPath = `${markerPath}.${process.pid}.tmp`;
   const publish = async ticks => {
-    await fs.writeFile(temporaryPath, JSON.stringify({pid: process.pid, ticks}));
-    await fs.rename(temporaryPath, markerPath);
+    await fs.writeFile(markerPath, JSON.stringify({pid: process.pid, ticks}));
   };
   let ticks = 0;
   await publish(ticks);

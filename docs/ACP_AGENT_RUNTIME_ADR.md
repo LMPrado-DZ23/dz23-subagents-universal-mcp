@@ -124,3 +124,7 @@ O workflow `Validate source`, run `49460846450`, SHA `74f8ecfc085e0d457fb0ac642c
 ### CI do SHA 2f6542d — contrato N-API de resultado sem sinal
 
 O run `49461894632` confirmou que o smoke passou pela carga do addon e pela inicialização, mas falhou no primeiro `waitRootExit`: napi-rs serializa `Option::None` omitindo a propriedade JS `signal`, produzindo `{code: 0}`. O wrapper estava exigindo `signal === null | string`, logo também rejeitaria este retorno real. Correção aplicada: wrapper normaliza `undefined` para `null` e teste de regressão cobre o formato nativo; smoke verifica `code === 0` e sinal nulo/ausente. Reexecução focal do ACP + wrapper Windows no host local -> 28 PASS, 0 FAIL, 9 SKIP; o smoke Windows real do SHA corretivo está pendente.
+
+### CI do SHA 0940456 — heartbeat da descendente
+
+O run `49462355942` passou pelo resultado `RootExitResult` normalizado, build MSVC, testes nativos e smoke do workspace, mas falhou porque `ticks` não avançou no marcador da descendente depois da saída da raiz. A evidência disponível não discrimina se o processo morreu ou se a publicação do heartbeat falhou: a assertion anterior não capturava `process.kill` nem ticks atuais. A fixture foi alterada para escrever o JSON diretamente (o leitor tolera JSON parcial e tenta novamente), o smoke agora aguarda até 5 s, verifica explicitamente a existência do PID e inclui PID/ticks no erro. Motivo raiz permanece `NOT_VERIFIED` até novo runtime Windows. Build local MSVC não executável: `link.exe` ausente; CI é o ambiente de runtime disponível.

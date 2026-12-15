@@ -136,7 +136,7 @@
     },
     {
       "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
-      "sha256": "70a4a1917673fc8183b6f57ebdef3785e73789ef91e9dce1cc736dd35534447a"
+      "sha256": "c956efd6b2f41548aa8d9f3dba9ed607b0c811215add12a5d45e7bb9249e86c3"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "abd36b374dfb45a7e291701dc375df3229bcf7751398e645a28be4cbe429e2ab"
+      "sha256": "46c57abc92d144b40b610458bd3b031f4a82c4d11cdf9c8e3bc1b218d98d39a3"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -444,7 +444,7 @@
     },
     {
       "path": "native/workspace-napi/process-smoke.mjs",
-      "sha256": "5e203eb045280383841b1311b1308c172da4bd82d13a6e7abde5a5a2f6fadba0"
+      "sha256": "a631ea8dc27fde6cf6e7d5fe53afd77bb5db6be02600adf70b7e73cd919299ad"
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
@@ -1000,7 +1000,7 @@
     },
     {
       "path": "test-fixtures/windows-acp-descendant.mjs",
-      "sha256": "9fc594e38e7c8d720ec4ee2b8b06cc60e335b33d408f95ff2fbaf2da499202c1"
+      "sha256": "e120560af2a2d5b816ee9db12b9793eee687aeaf1878339118ae10ba71194f58"
     },
     {
       "path": "test/account-providers-430.test.js",

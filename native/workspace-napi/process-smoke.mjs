@@ -54,11 +54,17 @@ try {
   const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
   assert.ok(Number.isSafeInteger(marker.pid) && marker.pid > 0, 'descendant fixture must publish its PID');
 
-  // Verify active progress after root exit, then independently check that the PID exists.
-  await new Promise(resolve => setTimeout(resolve, 300));
-  const laterMarker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
-  assert.ok(laterMarker.ticks > marker.ticks, 'descendant heartbeat must advance after root exit');
-  process.kill(marker.pid, 0);
+  // Verify active progress after root exit, allowing for Windows runner scheduling and file IO.
+  let laterMarker = marker;
+  const heartbeatDeadline = Date.now() + 5_000;
+  while (Date.now() < heartbeatDeadline && laterMarker.ticks <= marker.ticks) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    try { laterMarker = JSON.parse(await fs.readFile(markerPath, 'utf8')); } catch {}
+  }
+  try { process.kill(marker.pid, 0); }
+  catch (error) { assert.fail(`descendant PID ${marker.pid} exited after root (ticks ${marker.ticks} -> ${laterMarker.ticks}): ${error.code}`); }
+  assert.ok(laterMarker.ticks > marker.ticks,
+    `descendant heartbeat must advance after root exit (PID ${marker.pid}, ticks ${marker.ticks} -> ${laterMarker.ticks})`);
 
   const result = await handle.terminateAndWait(10_000);
   assert.equal(result?.confirmed, true, 'native Job Object must confirm termination');

@@ -1855,3 +1855,7 @@ Tracker provisório 0/54 aceitos, 23 parciais, 31 pendentes; G03 IN_PROGRESS; pe
 ### Segundo ajuste do smoke Windows — resultado `Option::None`
 
 Run `49461894632` avançou até a chamada nativa e revelou que o objeto JS `RootExitResult` omite `signal` quando Rust fornece `None` (resultado `{code:0}`). O wrapper validava somente `null`/string e rejeitaria uma saída válida. Corrigido: `waitRootExit` normaliza propriedade ausente para `signal:null`; o teste agora cobre esse contrato e o smoke nativo verifica código zero com sinal nulo ou ausente. Suíte focal pós-correção -> 28 PASS, 0 FAIL, 9 SKIP; os 9 skips são runtime Windows sem addon local/condições de SO. Novo CI e release manifest ainda pendentes.
+
+### Terceiro smoke Windows — heartbeat descendente
+
+Run `49462355942` falhou no requisito de que o heartbeat do filho continue aumentando depois que a raiz sai. Build, unit tests do supervisor e smoke de workspace passaram; o passo de contenção confirma que a raiz saiu, mas `ticks` não avançou. A evidência antiga não registrava se o PID ainda existia nem os valores de ticks; causa permanece `NOT_VERIFIED`. Fixture agora atualiza o mesmo arquivo diretamente, com polling resiliente por até 5 s; smoke reporta se o PID morreu ou se a contagem ficou parada, com diagnóstico. Tentativa de build MSVC local não iniciou por `link.exe` ausente; compilação e runtime nativos dependem do CI Windows. Revisão e CI para o diff diagnóstico pendentes.
