@@ -43,12 +43,17 @@ test('ACP JSONL peer rejects unavailable client capabilities, cancels permission
   const notifications = [];
   s.peer.on('notification', event => notifications.push(event));
   send(s.readable, {jsonrpc: '2.0', id: 77, method: 'fs/read_text_file', params: {path: 'C:\\secret.txt'}});
-  send(s.readable, {jsonrpc: '2.0', id: 78, method: 'session/request_permission', params: {sessionId: 's1', toolCall: {toolCallId: 't1'}}});
+  send(s.readable, {jsonrpc: '2.0', id: 78, method: 'session/request_permission', params: {
+    sessionId: 's1', toolCall: {toolCallId: 't1'}, options: [{optionId: 'reject-once', name: 'Reject once', kind: 'reject_once'}]
+  }});
   send(s.readable, {jsonrpc: '2.0', method: 'session/update', params: {sessionId: 's1', update: {sessionUpdate: 'agent_message_chunk'}}});
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual([...s.lines].sort((a, b) => a.id - b.id), [
+  assert.deepEqual(s.lines.filter(message => Object.hasOwn(message, 'id')).sort((a, b) => a.id - b.id), [
     {jsonrpc: '2.0', id: 77, error: {code: -32601, message: 'Client capability is unavailable'}},
-    {jsonrpc: '2.0', id: 78, result: {outcome: 'cancelled'}}
+    {jsonrpc: '2.0', id: 78, result: {outcome: {outcome: 'cancelled'}}}
+  ]);
+  assert.deepEqual(s.lines.filter(message => !Object.hasOwn(message, 'id')), [
+    {jsonrpc: '2.0', method: 'session/cancel', params: {sessionId: 's1'}}
   ]);
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0].method, 'session/update');

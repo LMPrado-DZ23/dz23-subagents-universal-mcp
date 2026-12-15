@@ -35,12 +35,10 @@ export class AcpSession extends EventEmitter {
       throw new TypeError('an ACP JSON-RPC peer is required');
     }
     if (readTextFile !== undefined && typeof readTextFile !== 'function') throw new TypeError('readTextFile must be a function');
-    if (readTextFile && typeof peer.setRequestHandler !== 'function') throw new TypeError('peer must support client request handlers for filesystem access');
+    if (typeof peer.setRequestHandler !== 'function') throw new TypeError('peer must support client request handlers');
     this.#peer = peer;
     this.#readTextFile = readTextFile;
-    if (readTextFile) {
-      peer.setRequestHandler((method, params) => this.#handleClientRequest(method, params));
-    }
+    peer.setRequestHandler((method, params) => this.#handleClientRequest(method, params));
     this.#notificationHandler = notification => {
       if (notification.method !== 'session/update') {
         this.emit('notification', notification);
@@ -155,13 +153,16 @@ export class AcpSession extends EventEmitter {
     const operation = this.#beginOperation();
     let cancelSent;
     let cancellationRequested = false;
-    const requestCancellation = () => {
-      if (cancellationRequested) return;
+    let cancellationReason = null;
+    const requestCancellation = (reason = 'caller') => {
+      if (cancellationRequested) return cancelSent;
       cancellationRequested = true;
+      cancellationReason = reason;
       cancelSent = Promise.resolve().then(() => this.#peer.notify('session/cancel', {sessionId: this.#sessionId}))
         .then(() => true, () => false);
+      return cancelSent;
     };
-    const onAbort = () => requestCancellation();
+    const onAbort = () => requestCancellation('caller');
     signal?.addEventListener('abort', onAbort, {once: true});
     let finishPrompt;
     const promptFinished = new Promise(resolve => { finishPrompt = resolve; });
@@ -189,7 +190,11 @@ export class AcpSession extends EventEmitter {
       }
       this.#state = 'ready';
       if (cancellationRequested && result.stopReason === 'cancelled') {
-        throw Object.assign(new Error('ACP prompt cancelled'), {code: 'ABORT_ERR', cancellationConfirmed: true});
+        const error = cancellationReason === 'permission_denied'
+          ? sessionError('acp_permission_cancelled', 'ACP prompt cancelled because permission was not granted')
+          : Object.assign(new Error('ACP prompt cancelled'), {code: 'ABORT_ERR'});
+        error.cancellationConfirmed = true;
+        throw error;
       }
       return result;
     } catch (error) {
@@ -201,7 +206,7 @@ export class AcpSession extends EventEmitter {
         throw error;
       } else if (error.code === 'ETIMEDOUT' || error.code === 'ABORT_ERR') {
         this.#state = 'uncertain';
-        if (!cancellationRequested) requestCancellation();
+        if (!cancellationRequested) requestCancellation('timeout');
       } else if (error.code === 'acp_cancel_unconfirmed') {
         this.#state = 'uncertain';
         throw error;
@@ -237,7 +242,7 @@ export class AcpSession extends EventEmitter {
     const cleanup = (async () => {
       let cancelConfirmed = null;
       if (activePrompt) {
-        activePrompt.requestCancellation();
+        activePrompt.requestCancellation('close');
         const settled = await settleWithin(activePrompt.finished, cancelTimeoutMs);
         cancelConfirmed = settled === true && activePrompt.cancellationConfirmed === true;
       }
@@ -258,6 +263,21 @@ export class AcpSession extends EventEmitter {
   }
 
   async #handleClientRequest(method, params) {
+    if (method === 'session/request_permission') {
+      if (!params || typeof params !== 'object' || Array.isArray(params)
+          || typeof params.sessionId !== 'string' || params.sessionId !== this.#sessionId
+          || !params.toolCall || typeof params.toolCall !== 'object' || Array.isArray(params.toolCall)
+          || typeof params.toolCall.toolCallId !== 'string' || !params.toolCall.toolCallId
+          || !Array.isArray(params.options) || this.#state !== 'prompting' || !this.#activePrompt) {
+        throw sessionError('acp_invalid_params', 'invalid ACP permission request');
+      }
+      const sent = await this.#activePrompt.requestCancellation('permission_denied');
+      if (sent !== true) {
+        this.#state = 'uncertain';
+        throw sessionError('acp_cancel_unconfirmed', 'ACP cancellation delivery is uncertain; permission was not granted');
+      }
+      return {handled: true, result: {outcome: {outcome: 'cancelled'}}};
+    }
     if (method !== 'fs/read_text_file' || !this.#readTextFile) return undefined;
     if (!params || typeof params !== 'object' || Array.isArray(params)
         || typeof params.sessionId !== 'string' || !params.sessionId

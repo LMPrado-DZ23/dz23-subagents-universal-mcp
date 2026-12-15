@@ -111,6 +111,10 @@ Read-only audit inspected `src/cli-providers.js`, `src/providers.js`, account-pr
 
 ## Real Gemini CLI ACP handshake probe (2026-12-15)
 
+### Gemini authentication routes are separate
+
+The provider catalog exposes three explicit Gemini routes with distinct credential contracts: `gemini_vertex` uses Google Cloud ADC/OAuth for Vertex AI; `gemini` uses a Gemini Developer API key; and `gemini-cli` invokes the installed Gemini CLI using explicit Developer API key authentication in an isolated temporary profile. They are selectable separately and fallback must not silently switch authentication, endpoint, or billing mode. The third-party Gemini CLI personal Google-account OAuth/subscription route remains policy-blocked; it must not be represented as interchangeable with Vertex ADC or a Developer API key. A host application's OAuth connector is a separate integration: an error that says “provider has no OAuth connector” does not establish a defect in these DZ23 routes, and a green host OAuth status does not prove the DZ23 provider bridge can exchange or forward that token. The host app needs its own connector mapping and token contract to make that option work.
+
 The installed official Gemini CLI package (`0.71.1`) was mounted read-only into the existing `dz23/sandbox-node22:local` image and started with `--acp` inside Docker Desktop's Linux engine. The container had `--network none`, a read-only root, dropped capabilities, `no-new-privileges`, a bounded `/tmp` tmpfs, and empty temporary HOME/XDG/Gemini settings. No workspace, user auth directory, real key, or provider network was available to the container.
 
 Observed protocol evidence:

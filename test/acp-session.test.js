@@ -253,6 +253,85 @@ test('ACP prompt cancellation awaits confirmation and leaves the session reusabl
   assert.deepEqual(await nextPrompt, {stopReason: 'end_turn'});
 });
 
+test('ACP permission request cancels the active turn before returning the v1 cancelled outcome', async t => {
+  const s = setup();
+  t.after(() => { s.session.close(); s.peer.close(); s.readable.destroy(); s.writable.destroy(); });
+  const initialized = s.session.initialize();
+  await settleMicrotasks();
+  respond(s.readable, s.messages[0], {protocolVersion: 1});
+  await initialized;
+  const created = s.session.newSession({cwd: process.cwd()});
+  await settleMicrotasks();
+  respond(s.readable, s.messages[1], {sessionId: 's-permission'});
+  await created;
+
+  const prompt = s.session.prompt('Run a tool that requires permission');
+  await settleMicrotasks();
+  s.readable.write(`${JSON.stringify({jsonrpc: '2.0', id: 91, method: 'session/request_permission', params: {
+    sessionId: 's-permission', toolCall: {toolCallId: 'call-1', kind: 'execute'},
+    options: [{optionId: 'reject-once', name: 'Reject once', kind: 'reject_once'}]
+  }})}\n`);
+  await settleMicrotasks();
+  assert.deepEqual(s.messages[3], {jsonrpc: '2.0', method: 'session/cancel', params: {sessionId: 's-permission'}});
+  assert.deepEqual(s.messages[4], {jsonrpc: '2.0', id: 91, result: {outcome: {outcome: 'cancelled'}}});
+
+  respond(s.readable, s.messages[2], {stopReason: 'cancelled'});
+  await assert.rejects(prompt, error => error.code === 'acp_permission_cancelled' && error.cancellationConfirmed === true);
+  assert.equal(s.session.state, 'ready');
+});
+
+test('ACP permission request fails closed and marks the session uncertain when cancel delivery fails', async t => {
+  const s = setup();
+  t.after(() => { s.session.close(); s.peer.close(); s.readable.destroy(); s.writable.destroy(); });
+  const initialized = s.session.initialize();
+  await settleMicrotasks();
+  respond(s.readable, s.messages[0], {protocolVersion: 1});
+  await initialized;
+  const created = s.session.newSession({cwd: process.cwd()});
+  await settleMicrotasks();
+  respond(s.readable, s.messages[1], {sessionId: 's-permission-failure'});
+  await created;
+
+  const prompt = s.session.prompt('Run a tool whose permission cannot be resolved');
+  await settleMicrotasks();
+  s.peer.notify = async method => {
+    if (method === 'session/cancel') throw new Error('simulated cancel delivery failure');
+    throw new Error('unexpected notification');
+  };
+  s.readable.write(`${JSON.stringify({jsonrpc: '2.0', id: 93, method: 'session/request_permission', params: {
+    sessionId: 's-permission-failure', toolCall: {toolCallId: 'call-3'}, options: []
+  }})}\n`);
+  await settleMicrotasks();
+  assert.equal(s.session.state, 'uncertain');
+  assert.deepEqual(s.messages[3], {jsonrpc: '2.0', id: 93, error: {code: -32001, message: 'Client capability request denied'}});
+  assert.equal(Object.hasOwn(s.messages[3], 'result'), false, 'a permission outcome is never sent when turn cancellation is unconfirmed');
+
+  respond(s.readable, s.messages[2], {stopReason: 'cancelled'});
+  await assert.rejects(prompt, error => error.code === 'acp_permission_cancelled' && error.cancellationConfirmed === true);
+  assert.equal(s.session.state, 'ready');
+});
+
+test('ACP permission request outside an active prompt is rejected without a false cancellation', async t => {
+  const s = setup();
+  t.after(() => { s.session.close(); s.peer.close(); s.readable.destroy(); s.writable.destroy(); });
+  const initialized = s.session.initialize();
+  await settleMicrotasks();
+  respond(s.readable, s.messages[0], {protocolVersion: 1});
+  await initialized;
+  const created = s.session.newSession({cwd: process.cwd()});
+  await settleMicrotasks();
+  respond(s.readable, s.messages[1], {sessionId: 's-no-prompt'});
+  await created;
+
+  s.readable.write(`${JSON.stringify({jsonrpc: '2.0', id: 92, method: 'session/request_permission', params: {
+    sessionId: 's-no-prompt', toolCall: {toolCallId: 'call-2'}, options: []
+  }})}\n`);
+  await settleMicrotasks();
+  assert.deepEqual(s.messages[2], {jsonrpc: '2.0', id: 92, error: {code: -32602, message: 'Invalid client capability request'}});
+  assert.equal(s.messages.some(message => message.method === 'session/cancel'), false);
+  assert.equal(s.session.state, 'ready');
+});
+
 test('ACP prompt remains uncertain when cancellation receives no prompt response before timeout', async t => {
   const s = setup();
   t.after(() => { s.session.close(); s.peer.close(); s.readable.destroy(); s.writable.destroy(); });

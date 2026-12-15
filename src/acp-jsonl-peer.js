@@ -165,8 +165,16 @@ export class AcpJsonlPeer extends EventEmitter {
       if (Object.hasOwn(message, 'id')) {
         if (!validId(message.id)) throw protocolError('invalid JSON-RPC request id');
         if (this.#outboundBlocked) throw protocolError('agent sent requests while ACP output was backpressured');
-        if (message.method === 'session/request_permission') {
-          this.#send({jsonrpc: '2.0', id: message.id, result: {outcome: 'cancelled'}}).catch(error => this.close(error));
+        if (message.method === 'session/request_permission' && !this.#requestHandler) {
+          const sessionId = message.params?.sessionId;
+          if (typeof sessionId !== 'string' || !sessionId.trim()) {
+            this.#send({jsonrpc: '2.0', id: message.id, error: {code: -32602, message: 'Invalid permission request'}})
+              .catch(error => this.close(error));
+            return;
+          }
+          this.notify('session/cancel', {sessionId})
+            .then(() => this.#send({jsonrpc: '2.0', id: message.id, result: {outcome: {outcome: 'cancelled'}}}))
+            .catch(error => this.close(error));
           return;
         }
         if (this.#incomingPending >= this.#maxPending) {
