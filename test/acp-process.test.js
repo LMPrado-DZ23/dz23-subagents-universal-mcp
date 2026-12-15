@@ -3,8 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {once} from 'node:events';
+import {EventEmitter, once} from 'node:events';
+import {PassThrough} from 'node:stream';
 import {startAcpProcess} from '../src/acp-process.js';
+
+const nativeWindowsRuntimeUnavailable = process.platform === 'win32' && !process.env.DZ23_WINDOWS_JOB_ADDON_PATH;
+if (nativeWindowsRuntimeUnavailable && process.env.GITHUB_ACTIONS === 'true') {
+  throw new Error('Windows ACP integration tests require DZ23_WINDOWS_JOB_ADDON_PATH in CI');
+}
+const nativeRuntimeOptions = nativeWindowsRuntimeUnavailable
+  ? {skip: 'Windows Job Object addon is not built in this local environment'}
+  : {};
 
 async function fixtureDir(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-acp-process-'));
@@ -13,18 +22,22 @@ async function fixtureDir(t) {
 }
 
 function launchOptions(cwd, code, overrides = {}) {
+  const env = Object.fromEntries(['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'PATHEXT', 'ComSpec']
+    .filter(name => typeof process.env[name] === 'string')
+    .map(name => [name, process.env[name]]));
+  env.NODE_ENV = 'test';
   return {
     command: process.execPath,
     args: ['-e', code],
     cwd,
-    env: {NODE_ENV: 'test'},
+    env,
     startTimeoutMs: 5000,
     closeTimeoutMs: 5000,
     ...overrides
   };
 }
 
-test('ACP stdio process completes a v1 session with stderr isolated from protocol output', async t => {
+test('ACP stdio process completes a v1 session with stderr isolated from protocol output', nativeRuntimeOptions, async t => {
   const cwd = await fixtureDir(t);
   const code = `
     const readline = require('node:readline');
@@ -62,7 +75,36 @@ test('ACP stdio process completes a v1 session with stderr isolated from protoco
   assert.ok(closed.exitCode !== null || closed.signal !== null);
 });
 
-test('ACP process reports unconfirmed prompt cancellation after confirming process-tree termination', async t => {
+test('Windows ACP launch fails closed without a native Job Object addon', {
+  skip: process.platform !== 'win32' ? 'Windows-only containment gate' : false
+}, async t => {
+  const cwd = await fixtureDir(t);
+  const options = launchOptions(cwd, 'process.exit(0);', {windowsJobAddonPath: null});
+  await assert.rejects(startAcpProcess(options), error => error.code === 'acp_process_containment_unavailable');
+});
+
+test('ACP startup timeout awaits native Job Object cancellation before rejecting', async t => {
+  if (process.platform === 'win32') return t.skip('Windows production launch cannot replace native Job Object containment');
+  const cwd = await fixtureDir(t);
+  const child = new EventEmitter();
+  Object.assign(child, {stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: undefined,
+    cancelCalls: 0,
+    async cancelStartupAndWait(timeoutMs) {
+      this.cancelCalls++;
+      assert.equal(timeoutMs, 5000);
+      this.stdout.end(); this.stderr.end();
+      this.emit('close', null, null);
+      return {confirmed: true, activeProcesses: 0};
+    }});
+  await assert.rejects(startAcpProcess(launchOptions(cwd, '', {
+    startTimeoutMs: 10,
+    spawnProcess: () => child
+  })), error => error.code === 'acp_process_start_timeout');
+  assert.equal(child.cancelCalls, 1);
+  assert.equal(child.listenerCount('spawn'), 0, 'timeout must not leave a late-spawn cleanup callback');
+});
+
+test('ACP process reports unconfirmed prompt cancellation after confirming process-tree termination', nativeRuntimeOptions, async t => {
   const cwd = await fixtureDir(t);
   const code = `
     const readline = require('node:readline');
@@ -92,7 +134,7 @@ test('ACP process reports unconfirmed prompt cancellation after confirming proce
   assert.equal(closed.processTreeTerminationConfirmed, true);
 });
 
-test('ACP process tree is still terminated when a session close listener throws', async t => {
+test('ACP process tree is still terminated when a session close listener throws', nativeRuntimeOptions, async t => {
   const cwd = await fixtureDir(t);
   let terminationCalls = 0;
   const code = `
@@ -122,11 +164,11 @@ test('ACP process tree is still terminated when a session close listener throws'
   await assert.rejects(agent.close(), error => error.code === 'acp_close_listener_error'
     && error.closeResult?.cancelConfirmed === false);
   await rejectedPrompt;
-  assert.equal(terminationCalls, 1);
+  assert.equal(terminationCalls, process.platform === 'win32' ? 0 : 1);
   assert.equal(agent.exited, true);
 });
 
-test('ACP process is terminated when stdout crosses the cumulative output limit', async t => {
+test('ACP process is terminated when stdout crosses the cumulative output limit', nativeRuntimeOptions, async t => {
   const cwd = await fixtureDir(t);
   const code = `process.stdout.write('x'.repeat(4096)); setInterval(() => {}, 1000);`;
   // This test isolates the launcher's output-limit response. Process-tree policy
@@ -135,11 +177,12 @@ test('ACP process is terminated when stdout crosses the cumulative output limit'
     terminateTree: async child => { if (child.exitCode === null && child.signalCode === null) child.kill(); return true; }}));
   t.after(() => agent.close().catch(() => {}));
   await once(agent.session, 'close');
-  assert.ok(agent.stats.stdoutBytes > 128);
+  if (process.platform === 'win32') assert.ok(agent.stats.stdoutBytes <= 128);
+  else assert.ok(agent.stats.stdoutBytes > 128);
   await assert.rejects(agent.close(), error => error.code === 'acp_process_output_limit');
 });
 
-test('ACP close still requests process-tree cleanup after the root process exited', async t => {
+test('ACP close still requests process-tree cleanup after the root process exited', nativeRuntimeOptions, async t => {
   const cwd = await fixtureDir(t);
   const calls = [];
   const agent = await startAcpProcess(launchOptions(cwd, 'process.exit(0);', {
@@ -150,8 +193,52 @@ test('ACP close still requests process-tree cleanup after the root process exite
   assert.equal(agent.exited, true);
   const closed = await agent.close();
   assert.equal(closed.exitCode, 0);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].options.allowExitedRoot, true);
+  if (process.platform === 'win32') {
+    assert.equal(calls.length, 0, 'Windows cleanup must use the native Job Object');
+    assert.equal(closed.processTreeTerminationConfirmed, true);
+  } else {
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].options.allowExitedRoot, true);
+  }
+});
+
+test('ACP uses confirmed Job Object cleanup for native child handles', async t => {
+  if (process.platform === 'win32') return t.skip('Windows production launch cannot replace native Job Object containment');
+  const cwd = await fixtureDir(t);
+  const child = new EventEmitter();
+  Object.assign(child, {
+    pid: 9876, exitCode: null, signalCode: null,
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+    terminationCalls: 0,
+    async terminateJobAndWait(timeoutMs) {
+      this.terminationCalls++;
+      assert.equal(timeoutMs, 5000);
+      this.exitCode = 0;
+      this.stdout.end(); this.stderr.end();
+      this.emit('exit', 0, null); this.emit('close', 0, null);
+      return {confirmed: true, activeProcesses: 0};
+    }
+  });
+  let genericTreeCalls = 0;
+  const agent = await startAcpProcess(launchOptions(cwd, '', {
+    spawnProcess: () => { queueMicrotask(() => child.emit('spawn')); return child; },
+    terminateTree: async () => { genericTreeCalls++; return false; }
+  }));
+  const closed = await agent.close();
+  assert.equal(closed.processTreeTerminationConfirmed, true);
+  assert.equal(child.terminationCalls, 1);
+  assert.equal(genericTreeCalls, 0);
+});
+
+test('Windows ACP rejects a caller-provided process spawner before starting a process', {
+  skip: process.platform !== 'win32' ? 'Windows-only containment gate' : false
+}, async t => {
+  const cwd = await fixtureDir(t);
+  let invoked = false;
+  await assert.rejects(startAcpProcess(launchOptions(cwd, 'process.exit(0);', {
+    spawnProcess: () => { invoked = true; throw new Error('must not be called'); }
+  })), error => error.code === 'acp_process_containment_override_forbidden');
+  assert.equal(invoked, false);
 });
 
 test('POSIX process-group cleanup kills descendants after the root process exits', {
@@ -195,7 +282,7 @@ test('ACP process validates its command, working directory and explicit environm
   await assert.rejects(startAcpProcess({...valid, readTextFile: true}), /readTextFile/);
 });
 
-test('ACP process reports a real spawn failure', async t => {
+test('ACP process reports a real spawn failure', nativeRuntimeOptions, async t => {
   const cwd = await fixtureDir(t);
   await assert.rejects(startAcpProcess(launchOptions(cwd, '', {command: path.join(cwd, 'missing-executable')})),
     error => error.code === 'acp_process_spawn_failed');

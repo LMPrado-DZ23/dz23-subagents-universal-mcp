@@ -12,6 +12,14 @@ const DEFAULT_MAX_STDERR_BYTES = 1024 * 1024;
 
 function processError(code, message) { return Object.assign(new Error(message), {code}); }
 
+async function terminateAcpChild(child, terminateTree, timeoutMs, options = {}) {
+  if (typeof child?.terminateJobAndWait === 'function') {
+    const result = await child.terminateJobAndWait(timeoutMs);
+    return result?.confirmed === true && result.activeProcesses === 0;
+  }
+  return terminateTree(child, options);
+}
+
 function validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, readTextFile}) {
   if (typeof command !== 'string' || !path.isAbsolute(command) || command.includes('\0')) {
     throw new TypeError('command must be an absolute executable path');
@@ -40,12 +48,30 @@ function validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutM
  */
 export async function startAcpProcess({command, args = [], cwd, env = {}, startTimeoutMs = DEFAULT_START_TIMEOUT_MS,
   closeTimeoutMs = DEFAULT_CLOSE_TIMEOUT_MS, maxStdoutBytes = DEFAULT_MAX_STDOUT_BYTES,
-  maxStderrBytes = DEFAULT_MAX_STDERR_BYTES, readTextFile, spawnProcess = spawn, terminateTree = killProcessTree,
+  maxStderrBytes = DEFAULT_MAX_STDERR_BYTES, readTextFile, spawnProcess, windowsJobAddonPath = process.env.DZ23_WINDOWS_JOB_ADDON_PATH,
+  terminateTree = killProcessTree,
   peerOptions = {}, clientInfo} = {}) {
   validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, readTextFile});
+  let selectedSpawner;
+  if (process.platform === 'win32') {
+    if (spawnProcess !== undefined) {
+      throw processError('acp_process_containment_override_forbidden', 'Windows ACP launch cannot override native Job Object containment; no process was started');
+    }
+    if (typeof windowsJobAddonPath !== 'string' || !path.isAbsolute(windowsJobAddonPath) || windowsJobAddonPath.includes('\0')) {
+      throw processError('acp_process_containment_unavailable', 'Windows ACP execution requires a configured native Job Object addon; no process was started');
+    }
+    try {
+      const {createWindowsJobProcessSpawnerFromAddonPath} = await import('./windows-job-process.js');
+      selectedSpawner = await createWindowsJobProcessSpawnerFromAddonPath({maxStdoutBytes, maxStderrBytes, startTimeoutMs}, windowsJobAddonPath);
+    } catch {
+      throw processError('acp_process_containment_unavailable', 'Windows ACP native Job Object addon is unavailable or incompatible; no process was started');
+    }
+  } else {
+    selectedSpawner = spawnProcess ?? spawn;
+  }
   let child;
   try {
-    child = spawnProcess(command, args, {
+    child = selectedSpawner(command, args, {
       cwd, env: {...env}, shell: false, windowsHide: true, detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe']
     });
@@ -79,14 +105,25 @@ export async function startAcpProcess({command, args = [], cwd, env = {}, startT
     // Keep the failed spawn from producing an unhandled ChildProcess error after
     // the startup promise has detached its temporary listener.
     child.on('error', () => {});
-    if (child.pid) {
-      try { await terminateTree(child); } catch {}
+    let nativeClosePromise;
+    if (typeof child.cancelStartupAndWait === 'function') {
+      nativeClosePromise = once(child, 'close').catch(() => {});
+      try {
+        const cleanup = await child.cancelStartupAndWait(closeTimeoutMs);
+        if (cleanup?.confirmed !== true || cleanup.activeProcesses !== 0) {
+          throw processError('acp_process_cleanup_unconfirmed', 'ACP startup failed and Windows Job Object cleanup was not confirmed');
+        }
+      } catch {
+        throw processError('acp_process_cleanup_unconfirmed', 'ACP startup failed and Windows Job Object cleanup could not be confirmed');
+      }
+    } else if (child.pid) {
+      try { await terminateAcpChild(child, terminateTree, closeTimeoutMs); } catch {}
     } else {
-      child.once('spawn', () => { void terminateTree(child).catch(() => {}); });
+      child.once('spawn', () => { void terminateAcpChild(child, terminateTree, closeTimeoutMs).catch(() => {}); });
     }
     let closeTimer;
     await Promise.race([
-      once(child, 'close').catch(() => {}),
+      nativeClosePromise ?? once(child, 'close').catch(() => {}),
       new Promise(resolve => { closeTimer = setTimeout(resolve, Math.min(closeTimeoutMs, 1000)); })
     ]).finally(() => clearTimeout(closeTimer));
     throw error;
@@ -185,7 +222,9 @@ class AcpProcessAgent {
 
   #requestTreeTermination() {
     if (!this.#terminationPromise) {
-      this.#terminationPromise = Promise.resolve().then(() => this.#terminateTree(this.#child, {allowExitedRoot: true}));
+      this.#terminationPromise = Promise.resolve().then(async () => {
+        return terminateAcpChild(this.#child, this.#terminateTree, this.#closeTimeoutMs, {allowExitedRoot: true});
+      });
     }
     return this.#terminationPromise;
   }

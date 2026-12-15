@@ -4,6 +4,10 @@ use napi_derive::napi;
 #[cfg(windows)]
 mod nt_open;
 
+mod windows_job;
+#[cfg(windows)]
+pub use windows_job::{WindowsJobProcess, WindowsJobStartOptions};
+
 #[napi(object)]
 pub struct DirectoryEntry {
     pub name: String,
@@ -603,6 +607,11 @@ compile_error!("native workspace backend is supported only on Windows and Linux"
 #[napi]
 pub fn workspace_abi_version() -> u32 {
     2
+}
+
+#[napi]
+pub fn agent_process_abi_version() -> u32 {
+    1
 }
 
 #[napi]

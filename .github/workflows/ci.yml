@@ -29,12 +29,20 @@ jobs:
           cargo fmt --manifest-path native/workspace-napi-probe/Cargo.toml -- --check
       - name: Build the Windows N-API addon with MSVC
         run: cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-pc-windows-msvc
+      - name: Test Windows native supervisor lifecycle
+        run: cargo test --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-pc-windows-msvc
       - name: Load the compiled addon in Node and verify workspace boundaries
         shell: pwsh
         run: |
           $addon = Join-Path $env:RUNNER_TEMP 'dz23_workspace_napi.node'
           Copy-Item native/workspace-napi/target/x86_64-pc-windows-msvc/debug/dz23_workspace_napi.dll $addon
           node native/workspace-napi/runtime-smoke.mjs $addon
+      - name: Prove Windows Job Object descendant containment
+        shell: pwsh
+        run: |
+          $addon = Join-Path $env:RUNNER_TEMP 'dz23_workspace_napi.node'
+          $smoke = (Resolve-Path native/workspace-napi/process-smoke.mjs).Path
+          node $smoke $addon
       - name: Run the Windows handle and race proof
         shell: pwsh
         run: ./native/workspace-napi-probe/run-proof.ps1
@@ -85,6 +93,19 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install exact lockfile dependencies
         run: npm ci
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        if: matrix.os == 'windows-latest'
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+          cache: false
+      - name: Build and configure the Windows ACP Job Object addon
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-pc-windows-msvc
+          $addon = Join-Path $env:RUNNER_TEMP 'dz23_workspace_napi.node'
+          Copy-Item native/workspace-napi/target/x86_64-pc-windows-msvc/debug/dz23_workspace_napi.dll $addon
+          "DZ23_WINDOWS_JOB_ADDON_PATH=$addon" >> $env:GITHUB_ENV
       - name: Clean tarball install and CLI smoke
         run: npm run check:package
       - name: Syntax and lint

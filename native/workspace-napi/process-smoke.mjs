@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const [addonArgument] = process.argv.slice(2);
+assert.ok(addonArgument && path.isAbsolute(addonArgument), 'pass the absolute path to the compiled native addon');
+assert.equal(process.platform, 'win32', 'this containment proof must run on Windows');
+
+const addonPath = path.resolve(addonArgument);
+const require = createRequire(import.meta.url);
+const loaded = require(addonPath);
+const addon = loaded.default ?? loaded;
+assert.equal(typeof addon.agent_process_abi_version, 'function', 'native addon must export agent_process_abi_version');
+assert.equal(addon.agent_process_abi_version(), 1, 'native process ABI must be version 1');
+assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'native addon must export WindowsJobProcess.start');
+
+const fixturePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../test-fixtures/windows-acp-descendant.mjs');
+const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-job-proof-'));
+const markerPath = path.join(tempDir, 'descendant.json');
+const allowlistedEnv = {};
+for (const name of ['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'PATHEXT', 'ComSpec']) {
+  if (typeof process.env[name] === 'string') allowlistedEnv[name] = process.env[name];
+}
+assert.ok(allowlistedEnv.SystemRoot || allowlistedEnv.WINDIR, 'Windows system root environment is required');
+
+let handle;
+let terminationConfirmed = false;
+let nativeEventError;
+try {
+  handle = await addon.WindowsJobProcess.start({
+    command: process.execPath,
+    args: [fixturePath, '--root', markerPath],
+    cwd: tempDir,
+    env: allowlistedEnv,
+    maxStdoutBytes: 64 * 1024,
+    maxStderrBytes: 64 * 1024
+  }, event => {
+    if (event?.type === 'error') nativeEventError = event;
+  });
+
+  assert.ok(Number.isSafeInteger(handle?.pid) && handle.pid > 0, 'native launcher must return the root PID');
+  for (const [name, method] of Object.entries({writeStdin: handle.writeStdin, closeStdin: handle.closeStdin,
+    waitRootExit: handle.waitRootExit, terminateAndWait: handle.terminateAndWait, dispose: handle.dispose})) {
+    assert.equal(typeof method, 'function', `native process handle must expose ${name}`);
+  }
+
+  const rootExit = await handle.waitRootExit(15_000);
+  assert.equal(nativeEventError, undefined, `native process reported an error: ${JSON.stringify(nativeEventError)}`);
+  assert.deepEqual(rootExit, {code: 0, signal: null}, 'fixture root must exit successfully without a signal');
+  const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  assert.ok(Number.isSafeInteger(marker.pid) && marker.pid > 0, 'descendant fixture must publish its PID');
+
+  // Verify active progress after root exit, then independently check that the PID exists.
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const laterMarker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+  assert.ok(laterMarker.ticks > marker.ticks, 'descendant heartbeat must advance after root exit');
+  process.kill(marker.pid, 0);
+
+  const result = await handle.terminateAndWait(10_000);
+  assert.equal(result?.confirmed, true, 'native Job Object must confirm termination');
+  assert.equal(result?.activeProcesses, 0, 'native Job Object accounting must report zero active processes');
+  terminationConfirmed = true;
+  console.log(`PASS: root PID ${handle.pid} exited while descendant PID ${marker.pid} heartbeat advanced; Job Object reported ${result.activeProcesses} active processes after termination.`);
+} finally {
+  if (handle) {
+    if (!terminationConfirmed) {
+      try {
+        const cleanup = await handle.terminateAndWait(10_000);
+        if (cleanup?.confirmed && cleanup.activeProcesses === 0) terminationConfirmed = true;
+      } catch {}
+    }
+    try { await handle.dispose(); } catch {}
+  }
+  try { await fs.rm(tempDir, {recursive: true, force: true}); } catch {}
+}
+
+if (!terminationConfirmed) throw new Error('native Job Object cleanup was not confirmed');

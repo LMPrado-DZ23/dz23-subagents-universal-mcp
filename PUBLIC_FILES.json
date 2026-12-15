@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "0bb0de9df1797a0f6dd384b180949e84134a72a01f05af921482cba0d06b6ec5"
+      "sha256": "7582a3e52796e84c67e76357f5db585ce44acd48f98edcc4052c1ac3a0a16466"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -136,7 +136,7 @@
     },
     {
       "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
-      "sha256": "2e6599cfc2c322c5d141cd7d32264a0435cb5ee6950c8e34ad7e5c03b2010195"
+      "sha256": "a2f5be9b447751bec38fbe6593d4708e26a3694b5ca622228ae6e24c032ddafe"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "42ca6f24c07b6e8e9b3142209a3f4fee267bde1d4dd4a5b05ea4e307b20d12d5"
+      "sha256": "10076adf98e928656926aa7b7f7fd46d460a01921c0f9ec65bd31342b4975ba0"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -424,7 +424,7 @@
     },
     {
       "path": "native/workspace-napi/Cargo.toml",
-      "sha256": "404f066803d5f135434e677f57452fd9839055e6a3f5375f386b5d19d303a738"
+      "sha256": "527ef24499f548a889edb465cb97bd9c4ccaa391e4a957cb0310950d8a002b14"
     },
     {
       "path": "native/workspace-napi/build.rs",
@@ -443,16 +443,24 @@
       "sha256": "0b3bdf1a623f56a441ca08cc810ef0c8752be9f72794f37e4b764921e292fe1d"
     },
     {
+      "path": "native/workspace-napi/process-smoke.mjs",
+      "sha256": "5125033e4e49aef934af314504fae0fe69da73145d46bff09a942ce6d6c149c5"
+    },
+    {
       "path": "native/workspace-napi/runtime-smoke.mjs",
       "sha256": "3e4fd4bdadf15da3de1822e2ad8b4cdd63f463fab44e96a514b23094eeac5874"
     },
     {
       "path": "native/workspace-napi/src/lib.rs",
-      "sha256": "36825dfa172cef899aa8521206cbcfc3b1e7b19c6da6a5ca23ae3e417b3bf7a4"
+      "sha256": "7bf986c632cb2a1285e4472b14e2df914fe1133b269a33f043ed96ab9c48dce9"
     },
     {
       "path": "native/workspace-napi/src/nt_open.rs",
       "sha256": "f69047042a14b302b528b2a498cb2792c33966e38e7cb184716f0432608f2e71"
+    },
+    {
+      "path": "native/workspace-napi/src/windows_job.rs",
+      "sha256": "9088a859416d7eb1ed4806c698aac35b500ec2765f1453cc7c27718c7397a62c"
     },
     {
       "path": "package-lock.json",
@@ -528,7 +536,7 @@
     },
     {
       "path": "src/acp-process.js",
-      "sha256": "0592fb372027285f2f81db7d80ed415519d27bda7e34f5f95264e31eb1c4439b"
+      "sha256": "2054292fc6d6131d4d72a63df8a40cc803a1c65aeb7ec555db2a6cb23ca0cdbc"
     },
     {
       "path": "src/acp-readonly-filesystem.js",
@@ -951,6 +959,10 @@
       "sha256": "c38e326ef22a04c7a5f9f2356e27e834b3a71d8777b53fd3e724fb4a81b506bc"
     },
     {
+      "path": "src/windows-job-process.js",
+      "sha256": "204adf1176719e57166225c7b5ccd2ba4eeefc67b8e784a04e9fca503474eca7"
+    },
+    {
       "path": "src/workspace.js",
       "sha256": "b36552ca9ee512aab55183241c31ef70960f4771f232cf7e89d93eab4f2eb54c"
     },
@@ -987,6 +999,10 @@
       "sha256": "7206fd06c113ad87718f798a72a2cdb77d367c041df5b26cb749f425ac211baa"
     },
     {
+      "path": "test-fixtures/windows-acp-descendant.mjs",
+      "sha256": "9fc594e38e7c8d720ec4ee2b8b06cc60e335b33d408f95ff2fbaf2da499202c1"
+    },
+    {
       "path": "test/account-providers-430.test.js",
       "sha256": "f7a60c694ad9cad57bd51f7831b4fdbabe02fdfa12cc50e07ea61a49c1af36d8"
     },
@@ -996,7 +1012,7 @@
     },
     {
       "path": "test/acp-process.test.js",
-      "sha256": "ea8da00a636b645860701e7c0bf6f819b99cb3081613062b9c3bba7239c11852"
+      "sha256": "dd0e1ad2a68ec95609f39438e0cddd002b4607749ed4138cc2ae43f8a2d82ee2"
     },
     {
       "path": "test/acp-readonly-filesystem.test.js",
@@ -1257,6 +1273,10 @@
     {
       "path": "test/verify.test.js",
       "sha256": "e3a916e8d2dc9f29b24801f27ef4bc4be0cc5ae91e87297f31d051c2172b98c3"
+    },
+    {
+      "path": "test/windows-job-process.test.js",
+      "sha256": "5d7a285605b2a770656aaed42baf39197f37b4f872efdb3efb0255048c4cad40"
     },
     {
       "path": "test/workspace.test.js",
