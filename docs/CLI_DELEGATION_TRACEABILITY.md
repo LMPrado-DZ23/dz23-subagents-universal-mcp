@@ -108,3 +108,16 @@ No help flag alone establishes an enforced sandbox. In particular, never pass da
 ## Evidence and limitations
 
 Read-only audit inspected `src/cli-providers.js`, `src/providers.js`, account-provider tests, job/resume tools and the current requirements matrix. No actual CLI subprocess, login status command, prompt, provider, or PAL Clink run was executed as part of that audit. Exact current CLI versions and authentication states are therefore `NOT_VERIFIED` here. Historical MCP client evidence remains scoped to the versions and SHA recorded in `docs/GOAL_V3.1_REQUIREMENTS_MATRIX.md` and `docs/GOAL_PROGRESS_STATUS.md`.
+
+## Real Gemini CLI ACP handshake probe (2026-12-15)
+
+The installed official Gemini CLI package (`0.71.1`) was mounted read-only into the existing `dz23/sandbox-node22:local` image and started with `--acp` inside Docker Desktop's Linux engine. The container had `--network none`, a read-only root, dropped capabilities, `no-new-privileges`, a bounded `/tmp` tmpfs, and empty temporary HOME/XDG/Gemini settings. No workspace, user auth directory, real key, or provider network was available to the container.
+
+Observed protocol evidence:
+
+- `initialize` negotiated ACP v1 and returned Gemini CLI `0.71.1` metadata plus advertised auth method identifiers. Advertising an auth method does not verify that credential flow or upstream policy.
+- Without a key, `session/new` returned the CLI's explicit authentication-required error.
+- With a fabricated non-secret `GEMINI_API_KEY` and network still disabled, `session/new` succeeded and emitted model/session metadata. No `session/prompt` was sent; no inference, provider connection, or charge occurred. This verifies only local startup and ACP initialization/session creation for this exact package version.
+- Docker task-sandbox integration test `node --test --test-name-pattern="patch_validate stages the streamed Git pack" test/dashboard-sandbox-420.test.js` passed 1/1 (48.8 s), including the product's no-network, capped-tmpfs staging and container cleanup assertions. Exact-SHA CI run `49524423408` for `3668bbf5f953b0b8c26bd113dcfe30b1e9f4fafe` completed success, 19/19 jobs.
+
+This is the first real provider-CLI ACP protocol probe in the project, but it is not a DZ23 task-adapter integration: no `mission_id`/`task_id`/`job_id` lifecycle, task result linkage, MCP executor, prompt execution, real credential, network egress policy, crash recovery, or provider inference was tested. Gemini's personal OAuth option is not enabled by this probe; it remains blocked by the documented third-party OAuth policy. Keep `agent_task_adapter: false` for all catalog entries, keep CLI-01..05 and G08 `NOT_VERIFIED`, and do not promote any parent requirement from this evidence.
