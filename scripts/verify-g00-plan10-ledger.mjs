@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 export const PLAN_SOURCE_SHA256 = '164a71476f9f1a1c89205bcdc89cf976a56698df3fa235a729acb22242905d66';
+const LEDGER_HEADER = ['Criterion key', 'Normative source', 'Criterion text', 'Source line SHA-256', 'Candidate G/U parents (analytical)', 'Canonical atom backlink', 'Mapping state'];
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 
@@ -15,12 +16,41 @@ export function verifyPlan10Ledger(planBytes, ledgerText, expectedSourceSha = PL
   const start = lines.findIndex(line => /^10\. MATRIZ DE ACEITE DO 10\/10\s*$/.test(line));
   const firstDivider = lines.findIndex((line, index) => index > start && /^={20,}$/.test(line));
   const end = firstDivider < 0 ? -1 : lines.findIndex((line, index) => index > firstDivider && /^={20,}$/.test(line));
-  const criterionLines = start < 0 || firstDivider < 0 || end < 0 ? [] : lines.slice(firstDivider + 1, end)
+  const sourceBlock = start < 0 || firstDivider < 0 || end < 0 ? [] : lines.slice(firstDivider + 1, end);
+  const malformedSourceLines = sourceBlock.map((line, index) => ({line: firstDivider + index + 2, text: line}))
+    .filter(item => item.text.trim() && !/^(\d{1,2})\. .+$/.test(item.text));
+  const criterionLines = sourceBlock
     .map(line => line.match(/^(\d{1,2})\. .+$/)).filter(Boolean)
     .map(match => ({number: Number(match[1]), text: match[0]}));
-  const ledgerRows = [...ledgerText.matchAll(/^\| PLAN10-(\d{2}) \|[^|]*\|[^|]*\| `([A-F0-9]{64})` \|/gm)]
-    .map(match => ({number: Number(match[1]), hash: match[2].toLowerCase()}));
+  const ledgerLines = ledgerText.split(/\r?\n/);
+  const ledgerHeader = ledgerLines.findIndex(line => /^\|\s*Criterion key\s*\|/.test(line));
+  const splitCells = line => line.trim().split('|').slice(1, -1).map(cell => cell.trim());
+  const headerCells = ledgerHeader < 0 ? [] : splitCells(ledgerLines[ledgerHeader]);
+  const dividerCells = ledgerHeader < 0 ? [] : splitCells(ledgerLines[ledgerHeader + 1] || '');
+  const firstTableRow = ledgerHeader < 0 ? -1 : ledgerHeader + 2;
+  const candidateTableLines = firstTableRow < 0 ? [] : ledgerLines.slice(firstTableRow);
+  const tableEnd = candidateTableLines.findIndex(line => !/^\s*\|/.test(line));
+  const ledgerTable = tableEnd < 0 ? candidateTableLines : candidateTableLines.slice(0, tableEnd);
+  const afterTable = tableEnd < 0 ? [] : candidateTableLines.slice(tableEnd);
+  const nextSection = afterTable.findIndex(line => /^\s*#{1,6}\s/.test(line));
+  const trailingTableText = (nextSection < 0 ? afterTable : afterTable.slice(0, nextSection)).filter(line => line.trim());
+  const malformedRows = [];
+  const ledgerRows = ledgerTable.map((line, index) => {
+    const cells = splitCells(line);
+    const key = cells[0]?.match(/^PLAN10-(\d{2})$/);
+    if (cells.length !== 7 || !key) {
+      malformedRows.push(index + 1);
+      return null;
+    }
+    const hash = cells[3]?.match(/^`([A-F0-9]{64})`$/);
+    return {number: Number(key[1]), criterionText: cells[2] || '', hash: hash?.[1].toLowerCase() || null};
+  }).filter(Boolean);
   const issues = [];
+  if (malformedSourceLines.length) issues.push(`Malformed lines in Plan §10 acceptance matrix: ${malformedSourceLines.map(item => item.line).join(', ')}`);
+  if (headerCells.length !== LEDGER_HEADER.length || headerCells.some((cell, index) => cell !== LEDGER_HEADER[index])) issues.push('PLAN10 ledger table header is malformed');
+  if (dividerCells.length !== 7 || dividerCells.some(cell => !/^:?-{3,}:?$/.test(cell))) issues.push('PLAN10 ledger table separator is malformed');
+  if (malformedRows.length) issues.push(`Malformed PLAN10 ledger table rows: ${malformedRows.join(', ')}`);
+  if (trailingTableText.length) issues.push('Unexpected content after PLAN10 ledger table before the next section');
   if (sourceSha !== expectedSourceSha.toLowerCase()) issues.push(`Plan source SHA-256 mismatch: ${sourceSha}`);
   if (start < 0 || firstDivider < 0 || end < 0) issues.push('Plan §10 acceptance matrix section boundaries were not found');
   if (criterionLines.length !== 18 || criterionLines.some((item, index) => item.number !== index + 1)) {
@@ -33,12 +63,19 @@ export function verifyPlan10Ledger(planBytes, ledgerText, expectedSourceSha = PL
     ledger.set(row.number, row.hash);
   }
   const mismatches = [];
+  const textMismatches = [];
   for (const criterion of criterionLines) {
     const actual = createHash('sha256').update(criterion.text.normalize('NFC'), 'utf8').digest('hex');
-    if (ledger.get(criterion.number) !== actual) mismatches.push({number: criterion.number, expected: ledger.get(criterion.number) || null, actual});
+    const row = ledgerRows.find(item => item.number === criterion.number);
+    if (row?.hash !== actual) mismatches.push({number: criterion.number, expected: row?.hash || null, actual});
+    const sourceText = criterion.text.slice(String(criterion.number).length + 2);
+    if (row?.criterionText.normalize('NFC') !== sourceText.normalize('NFC')) {
+      textMismatches.push({number: criterion.number, expected: sourceText, actual: row?.criterionText || null});
+    }
   }
   if (mismatches.length) issues.push(`Criterion text hashes differ for PLAN10 items: ${mismatches.map(item => item.number).join(', ')}`);
-  return {issues, sourceSha, sourceItems: criterionLines.length, ledgerItems: ledgerRows.length, mismatches};
+  if (textMismatches.length) issues.push(`Criterion ledger text differs from source for PLAN10 items: ${textMismatches.map(item => item.number).join(', ')}`);
+  return {issues, sourceSha, sourceItems: criterionLines.length, ledgerItems: ledgerRows.length, mismatches, textMismatches};
 }
 
 if (isMain) {
