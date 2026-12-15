@@ -751,3 +751,12 @@ Tesla revisou U09:01–25 e Hypatia U09:26–32 em modo read-only. Completei cri
 Corrigi U09:31: reconciliação do efeito ocorre antes de qualquer decisão de retry. Só uma reconciliação que prove não aplicação, junto com falha transitória e policy permissiva, torna retry elegível. Efeito aplicado ou ainda incerto impede retry e troca automática de runtime. Idempotência isolada não substitui reconciliação. U09:32 esclarece que Docker não é proibido em geral: o limite é não usar `--privileged` nem expor socket do daemon ao workload como sandbox.
 
 EVIDENCE: parecer read-only Tesla e Hypatia; Plano `STATE/PLAN_MASTER_V3.1.txt:56`; Adendo `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:21,27,36`; diff em `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`. Revisão documental apenas; nenhum cenário foi executado, nenhum requisito promovido, denominador/percentual permanecem inalterados.
+
+
+### A01 baseline read-only — referência e fronteiras de paridade — 2026-12-15
+
+Fixei a comparação no snapshot upstream `openai/codex-plugin-cc@db52e28f4d9ded852ab3942cea316258ae4ef346`. README descreve plugin Claude Code que usa Codex local. Mapeei review normal/adversarial, rescue, lifecycle de jobs, transfer, setup/gate e arquitetura contra os contratos MCP atuais do DZ23. Separei `delegate`/swarm de execução de CLI como agente e `handoff_export` de import nativo; registros atuais ainda dizem todos `agent_task_adapter=false`. Licença/manifesto e requisitos de runtime foram registrados sem inferir permissão de cópia ou julgamento de superioridade.
+
+O baseline é análise estática de uma versão fixada; não é execução de ambos os produtos, teste comparativo nem decisão de feature parity. Benchmark fica A08/H16. Nenhum requisito ou status promovido.
+
+EVIDENCE: `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` subseção A01; fontes upstream README/package/commit no SHA fixado; fontes DZ23 `src/tools.js`, `src/cli-providers.js`, `src/cli.js`, `docs/GOAL_PROGRESS_STATUS.md`.

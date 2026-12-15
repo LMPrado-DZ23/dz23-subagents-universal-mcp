@@ -2046,3 +2046,18 @@ O commit `77848a00b2a17741f11b352d902df389352c85a6` foi enviado para `codex/goal
 - Revisão documental somente. Sem teste executado, mudança de código ou CI novo neste bloco. `0/54` requisitos aceitos integralmente, `23` parciais e `31` pendentes; denominator/percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE: relatórios Tesla/Hypatia, Plano V3.1 §4 U09 linha 56, Adendo V3.2 §§06/08/11, crosswalk U09.
+
+
+### A01 baseline comparativo inicial — 2026-12-15
+
+- Fixado snapshot público de `openai/codex-plugin-cc` no SHA `db52e28f4d9ded852ab3942cea316258ae4ef346` / árvore `ba0f37e8a4d7fbda451b96aa462f2446c9f1e511`; README/manifesto conferidos pelo conector GitHub. Escopo observado: extensão de Claude Code que aciona Codex local, Node >=18.18, package 1.0.6 privado e licença Apache-2.0 declarada. DZ23 local: package 4.4.1, Node >=22, MIT.
+- Adicionado mapa de capacidade para review read-only/adversarial, rescue, jobs, transfer, setup, runtime e arquitetura, com status relacionado/parcial/gap e limites explícitos. DZ23 `delegate`/`swarm_run` são tarefas de texto; a descoberta de CLIs não equivale a CLI como executor, e o estado de progresso registra `agent_task_adapter=false` para todos. `handoff_export` é briefing, não import de sessão nativa. Nenhuma paridade foi alegada.
+- Candidatos de melhoria A01 separados de obrigação aprovada: decidir nível de paridade, priorizar execução real isolada de CLIs, definir review de diff read-only/adversarial e transferência nativa; benchmark quantitativo continua em A08/H16. Não promove A01/G00/G01 nem muda o denominador.
+- Verificação é documental/estática, não houve execução upstream nem chamada de modelo. O CI exato de `48a670f` permanece queued na última consulta. Tracker: 0/54 aceitos, 23 parciais, 31 pendentes; denominador/percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` A01 baseline; upstream [README](https://github.com/openai/codex-plugin-cc/blob/db52e28f4d9ded852ab3942cea316258ae4ef346/README.md), [package](https://github.com/openai/codex-plugin-cc/blob/db52e28f4d9ded852ab3942cea316258ae4ef346/package.json), [commit](https://github.com/openai/codex-plugin-cc/commit/db52e28f4d9ded852ab3942cea316258ae4ef346); DZ23 `src/tools.js`, `src/cli-providers.js`, `src/cli.js`, `package.json`, progress status.
+
+
+#### Consulta posterior do CI de U09 — 2026-12-15
+
+Run `49517942995`, SHA exato `48a670f46805bbec14817baeed480a7e7603557f`: última consulta por jobs mostrou 14 concluídos com sucesso, 0 falhas e 5 em execução (matrizes Windows/macOS). O run continua não terminal; não se declara CI integralmente concluído.
