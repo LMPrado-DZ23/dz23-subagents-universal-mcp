@@ -44,6 +44,12 @@ O [registro ACP oficial](https://cdn.agentclientprotocol.com/registry/v1/latest/
 
 O ACP `session/request_permission` é um pedido do agente ao cliente, não prova de política imposta. A permissão efetiva permanece no broker de ferramentas do DZ23 e no sandbox de OS.
 
+### Observação de sandbox Windows no host executor — 2026-12-15
+
+Probe local com Codex CLI `0.172.0`, `windows.sandbox=mxc` e perfil `:workspace`: criei um arquivo-canário fora da raiz de trabalho e tentei lê-lo por um processo filho sandboxed. Resultado observado: `sandbox_exit=0`, `outside_marker_read=true`; o processo leu o marcador externo. Logo, esse perfil não prova confinamento de leitura do CLI ao checkout. Esta observação é sobre o sandbox do Codex CLI neste host, não sobre uma política de processo imposta pelo DZ23, e não habilita nenhum adapter. O teste não abriu arquivo de usuário nem continha segredo, e não fez geração/chamada de modelo. Mesmo que a escrita externa seja negada nesse perfil, um auditor poderia ler arquivos fora do projeto; portanto o perfil não satisfaz `READ_ONLY_REVIEW` sem uma fronteira adicional de leitura.
+
+EVIDENCE: processo `cmd.exe /d /c type <arquivo-canário-aleatório>` lançado por `codex -c windows.sandbox=mxc sandbox --include-managed-config --permission-profile :workspace -C <raiz-do-checkout> -- ...`; exit code 0 e marcador lido. A conclusão limita-se ao binário/perfil/plataforma observados. Exigir novo enforcement e reteste de negação de leitura fora da raiz antes de iniciar CLIs reais no workspace.
+
 ## Fatias e critérios de aceite
 
 ### A — Transporte ACP sem acesso ao workspace
