@@ -21,6 +21,10 @@ Revalidação em 2026-12-13: comparação dos JSONs-fonte com os quatro drafts M
 
 EVIDENCE: PowerShell `ConvertFrom-Json`, contagem de `decisions`, extração dos IDs únicos dos quatro JSONs e `Get-FileHash -Algorithm SHA256` -> 124+271+249+179 = 823 registros-fonte/IDs únicos, hashes conferem; comparação do inventário Markdown com o JSON G00–G02 -> 130 IDs únicos, incluindo seis adições G00:22–27; total Markdown atual 130+271+249+179 = 829 IDs únicos, sem colisões entre lotes.
 
+### Revalidação local de paridade — 2026-12-15
+
+Os quatro JSONs continuam fora do checkout Git, mas estavam disponíveis no diretório local `outputs` durante a revalidação. `node scripts/verify-g00-atomization-parity.mjs <diretório-local-outputs>` verificou os quatro SHA-256, schema/disposição, IDs-fonte e a classificação consultiva gravada em cada draft: `G00_ATOMIZATION_PARITY=PASS source_ids=823 missing=0 unexpected=0 recommendation_mismatches=0 schemas=4`. Isso confirma paridade estrutural com aqueles arquivos locais, incluindo os rótulos de recomendação por ID; não confirma correção semântica das recomendações, independência dos requisitos, completude normativa nem denominador aprovado. A reprodução em outro clone requer os quatro JSONs de origem.
+
 ## Pendências G00
 
 Ainda é necessária a reconciliação por ID com as cláusulas normativas, critérios de aceite, perfil/aplicabilidade e ligações G↔U↔§10↔A/H. Agregadores, subchecks, restrições, casos de teste e alvos condicionais não entram automaticamente no denominador. O denominador 54 continua sendo apenas roll-up provisório; 823 é a contagem de registros nos JSONs-fonte e 829 a contagem atual de IDs únicos nos drafts Markdown, nenhum dos quais é denominador aprovado. Esta verificação não fecha G00.
