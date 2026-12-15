@@ -7,11 +7,46 @@ import {validateMissionTaskReconciliationHistory, validateMissionTaskRedriveSpec
 import {assertNoActiveMissionReservations, closePreparedRedriveProviderAttempts, prepareMissionTaskRedriveDag,
   validatePreDispatchMissionTaskRedriveRecovery} from '../src/mission-task-redrive-recovery.js';
 import {ProviderError} from '../src/provider-errors.js';
+import {ToolError} from '../src/errors.js';
 import {stack, waitFor} from './helpers-410.js';
 import {recoverQueuedMissions} from '../src/mission-recovery.js';
 
 const actor = {authenticated: true, identity: 'token:operator-c', scopes: new Set(['mission:reconcile', 'mission:reconcile:redrive']), projectIds: new Set(['p'])};
 const uuid = () => crypto.randomUUID();
+
+test('queued recovery does not block a queue after its scan snapshot changes', async t => {
+  for (const failure of ['plan hash mismatch', 'blocking validation error']) await t.test(failure, async () => {
+    const jobId = `queued-${failure.replaceAll(' ', '-')}`;
+    const spec = {plan_hash: failure === 'plan hash mismatch' ? 'wrong-hash' : 'valid-hash'};
+    const mission = {sequence: 7, job_state: {job_id: jobId, state: 'queued'},
+      job_queue: {job_id: jobId, state: 'queued', recoverable: true, spec}};
+    let persisted = structuredClone(mission);
+    const memory = {
+      listProjects: async () => ['p'],
+      listMissions: async () => ['m'],
+      getMission: async () => structuredClone(persisted),
+      mutateMission: async (_projectId, _missionId, mutate) => {
+        // Simulate another writer advancing the job after recovery scanned it.
+        persisted = {...persisted, sequence: persisted.sequence + 1,
+          job_state: {...persisted.job_state, state: 'running'},
+          job_queue: {...persisted.job_queue, state: 'running'}};
+        persisted = mutate(structuredClone(persisted));
+        return structuredClone(persisted);
+      }
+    };
+    const validateMissionQueueSpec = failure === 'plan hash mismatch'
+      ? () => validatePlan({nodes: [{id: 'task', prompt: 'valid recovery test'}]})
+      : () => { throw new ToolError('invalid_plan', 'invalid plan'); };
+    const result = await recoverQueuedMissions({memory}, {jobs: new Map(), ACTIVE: new Set(['running', 'queued']),
+      launch: async () => assert.fail('launch must not run for invalid recovery data'), validateMissionQueueSpec});
+
+    assert.equal(persisted.sequence, 8);
+    assert.equal(persisted.job_state.state, 'running');
+    assert.equal(persisted.job_queue.state, 'running');
+    assert.equal(result.blocked, 0);
+    assert.equal(result.busy, 1);
+  });
+});
 
 function fixture() {
   const nodes = validatePlan({nodes: [{id: 'task', prompt: 'original prompt', max_attempts: 2}]});

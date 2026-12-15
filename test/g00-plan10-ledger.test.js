@@ -12,7 +12,7 @@ function fixture({bom = false, crlf = false, decomposed = false} = {}) {
   const rows = criteria.map((criterion, i) => {
     const hash = createHash('sha256').update(criterion.normalize('NFC'), 'utf8').digest('hex').toUpperCase();
     const text = criterion.replace(/^\d+\. /, '').normalize('NFC');
-    return `| PLAN10-${String(i + 1).padStart(2, '0')} | Plan §10 | ${text} | \`${hash}\` | G00 | NOT_MAPPED | OPEN_G00 |`;
+    return `| PLAN10-${String(i + 1).padStart(2, '0')} | Plan V3.1 §10 item ${i + 1} (line ${i + 3}) | ${text} | \`${hash}\` | G00 | NOT_MAPPED | OPEN_G00 |`;
   });
   return {plan, ledger: `| Criterion key | Normative source | Criterion text | Source line SHA-256 | Candidate G/U parents (analytical) | Canonical atom backlink | Mapping state |\n| --- | --- | --- | --- | --- | --- | --- |\n${rows.join('\n')}`};
 }
@@ -46,6 +46,7 @@ test('G00 plan §10 ledger rejects malformed source lines even with a recomputed
   const alteredPlan = Buffer.from(plan.toString('utf8').replace('1. Criterion 1.\n', '1. Criterion 1.\nmalformed source row\n'));
   const result = verifyPlan10Ledger(alteredPlan, ledger, createHash('sha256').update(alteredPlan).digest('hex'));
   assert.ok(result.issues.some(issue => issue.includes('Malformed lines in Plan §10 acceptance matrix')));
+  assert.ok(result.issues.some(issue => issue.includes('Malformed lines in Plan §10 acceptance matrix: 4')));
 });
 
 test('G00 plan §10 ledger rejects ledger text drift even when its source hash still matches', () => {
@@ -54,6 +55,13 @@ test('G00 plan §10 ledger rejects ledger text drift even when its source hash s
   const result = verifyPlan10Ledger(plan, altered, createHash('sha256').update(plan).digest('hex'));
   assert.ok(result.issues.some(issue => issue.includes('Criterion ledger text differs')));
   assert.deepEqual(result.mismatches, []);
+});
+
+test('G00 plan §10 ledger rejects an incorrect source line backlink', () => {
+  const {plan, ledger} = fixture();
+  const altered = ledger.replace('item 1 (line 3)', 'item 1 (line 99)');
+  const result = verifyPlan10Ledger(plan, altered, createHash('sha256').update(plan).digest('hex'));
+  assert.ok(result.issues.some(issue => issue.includes('source line references differ for PLAN10 items: 1')));
 });
 
 test('G00 plan §10 ledger handles BOM, CRLF and canonically equivalent NFC text', () => {

@@ -20,8 +20,9 @@ export function verifyPlan10Ledger(planBytes, ledgerText, expectedSourceSha = PL
   const malformedSourceLines = sourceBlock.map((line, index) => ({line: firstDivider + index + 2, text: line}))
     .filter(item => item.text.trim() && !/^(\d{1,2})\. .+$/.test(item.text));
   const criterionLines = sourceBlock
-    .map(line => line.match(/^(\d{1,2})\. .+$/)).filter(Boolean)
-    .map(match => ({number: Number(match[1]), text: match[0]}));
+    .map((line, index) => ({lineNumber: firstDivider + index + 2, match: line.match(/^(\d{1,2})\. .+$/)}))
+    .filter(item => item.match)
+    .map(item => ({number: Number(item.match[1]), text: item.match[0], lineNumber: item.lineNumber}));
   const ledgerLines = ledgerText.split(/\r?\n/);
   const ledgerHeader = ledgerLines.findIndex(line => /^\|\s*Criterion key\s*\|/.test(line));
   const splitCells = line => line.trim().split('|').slice(1, -1).map(cell => cell.trim());
@@ -43,7 +44,7 @@ export function verifyPlan10Ledger(planBytes, ledgerText, expectedSourceSha = PL
       return null;
     }
     const hash = cells[3]?.match(/^`([A-F0-9]{64})`$/);
-    return {number: Number(key[1]), criterionText: cells[2] || '', hash: hash?.[1].toLowerCase() || null};
+    return {number: Number(key[1]), sourceRef: cells[1] || '', criterionText: cells[2] || '', hash: hash?.[1].toLowerCase() || null};
   }).filter(Boolean);
   const issues = [];
   if (malformedSourceLines.length) issues.push(`Malformed lines in Plan §10 acceptance matrix: ${malformedSourceLines.map(item => item.line).join(', ')}`);
@@ -64,9 +65,12 @@ export function verifyPlan10Ledger(planBytes, ledgerText, expectedSourceSha = PL
   }
   const mismatches = [];
   const textMismatches = [];
+  const locationMismatches = [];
   for (const criterion of criterionLines) {
     const actual = createHash('sha256').update(criterion.text.normalize('NFC'), 'utf8').digest('hex');
     const row = ledgerRows.find(item => item.number === criterion.number);
+    const expectedSourceRef = `Plan V3.1 §10 item ${criterion.number} (line ${criterion.lineNumber})`;
+    if (row?.sourceRef !== expectedSourceRef) locationMismatches.push({number: criterion.number, expected: expectedSourceRef, actual: row?.sourceRef || null});
     if (row?.hash !== actual) mismatches.push({number: criterion.number, expected: row?.hash || null, actual});
     const sourceText = criterion.text.slice(String(criterion.number).length + 2);
     if (row?.criterionText.normalize('NFC') !== sourceText.normalize('NFC')) {
@@ -75,7 +79,8 @@ export function verifyPlan10Ledger(planBytes, ledgerText, expectedSourceSha = PL
   }
   if (mismatches.length) issues.push(`Criterion text hashes differ for PLAN10 items: ${mismatches.map(item => item.number).join(', ')}`);
   if (textMismatches.length) issues.push(`Criterion ledger text differs from source for PLAN10 items: ${textMismatches.map(item => item.number).join(', ')}`);
-  return {issues, sourceSha, sourceItems: criterionLines.length, ledgerItems: ledgerRows.length, mismatches, textMismatches};
+  if (locationMismatches.length) issues.push(`Criterion source line references differ for PLAN10 items: ${locationMismatches.map(item => item.number).join(', ')}`);
+  return {issues, sourceSha, sourceItems: criterionLines.length, ledgerItems: ledgerRows.length, mismatches, textMismatches, locationMismatches};
 }
 
 if (isMain) {

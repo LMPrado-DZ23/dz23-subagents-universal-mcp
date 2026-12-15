@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/G00_BASELINE_EVIDENCE.md",
-      "sha256": "e953eac78b3e3298d6e830103b6c8a15fdc2d57e20f8783c8a45953dc87543a4"
+      "sha256": "9a58bc7dc7b0bc8bd3ac21740dd34535eeaa278a7ddfed473c2496f7b277c2e6"
     },
     {
       "path": "docs/G00_CANONICAL_ATOMIZATION_RULES_DRAFT.md",
@@ -240,7 +240,7 @@
     },
     {
       "path": "docs/G00_PLAN_SECTION10_CANONICAL_BACKLINK_LEDGER_DRAFT.md",
-      "sha256": "751eb5119478edcedde11f55faf31c8c54154d2c83699aecd6f8164c4636f39d"
+      "sha256": "a98cf16cd7f521fb54be1008f89cb280d45dc4a55b5733c2e663a4926a36a862"
     },
     {
       "path": "docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md",
@@ -308,7 +308,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "f1807c2d04fe9cc17b9e5916980a13de29a7a35e14516e33594f84f514ff9c29"
+      "sha256": "3500d99be749a2b056f883459dd0921047d1a318e83d44c318d826aae397b4d6"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -548,7 +548,7 @@
     },
     {
       "path": "scripts/verify-g00-plan10-ledger.mjs",
-      "sha256": "e7c66759e440bb769006f16e6ae8c83d6185b34ab6f63281deca1cc2f73cfd3c"
+      "sha256": "1e6ff420f19f528c9f8f3d6cb14d57805462e04d88917973e1a6703b1f715367"
     },
     {
       "path": "scripts/verify-v32-homologation-evidence.mjs",
@@ -804,7 +804,7 @@
     },
     {
       "path": "src/mission-recovery.js",
-      "sha256": "aa4657a84c97c9cc5e800a758466200c4a1e9b355bbf5b21f7b82a06cc9f9646"
+      "sha256": "d9ed600b4fe87dad492d2756f0488d6219765bcef30fb2b4912e5b0ccbee1f2b"
     },
     {
       "path": "src/mission-task-reconciliation.js",
@@ -1140,11 +1140,11 @@
     },
     {
       "path": "test/g00-plan10-ledger.test.js",
-      "sha256": "7a3169ca9d7aee90a1309a452561cb7ac9bf44bd418a810f402f0b870e75cf48"
+      "sha256": "7f8161e97f3c55ca907ccdc7a1e5296be5d4beff27c1578897458fbbedd09cfa"
     },
     {
       "path": "test/gemini-routing-policy.test.js",
-      "sha256": "c4af88ed2839d7ad5dadc404ad90cd7cb2ba5c9dad162240ceb9d294cfd53e43"
+      "sha256": "81e44e2de281742e61267717cf34afb91885b0b8088f0401089b9ba8ecf692f3"
     },
     {
       "path": "test/generic-providers.test.js",
@@ -1228,7 +1228,7 @@
     },
     {
       "path": "test/mission-dlq-redrive.test.js",
-      "sha256": "8fa751a06afd564ee4051ab0a4389f64fa405a921f65080a714a9260b65876c3"
+      "sha256": "7f16e3a33790626be9cf1b917dd0f24e9c77ec2491b206f44cf5593f8039b2a6"
     },
     {
       "path": "test/mission-fencing.test.js",

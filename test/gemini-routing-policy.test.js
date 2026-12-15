@@ -2,7 +2,45 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {config} from '../src/config.js';
 import {providerRegistry} from '../src/providers.js';
-import {eligibleTargets} from '../src/targets.js';
+import {eligibleTargets, targetReport} from '../src/targets.js';
+
+test('default cost policy blocks all three Gemini routes without a free-model declaration', () => {
+  const rotation = [
+    'gemini_vertex:fixture-vertex-model',
+    'gemini:fixture-api-model',
+    'gemini-cli:fixture-cli-model'
+  ];
+  const env = {
+    DZ23_ROUTING_POLICY: 'free-first',
+    DZ23_ROTATION: rotation.join(','),
+    DZ23_STATE_DIR: '/tmp/dz23-gemini-cost-policy-test',
+    GEMINI_API_KEY: 'fixture-gemini-key',
+    DZ23_GEMINI_VERTEX_PROJECT_ID: 'fixture-project-12345',
+    DZ23_GEMINI_VERTEX_LOCATION: 'global',
+    DZ23_GEMINI_VERTEX_MODEL: 'fixture-vertex-model',
+    DZ23_GEMINI_MODEL: 'fixture-api-model',
+    DZ23_ACCOUNT_PROVIDERS: 'gemini-cli',
+    DZ23_CLI_GEMINI_PATH: '/fixture/bin/gemini'
+  };
+  delete env.DZ23_ALLOW_PAID;
+
+  const cfg = config(env);
+  const registry = providerRegistry(env);
+
+  assert.equal(cfg.allowPaid, false);
+  assert.deepEqual(eligibleTargets({...cfg, rotation}, registry), []);
+  assert.deepEqual(targetReport({...cfg, rotation}, registry).map(({target, tier, eligible, reason}) => ({
+    target,
+    tier,
+    eligible,
+    reason
+  })), rotation.map(target => ({
+    target,
+    tier: 'mixed',
+    eligible: false,
+    reason: 'mixed_not_allowed'
+  })));
+});
 
 test('routing policy orders all three configured Gemini routes by tier or explicit rotation', () => {
   const rotation = [

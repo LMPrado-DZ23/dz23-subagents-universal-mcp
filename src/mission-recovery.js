@@ -249,9 +249,7 @@ export async function recoverQueuedMissions(deps, {jobs, ACTIVE, launch, validat
         const spec = queue.spec;
         const nodes = validateMissionQueueSpec(spec);
         if (nodes && planHash(nodes) !== spec.plan_hash) {
-          await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
-            {...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason: 'plan_hash_mismatch', updated_at: now()}, sequence: (current.sequence || 0) + 1, updated_at: now()});
-          result.blocked++;
+          result[await blockQueuedRecovery(memory, project_id, mission_id, mission, queue, 'plan_hash_mismatch') ? 'blocked' : 'busy']++;
           continue;
         }
         if (spec.redrive) validateQueuedMissionTaskRedrive(mission, spec.redrive, queue.job_id, nodes);
@@ -265,9 +263,8 @@ export async function recoverQueuedMissions(deps, {jobs, ACTIVE, launch, validat
       } catch (error) {
         if (!(error instanceof ToolError) || !RECOVERY_BLOCKING_ERRORS.has(error.code)) result.busy++;
         else {
-          result.blocked++;
-          await memory.mutateMission(project_id, mission_id, current => current.job_queue?.job_id !== queue.job_id ? current :
-            {...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason: error instanceof ToolError ? error.code : 'recovery_error', updated_at: now()}, sequence: (current.sequence || 0) + 1, updated_at: now()}).catch(() => undefined);
+          const blocked = await blockQueuedRecovery(memory, project_id, mission_id, mission, queue, error.code).catch(() => false);
+          result[blocked ? 'blocked' : 'busy']++;
         }
       } finally { recovering.delete(key); }
     }
@@ -276,7 +273,13 @@ export async function recoverQueuedMissions(deps, {jobs, ACTIVE, launch, validat
 }
 
 function jsonEqual(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-
+async function blockQueuedRecovery(memory, project_id, mission_id, mission, queue, reason) {
+  const updated = await memory.mutateMission(project_id, mission_id, current =>
+    current.sequence !== mission.sequence || !jsonEqual(current.job_queue, queue) || !jsonEqual(current.job_state, mission.job_state)
+      ? current : ({...current, job_queue: {...current.job_queue, state: 'recovery_blocked', reason, updated_at: now()},
+        sequence: (current.sequence || 0) + 1, updated_at: now()}));
+  return updated.sequence === (mission.sequence || 0) + 1 && updated.job_queue?.state === 'recovery_blocked';
+}
 function expiredRetryDeadline(mission, queue) {
   const envelope = queue?.retry_recovery;
   const deadline = envelope?.spec?.deadline_at;
