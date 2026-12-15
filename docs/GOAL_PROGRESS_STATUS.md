@@ -2032,3 +2032,7 @@ Revisão independente de aff0c31 revalidada em 0dbe3d8: o override spawnProcess 
 - Para o diff local atual, `npm run check:release` e `npm run check:public` passaram depois da regeneração de `PUBLIC_FILES.json`; `git diff --check` passou. O novo diff permanece local e ainda não tem commit/CI. Status funcional e denominador não mudam: 0/54 aceitos, 23 parciais, 31 pendentes; percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 
 EVIDENCE: relatório read-only Avicenna (G00 remaining-candidate crosswalk; sem edição); `STATE/PLAN_MASTER_V3.1.txt:56,59,65`; `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:42,51`; código `src/cli-providers.js`/`src/providers.js` e testes focalizados Gemini anteriormente registrados neste status; run exato `49513294814`; gates locais após edição. Auditoria não decidiu o denominador nem verificou inferência Google real.
+
+#### Estado após publicação deste bloco
+
+O commit `77848a00b2a17741f11b352d902df389352c85a6` foi enviado para `codex/goal-v3.1-g03`. Portanto, a frase acima “novo diff permanece local” descreve o instante anterior ao commit. O CI exato deste novo SHA é o run `49515548339`, aguardando conclusão; os gates locais release/public foram executados antes do commit e passaram. O run anterior `49513294814` validou somente o SHA `9971cb29daec2adb65f7ca191f9d64e5756096e7`, não as mudanças de `77848a0`.
