@@ -215,6 +215,10 @@ restore, integrity, and store-readiness times were 18,599.075 ms, 27,247.960 ms,
 38,805.882 ms (median 27,247.960 ms). A separate later run recorded in
 `MEMORY_STORE_RECOVERY_RTO.json` used 266,174,464 source bytes and measured a
 verified backup in 3,327.623 ms and restore/integrity/readiness in 4,512.108 ms.
+The corrected-scope run on source SHA `11be1ddb` used the same database size;
+backup took 6,116.676 ms and restore/integrity/store-readiness took 7,876.732
+ms, including a 7.668 ms bounded project/mission/journal read. It excludes MCP
+server startup and HTTP readiness and is not end-to-end service RTO.
 The two artifacts describe different synthetic runs/source SHAs; neither is a
 cross-platform guarantee or fault-injection RPO measurement. Raw records are
 `MEMORY_STORE_RECOVERY_RTO_SAMPLES.json` and
