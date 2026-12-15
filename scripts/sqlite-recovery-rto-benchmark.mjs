@@ -55,7 +55,7 @@ async function main() {
     const projectId = 'recovery-benchmark';
     const missionId = 'synthetic-256mib';
     await source.initProject(projectId, {summary: 'synthetic event-heavy recovery benchmark'});
-    await source.startMission(projectId, missionId, {goal: 'measure verified SQLite restore to service-ready'});
+    await source.startMission(projectId, missionId, {goal: 'measure verified SQLite restore to store-ready'});
 
     const payload = 'x'.repeat(options.payloadBytes);
     const insertEvent = source.db.prepare('INSERT INTO events(project_id, mission_id, sequence, data) VALUES (?, ?, ?, ?)');
@@ -92,9 +92,9 @@ async function main() {
     const mission = await restored.getMission(projectId, missionId);
     const markers = (await restored.readJournal(projectId, missionId, 10)).events.map(event => event.type);
     const readyProbeMs = elapsed(readyStarted);
-    if (!project || mission?.goal !== 'measure verified SQLite restore to service-ready' ||
+    if (!project || mission?.goal !== 'measure verified SQLite restore to store-ready' ||
         !markers.includes('recovery_point_anchor') || markers.includes('after_backup_marker')) {
-      throw new Error('Restored database did not pass the service-ready or recovery-point probe');
+      throw new Error('Restored database did not pass the store-ready or recovery-point probe');
     }
     const rtoMs = Number((restoreAndIntegrityMs + readyProbeMs).toFixed(3));
     const report = {
@@ -115,8 +115,8 @@ async function main() {
         source_size_bytes: sourceBytes,
         target_size_bytes: TARGET_BYTES,
         backup_restore_paths: 'SQLite VACUUM INTO backupTo; restoreBackupTo into a distinct file; integrity, foreign-key, and semantic inspection; reopen SQLiteMemory and read project, mission and recovery-point journal markers',
-        rto_definition: 'restoreBackupTo duration including integrity validation, plus reopening the store and a bounded service-ready read probe',
-        limitations: 'one local Windows x64 host run on Node 26.13.1; synthetic event-heavy profile; no power-loss or device-loss simulation; backup cadence and RPO window are not measured; observed duration is not a service guarantee'
+        rto_definition: 'restoreBackupTo duration including integrity validation, plus reopening SQLiteMemory and a bounded project/mission/journal read probe; excludes MCP server/process startup and HTTP readiness',
+        limitations: 'one local Windows x64 host run on Node 26.13.1; synthetic event-heavy profile; no power-loss or device-loss simulation; no MCP server or HTTP health-check startup; backup cadence and RPO window are not measured; observed duration is not a service guarantee'
       },
       result: {
         fixture_build_ms: seedMs,
@@ -127,7 +127,7 @@ async function main() {
         backup_sha256: backup.sha256,
         restore_and_integrity_ms: restoreAndIntegrityMs,
         semantic_inspection_issues: restore.validation?.inspection_issues ?? null,
-        service_ready_probe_ms: readyProbeMs,
+        store_ready_probe_ms: readyProbeMs,
         observed_rto_ms: rtoMs,
         target_rto_ms: 3_600_000,
         target_met_in_this_run: rtoMs <= 3_600_000,

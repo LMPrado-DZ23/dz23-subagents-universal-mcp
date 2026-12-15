@@ -300,7 +300,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "17fc755b1ba13dd10bc44689e3f83acee00e29d295704b022341662bcf9c52f2"
+      "sha256": "7c671b05489f09d7dd0a1f8c6232c945070190ef0ff469948be1b5c68c4b70c2"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -336,7 +336,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_CONTRACT.md",
-      "sha256": "48ba4147eb50e123f8aeaaf8d3f1778b86b6b443e72241294bc07410b1411203"
+      "sha256": "5e80d667f48f1fde17d6b2adc5659a052b12e3c1e8a0ee57f3b03bb6e8af1b92"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
@@ -524,7 +524,7 @@
     },
     {
       "path": "scripts/sqlite-recovery-rto-benchmark.mjs",
-      "sha256": "037fb98672e13c9fcc3de0042d93fd7a0de5a8e5499e83489e17b75a74439edf"
+      "sha256": "35af240402c60dd499c726e081eed6fd39a4bf632b327d3b3c35464c52a48415"
     },
     {
       "path": "scripts/update-manifest.mjs",

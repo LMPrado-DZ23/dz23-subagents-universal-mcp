@@ -211,7 +211,7 @@ remains unverified until fault injection under a representative running
 workload. The SQLite scheduler path has a focused portability test; this does
 not establish production recovery guarantees. Three synthetic event-heavy
 SQLite runs on Windows x64/Node 26.13.1 used 266,121,216 source bytes; observed
-restore, integrity, and readiness RTOs were 18,599.075 ms, 27,247.960 ms, and
+restore, integrity, and store-readiness times were 18,599.075 ms, 27,247.960 ms, and
 38,805.882 ms (median 27,247.960 ms). A separate later run recorded in
 `MEMORY_STORE_RECOVERY_RTO.json` used 266,174,464 source bytes and measured a
 verified backup in 3,327.623 ms and restore/integrity/readiness in 4,512.108 ms.
@@ -226,8 +226,9 @@ must be measured before enabling a schedule.
 The portable snapshot benchmark's before/after markers verify only the
 point-in-time boundary: committed data before export is restored and a later
 committed event is excluded. The SQLite RTO benchmark separately exercises
-`backupTo` and `restoreBackupTo` with integrity inspection and a ready read.
-Neither benchmark is a failure simulation or measures the elapsed RPO window.
+`backupTo` and `restoreBackupTo` with integrity inspection and a store-ready
+read. It does not launch the MCP server or measure HTTP readiness. Neither
+benchmark is a failure simulation or measures the elapsed RPO window.
 RPO measurement requires a running backup cadence plus fault injection and a
 representative workload. Continue measuring RTO on each supported target
 profile; snapshot import latency alone is not a service RTO.
