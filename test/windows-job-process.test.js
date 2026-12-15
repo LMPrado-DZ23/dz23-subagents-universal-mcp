@@ -16,7 +16,7 @@ function addonFixture({onStart, onWrite, onTerminate, onWait} = {}) {
     WindowsJobProcess: {start: async (opts, callback) => {
       state.options = opts;
       emit = callback;
-      await onStart?.(callback, state);
+      await onStart?.(event => callback(null, event), state);
       return {
         pid: 4312,
         writeStdin: async data => { state.writes.push(Buffer.from(data)); await onWrite?.(data, state); },
@@ -30,7 +30,7 @@ function addonFixture({onStart, onWrite, onTerminate, onWait} = {}) {
       };
     }}
   };
-  return {addon, state, emit: event => emit(event)};
+  return {addon, state, emit: event => emit(null, event), emitFailure: error => emit(error)};
 }
 
 function listenError(child) {
@@ -316,6 +316,16 @@ test('reports a fixed native supervisor error code without reflecting arbitrary 
   const error = await errorPromise;
   assert.equal(error.code, 'windows_job_process_native_error');
   assert.match(error.message, /JOB_ACCOUNTING_QUERY_FAILED/);
+});
+
+test('maps a threadsafe-function callback error to a sanitized native event', async () => {
+  const fixture = addonFixture();
+  const child = await startWindowsJobProcess(options(), {addon: fixture.addon});
+  const errorPromise = listenError(child);
+  fixture.emitFailure(new Error('C:\\private\\secret=abc'));
+  const error = await errorPromise;
+  assert.equal(error.code, 'windows_job_process_native_error');
+  assert.equal(error.message, 'Windows job process failed (THREADSAFE_CALLBACK_FAILED)');
 });
 
 test('wait, termination confirmation, and dispose are validated and idempotent', async () => {

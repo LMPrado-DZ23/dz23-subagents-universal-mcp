@@ -42,6 +42,8 @@ assert.ok(allowlistedEnv.SystemRoot || allowlistedEnv.WINDIR, 'Windows system ro
 let handle;
 let terminationConfirmed = false;
 let nativeEventError;
+let nativeExitEvent;
+const nativeEventTypes = [];
 try {
   handle = await addon.WindowsJobProcess.start({
     command: process.execPath,
@@ -50,8 +52,14 @@ try {
     env: allowlistedEnv,
     maxStdoutBytes: 64 * 1024,
     maxStderrBytes: 64 * 1024
-  }, event => {
+  }, (callbackError, event) => {
+    if (callbackError) {
+      nativeEventError = {type: 'threadsafe_callback_error'};
+      return;
+    }
+    nativeEventTypes.push(event?.type ?? 'invalid');
     if (event?.type === 'error') nativeEventError = event;
+    if (event?.type === 'exit') nativeExitEvent = event;
   });
 
   assert.ok(Number.isSafeInteger(handle?.pid) && handle.pid > 0, 'native launcher must return the root PID');
@@ -64,6 +72,10 @@ try {
   assert.equal(nativeEventError, undefined, `native process reported an error: ${JSON.stringify(nativeEventError)}`);
   assert.equal(rootExit.code, 0, 'fixture root must exit successfully');
   assert.ok(rootExit.signal == null, 'fixture root must exit without a signal');
+  const eventDeadline = performance.now() + 5_000;
+  while (!nativeExitEvent && performance.now() < eventDeadline) await new Promise(resolve => setTimeout(resolve, 25));
+  assert.deepEqual(nativeExitEvent && {type: nativeExitEvent.type, code: nativeExitEvent.code, signal: nativeExitEvent.signal ?? null},
+    {type: 'exit', code: 0, signal: null}, `N-API callback must deliver its exit event; observed ${nativeEventTypes.join(',')}`);
   const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
   assert.ok(Number.isSafeInteger(marker.pid) && marker.pid > 0, 'descendant fixture must publish its PID');
 

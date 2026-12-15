@@ -70,7 +70,10 @@ function validateHandle(handle) {
 
 function startNativeHandle(child, nativeOptions, addon) {
   let handle;
-  const invocation = Promise.resolve().then(() => addon.WindowsJobProcess.start(nativeOptions, event => child.acceptNativeEvent(event))).then(value => {
+  const invocation = Promise.resolve().then(() => addon.WindowsJobProcess.start(nativeOptions, (callbackError, event) => {
+    if (callbackError) return child.acceptNativeEvent({type: 'error', code: 'THREADSAFE_CALLBACK_FAILED'});
+    child.acceptNativeEvent(event);
+  })).then(value => {
     handle = value;
     return value;
   }, error => {
