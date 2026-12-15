@@ -289,8 +289,20 @@ test('POSIX process-group cleanup kills descendants after the root process exits
   const deadline = Date.now() + 5000;
   let alive = true;
   while (alive && Date.now() < deadline) {
-    try { process.kill(grandchildPid, 0); await new Promise(resolve => setTimeout(resolve, 25)); }
-    catch (error) { if (error.code === 'ESRCH') alive = false; else throw error; }
+    try {
+      process.kill(grandchildPid, 0);
+      if (process.platform === 'linux') {
+        // A killed orphan can remain as a zombie when a container has no init
+        // process to reap it. Zombies cannot execute and count as terminated.
+        const stat = await fs.readFile(`/proc/${grandchildPid}/stat`, 'utf8');
+        const state = stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3);
+        if (state === 'Z') alive = false;
+      }
+      if (alive) await new Promise(resolve => setTimeout(resolve, 25));
+    } catch (error) {
+      if (error.code === 'ESRCH' || error.code === 'ENOENT') alive = false;
+      else throw error;
+    }
   }
   assert.equal(alive, false, `descendant ${grandchildPid} should be gone after process-group cleanup`);
 });
