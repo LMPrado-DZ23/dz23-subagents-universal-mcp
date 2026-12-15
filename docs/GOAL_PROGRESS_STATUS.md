@@ -2070,3 +2070,17 @@ Run `49517942995`, SHA exato `48a670f46805bbec14817baeed480a7e7603557f`: última
 - CI de `48a670f46805bbec14817baeed480a7e7603557f`: run `49517942995` continua `in_progress`; 14 jobs success e 5 em execução na última leitura detalhada, 0 falhas observadas. CI do A01 commit `16e35e0ebb09456375cdabe41fb6894ad5c333e3`: run `49518780665` `queued`.
 
 EVIDENCE: teste focal acima; `src/providers.js`, `src/cli-providers.js`, `test/providers.test.js`, `test/account-providers-430.test.js`, `test/cli-diagnostics.test.js`; runs exatos `49517942995` e `49518780665`. Status global inalterado: 0/54 aceitos, 23 parciais, 31 pendentes; denominador/percentual `NOT_VERIFIED`, `NOT_RELEASE_READY`.
+
+#### Fechamento posterior dos runs exatos
+
+Consulta posterior ao GitHub Actions confirmou terminal `completed/success` nos três SHAs relevantes: run `49517942995` para `48a670f46805bbec14817baeed480a7e7603557f`, run `49518780665` para `16e35e0ebb09456375cdabe41fb6894ad5c333e3` e run `49519458331` para `8abbcc392997dfba3ba99d912e570c5046677216`. Isso substitui os estados históricos `in_progress`/`queued` anotados acima e verifica apenas os commits exatos correspondentes; não comprova inferência Google real, execução CLI como agente, nem os critérios integrais G00–G11/U01–U24/V3.2. O worktree observado após esses runs está limpo em `8abbcc3`.
+
+EVIDENCE: consulta `gh run list --branch codex/goal-v3.1-g03 --limit 8 --json databaseId,headSha,status,conclusion,name,url`; os três IDs/SHA acima correspondem exatamente a `completed/success`. O tracker continua provisório: 0/54 aceitos, 23 parciais, 31 pendentes; denominador e percentual oficiais `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+### Auditoria independente de ACP e execução de agentes — 2026-12-15
+
+Revisão read-only pelo subagente Carson, sem edição e sem execução de testes, confirmou contra o tree `8abbcc392997dfba3ba99d912e570c5046677216` que o peer JSONL, sessão ACP, launcher de processo e leitor limitado são componentes/protótipos locais, e que nenhum deles está ligado a ferramenta MCP de execução. A revisão também confirmou que o Job Object encerra processos, mas não prova sandbox geral de filesystem/rede/recursos nem identidade imutável do runtime. `agent_task_adapter=false` permanece a decisão correta até cumprir as pré-condições; não foi aprovada compatibilidade de CLI.
+
+Recomendação do revisor, não requisito promovido: primeira fatia útil seria uma auditoria ACP de leitura somente, para uma distribuição/plataforma verificadas, com raiz descartável isolada, broker mediado, sem escrita/terminal/integração, registro durável de tarefa e teste de contrato MCP. Pré-requisitos ainda abertos incluem sandbox OS completo, runtime imutável, autenticação isolada/revogável, recovery/reconciliação e distribuição/empacotamento do addon. Esta revisão confirma lacunas existentes e não altera o tracker nem constitui aprovação de execução.
+
+EVIDENCE: relatório independente Carson; `docs/ACP_AGENT_RUNTIME_ADR.md` §§ “Ameaças e controles obrigatórios”, “Fatias e critérios de aceite” e “Situação presente”; `src/acp-jsonl-peer.js`, `src/acp-session.js`, `src/acp-process.js`, `src/acp-readonly-filesystem.js`, `src/cli-providers.js` e `src/tools.js`. Auditoria sem execução; nenhuma verificação funcional nova. O objetivo G00–G11/U01–U24/V3.2 segue ativo, o tracker é provisório 0/54 aceitos, 23 parciais, 31 pendentes, percentual oficial `NOT_VERIFIED`, produto `NOT_RELEASE_READY`.
