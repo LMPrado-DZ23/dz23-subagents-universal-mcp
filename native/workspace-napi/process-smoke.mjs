@@ -77,6 +77,8 @@ try {
   assert.deepEqual(nativeExitEvent && {type: nativeExitEvent.type, code: nativeExitEvent.code, signal: nativeExitEvent.signal ?? null},
     {type: 'exit', code: 0, signal: null}, `N-API callback must deliver its exit event; observed ${nativeEventTypes.join(',')}`);
   assert.equal(nativeEventError, undefined, `native process reported an error: ${JSON.stringify(nativeEventError)}`);
+  assert.deepEqual(await handle.waitRootExit(1_000), {code: 0, signal: null},
+    'a repeated root-exit query must return the cached exit result');
   const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
   assert.ok(Number.isSafeInteger(marker.pid) && marker.pid > 0, 'descendant fixture must publish its PID');
 
@@ -99,6 +101,42 @@ try {
   assert.equal(nativeEventError, undefined, `native process reported a late error: ${JSON.stringify(nativeEventError)}`);
   terminationConfirmed = true;
   console.log(`PASS: root PID ${handle.pid} exited while descendant PID ${marker.pid} heartbeat advanced; Job Object reported ${result.activeProcesses} active processes and the descendant PID exited after termination.`);
+
+  let forcedHandle;
+  let forcedReady = false;
+  let forcedExitEvent;
+  let forcedEventError;
+  try {
+    forcedHandle = await addon.WindowsJobProcess.start({
+      command: process.execPath,
+      args: ['-e', "process.stdout.write('ready\\n'); setInterval(() => {}, 1000)"],
+      cwd: tempDir,
+      env: allowlistedEnv,
+      maxStdoutBytes: 64 * 1024,
+      maxStderrBytes: 64 * 1024
+    }, (callbackError, event) => {
+      if (callbackError) forcedEventError = 'threadsafe_callback_error';
+      else if (event?.type === 'error') forcedEventError = event.code;
+      else if (event?.type === 'stdout' && Buffer.from(event.data).includes(Buffer.from('ready\n'))) forcedReady = true;
+      else if (event?.type === 'exit') forcedExitEvent = event;
+    });
+    const readyDeadline = performance.now() + 5_000;
+    while (!forcedReady && !forcedEventError && performance.now() < readyDeadline) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert.equal(forcedReady, true, 'forced-termination fixture must run and emit its ready marker first');
+    const forcedResult = await forcedHandle.terminateAndWait(10_000);
+    assert.equal(forcedResult?.confirmed, true, 'forced root termination must confirm an empty Job Object');
+    assert.equal(forcedResult?.activeProcesses, 0, 'forced termination must report zero active processes');
+    assert.equal(forcedEventError, undefined, `forced termination reported an error: ${String(forcedEventError)}`);
+    assert.ok(Number.isSafeInteger(forcedExitEvent?.code), 'forced root exit callback must arrive before cleanup resolves');
+    assert.ok(forcedExitEvent.signal == null, 'forced root exit must use the Windows exit-code contract');
+  } finally {
+    if (forcedHandle) {
+      try { await forcedHandle.terminateAndWait(10_000); } catch {}
+      try { await forcedHandle.dispose(); } catch {}
+    }
+  }
 } finally {
   if (handle) {
     if (!terminationConfirmed) {

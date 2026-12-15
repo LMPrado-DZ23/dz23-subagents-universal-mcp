@@ -158,7 +158,14 @@ class AcpProcessAgent {
       void this.session?.close().catch(() => {});
       resolve({...this.#stats});
     }));
-    child.on('error', error => this.#peer?.close(error));
+    child.on('error', error => {
+      if (error?.code === 'windows_job_process_output_limit') {
+        this.#outputError = processError('acp_process_output_limit', 'ACP process output exceeded its byte limit');
+        this.#peer?.close(this.#outputError);
+        return;
+      }
+      this.#peer?.close(error);
+    });
     child.stdout.on('data', chunk => {
       this.#stats.stdoutBytes += Buffer.byteLength(chunk);
       if (!this.#outputError && this.#stats.stdoutBytes > this.#maxStdoutBytes) {

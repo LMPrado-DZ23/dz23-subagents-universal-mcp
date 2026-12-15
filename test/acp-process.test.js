@@ -182,6 +182,29 @@ test('ACP process is terminated when stdout crosses the cumulative output limit'
   await assert.rejects(agent.close(), error => error.code === 'acp_process_output_limit');
 });
 
+test('ACP preserves the native bounded-output error contract', async t => {
+  if (process.platform === 'win32') return t.skip('Windows launch cannot inject a process spawner');
+  const cwd = await fixtureDir(t);
+  const child = new EventEmitter();
+  Object.assign(child, {pid: 9877, exitCode: null, signalCode: null,
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough()});
+  const agent = await startAcpProcess(launchOptions(cwd, '', {
+    spawnProcess: () => { setImmediate(() => child.emit('spawn')); return child; },
+    terminateTree: async processChild => {
+      processChild.exitCode = 1;
+      processChild.stdout.end(); processChild.stderr.end();
+      processChild.emit('close', 1, null);
+      return true;
+    }
+  }));
+  t.after(() => agent.close().catch(() => {}));
+  child.emit('error', Object.assign(new Error('Windows process output exceeded its byte limit'), {
+    code: 'windows_job_process_output_limit'
+  }));
+  await once(agent.session, 'close');
+  await assert.rejects(agent.close(), error => error.code === 'acp_process_output_limit');
+});
+
 test('ACP close still requests process-tree cleanup after the root process exited', nativeRuntimeOptions, async t => {
   const cwd = await fixtureDir(t);
   const calls = [];

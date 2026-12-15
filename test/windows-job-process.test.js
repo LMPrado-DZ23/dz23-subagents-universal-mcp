@@ -308,6 +308,20 @@ test('native errors are de-duplicated, sanitized, and trigger one cleanup attemp
   assert.equal(fixture.state.disposals, 1);
 });
 
+test('maps the bounded native output failure to a stable output-limit error', async () => {
+  const fixture = addonFixture();
+  const child = createWindowsJobProcessSpawner({addon: fixture.addon, maxStdoutBytes: 32, maxStderrBytes: 16})(
+    options().command, options().args, {cwd: options().cwd, env: options().env, shell: false, stdio: ['pipe', 'pipe', 'pipe']}
+  );
+  const error = listenError(child);
+  await once(child, 'spawn');
+  fixture.emit({type: 'error', code: 'OUTPUT_LIMIT_EXCEEDED'});
+  assert.equal((await error).code, 'windows_job_process_output_limit');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fixture.state.terminations, 1);
+  assert.equal(fixture.state.disposals, 1);
+});
+
 test('reports a fixed native supervisor error code without reflecting arbitrary event text', async () => {
   const fixture = addonFixture();
   const child = await startWindowsJobProcess(options(), {addon: fixture.addon});

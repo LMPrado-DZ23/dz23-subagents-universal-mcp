@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "a44d466166b09b21d0d97edbe3fdc9bf9464f86a8bc3e54666ede15e945adac6"
+      "sha256": "07674ddda6d815c7809590402b1bc745282ab37cacd74ec35c6c55650df79d70"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -444,7 +444,7 @@
     },
     {
       "path": "native/workspace-napi/process-smoke.mjs",
-      "sha256": "570d05970384d6d35fa21ac505bcef4a5c7a07b36ad0c9dea36915b9f8b04b0b"
+      "sha256": "6eed90a8a9b81742f967f30212eb0faf67e744e497dfc6b340234a9e21a5ff7a"
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
@@ -460,7 +460,7 @@
     },
     {
       "path": "native/workspace-napi/src/windows_job.rs",
-      "sha256": "0743fb9a46742a5b1fdbdcaf72175a2e4c3360c5951daafb63db55a1569bd6a8"
+      "sha256": "0d56be4d3b821f9a5a82e6de776e32e651b7fc0742c715e1da52e5fd4e567758"
     },
     {
       "path": "package-lock.json",
@@ -536,7 +536,7 @@
     },
     {
       "path": "src/acp-process.js",
-      "sha256": "2054292fc6d6131d4d72a63df8a40cc803a1c65aeb7ec555db2a6cb23ca0cdbc"
+      "sha256": "52f2f6dd090485417afbba558e65bf50bdb1b75683fad47092e12d8c0c712268"
     },
     {
       "path": "src/acp-readonly-filesystem.js",
@@ -960,7 +960,7 @@
     },
     {
       "path": "src/windows-job-process.js",
-      "sha256": "4b0975b046dcf8fca68b66aa98243af3fd741f9ba2daba09a802d4aa1611984b"
+      "sha256": "f0f945033870438c64177f443659447259b376e7d873825487970aaa3f9483eb"
     },
     {
       "path": "src/workspace.js",
@@ -1012,7 +1012,7 @@
     },
     {
       "path": "test/acp-process.test.js",
-      "sha256": "dd0e1ad2a68ec95609f39438e0cddd002b4607749ed4138cc2ae43f8a2d82ee2"
+      "sha256": "f5bf8979e66c55ed4cb4616294d01dad086c8d7626e0154109ee49d801c8bd4d"
     },
     {
       "path": "test/acp-readonly-filesystem.test.js",
@@ -1276,7 +1276,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "58d586fef6875c8c412b99f7bded9fa6acec282f6d71fb38210217fc8800c32f"
+      "sha256": "c86a70d2723f4639f0085f9f56dece1bdc46fc87fe3cc7d7e601edafe7469870"
     },
     {
       "path": "test/workspace.test.js",

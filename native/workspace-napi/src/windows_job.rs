@@ -154,7 +154,7 @@ mod win {
         sync::{
             atomic::{AtomicBool, AtomicUsize, Ordering},
             mpsc::{sync_channel, Receiver, SyncSender, TrySendError},
-            Arc,
+            Arc, Mutex,
         },
         thread,
         time::{Duration, Instant},
@@ -489,7 +489,9 @@ mod win {
     struct EventEnvelope {
         event: NativeEvent,
         data_permit: bool,
+        pending_event: bool,
         permits: Arc<AtomicUsize>,
+        // Counts queued output and the root-exit callback until conversion on JS thread.
         pending_data: Arc<AtomicUsize>,
     }
     struct PendingDataGuard(Option<Arc<AtomicUsize>>);
@@ -501,8 +503,11 @@ mod win {
         }
     }
     fn to_js_event(env: Env, envelope: EventEnvelope) -> napi::Result<Unknown<'static>> {
-        let _pending_data =
-            PendingDataGuard(envelope.data_permit.then(|| envelope.pending_data.clone()));
+        let _pending_event = PendingDataGuard(
+            envelope
+                .pending_event
+                .then(|| envelope.pending_data.clone()),
+        );
         if envelope.data_permit {
             envelope.permits.fetch_sub(1, Ordering::AcqRel);
         }
@@ -535,9 +540,11 @@ mod win {
         writes: SyncSender<WriterCommand>,
         shutdown: Arc<AtomicBool>,
         disposed: Arc<AtomicBool>,
+        command_gate: Arc<Mutex<bool>>,
     }
     impl Drop for ProcessControl {
         fn drop(&mut self) {
+            *self.command_gate.lock().unwrap_or_else(|e| e.into_inner()) = true;
             self.shutdown.store(true, Ordering::Release);
             // Wake a supervisor parked after root exit and stream drainage.
             // If the bounded queue is full, recv_timeout below still observes
@@ -562,6 +569,26 @@ mod win {
         StreamDrained,
         Failure(&'static str),
         Shutdown,
+    }
+
+    fn reject_pending_command(command: ControlCommand) {
+        match command {
+            ControlCommand::WaitRoot(_, deferred, _) => reject(deferred, "PROCESS_SHUTDOWN"),
+            ControlCommand::Terminate(_, deferred, _) => reject(deferred, "CLEANUP_UNCONFIRMED"),
+            ControlCommand::Dispose(_, deferred, _) => reject(deferred, "CLEANUP_UNCONFIRMED"),
+            ControlCommand::StreamDrained
+            | ControlCommand::Failure(_)
+            | ControlCommand::Shutdown => {}
+        }
+    }
+
+    fn settle_shutdown_command(command: ControlCommand, stream_count: &mut u8) {
+        match command {
+            ControlCommand::StreamDrained => {
+                *stream_count = stream_count.saturating_add(1).min(2);
+            }
+            command => reject_pending_command(command),
+        }
     }
     enum ParkedReceive {
         Command(ControlCommand),
@@ -610,10 +637,12 @@ mod win {
         permits: &Arc<AtomicUsize>,
         pending_data: &Arc<AtomicUsize>,
         data_permit: bool,
+        pending_event: bool,
     ) -> EventEnvelope {
         EventEnvelope {
             event,
             data_permit,
+            pending_event,
             permits: permits.clone(),
             pending_data: pending_data.clone(),
         }
@@ -624,7 +653,18 @@ mod win {
         pending_data: &Arc<AtomicUsize>,
         event: NativeEvent,
     ) -> bool {
-        try_event(tsfn, event_envelope(event, permits, pending_data, false)) == Status::Ok
+        let tracks_dispatch = matches!(&event, NativeEvent::Exit(_));
+        if tracks_dispatch {
+            pending_data.fetch_add(1, Ordering::AcqRel);
+        }
+        let status = try_event(
+            tsfn,
+            event_envelope(event, permits, pending_data, false, tracks_dispatch),
+        );
+        if status != Status::Ok && tracks_dispatch {
+            pending_data.fetch_sub(1, Ordering::AcqRel);
+        }
+        status == Status::Ok
     }
     fn emit_data(
         tsfn: &EventTsfn,
@@ -656,6 +696,7 @@ mod win {
             NativeEvent::Data { kind, bytes },
             permits,
             pending_data,
+            true,
             true,
         );
         let status = try_event(tsfn, envelope);
@@ -766,6 +807,7 @@ mod win {
         writer: SyncSender<WriterCommand>,
         shutdown: Arc<AtomicBool>,
         disposed: Arc<AtomicBool>,
+        command_gate: Arc<Mutex<bool>>,
         actor_alive: Arc<AtomicBool>,
         tsfn: Arc<EventTsfn>,
         permits: Arc<AtomicUsize>,
@@ -784,7 +826,24 @@ mod win {
         let mut shutdown_requested = false;
         loop {
             if shutdown.load(Ordering::Acquire) && !shutdown_requested {
+                *command_gate.lock().unwrap_or_else(|e| e.into_inner()) = true;
                 shutdown_requested = true;
+                for waiter in root_waiters.drain(..) {
+                    reject(waiter.deferred, "PROCESS_SHUTDOWN");
+                }
+                for waiter in cleanup_waiters.drain(..) {
+                    match waiter {
+                        CleanupWaiter::Report { deferred, .. } => {
+                            reject(deferred, "CLEANUP_UNCONFIRMED")
+                        }
+                        CleanupWaiter::Dispose { deferred, .. } => {
+                            reject(deferred, "CLEANUP_UNCONFIRMED")
+                        }
+                    }
+                }
+                while let Ok(command) = rx.try_recv() {
+                    settle_shutdown_command(command, &mut stream_count);
+                }
                 if let Some(job_handle) = job.take() {
                     unsafe {
                         TerminateJobObject(job_handle.raw(), 1);
@@ -876,13 +935,14 @@ mod win {
             }
 
             if root_code.is_some() && !emitted_exit {
-                emitted_exit = true;
-                if !emit_critical(
+                if emit_critical(
                     &tsfn,
                     &permits,
                     &pending_data,
                     NativeEvent::Exit(root_code.unwrap()),
                 ) {
+                    emitted_exit = true;
+                } else {
                     shutdown.store(true, Ordering::Release);
                 }
             }
@@ -902,8 +962,14 @@ mod win {
                     match active_processes(job_handle.raw()) {
                         Some(0) => {
                             terminate_started = false;
-                            confirmed_zero =
-                                stream_count == 2 && pending_data.load(Ordering::Acquire) == 0;
+                            // Do not report the Job as fully drained until the root
+                            // process exit has also been observed and queued to JS.
+                            // ActiveProcesses can reach zero before the supervisor's
+                            // next process-handle poll after TerminateJobObject.
+                            confirmed_zero = root_code.is_some()
+                                && emitted_exit
+                                && stream_count == 2
+                                && pending_data.load(Ordering::Acquire) == 0;
                             let now = Instant::now();
                             let mut i = 0;
                             while i < cleanup_waiters.len() {
@@ -943,6 +1009,8 @@ mod win {
                                         },
                                     ),
                                     CleanupWaiter::Dispose { deferred, slot, .. } => {
+                                        *command_gate.lock().unwrap_or_else(|e| e.into_inner()) =
+                                            true;
                                         disposed.store(true, Ordering::Release);
                                         job.take();
                                         process.take();
@@ -1008,9 +1076,46 @@ mod win {
             }
 
             if shutdown_requested && stream_count == 2 {
+                // Environment shutdown or failed event delivery must settle every
+                // native waiter; it must never strand a JavaScript Promise.
+                for waiter in root_waiters.drain(..) {
+                    reject(waiter.deferred, "PROCESS_SHUTDOWN");
+                }
+                for waiter in cleanup_waiters.drain(..) {
+                    match waiter {
+                        CleanupWaiter::Report { deferred, .. } => {
+                            reject(deferred, "CLEANUP_UNCONFIRMED")
+                        }
+                        CleanupWaiter::Dispose { deferred, .. } => {
+                            reject(deferred, "CLEANUP_UNCONFIRMED")
+                        }
+                    }
+                }
+                while let Ok(command) = rx.try_recv() {
+                    reject_pending_command(command);
+                }
                 break;
             }
             if disposed.load(Ordering::Acquire) && stream_count == 2 {
+                for waiter in root_waiters.drain(..) {
+                    reject(waiter.deferred, "PROCESS_DISPOSED");
+                }
+                for waiter in cleanup_waiters.drain(..) {
+                    match waiter {
+                        CleanupWaiter::Report { deferred, .. } => {
+                            reject(deferred, "PROCESS_DISPOSED")
+                        }
+                        CleanupWaiter::Dispose { deferred, slot, .. } => {
+                            resolve(deferred, slot, ())
+                        }
+                    }
+                }
+                while let Ok(command) = rx.try_recv() {
+                    match command {
+                        ControlCommand::Dispose(_, deferred, slot) => resolve(deferred, slot, ()),
+                        command => reject_pending_command(command),
+                    }
+                }
                 break;
             }
             if confirmed_zero
@@ -1023,6 +1128,7 @@ mod win {
                     ParkedReceive::Shutdown => shutdown.store(true, Ordering::Release),
                     ParkedReceive::Command(command) => process_command(
                         command,
+                        root_code,
                         &mut root_waiters,
                         &mut cleanup_waiters,
                         &mut terminate_started,
@@ -1049,6 +1155,7 @@ mod win {
                 }
                 Ok(command) => process_command(
                     command,
+                    root_code,
                     &mut root_waiters,
                     &mut cleanup_waiters,
                     &mut terminate_started,
@@ -1070,6 +1177,7 @@ mod win {
 
     fn process_command(
         command: ControlCommand,
+        root_code: Option<u32>,
         root_waiters: &mut Vec<RootWaiter>,
         cleanup_waiters: &mut Vec<CleanupWaiter>,
         terminate_started: &mut bool,
@@ -1081,11 +1189,17 @@ mod win {
         pending_data: &Arc<AtomicUsize>,
     ) {
         match command {
-            ControlCommand::WaitRoot(deadline, deferred, slot) => root_waiters.push(RootWaiter {
-                deadline,
-                deferred,
-                slot,
-            }),
+            ControlCommand::WaitRoot(deadline, deferred, slot) => {
+                if let Some(code) = root_code {
+                    resolve(deferred, slot, RootExitResult { code, signal: None });
+                } else {
+                    root_waiters.push(RootWaiter {
+                        deadline,
+                        deferred,
+                        slot,
+                    });
+                }
+            }
             ControlCommand::Terminate(deadline, deferred, slot) => {
                 if !*terminate_started && !confirmed_zero {
                     let Some(job) = job else {
@@ -1204,6 +1318,7 @@ mod win {
         let (write_tx, write_rx) = sync_channel(WRITE_QUEUE_SIZE);
         let shutdown = Arc::new(AtomicBool::new(false));
         let disposed = Arc::new(AtomicBool::new(false));
+        let command_gate = Arc::new(Mutex::new(false));
         let actor_alive = Arc::new(AtomicBool::new(true));
         let control = ProcessControl {
             pid,
@@ -1211,6 +1326,7 @@ mod win {
             writes: write_tx.clone(),
             shutdown: shutdown.clone(),
             disposed: disposed.clone(),
+            command_gate: command_gate.clone(),
         };
         let permits = Arc::new(AtomicUsize::new(0));
         let pending_data = Arc::new(AtomicUsize::new(0));
@@ -1221,6 +1337,7 @@ mod win {
         let actor_pending_data = pending_data.clone();
         let actor_shutdown = shutdown.clone();
         let actor_disposed = disposed.clone();
+        let actor_command_gate = command_gate.clone();
         let actor_alive_thread = actor_alive.clone();
         if thread::Builder::new()
             .name("dz23-job-supervisor".into())
@@ -1232,6 +1349,7 @@ mod win {
                     write_tx,
                     actor_shutdown,
                     actor_disposed,
+                    actor_command_gate,
                     actor_alive_thread,
                     actor_tsfn,
                     actor_permits,
@@ -1355,12 +1473,22 @@ mod win {
                 reject(deferred, "PROCESS_DISPOSED");
                 return Ok(promise);
             }
+            let gate = self
+                .inner
+                .command_gate
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if *gate {
+                reject(deferred, "PROCESS_DISPOSED");
+                return Ok(promise);
+            }
             let bytes = data.to_vec();
-            match self
+            let result = self
                 .inner
                 .writes
-                .try_send(WriterCommand::Write(bytes, deferred, slot))
-            {
+                .try_send(WriterCommand::Write(bytes, deferred, slot));
+            drop(gate);
+            match result {
                 Ok(()) => {}
                 Err(TrySendError::Full(WriterCommand::Write(_, d, _))) => {
                     reject(d, "WRITE_QUEUE_FULL")
@@ -1380,11 +1508,21 @@ mod win {
                 resolve(deferred, slot, ());
                 return Ok(promise);
             }
-            match self
+            let gate = self
+                .inner
+                .command_gate
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if *gate {
+                reject(deferred, "PROCESS_DISPOSED");
+                return Ok(promise);
+            }
+            let result = self
                 .inner
                 .writes
-                .try_send(WriterCommand::Close(deferred, slot))
-            {
+                .try_send(WriterCommand::Close(deferred, slot));
+            drop(gate);
+            match result {
                 Ok(()) => {}
                 Err(TrySendError::Full(WriterCommand::Close(d, _))) => {
                     reject(d, "WRITE_QUEUE_FULL")
@@ -1408,11 +1546,26 @@ mod win {
                 reject(deferred, "TIMEOUT_OUT_OF_RANGE");
                 return Ok(promise);
             }
-            if let Err(command) = self.inner.commands.try_send(ControlCommand::WaitRoot(
+            if self.inner.disposed.load(Ordering::Acquire) {
+                reject(deferred, "PROCESS_DISPOSED");
+                return Ok(promise);
+            }
+            let gate = self
+                .inner
+                .command_gate
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if *gate {
+                reject(deferred, "PROCESS_DISPOSED");
+                return Ok(promise);
+            }
+            let result = self.inner.commands.try_send(ControlCommand::WaitRoot(
                 Instant::now() + Duration::from_millis(timeout_ms as u64),
                 deferred,
                 slot,
-            )) {
+            ));
+            drop(gate);
+            if let Err(command) = result {
                 match command {
                     TrySendError::Full(ControlCommand::WaitRoot(_, d, _)) => {
                         reject(d, "CONTROL_QUEUE_FULL")
@@ -1437,12 +1590,27 @@ mod win {
                 reject(deferred, "TIMEOUT_OUT_OF_RANGE");
                 return Ok(promise);
             }
+            if self.inner.disposed.load(Ordering::Acquire) {
+                reject(deferred, "PROCESS_DISPOSED");
+                return Ok(promise);
+            }
+            let gate = self
+                .inner
+                .command_gate
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if *gate {
+                reject(deferred, "PROCESS_DISPOSED");
+                return Ok(promise);
+            }
             let command = ControlCommand::Terminate(
                 Instant::now() + Duration::from_millis(timeout_ms as u64),
                 deferred,
                 slot,
             );
-            if let Err(command) = self.inner.commands.try_send(command) {
+            let result = self.inner.commands.try_send(command);
+            drop(gate);
+            if let Err(command) = result {
                 match command {
                     TrySendError::Full(ControlCommand::Terminate(_, d, _)) => {
                         reject(d, "CONTROL_QUEUE_FULL")
@@ -1463,12 +1631,23 @@ mod win {
                 resolve(deferred, slot, ());
                 return Ok(promise);
             }
+            let gate = self
+                .inner
+                .command_gate
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if *gate {
+                reject(deferred, "CLEANUP_UNCONFIRMED");
+                return Ok(promise);
+            }
             let command = ControlCommand::Dispose(
                 Instant::now() + Duration::from_millis(DEFAULT_DISPOSE_TIMEOUT_MS as u64),
                 deferred,
                 slot,
             );
-            if let Err(command) = self.inner.commands.try_send(command) {
+            let result = self.inner.commands.try_send(command);
+            drop(gate);
+            if let Err(command) = result {
                 match command {
                     TrySendError::Full(ControlCommand::Dispose(_, d, _)) => {
                         reject(d, "CONTROL_QUEUE_FULL")
@@ -1504,6 +1683,7 @@ mod win {
                 writes,
                 shutdown: shutdown.clone(),
                 disposed: Arc::new(AtomicBool::new(false)),
+                command_gate: Arc::new(Mutex::new(false)),
             };
 
             let (ready_tx, ready_rx) = std::sync::mpsc::channel();
