@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "c245a506ab403abad3b7831c5af0d3ba4b07bb59a9a885a0bc130a42b75d3500"
+      "sha256": "f168ae604e45c23eca6e4cd282ef9e79e4732f8e78a905ce3f0dbc1822b12b47"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -460,7 +460,7 @@
     },
     {
       "path": "native/workspace-napi/src/windows_job.rs",
-      "sha256": "0d56be4d3b821f9a5a82e6de776e32e651b7fc0742c715e1da52e5fd4e567758"
+      "sha256": "2938064cf936ebff962b1be55727b0415dc1cb3a1ff00973a942bc56d93285ab"
     },
     {
       "path": "package-lock.json",
@@ -1012,7 +1012,7 @@
     },
     {
       "path": "test/acp-process.test.js",
-      "sha256": "b08e84bed75bce7b887ac84d84fcf9aa86feffceb8fac8d26e0f4a11317e4eb6"
+      "sha256": "6f37e8dfdb7464ba5aa5fe183cff81672122ca55a7871b79849631cf14d70e8e"
     },
     {
       "path": "test/acp-readonly-filesystem.test.js",

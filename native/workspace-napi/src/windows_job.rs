@@ -176,10 +176,11 @@ mod win {
             Pipes::CreatePipe,
             Threading::{
                 CreateProcessW, DeleteProcThreadAttributeList, GetExitCodeProcess,
-                InitializeProcThreadAttributeList, UpdateProcThreadAttribute, WaitForSingleObject,
-                CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT,
-                PROCESS_INFORMATION, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                PROC_THREAD_ATTRIBUTE_JOB_LIST, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+                InitializeProcThreadAttributeList, ResumeThread, UpdateProcThreadAttribute,
+                WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED,
+                CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT, PROCESS_INFORMATION,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                STARTF_USESTDHANDLES, STARTUPINFOEXW,
             },
         },
     };
@@ -451,7 +452,10 @@ mod win {
                 null(),
                 null(),
                 1,
-                EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
+                EXTENDED_STARTUPINFO_PRESENT
+                    | CREATE_UNICODE_ENVIRONMENT
+                    | CREATE_NO_WINDOW
+                    | CREATE_SUSPENDED,
                 env.as_mut_ptr().cast(),
                 cwd.as_mut_ptr(),
                 (&startup as *const STARTUPINFOEXW).cast(),
@@ -470,10 +474,39 @@ mod win {
         drop(child_stdin);
         drop(child_stdout);
         drop(child_stderr);
-        drop(unsafe { OwnedHandle::from_raw(info.hThread) });
+        let thread = unsafe { OwnedHandle::from_raw(info.hThread) };
+        let process = unsafe { OwnedHandle::from_raw(info.hProcess) };
+        if Instant::now() < start_deadline {
+            // The process remains suspended while CreateProcessW runs. Resume it
+            // only if startup is still within budget; otherwise launch() kills
+            // the suspended Job before it can execute any child code.
+            if unsafe { ResumeThread(thread.raw()) } != 1 {
+                let terminated = terminate_and_confirm_empty(
+                    job.raw(),
+                    Duration::from_millis(POST_START_CLEANUP_TIMEOUT_MS),
+                );
+                return Err(if terminated {
+                    START_NO_PROCESS
+                } else {
+                    START_CLEANUP_UNCONFIRMED
+                });
+            }
+            if Instant::now() >= start_deadline {
+                let terminated = terminate_and_confirm_empty(
+                    job.raw(),
+                    Duration::from_millis(POST_START_CLEANUP_TIMEOUT_MS),
+                );
+                return Err(if terminated {
+                    START_NO_PROCESS
+                } else {
+                    START_CLEANUP_UNCONFIRMED
+                });
+            }
+        }
+        drop(thread);
         Ok(RawProcess {
             job,
-            process: unsafe { OwnedHandle::from_raw(info.hProcess) },
+            process,
             pid: info.dwProcessId,
             stdin: stdin_parent.into_file(),
             stdout: stdout_parent.into_file(),
@@ -798,6 +831,20 @@ mod win {
             )
         };
         (ok != 0).then_some(info.ActiveProcesses)
+    }
+
+    fn terminate_and_confirm_empty(job: HANDLE, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            unsafe { TerminateJobObject(job, 1) };
+            if active_processes(job) == Some(0) {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 
     fn supervisor_loop(
@@ -1296,23 +1343,21 @@ mod win {
             stdin,
             stdout,
             stderr,
-        } = create_process(options, start_deadline).map_err(|_| START_NO_PROCESS)?;
+        } = match create_process(options, start_deadline) {
+            Ok(process) => process,
+            Err(START_CLEANUP_UNCONFIRMED) => return Err(START_CLEANUP_UNCONFIRMED),
+            Err(_) => return Err(START_NO_PROCESS),
+        };
         if Instant::now() >= start_deadline {
-            // CreateProcessW may itself take longer than the requested startup
-            // budget. Reject as safely reconciled only after accounting confirms
-            // that every process born into this Job is gone.
-            let cleanup_deadline =
-                Instant::now() + Duration::from_millis(POST_START_CLEANUP_TIMEOUT_MS);
-            loop {
-                unsafe { TerminateJobObject(job.raw(), 1) };
-                if active_processes(job.raw()) == Some(0) {
-                    return Err(START_NO_PROCESS);
-                }
-                if Instant::now() >= cleanup_deadline {
-                    return Err(START_CLEANUP_UNCONFIRMED);
-                }
-                thread::sleep(Duration::from_millis(20));
+            // A process created after a slow CreateProcessW remains suspended;
+            // confirm it has been removed from the Job before reporting no process.
+            if terminate_and_confirm_empty(
+                job.raw(),
+                Duration::from_millis(POST_START_CLEANUP_TIMEOUT_MS),
+            ) {
+                return Err(START_NO_PROCESS);
             }
+            return Err(START_CLEANUP_UNCONFIRMED);
         }
         let (command_tx, command_rx) = sync_channel(CONTROL_QUEUE_SIZE);
         let (write_tx, write_rx) = sync_channel(WRITE_QUEUE_SIZE);
