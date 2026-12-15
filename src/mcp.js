@@ -17,7 +17,7 @@ import {scrubAutomaticMemoryBackupsUnlocked} from './memory-erasure-backups.js';
 import {withMemoryBackupLock} from './memory-backup-lock.js';
 import {activateMemoryErasureGuard, assertNoErasureGuard, clearMemoryErasureGuard, withMissionStartGuard, withProjectMemoryLock} from './memory-erasure-guard.js';
 import {appendAudit} from './audit-log.js';
-import {parseStructured, structuredField, limitResult, limitText, withIdempotency, cacheKey, cacheGet, cacheSet, localOnlyRouter, delegateStructured} from './tool-extensions.js';
+import {parseStructured, structuredField, limitResult, limitText, withIdempotency, cacheKey, cacheGet, cacheSet, localOnlyRouter, delegateStructured, withOutputSchemaInstruction} from './tool-extensions.js';
 import {listResources, listResourceTemplates, readResource, listPrompts, getPrompt} from './mcp-resources.js';
 import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus, listProjectBudgetReservations, listSystemBudgetReservations} from './insight-tools.js';
 import {patchValidate} from './sandbox.js';
@@ -81,6 +81,8 @@ export function summarizeSwarm(result) {
   return {...result, workers: result.workers.map(worker => (worker.ok
     ? {ok: true, role: worker.role, provider: worker.provider, model: worker.model, output_chars: worker.content.length, excerpt: shorten(worker.content, EXCERPT_CHARS),
       usage: worker.usage ?? null, failed_attempts: (worker.attempts || []).length,
+      ...(worker.structured_output !== undefined ? {structured_output: worker.structured_output} : {}),
+      ...(worker.schema_error !== undefined ? {schema_error: worker.schema_error} : {}),
       ...(worker.budget_denials ? {budget_denials: worker.budget_denials} : {}), ...(worker.memory_warnings ? {memory_warnings: worker.memory_warnings} : {})}
     : worker))};
 }
@@ -204,7 +206,7 @@ function toolRunner(router, memory) {
       const key = cache && ttl > 0 ? cacheKey(ctx.identity, {...input, output_schema, privacy: rest.privacy}) : null;
       const hit = key ? cacheGet(key) : undefined;
       const result = hit || await billable(args => delegateStructured({input, outputSchema: output_schema,
-        maxProviderDispatches: MAX_PROVIDER_DISPATCHES_PER_TASK, retryInstruction: JSON_ONLY, escalationTarget: router.cfg?.escalationTarget,
+        maxProviderDispatches: MAX_PROVIDER_DISPATCHES_PER_TASK, retryInstruction: JSON_ONLY, escalationTarget: router.cfg?.escalationTarget, privacy: rest.privacy || 'auto',
         call: value => scoped.delegate({...value, request_id: args.request_id, signal: args.signal})}), input, ctx);
       if (key && !hit) cacheSet(key, result, ttl);
       return {...limitResult(result, {detail, max_response_chars}), ...(cache ? {cache_status: !key ? 'disabled' : hit ? 'hit' : 'miss'} : {})};
@@ -212,14 +214,18 @@ function toolRunner(router, memory) {
     consensus: (args, ctx) => idempotent('consensus', args, ctx, async () => {
       const {detail, max_response_chars, output_schema, idempotency_key: _key, ...rest} = args;
       const {input, scoped} = await prepare(rest, ctx);
-      const result = await billable(value => scoped.consensus(value), input, ctx);
+      const structuredInput = output_schema ? withOutputSchemaInstruction(input, output_schema, {privacy: rest.privacy || 'auto'}) : input;
+      const result = await billable(value => scoped.consensus(value), structuredInput, ctx);
       const responses = result.responses.map(r => (r.ok ? {...limitResult(r, {detail, max_response_chars}), ...(output_schema ? structuredField(r.content, output_schema) : {})} : r));
       return {...result, responses};
     }),
     swarm_run: (args, ctx) => idempotent('swarm_run', args, ctx, async () => {
       const {response_mode, detail, max_response_chars, output_schema, idempotency_key: _key, ...rest} = args;
       const {input, scoped} = await prepare(rest, ctx);
-      const result = await billable(value => scoped.swarmRun(value), input, ctx);
+      const structuredInput = output_schema ? withOutputSchemaInstruction(input, output_schema, {privacy: rest.privacy || 'auto'}) : input;
+      const result = await billable(value => scoped.swarmRun(value), structuredInput, ctx);
+      if (output_schema) result.workers = result.workers.map(worker => worker.ok
+        ? {...worker, ...structuredField(worker.content, output_schema)} : worker);
       const value = response_mode === 'full' ? result : summarizeSwarm(result);
       if (value.integration?.ok && typeof value.integration.content === 'string') {
         const structured = output_schema ? structuredField(value.integration.content, output_schema) : {};

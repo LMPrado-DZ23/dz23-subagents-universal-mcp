@@ -31,9 +31,21 @@ test('output_schema keeps the swarm integration and consensus synthesis instead 
   const swarm = await s.tool('swarm_run', {project_id: 'p', mission_id: 'm', goal: 'g', roles: ['qa'], output_schema: schema});
   assert.equal(swarm.integration.provider !== undefined, true);
   assert.deepEqual(swarm.integration.structured_output, {verdict: 'ok'});
+  assert.deepEqual(swarm.workers.map(worker => worker.structured_output), [{verdict: 'ok'}]);
+  assert.ok(s.calls.some(call => /OUTPUT SCHEMA[\s\S]*"required":\["verdict"\]/.test(call.text)), 'workers and integration receive the schema in the goal');
   const consensus = await s.tool('consensus', {project_id: 'p', mission_id: 'c', prompt: 'q', models: 2, output_schema: schema});
   assert.ok(consensus.synthesis && consensus.synthesis.agreement, 'heuristic synthesis survives');
   assert.deepEqual(consensus.responses.map(r => r.structured_output), [{verdict: 'ok'}, {verdict: 'ok'}]);
+  assert.ok(s.calls.some(call => /OUTPUT SCHEMA[\s\S]*"required":\["verdict"\]/.test(call.text)), 'reviewers receive the schema in the prompt');
+});
+
+test('swarm output_schema reports invalid worker and integration outputs without removing the synthesis', async t => {
+  const s = await stack(t, {caller: async () => ({content: 'not JSON'})});
+  const schema = {type: 'object', properties: {verdict: {type: 'string'}}};
+  const swarm = await s.tool('swarm_run', {project_id: 'p', mission_id: 'invalid-swarm-output', goal: 'g', roles: ['qa'], output_schema: schema});
+  assert.equal(swarm.workers[0].schema_error, 'Provider did not return valid JSON for output_schema');
+  assert.equal(swarm.integration.schema_error, 'Provider did not return valid JSON for output_schema');
+  assert.equal(typeof swarm.integration.content, 'string');
 });
 
 test('scoped delegates need workspace:read before reading or sending workspace context', async t => {

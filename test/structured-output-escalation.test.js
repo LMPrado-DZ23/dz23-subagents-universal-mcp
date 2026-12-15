@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {entry, stack} from './helpers-410.js';
-import {delegateStructured} from '../src/tool-extensions.js';
+import {assertOutputSchemaDefinition, delegateStructured, parseStructured} from '../src/tool-extensions.js';
 
 const schema = {type: 'object', required: ['ok'], properties: {ok: {type: 'boolean'}}};
 const registry = {p1: entry('p1'), p2: entry('p2'), p3: entry('p3')};
@@ -16,8 +16,41 @@ test('structured repair preserves a goal-only internal assignment without creati
     }});
 
   assert.equal(input.goal, 'Keep the original objective');
-  assert.match(requests[1].prompt, /^Keep the original objective\nJSON only$/);
-  assert.doesNotMatch(requests[1].prompt, /undefined/);
+  assert.match(requests[0].goal, /^Keep the original objective\n\nReturn only JSON conforming to the output schema below/);
+  assert.match(requests[1].goal, /OUTPUT SCHEMA[\s\S]*JSON only/);
+  assert.doesNotMatch(requests[1].goal, /undefined/);
+  assert.equal(input.prompt, undefined, 'the caller input is not mutated');
+});
+
+test('unsupported or malformed output schemas fail before a provider call', async () => {
+  for (const invalid of [{type: 'bogus'}, {type: 'array'}, {type: 'object', properties: {x: {type: 'object', required: 'x'}}},
+    {type: 'string', title: 'unsupported'}, {type: 'string', enum: [42]},
+    {type: 'object', required: ['missing'], properties: {}}, {type: 'string', enum: [`AIza${'A'.repeat(35)}`]}]) {
+    assert.throws(() => assertOutputSchemaDefinition(invalid), error => error.code === 'invalid_request');
+    assert.throws(() => parseStructured('{"anything":true}', invalid), error => error.code === 'invalid_request');
+    let calls = 0;
+    await assert.rejects(delegateStructured({input: {prompt: 'q'}, outputSchema: invalid, call: async () => { calls++; return {content: '{}'}; }}),
+      error => error.code === 'invalid_request');
+    assert.equal(calls, 0);
+  }
+});
+
+test('output schemas with personal data are blocked in auto privacy before dispatch', async () => {
+  const outputSchema = {type: 'string', enum: ['private.person@example.com']};
+  let calls = 0;
+  await assert.rejects(delegateStructured({input: {prompt: 'q'}, outputSchema,
+    call: async () => { calls++; return {provider: 'p1', model: 'm', content: 'private.person@example.com'}; }}),
+  error => error.code === 'invalid_request');
+  assert.equal(calls, 0);
+
+  const result = await delegateStructured({input: {prompt: 'q'}, outputSchema, privacy: 'allow_cloud',
+    call: async () => ({provider: 'p1', model: 'm', content: '"private.person@example.com"'})});
+  assert.equal(result.structured_output, 'private.person@example.com');
+});
+
+test('structured output payloads over the persistence cap are rejected', () => {
+  const schema = {type: 'string'};
+  assert.throws(() => parseStructured(JSON.stringify('x'.repeat(16_385)), schema), error => error.code === 'response_invalid');
 });
 
 test('structured handling propagates an unknown provider effect without another dispatch', async () => {

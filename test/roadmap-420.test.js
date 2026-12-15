@@ -85,6 +85,7 @@ test('plans are validated: unique ids, existing dependencies and no cycles', () 
   assert.throws(() => validatePlan({nodes: [{id: 'a', prompt: 'x'}, {id: 'a', prompt: 'y'}]}), /unique/);
   assert.throws(() => validatePlan({nodes: [{id: 'a', prompt: 'x', depends_on: ['zzz']}]}), /existing/);
   assert.throws(() => validatePlan({nodes: [{id: 'a', prompt: 'x', depends_on: ['b']}, {id: 'b', prompt: 'y', depends_on: ['a']}]}), /cycle/);
+  assert.throws(() => validatePlan({nodes: [{id: 'schema', prompt: 'x', output_schema: {type: 'unsupported'}}]}), /invalid output_schema/);
   assert.equal(validatePlan({nodes: [{id: 'a', prompt: 'x'}, {id: 'b', prompt: 'y', depends_on: ['a']}]}).length, 2);
 });
 
@@ -215,6 +216,47 @@ test('a mission graph runs independent nodes in parallel and passes dependency r
   assert.deepEqual([state.job_state.schema, state.job_state.job_id, state.job_state.state], [1, job.job_id, 'awaiting_acceptance']);
   assert.equal(state.job_state.plan_hash, state.task_state.plan_hash);
   assert.equal(state.status, 'active', 'harness status untouched');
+});
+
+test('DAG nodes validate structured outputs and escalate once after two invalid responses', async t => {
+  const outputs = ['not json', '{"ok":"yes"}', '{"ok":true}'];
+  const s = await stack(t, {registry, cfg: {missionDeadlineMs: 300_000, rotation: ['fast:m', 'slow:m'], escalationTarget: 'slow:m', escalationTaskTypes: []},
+    caller: async () => ({content: outputs.shift() ?? '{"ok":"changed"}'})});
+  const outputSchema = {type: 'object', required: ['ok'], properties: {ok: {type: 'boolean'}}};
+  const plan = {nodes: [{id: 'structured', prompt: 'Return the requested structured result', output_schema: outputSchema}]};
+  const job = await s.tool('mission_start', {project_id: 'p', mission_id: 'dag-structured', goal: 'structured output', plan});
+  await waitForSettledJob(s, job.job_id, 'p', 'dag-structured');
+
+  const mission = await s.memory.getMission('p', 'dag-structured');
+  const task = mission.task_state.tasks.structured;
+  const events = await s.memory.recentEvents('p', 'dag-structured', 40);
+  assert.equal(mission.job_state.state, 'awaiting_acceptance', JSON.stringify({task, calls: s.calls, events: events.map(event => ({type: event.type, payload: event.payload}))}));
+  assert.deepEqual(mission.dag_state.nodes.structured.structured_output, {ok: true});
+  assert.deepEqual(task.structured_output, {ok: true});
+  assert.equal(task.provider_dispatches, 3);
+  assert.equal(task.escalation_claimed, true);
+  assert.deepEqual(s.calls.map(call => call.target), ['fast:m', 'fast:m', 'slow:m']);
+  assert.match(s.calls[0].text, /OUTPUT SCHEMA[\s\S]*"required":\["ok"\]/);
+  assert.deepEqual(initialDagState(validatePlan(plan), mission.task_state, mission.task_state.plan_hash).structured.structured_output, {ok: true},
+    'validated structured output survives a plan resume');
+  const escalation = events.filter(event => event.type === 'delegation_escalation_started');
+  assert.equal(escalation.length, 1);
+  assert.equal(escalation[0].payload.trigger, 'structured_output_invalid_twice');
+
+  const callsBeforeResume = s.calls.length;
+  const resumed = await s.tool('mission_start', {project_id: 'p', mission_id: 'dag-structured', goal: 'structured output', plan, resume_plan: true});
+  await waitForSettledJob(s, resumed.job_id, 'p', 'dag-structured');
+  assert.equal(s.calls.length, callsBeforeResume, 'persisted successful output_schema node is not dispatched again on resume');
+  const afterResume = await s.memory.getMission('p', 'dag-structured');
+  assert.deepEqual(initialDagState(validatePlan(plan), afterResume.task_state, afterResume.task_state.plan_hash).structured.structured_output, {ok: true});
+
+  const changedPlan = {nodes: [{...plan.nodes[0], output_schema: {type: 'object', required: ['ok'], properties: {ok: {type: 'string'}}}}]};
+  const callsBeforeSchemaChange = s.calls.length;
+  const changed = await s.tool('mission_start', {project_id: 'p', mission_id: 'dag-structured', goal: 'structured output', plan: changedPlan, resume_plan: true});
+  await waitForSettledJob(s, changed.job_id, 'p', 'dag-structured');
+  assert.equal(s.calls.length, callsBeforeSchemaChange + 1, 'changing the output schema changes the plan and re-runs the node');
+  const afterSchemaChange = await s.memory.getMission('p', 'dag-structured');
+  assert.deepEqual(afterSchemaChange.task_state.tasks.structured.structured_output, {ok: 'changed'});
 });
 
 test('DAG retries only classified transient errors with trusted no-effect proof', async t => {

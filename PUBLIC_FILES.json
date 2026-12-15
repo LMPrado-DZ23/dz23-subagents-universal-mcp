@@ -300,7 +300,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "54005672fc87fb5835ad2ac67fac7f2c1c095dc5889daffed3c008f07d953ad4"
+      "sha256": "39f4b684c30e62c274564a17795d07f256e4689d74a56dc183979648b1916f68"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -380,7 +380,7 @@
     },
     {
       "path": "docs/TOOLS.md",
-      "sha256": "e5b230d36b216d79452092cd943da8c9d132e99289c9c3c2bc71f9ad3425bdb4"
+      "sha256": "1d3a15c4b6730257d40e5e42d6ba28164a3566ddae963fe854e1c06854739c21"
     },
     {
       "path": "docs/VALIDATION.md",
@@ -684,7 +684,7 @@
     },
     {
       "path": "src/mcp.js",
-      "sha256": "fcee99fe98cace72c6f92a7e1f199157664f361e459ed38ac94c767effbe9d13"
+      "sha256": "f8a6d5c82f04d123fe812b7b5ced2116644d4808746fc29b8a4d5af7d3961df3"
     },
     {
       "path": "src/memory-backup-lock.js",
@@ -760,7 +760,7 @@
     },
     {
       "path": "src/mission-dag.js",
-      "sha256": "a8399dbb1ccb8ef9e6fe36492cad85c371c37e19779b622fac82e3ed5a4ba66f"
+      "sha256": "aad7e38f2ceb9e14f20f2f88016287a582b34c7a0afb4de9456310fcf5755213"
     },
     {
       "path": "src/mission-dlq-redrive.js",
@@ -944,11 +944,11 @@
     },
     {
       "path": "src/tool-extensions.js",
-      "sha256": "6ef0cf645602188d11f403d80e2a3cdbc74642df1ec75ad6f445d3ec50ead627"
+      "sha256": "3dffb2166ebe122b76fd1606a3337b00580ed78ced4f963430de82fc21a4ee0c"
     },
     {
       "path": "src/tools.js",
-      "sha256": "22245f3484ec169269bd5732ba39129b98e9f8930ece34329571594d748f0a67"
+      "sha256": "eda2df3b3da8c862d11c9ee5634b2a9a58d3ae16a35cc2bbba1b938c977ea2df"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -1040,7 +1040,7 @@
     },
     {
       "path": "test/audit-410-tools.test.js",
-      "sha256": "1ee2f4864163c3a0ba539fe199c41126e5cfde38a4b98890ea53fafb811c6572"
+      "sha256": "39e4a5f10ee64250ead8e9405ae736e2be2ecb6c0c5fb01974bd70cd9a801446"
     },
     {
       "path": "test/audit-fixes.test.js",
@@ -1228,7 +1228,7 @@
     },
     {
       "path": "test/roadmap-420.test.js",
-      "sha256": "9a04eea032f2d254698ae704107bba390a71225c33aa16c1a2a1a4a13ffd58a7"
+      "sha256": "fcf4b8b522b1311c48107154b07139be631e0945995d34f6abd13a79bf80b421"
     },
     {
       "path": "test/router.test.js",
@@ -1256,7 +1256,7 @@
     },
     {
       "path": "test/structured-output-escalation.test.js",
-      "sha256": "ed046f43ce0a05c86833fd579f0c91f025996d387bed4933684d459910e79f0e"
+      "sha256": "3760173a51db1d83c42a7acb34582c80657aaac1395bdc157d9e90e67e19bc6e"
     },
     {
       "path": "test/system-provider-attempts.test.js",

@@ -102,7 +102,7 @@ const contextField = {
 const outputFields = {
   detail: {type: 'string', enum: ['brief', 'normal', 'full'], default: 'normal', description: 'Controls response verbosity.'},
   max_response_chars: {type: 'integer', minimum: 256, maximum: 200000, description: 'Hard cap for returned textual content.'},
-  output_schema: {type: 'object', description: 'JSON Schema subset (type, required, properties, items, enum) for the answer. Direct delegate retries one invalid answer; after two invalid answers it tries the operator-configured escalation target once when eligible. One direct tool call is capped at three provider dispatches across these retries. Without an available escalation target it returns response_invalid. DAG tasks do not accept output_schema. consensus and swarm_run add structured_output or schema_error per answer.'},
+  output_schema: {type: 'object', description: 'JSON Schema subset (type, required, properties, items, enum), max 16 KiB, for the answer. The schema is included in provider prompts as data and validated before dispatch. Auto privacy rejects personal data and all privacy modes reject secret-like values; use local_only or explicitly allow_cloud where appropriate. Direct delegate and DAG tasks retry one invalid answer; after two invalid answers they try the operator-configured escalation target once when eligible. Each direct call or DAG node is capped at three provider dispatches across these retries. Structured output is limited to 16 KiB. Without an available escalation target, validation failure is returned. consensus and swarm_run add structured_output or schema_error per answer.'},
   privacy: {type: 'string', enum: ['auto', 'local_only', 'allow_cloud'], default: 'auto', description: 'Secrets in attached context are always masked. auto also masks valid CPF/CNPJ/card numbers, emails and phones; local_only additionally routes only to local private targets (no_local_target otherwise); allow_cloud keeps personal data.'},
   idempotency_key: {type: 'string', minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$', description: 'Caller key, valid 24 h in this process. The same key and arguments return the first result without a new provider call; different arguments fail with idempotency_conflict.'},
   lease_token: {type: 'string', maxLength: 128, description: 'Token from mission_claim. Required only while another holder has a live lease on this mission.'}
@@ -322,6 +322,7 @@ export function buildTools(limits = toolLimits()) {
             id: {type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$', description: 'Unique node id.'}, title: plain(200, 'Short title.'),
             role: {type: 'string', enum: ROLES, default: 'worker'}, prompt: text(limits.maxPromptChars, 'Task for this node.'),
             depends_on: {type: 'array', maxItems: 30, uniqueItems: true, items: {type: 'string', maxLength: 64}}, task_type: {type: 'string', enum: TASK_TYPES},
+            output_schema: outputFields.output_schema,
             max_attempts: {type: 'integer', minimum: 1, maximum: 3, default: 2}}}}}},
         resume_plan: {type: 'boolean', default: false, description: 'Reuse nodes already done in this mission dag_state when the plan is identical.'},
         lease_token: outputFields.lease_token}, ['goal']), annotations: annotations('Start asynchronous mission', {openWorld: true})},

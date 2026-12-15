@@ -4,6 +4,7 @@ import {MAX_PROVIDER_DISPATCHES_PER_TASK, ROLES} from './constants.js';
 import {TASK_TYPES} from './routing-stats.js';
 import {assertMissionFence} from './mission-fencing.js';
 import {assertMissionTaskTransition, TASK_TRANSITION_LIMIT, taskTransitionReason} from './mission-task-state.js';
+import {assertOutputSchemaDefinition, delegateStructured} from './tool-extensions.js';
 
 // Mission plans as a small DAG. Each node is one delegated task; nodes whose dependencies are done run in
 // parallel, their dependency outputs are passed as untrusted data, and every transition is persisted in the
@@ -46,7 +47,15 @@ export function validatePlan(plan) {
     const role = node.role || 'worker';
     if (!ROLES.includes(role)) throw new ToolError('invalid_plan', 'unsupported role', {id: node.id, role});
     if (node.task_type !== undefined && !TASK_TYPES.includes(node.task_type)) throw new ToolError('invalid_plan', 'unsupported task_type', {id: node.id});
+    if (node.output_schema !== undefined && (!node.output_schema || typeof node.output_schema !== 'object' || Array.isArray(node.output_schema))) {
+      throw new ToolError('invalid_plan', 'output_schema must be an object', {id: node.id});
+    }
+    if (node.output_schema !== undefined) {
+      try { assertOutputSchemaDefinition(node.output_schema); }
+      catch (error) { throw new ToolError('invalid_plan', `invalid output_schema for node ${node.id}`, {cause: error.message}); }
+    }
     return {id: node.id, title: String(node.title || node.id).slice(0, 200), role, prompt: node.prompt, task_type: node.task_type,
+      ...(node.output_schema !== undefined ? {output_schema: node.output_schema} : {}),
       depends_on: [...new Set(node.depends_on || [])], max_attempts: Math.min(Math.max(Number(node.max_attempts) || 2, 1), 3)};
   });
   for (const node of normalized) {
@@ -151,6 +160,7 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         ...(entry.attempt_status ? {attempt_status: entry.attempt_status} : {}),
         ...(entry.attempt_effect_outcome ? {attempt_effect_outcome: entry.attempt_effect_outcome} : {}),
         ...(entry.output !== undefined ? {output: entry.output} : {}), ...(entry.provider ? {provider: entry.provider} : {}),
+        ...(entry.structured_output !== undefined ? {structured_output: entry.structured_output} : {}),
         ...(entry.model ? {model: entry.model} : {}), ...(entry.error ? {error: entry.error} : {}),
         ...(entry.next_attempt_at ? {next_attempt_at: entry.next_attempt_at} : {}),
         ...(entry.finished_at ? {finished_at: entry.finished_at} : {})}];
@@ -259,8 +269,10 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
     const attempt = entry.attempts;
     const work = (async () => {
       try {
-        const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, task_id: node.id,
-          task_attempt_id: entry.attempt_id, task_generation: entry.generation, plan_hash: fullPlanHash(nodes), signal, fence: job.fence,
+        const call = async value => router.delegate({...value, project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type,
+          // Keep the stable DAG task identity for recovery/ledger correlation; make each schema repair a distinct request.
+          request_id: value.task_id?.startsWith('structured-attempt-') ? `${job.id}:${node.id}:${value.task_id}` : job.id,
+          task_id: node.id, task_attempt_id: entry.attempt_id, task_generation: entry.generation, plan_hash: fullPlanHash(nodes), signal, fence: job.fence,
           claimEscalation: async () => {
             if (entry.escalation_claimed) return false;
             entry.escalation_claimed = true;
@@ -273,12 +285,16 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
             entry.provider_dispatches = used + 1;
             await persist();
             return true;
-          },
-          disableProviderRetries: true,
-          prompt: nodePrompt(job.goal, node, nodes, state)});
+          }, disableProviderRetries: true});
+        const out = await delegateStructured({input: {project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type,
+          request_id: job.id, task_id: node.id, task_attempt_id: entry.attempt_id, task_generation: entry.generation, plan_hash: fullPlanHash(nodes), signal,
+          fence: job.fence, prompt: nodePrompt(job.goal, node, nodes, state)}, outputSchema: node.output_schema,
+          maxProviderDispatches: MAX_PROVIDER_DISPATCHES_PER_TASK, escalationTarget: router.cfg?.escalationTarget,
+          retryInstruction: '\n\nReturn ONLY JSON matching the requested output schema, without markdown or commentary.', call});
         if (signal.aborted || entry.status !== 'running' || entry.attempts !== attempt) return;
         entry.attempt_status = 'returned';
-        setDagStatus(entry, 'done', {provider: out.provider, model: out.model, output: String(out.content).slice(0, OUTPUT_CHARS), finished_at: new Date().toISOString()});
+        setDagStatus(entry, 'done', {provider: out.provider, model: out.model, output: String(out.content).slice(0, OUTPUT_CHARS),
+          ...(out.structured_output !== undefined ? {structured_output: out.structured_output} : {}), finished_at: new Date().toISOString()});
         delete entry.error;
       } catch (error) {
         if (signal.aborted) {
@@ -422,6 +438,7 @@ export function initialDagState(nodes, persisted, hash) {
       attempts: old.attempts || old.attempt_count || 0, generation: old.generation || 1,
       ...escalationClaim, ...providerDispatchState,
       ...(old.output !== undefined ? {output: old.output} : {}), ...(old.provider ? {provider: old.provider} : {}), ...(old.model ? {model: old.model} : {}),
+      ...(old.structured_output !== undefined ? {structured_output: old.structured_output} : {}),
       ...(old.finished_at ? {finished_at: old.finished_at} : {})}];
     if (oldStatus === 'retry_wait') {
       const nextAttempt = Date.parse(old.next_attempt_at || '');

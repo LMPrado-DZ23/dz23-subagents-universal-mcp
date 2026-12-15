@@ -299,9 +299,17 @@ típicas de prompt injection recebem `warning="possible_prompt_injection"`. O te
   4.0.0 (sem corte). `max_response_chars` define um limite explícito. Quando há corte, a resposta traz
   `truncated: true`.
 - `output_schema` aceita o subconjunto `type`, `required`, `properties`, `items` e `enum`
-  (profundidade até 32). Um bloco ```json único é aceito. `delegate` tenta de novo uma vez pedindo só
-  JSON e falha com `response_invalid`; `consensus` e `swarm_run` não falham: cada resposta (e a
-  integração) recebe `structured_output` ou `schema_error`, e a síntese é preservada.
+  (profundidade até 32; schemas e resultados estruturados limitados a 16 KiB). Tipos não suportados,
+  campos fora do subconjunto, enum incompatível, propriedades obrigatórias não declaradas e valores
+  com padrão de segredo são recusados antes do provider dispatch. Com privacidade `auto`, PII literal
+  no schema também é recusada; `local_only` mantém o schema no alvo privado local e `allow_cloud`
+  é a escolha explícita para enviar PII à nuvem. O `mission_start` aplica `auto`. O schema
+  é incluído nos prompts como dados delimitados; um bloco ```json único é aceito. `delegate` e cada
+  nó DAG tentam reparar uma resposta inválida e, após duas respostas inválidas, tentam uma vez o alvo
+  de escalada configurado, se elegível. Cada chamada direta ou nó DAG compartilha o teto de três
+  provider dispatches; sem escalada elegível, termina com erro de validação. `consensus` e `swarm_run`
+  também incluem o schema nos prompts; cada resposta (e a integração) recebe `structured_output` ou
+  `schema_error`, e a síntese é preservada.
 - `idempotency_key` vale 24 h no processo, por identidade e ferramenta: a mesma chave com os mesmos
   argumentos devolve o primeiro resultado (uma chamada ainda em andamento é aguardada, não repetida);
   argumentos diferentes falham com `idempotency_conflict`.
@@ -435,14 +443,16 @@ sem chamar provedores.
 
 `mission_start` com `plan: {nodes: [...]}` (até 30 nós) executa um grafo:
 
-- cada nó tem `id`, `prompt`, `title`, `role`, `task_type`, `depends_on` e `max_attempts` (1–3, padrão 2);
+- cada nó tem `id`, `prompt`, `title`, `role`, `task_type`, `depends_on`, `max_attempts` (1–3, padrão 2)
+  e `output_schema` opcional para validar a resposta daquele nó;
 - ids únicos, dependências existentes e ausência de ciclos são validados antes de começar (`invalid_plan`);
 - nós cujas dependências terminaram rodam em paralelo (`DZ23_MISSION_PARALLEL_NODES`, padrão 2) com
   `delegate`, recebendo o objetivo e os resultados das dependências entre marcadores com nonce;
 - falha repete até `max_attempts`; nós que dependem de um nó falho ficam `skipped` e o job termina `failed`
   com `failed_nodes`;
-- `dag_state` da missão é gravado a cada transição (status, tentativas, provider/modelo, erro e até 4 000
-  caracteres de resultado por nó);
+- `dag_state` da missão é gravado a cada transição (status, tentativas, provider/modelo, erro, resultado
+  validado e até 4 000 caracteres de saída por nó); schemas estruturados inválidos falham antes do job,
+  e respostas inválidas não marcam o nó como concluído;
 - `mission_start` com o mesmo plano e `resume_plan: true` reaproveita os nós `done` — também depois de um
   reinício — e só executa o que faltou;
 - pausa, cancelamento, prazo e a regra de conclusão (testes aprovados registrados pelo harness durante o job)
