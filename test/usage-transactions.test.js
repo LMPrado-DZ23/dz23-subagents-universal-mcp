@@ -110,7 +110,13 @@ test('filesystem usage transaction recovers after process death between durable 
   await new Promise(resolve => setTimeout(resolve, recovered.lockStaleMs + 100));
   assert.ok(Date.now() - Date.parse(owner.updated_at) > recovered.lockStaleMs,
     'the crashed process lock must age past the real default stale threshold');
-  const daily = await recovered.getDailyUsage('2026-12-10');
+  let daily;
+  try {
+    daily = await recovered.getDailyUsage('2026-12-10');
+  } catch (error) {
+    // Keep stale-lock recovery failures diagnosable in CI without exposing owner metadata.
+    assert.fail(`transaction lock recovery failed: ${JSON.stringify({code: error.code, lock: error.details?.lock})}`);
+  }
   assert.equal(daily.calls, 1);
   assert.equal((await recovered.getMission('p', 'm')).usage.calls, 1);
   assert.equal((await recovered.getProject('p')).usage_totals.calls, 1);
