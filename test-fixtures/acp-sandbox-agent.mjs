@@ -33,8 +33,6 @@ input.on('line', line => {
     descendantStarted.then(() => {
       fs.writeFileSync('/tmp/acp-fixture-descendant.pid', String(descendant.pid));
       send({jsonrpc: '2.0', id: request.id, result: {sessionId}});
-      send({jsonrpc: '2.0', method: 'session/update', params: {sessionId,
-        update: {sessionUpdate: 'agent_message_chunk', content: {type: 'text', text: `fixture descendant started: ${descendant.pid}`}}}});
     }, () => send({jsonrpc: '2.0', id: request.id, error: {code: -32603, message: 'fixture descendant failed to start'}}));
     return;
   }

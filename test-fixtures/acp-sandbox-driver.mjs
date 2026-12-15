@@ -33,20 +33,10 @@ try {
   agent.session.on('update', update => updates.push(update));
   const initialized = await agent.initialize();
   assert.equal(initialized.protocolVersion, 1);
-  const descendantStarted = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { agent.session.removeListener('update', onUpdate); reject(new Error('fixture descendant did not start')); }, 5000);
-    const onUpdate = update => {
-      const match = /^fixture descendant started: (\d+)$/.exec(update.content?.text || '');
-      if (!match) return;
-      clearTimeout(timer);
-      agent.session.removeListener('update', onUpdate);
-      resolve(Number(match[1]));
-    };
-    agent.session.on('update', onUpdate);
-  });
   const sessionId = await agent.newSession({cwd});
   assert.equal(sessionId, 'dz23-sandbox-fixture-session');
-  const descendantPid = await descendantStarted;
+  // session/new is only answered after the child process emits `spawn` and its PID is recorded.
+  const descendantPid = Number(fs.readFileSync('/tmp/acp-fixture-descendant.pid', 'utf8'));
   assert.ok(Number.isSafeInteger(descendantPid) && descendantPid > 0);
   process.kill(descendantPid, 0);
   const descendantStat = fs.readFileSync(`/proc/${descendantPid}/stat`, 'utf8');

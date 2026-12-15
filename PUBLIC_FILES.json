@@ -984,11 +984,11 @@
     },
     {
       "path": "test-fixtures/acp-sandbox-agent.mjs",
-      "sha256": "36c1fdf7d27c7d4e6728a223ec643ae55d49c30866d69387a62ce61eac0d1cf6"
+      "sha256": "dd50ab8b92b4e9d5a5d65774399edcff0d78e904ac059fa1f59832543ab8785b"
     },
     {
       "path": "test-fixtures/acp-sandbox-driver.mjs",
-      "sha256": "c53a705a53368e46c54010101c9cf5588eb5179c0524ddd4e682c441ddf80f74"
+      "sha256": "0f1ec0f432c265d610e957a7c0d8adcbd8b6171af5f7cecc1f4fb1e0dcebf7aa"
     },
     {
       "path": "test-fixtures/budget-reservation-worker.mjs",
