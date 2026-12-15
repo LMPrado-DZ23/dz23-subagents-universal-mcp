@@ -46,12 +46,13 @@ const defs = {
 function vertexProviderDef(env) {
   const project = String(env.DZ23_GEMINI_VERTEX_PROJECT_ID || '').trim();
   const location = String(env.DZ23_GEMINI_VERTEX_LOCATION || 'global').trim();
-  if (!project) return {};
-  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project) || !/^(?:global|[a-z]+-[a-z]+[0-9])$/.test(location)) {
+  if (project && (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project) || !/^(?:global|[a-z]+-[a-z]+[0-9])$/.test(location))) {
     throw new Error('DZ23_GEMINI_VERTEX_PROJECT_ID or DZ23_GEMINI_VERTEX_LOCATION is invalid');
   }
+  // Keep the OAuth/ADC route visible in inventory before configuration. An empty
+  // endpoint leaves it disabled; discovery must not invent project configuration.
   return {gemini_vertex: {
-    baseURL: `https://aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/endpoints/openapi`,
+    baseURL: project ? `https://aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/endpoints/openapi` : '',
     keyName: null, defaultModel: String(env.DZ23_GEMINI_VERTEX_MODEL || '').trim(), tier: 'mixed', protocol: 'openai', location: 'cloud',
     authMode: 'google-cloud-adc', credentialSource: 'google_adc', capabilities: C()
   }};

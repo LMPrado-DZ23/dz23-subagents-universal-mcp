@@ -55,6 +55,15 @@ test('Vertex model discovery is unavailable without a documented catalog endpoin
   });
 });
 
+test('Vertex OAuth route remains discoverable but disabled until project configuration exists', ()=>{
+  const route = providerRegistry({}).gemini_vertex;
+  assert.equal(route.baseURL, '');
+  assert.equal(route.authMode, 'google-cloud-adc');
+  assert.equal(route.credentialSource, 'google_adc');
+  assert.equal(route.enabled, false);
+  assert.equal(route.configured, false);
+});
+
 test('Vertex OAuth configuration rejects invalid project and location values', ()=>{
   assert.throws(()=>providerRegistry({DZ23_GEMINI_VERTEX_PROJECT_ID:'bad/project'}), /DZ23_GEMINI_VERTEX_PROJECT_ID or DZ23_GEMINI_VERTEX_LOCATION is invalid/);
   assert.throws(()=>providerRegistry({DZ23_GEMINI_VERTEX_PROJECT_ID:'example-project-12345', DZ23_GEMINI_VERTEX_LOCATION:'https://evil.invalid'}), /DZ23_GEMINI_VERTEX_PROJECT_ID or DZ23_GEMINI_VERTEX_LOCATION is invalid/);
