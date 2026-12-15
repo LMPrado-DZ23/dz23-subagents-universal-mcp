@@ -1,17 +1,36 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = process.argv[2];
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 const columns = ['ID', 'origin', 'profile', 'priority', 'dependencies', 'owner', 'estimate', 'risk', 'acceptance_criterion', 'test', 'evidence', 'rollback', 'assessment_status', 'implementation_state', 'evidence_status', 'record_class', 'independent_audit_recommendation'];
 
-if (!sourceDir) {
+export function checkRemainingCandidateCrosswalk(sourceIds, markdown) {
+  const source = new Set([...sourceIds].filter(id => /^V31:P:U(?:09|10|12):\d{2}$/.test(id)));
+  const rows = markdown.split(/\r?\n/)
+    .map(line => line.match(/^\|\s*(V31:P:U(?:09|10|12):\d{2})\s*\|/))
+    .filter(Boolean).map(match => match[1]);
+  const ids = new Set(rows);
+  const duplicates = [...new Set(rows.filter((id, index) => rows.indexOf(id) !== index))];
+  const missing = [...source].filter(id => !ids.has(id));
+  const unexpected = [...ids].filter(id => !source.has(id));
+  const issues = [];
+  if (source.size !== 86) issues.push(`Expected 86 U09/U10/U12 source candidates; found ${source.size}`);
+  if (rows.length !== 86 || ids.size !== 86) issues.push(`Expected 86 unique U09/U10/U12 crosswalk rows; found ${rows.length} rows and ${ids.size} unique IDs`);
+  if (duplicates.length) issues.push(`Remaining-candidates crosswalk has duplicate IDs: ${duplicates.join(', ')}`);
+  if (missing.length) issues.push(`Remaining-candidates crosswalk is missing source IDs: ${missing.join(', ')}`);
+  if (unexpected.length) issues.push(`Remaining-candidates crosswalk has unexpected IDs: ${unexpected.join(', ')}`);
+  return {issues, rows: rows.length, uniqueIds: ids.size, missing, unexpected, duplicates};
+}
+
+if (isMain && !sourceDir) {
   console.error('Usage: node scripts/verify-g00-atomization-parity.mjs <source-json-directory>');
   process.exitCode = 2;
-} else {
+} else if (isMain) {
   const lots = [
     {file: 'DZ23_AUDITORIA_ATOMIZACAO_G00_G02_U01_U06.json', sha256: 'e1c4dad556a8abcf94caa295f78f09b240a3acf3c7149d8ddce837c53d23d5ad', list: 'decisions', disposition: 'recommended_classification', count: 124, extraIds: Array.from({length: 6}, (_, i) => `V31:P:G00:${String(i + 22).padStart(2, '0')}`), draft: 'docs/G00_ATOMS_G00_G02_U01_U06_DRAFT.md'},
     {file: 'DZ23_AUDITORIA_ATOMIZACAO_G03_G05_U07_U12.json', sha256: 'dabd8d6df02ad27b00bcec4acdfe1b3e8fe95334fd6ecac59539bca93268662a', list: 'candidates', disposition: 'recommended_disposition', count: 271, draft: 'docs/G00_ATOMS_G03_G05_U07_U12_DRAFT.md'},
@@ -20,6 +39,7 @@ if (!sourceDir) {
   ];
   const failures = [];
   let totalSourceIds = 0;
+  let remainingSourceIds = new Set();
   for (const lot of lots) {
     const sourcePath = path.resolve(sourceDir, lot.file);
     const sourceBytes = fs.readFileSync(sourcePath);
@@ -87,13 +107,19 @@ if (!sourceDir) {
       if (!rows.has(id)) failures.push(`${lot.draft}: source ID missing ${id}`);
       else if (rows.get(id) !== disposition) failures.push(`${lot.draft}: ${id} source=${disposition} draft=${rows.get(id)}`);
     }
+    if (lot.file === 'DZ23_AUDITORIA_ATOMIZACAO_G03_G05_U07_U12.json') {
+      remainingSourceIds = new Set([...source.keys()].filter(id => /^V31:P:U(?:09|10|12):\d{2}$/.test(id)));
+    }
   }
   if (totalSourceIds !== 823) failures.push(`Expected 823 source IDs; found ${totalSourceIds}`);
+  const remainingCrosswalkPath = path.resolve(root, 'docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md');
+  const crosswalk = checkRemainingCandidateCrosswalk(remainingSourceIds, fs.readFileSync(remainingCrosswalkPath, 'utf8'));
+  failures.push(...crosswalk.issues);
   if (failures.length) {
-    console.error(`G00_ATOMIZATION_PARITY=FAIL source_ids=${totalSourceIds} failures=${failures.length}`);
+    console.error(`G00_ATOMIZATION_PARITY=FAIL source_ids=${totalSourceIds} remaining_candidates=${crosswalk.rows} failures=${failures.length}`);
     for (const failure of failures) console.error(`- ${failure}`);
     process.exitCode = 1;
   } else {
-    console.log(`G00_ATOMIZATION_PARITY=PASS source_ids=${totalSourceIds} missing=0 unexpected=0 recommendation_mismatches=0 schemas=4`);
+    console.log(`G00_ATOMIZATION_PARITY=PASS source_ids=${totalSourceIds} missing=0 unexpected=0 recommendation_mismatches=0 schemas=4 remaining_candidates=${crosswalk.uniqueIds}`);
   }
 }
