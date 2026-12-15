@@ -9,7 +9,7 @@ Status: **análise lexical/semântica preliminar; nenhuma relação aprovada com
 - `NO_TARGET_IDENTIFIED`: o wildcard amplo do relatório não foi suficiente para escolher um átomo U14 específico.
 - Estado de todas as linhas: `NOT_VERIFIED`; preservar ambos os IDs e obrigações até comparar cláusulas, aceites e testes.
 
-## 13 origens G07 marcadas MERGE_DUPLICATE pelo relatório
+## 13 origens G07 com campo MERGE_DUPLICATE no draft de átomos
 
 | Origem G07 | Proposta G07 | Alvo(s) U14 candidato(s) | Relação | Por que não é merge aceito | Próxima evidência necessária |
 |---|---|---|---|---|---|
@@ -27,7 +27,7 @@ Status: **análise lexical/semântica preliminar; nenhuma relação aprovada com
 | V31:P:G07:14 | não ajustar ao holdout | V31:P:U14:24 | RELATED_NOT_EQUIVALENT | “antes da otimização” não é idêntico à proibição de ajuste no holdout. | Protocolo de holdout, quem pode acessar e teste de não contaminação. |
 | V31:P:G07:15 | divergência | nenhum identificado | NO_TARGET_IDENTIFIED | Nenhum átomo U14 nomeia diretamente divergência entre reviewers/modelos. | Verificar se U14 inclui protocolo de divergência fora dos átomos extraídos. |
 
-G07:03, G07:12, G07:16–19 e G07:20–22 não receberam `MERGE_DUPLICATE` no relatório e não são tratados como duplicatas aqui. A recomendação ampla `U14:*` não autoriza incluir esses itens por inferência.
+G07:03, G07:12, G07:16–19 e G07:20–22 não aparecem com o campo `MERGE_DUPLICATE` no draft de átomos consultado e não são tratados como duplicatas aqui. Como o JSON externo não está disponível neste checkout, isto descreve o draft local, não uma revalidação integral do relatório de origem. A recomendação ampla `U14:*` não autoriza incluir esses itens por inferência.
 
 ## Direção inversa — candidatos U14
 
@@ -50,9 +50,21 @@ G07:03, G07:12, G07:16–19 e G07:20–22 não receberam `MERGE_DUPLICATE` no re
 | V31:P:U14:06 | V31:P:G07:04 | RELATED_NOT_EQUIVALENT | A condição de usar o mesmo modelo quando possível toca o campo “modelos” registrado por G07:04, mas não cobre prompts/parâmetros nem constitui o mesmo aceite. |
 | V31:P:U14:03,07–11,22–26,29,31–32 | nenhum alvo G07 específico confirmado | NO_TARGET_IDENTIFIED | Links do auditor incluem também G10/U24 e cláusulas gerais; resolver com os respectivos drafts sem presumir equivalência G07. |
 
+## Relações suplementares candidatas V3.2 A/H
+
+Esta seção complementa o recorte G07↔U14 sem inferir backlinks declarados pelo adendo ou equivalência normativa. Os itens abaixo são relações temáticas candidatas; continuam `NOT_VERIFIED` e não criam critérios ou denominadores.
+
+| Origem V3.2 | Relação candidata com G07 | Disposição | Limite |
+|---|---|---|---|
+| A07 | reviewer independente, falha semeada, conflito swarm e handoff relacionam-se ao processo de avaliação G07 | RELATED_NOT_EQUIVALENT | A07 é subentrega de integração/execução mais ampla; não equivale ao protocolo de benchmark/avaliação G07. |
+| H04, H06 | revisão independente e cenários de avaliação podem tocar G07 | RELATED_NOT_EQUIVALENT | Os cenários são testes de homologação; não provam benchmark comparável ou aceites G07. |
+| H16 | benchmarking e dimensões de avaliação relacionam-se diretamente a G07/U14 | RELATED_NOT_EQUIVALENT | Cenário suplementar de homologação; métricas, protocolo e aceite ainda precisam ser comparados. |
+| H14 | sem alvo G/U declarado/verificado | NO_TARGET_IDENTIFIED | Não atribuir a G07 por inferência temática. |
+
 ## Resultado e limites
 
-- 13 das 87 recomendações de merge têm origem em G07; este rascunho lista explicitamente as 13 origens e identifica cinco correspondências lexicais diretas, cinco relações temáticas candidatas e três origens G07 sem alvo U14 específico. A tabela inversa também triou U14:06, U14:12, U14:18–20 e U14:27–28 sem convertê-los em equivalências.
+- Este rascunho lista 13 origens G07 candidatas, classificadas em cinco `LEXICAL_MATCH`, cinco `RELATED_NOT_EQUIVALENT` e três `NO_TARGET_IDENTIFIED`. A proveniência local registra 74 recomendações `merge_duplicate` no lote JSON G06–G08/U13–U18; o JSON está fora deste checkout e sua associação exata aos 13 IDs não foi revalidada aqui. Não há base para o total 87. A tabela inversa também triou U14:06, U14:12, U14:18–20 e U14:27–28 sem convertê-los em equivalências.
+- “Próxima evidência necessária” e os vínculos V3.2 A/H são notas analíticas propostas para orientar verificação; não são novos critérios normativos nem condições de aceite aprovadas. A expressão U14:06 “quando possível” permanece condicional.
 - Nenhuma das 13 foi aprovada ou aplicada. A relação textual isolada não fecha o aceite nem permite remover registro do inventário.
 - Risco: falso merge pode apagar dimensão ou teste independente; falso não-merge pode supercontar. Decisão depende do objeto, comportamento, perfil, critério/teste e fonte normativa.
 - Esforço: revisão lado a lado dos textos V3.1/V3.2, comparação com U14/G10/U24 e aceite mensurável.
@@ -61,4 +73,4 @@ G07:03, G07:12, G07:16–19 e G07:20–22 não receberam `MERGE_DUPLICATE` no re
 
 A revisão apontou (a) cabeçalho ambíguo sobre G07:01–22, corrigido para declarar as 13 origens listadas; (b) falta de triagem inversa para U14:12 e U14:27–28, agora mapeados como relações temáticas distintas ou sem alvo; (c) U14:18–20 não identificados como dimensões explícitas de G07, agora listados como sem alvo G07; e (d) evidência insuficiente sobre fontes, corrigida com caminho/hash do relatório em `G00_ATOMIZATION_REPORT_PROVENANCE.md` e referências aos Masters. A revisão não propôs merge comprovado; todos os itens ficam `NOT_VERIFIED`.
 
-EVIDENCE: `docs/G00_ATOMIZATION_REPORT_PROVENANCE.md` -> arquivo JSON externo `DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json`, SHA-256 `356f82159aca989c92d188875c98d92b9e237ab3a1c83fb58406f195bd77d8c7`, 249 IDs e 74 recomendações `merge_duplicate`; Plan Master §3 G07 (linha 24) e §4 U14 (linha 71), GOAL Master matriz (linha 29); draft `G00_ATOMS_G06_G08_U13_U18_DRAFT.md` -> IDs candidatos. Crosswalk local lista 13 origens G07, cinco correspondências lexicais, quatro relacionadas e quatro sem alvo U14; U14:12/18–20/27–28 triados na direção inversa. Classificações são propostas analíticas, não fatos de equivalência.
+EVIDENCE: `docs/G00_ATOMIZATION_REPORT_PROVENANCE.md` -> referência ao JSON externo `DZ23_AUDITORIA_ATOMIZACAO_G06_G08_U13_U18.json`, SHA-256 declarado `356f82159aca989c92d188875c98d92b9e237ab3a1c83fb58406f195bd77d8c7`, 249 IDs e 74 recomendações `merge_duplicate` segundo a verificação histórica de 2026-12-12; arquivo integral indisponível neste checkout, portanto conteúdo e associação não revalidados nesta auditoria. Plan Master §3 G07 e §4 U14, GOAL Master e rascunhos de átomos sustentam apenas a triagem candidata. Contagem local da tabela: 13 origens, cinco lexicais, cinco relacionadas, três sem alvo. Classificações são propostas, não fatos de equivalência.
