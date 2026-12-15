@@ -2061,3 +2061,12 @@ EVIDENCE: `docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md` A01 baseline; upstream [README
 #### Consulta posterior do CI de U09 — 2026-12-15
 
 Run `49517942995`, SHA exato `48a670f46805bbec14817baeed480a7e7603557f`: última consulta por jobs mostrou 14 concluídos com sucesso, 0 falhas e 5 em execução (matrizes Windows/macOS). O run continua não terminal; não se declara CI integralmente concluído.
+
+
+### Confirmação dos três modos Gemini — suíte local sem chamada externa — 2026-12-15
+
+- `node --test test/providers.test.js test/account-providers-430.test.js test/cli-diagnostics.test.js` -> exit 0, 29/29 PASS, Windows x64/Node v26.13.1. Confirma em fixtures a separação de `gemini_vertex` ADC/OAuth/Vertex AI, `gemini` Developer API com `GEMINI_API_KEY`, e `gemini-cli` executável isolado apenas em modo chave API; a política recusa OAuth pessoal do Gemini CLI e os testes verificam que nenhuma subprocess chamada é iniciada nesse modo. Chave fake somente; não houve inferência/API Google real, portanto conta, projeto, ADC, endpoint e modelo real continuam NOT_VERIFIED.
+- Não se deve traduzir esse resultado como três auth methods intercambiáveis: são três rotas/product surfaces; somente Vertex é a rota Google Cloud OAuth atual.
+- CI de `48a670f46805bbec14817baeed480a7e7603557f`: run `49517942995` continua `in_progress`; 14 jobs success e 5 em execução na última leitura detalhada, 0 falhas observadas. CI do A01 commit `16e35e0ebb09456375cdabe41fb6894ad5c333e3`: run `49518780665` `queued`.
+
+EVIDENCE: teste focal acima; `src/providers.js`, `src/cli-providers.js`, `test/providers.test.js`, `test/account-providers-430.test.js`, `test/cli-diagnostics.test.js`; runs exatos `49517942995` e `49518780665`. Status global inalterado: 0/54 aceitos, 23 parciais, 31 pendentes; denominador/percentual `NOT_VERIFIED`, `NOT_RELEASE_READY`.
