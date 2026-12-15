@@ -397,12 +397,19 @@ A faixa `account` entra entre `local` e `free-tier`: com `free-first` a ordem é
 já pagas (CLIs logadas e gateways como o OmniRoute), APIs de camada gratuita e depois o resto. Chamadas de
 conta são registradas com custo 0 e `cost_source: subscription`, e não precisam de `DZ23_ALLOW_PAID`.
 
-Alvos de conta: `claude-code:<sonnet|opus|haiku>`, `codex-cli:default`, `gemini-cli:default`,
+Alvos de conta: `claude-code:<sonnet|opus|haiku>`, `codex-cli:default`,
 `qwen-code:default`, `copilot-cli:default`, `opencode:default`, `cursor-agent:default` e
 `omniroute:<modelo do gateway>`. Eles só aparecem quando `DZ23_ACCOUNT_PROVIDERS` os seleciona (`auto` =
 todas as CLIs instaladas) e o executável existe na máquina. Um id de modelo que pareça flag (começando com
 `-`) ou com caracteres fora de letras, dígitos e `. _ - / @ :` é recusado com `model_not_found` antes de
 qualquer execução.
+
+**Exceção Gemini CLI:** `gemini-cli:default` não usa a faixa de assinatura/conta. O adapter bloqueia
+OAuth pessoal do Gemini CLI para terceiros e só habilita a execução quando `GEMINI_API_KEY` está
+configurada; a inferência usa a Gemini Developer API, é `mixed` e não deve ser anunciada como custo zero.
+`DZ23_ACCOUNT_PROVIDERS` seleciona a CLI para descoberta/roteamento, mas não muda seu método de
+autenticação nem transforma a chave API em OAuth. Para OAuth Google Cloud, selecione `gemini_vertex`
+(Vertex AI/ADC); para API direta, selecione `gemini` (Developer API).
 
 ## Ferramentas adicionadas na 4.2.0
 

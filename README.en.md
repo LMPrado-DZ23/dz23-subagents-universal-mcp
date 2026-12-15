@@ -17,13 +17,18 @@ not hidden model thoughts or unrecorded client conversations.
 
 - **Accounts before per-token APIs (4.3.0)**: an `account` cost tier between `local` and `free-tier` for
   subscriptions you already pay for. The server runs the official AI CLIs **you** logged in yourself
-  (`claude-code`, `codex-cli`, `gemini-cli`, plus experimental adapters for Qwen Code, Copilot CLI, OpenCode
+  (`claude-code`, `codex-cli`, plus experimental adapters for Qwen Code, Copilot CLI, OpenCode
   and Cursor Agent) headless, with no tools, no MCP servers, an empty temporary working directory and an
   environment stripped of anything credential-shaped, so a CLI can never fall back to per-token billing. A CLI
   logged in with an API key is refused instead. Account gateways such as a local OmniRoute (`omniroute`) join
   the same tier. Calls are recorded at cost 0 with `cost_source: subscription`. Off by default:
   `DZ23_ACCOUNT_PROVIDERS=auto` or a list. `account_status` and `doctor` report what is installed, what is
   logged in and the exact login command to run.
+
+  Gemini has three separate routes: `gemini_vertex` uses Google Cloud ADC/OAuth with Vertex AI; `gemini`
+  uses the Gemini Developer API key; `gemini-cli` invokes the official CLI with `GEMINI_API_KEY` in an
+  isolated temporary profile. Gemini CLI is not an account-subscription or zero-cost route; personal
+  Google-account OAuth through third-party orchestration is blocked by the official CLI policy.
 
 ## What 4.2.0 provides
 

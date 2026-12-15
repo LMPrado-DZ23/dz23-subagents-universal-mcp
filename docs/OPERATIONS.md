@@ -541,13 +541,13 @@ foi de fato feito).
   remoção de outro hardlink. Ele não transforma uma raiz gravável por agente hostil em snapshot imutável.
   Não use `native` como sandbox nem como garantia contra escritores não confiáveis.
 
-## Provedores de conta e gateways (4.3.0)
+## Provedores de conta, gateways e seleção de CLIs (4.3.0)
 
-Ligar é opt-in, porque cada chamada consome a assinatura da conta:
+Ativar CLIs é opt-in. As rotas de conta usam a assinatura configurada; Gemini CLI é uma exceção e requer uma chave da Gemini Developer API:
 
 | Variável | Para que serve |
 | --- | --- |
-| `DZ23_ACCOUNT_PROVIDERS` | `off` (padrão), `auto` (todas as CLIs instaladas) ou lista: `claude-code,codex-cli,gemini-cli,qwen-code,copilot-cli,opencode,cursor-agent` |
+| `DZ23_ACCOUNT_PROVIDERS` | `off` (padrão), `auto` (todas as CLIs instaladas) ou lista de CLIs: `claude-code,codex-cli,gemini-cli,qwen-code,copilot-cli,opencode,cursor-agent`. Gemini CLI só executa com `GEMINI_API_KEY`; não usa OAuth pessoal nem faixa de assinatura `account`. |
 | `DZ23_CLI_<NOME>_PATH` | Caminho explícito do executável: `DZ23_CLI_CLAUDE_CODE_PATH`, `DZ23_CLI_CODEX_PATH`, `DZ23_CLI_GEMINI_PATH`, `DZ23_CLI_QWEN_CODE_PATH`, `DZ23_CLI_COPILOT_PATH`, `DZ23_CLI_OPENCODE_PATH`, `DZ23_CLI_CURSOR_AGENT_PATH` |
 | `DZ23_<PROVEDOR>_MODEL` | Modelo padrão do alvo: `DZ23_CLAUDE_CODE_MODEL`, `DZ23_CODEX_CLI_MODEL`, `DZ23_GEMINI_CLI_MODEL`… |
 | `DZ23_CLI_MAX_CONCURRENCY` | Chamadas simultâneas por CLI (padrão 1) |

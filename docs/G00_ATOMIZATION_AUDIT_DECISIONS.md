@@ -732,3 +732,13 @@ Uma revisão read-only independente sobre o SHA `bef9854ba881e3123d8bf75ad6665b0
 Conclusão do lote: G00:22–27 permanecem candidatos/subchecks `NOT_VERIFIED`, com sobreposições a resolver no crosswalk canônico; a matriz de origem não prova seis requisitos independentes. O denominador permanece provisório. A revisão avaliou apenas seis linhas/documentos e não substitui auditoria de todos os candidatos nem revisão independente do SHA final congelado.
 
 EVIDENCE: relatório read-only do subagente Godel no SHA-base `bef9854ba881e3123d8bf75ad6665b07b92d1ad2`; conferência manual das referências em `STATE/PLAN_MASTER_V3.1.txt:17`, `STATE/GOAL_MASTER_V3.1.txt:18,22–24,28,35,38,41–42` e `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:24,42`; revisão pontual das cláusulas, sem alterações de estado. A revisão não executou testes de implementação.
+
+## Follow-up independente do crosswalk de candidatos U09/U10/U12 — 2026-12-15
+
+Auditoria read-only independente apontou que as citações compostas copiadas dos JSONs podem citar linhas de título: Plano U09/U10/U12 em 55/58/64 e V3.2 §§11/12 em 35/38. A coluna é proveniência bruta preservada; o texto normativo do Plano está em 56/59/65 e os corpos V3.2 relevantes estão em 18/21/24/30/36/39. Acrescentei uma nota explícita para impedir que linhas de título sejam usadas como evidência normativa e mantive o mapeamento por candidato aos corpos V3.2 `NOT_VERIFIED`.
+
+A mesma revisão observou que A01→G00–G01 estava no crosswalk, mas não explícito na decomposição do pai. O pai G00 agora inclui inventário/comparação do baseline com o plugin de referência. A fonte não exige paridade npm/tag como critério de aceite; seus dados de baseline continuam coletados sem inventar esse critério. Para U09:02–09, a frase de “não contar por campo” foi retirada: os oito campos seguem candidatos, a independência do aceite precisa ser examinada e nenhum efeito sobre denominador/merge foi aplicado.
+
+Essas alterações corrigem rastreabilidade e evitam exclusão antecipada; não constituem decisão final de atomização, aplicabilidade, implementação ou denominador. Todos os itens afetados seguem `NOT_VERIFIED` e G00 permanece aberto.
+
+EVIDENCE: revisão read-only Avicenna (nenhuma edição/chamada externa); `STATE/PLAN_MASTER_V3.1.txt:56,59,65`; `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:18,21,24,30,36,39,42,51`; crosswalk atualizado `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`; nenhum status funcional promovido.
