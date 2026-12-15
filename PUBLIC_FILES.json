@@ -200,15 +200,15 @@
     },
     {
       "path": "docs/G00_G03_U08_RECONCILIATION_DRAFT.md",
-      "sha256": "09d0512a2e3e2005af40b98cec2acd56f6a30c27ce01bce6f74558bfa709dc86"
+      "sha256": "b99f0b3197e55d529542d149405d326998f677de5074f5e1d250251a00f1c727"
     },
     {
       "path": "docs/G00_G04_U11_RECONCILIATION_DRAFT.md",
-      "sha256": "2c7272b6b82a593323d486b55f7ce5d06df5def65f4b7dd8f1c6096b983bdaea"
+      "sha256": "9f2385f34636ba6131197908d2fe3945dcabf7ed92c6859f5e281b4c81eac03f"
     },
     {
       "path": "docs/G00_G05_U07_RECONCILIATION_DRAFT.md",
-      "sha256": "e8ff6412b706c71fd79b6da79f8e1fae1131a5ddb715f6f7015d0ae95cec421d"
+      "sha256": "5006e966007a4a5bbe12db41bb356db5cee08c3172ab2cb3445bb6aa2e6cd75d"
     },
     {
       "path": "docs/G00_G07_U14_CANDIDATE_RELATIONS_DRAFT.md",
@@ -308,7 +308,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "a71660cde89e08d0d7b0ed580fbcd7c2e9cdfc64483f065dbf5f0e9ef4da8c0c"
+      "sha256": "cf2869a42b5dae56311fde3f533db6c78edcb2bf347638f4bbe6b6c10ab8f1bf"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
