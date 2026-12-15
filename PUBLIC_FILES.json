@@ -239,6 +239,10 @@
       "sha256": "d2ddf007add206e98362aa565589b119c7be7aabcf40457108522f4dabafb07c"
     },
     {
+      "path": "docs/G00_PLAN_SECTION10_CANONICAL_BACKLINK_LEDGER_DRAFT.md",
+      "sha256": "bd530c6bffd756c1d9df7dd1742225011dd57da0891831ab286dc7fdeb2e25dd"
+    },
+    {
       "path": "docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md",
       "sha256": "8090d3eeb4179ab71ba29d0d949d07c1ff405b91282ef52864841640859a86b6"
     },
@@ -304,7 +308,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "e6286ac0be3e07773ce52ddaba6aa167c510fa331088de7c32c38326c6a1ca26"
+      "sha256": "f4297b4f136a9ea18e6a6b0fbf1c1a76d9de6f5d2d0b15535879437264a9ab94"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
