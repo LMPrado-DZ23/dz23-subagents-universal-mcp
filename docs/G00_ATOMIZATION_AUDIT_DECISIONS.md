@@ -742,3 +742,12 @@ A mesma revisão observou que A01→G00–G01 estava no crosswalk, mas não expl
 Essas alterações corrigem rastreabilidade e evitam exclusão antecipada; não constituem decisão final de atomização, aplicabilidade, implementação ou denominador. Todos os itens afetados seguem `NOT_VERIFIED` e G00 permanece aberto.
 
 EVIDENCE: revisão read-only Avicenna (nenhuma edição/chamada externa); `STATE/PLAN_MASTER_V3.1.txt:56,59,65`; `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:18,21,24,30,36,39,42,51`; crosswalk atualizado `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`; nenhum status funcional promovido.
+
+
+### Follow-up adversarial — critérios U09 e reconciliação antes de retry — 2026-12-15
+
+Tesla revisou U09:01–25 e Hypatia U09:26–32 em modo read-only. Completei critérios propostos para registry/campos, capabilities condicionais, portabilidade versus tradução, privilégios, allowlist/integridade/dependências/egress, approval vinculado à chamada e tratamento de saída de tool. U09:26–30 e U09:32 ficam claramente como cenários/limites obrigatórios nos perfis aplicáveis, sem contagem automática como funcionalidades independentes.
+
+Corrigi U09:31: reconciliação do efeito ocorre antes de qualquer decisão de retry. Só uma reconciliação que prove não aplicação, junto com falha transitória e policy permissiva, torna retry elegível. Efeito aplicado ou ainda incerto impede retry e troca automática de runtime. Idempotência isolada não substitui reconciliação. U09:32 esclarece que Docker não é proibido em geral: o limite é não usar `--privileged` nem expor socket do daemon ao workload como sandbox.
+
+EVIDENCE: parecer read-only Tesla e Hypatia; Plano `STATE/PLAN_MASTER_V3.1.txt:56`; Adendo `docs/DZ23_ADENDO_V3.2_UNIVERSAL_AGENT_DELEGATION.txt:21,27,36`; diff em `docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md`. Revisão documental apenas; nenhum cenário foi executado, nenhum requisito promovido, denominador/percentual permanecem inalterados.

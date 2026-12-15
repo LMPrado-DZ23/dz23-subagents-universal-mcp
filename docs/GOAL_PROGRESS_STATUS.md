@@ -2036,3 +2036,13 @@ EVIDENCE: relatório read-only Avicenna (G00 remaining-candidate crosswalk; sem 
 #### Estado após publicação deste bloco
 
 O commit `77848a00b2a17741f11b352d902df389352c85a6` foi enviado para `codex/goal-v3.1-g03`. Portanto, a frase acima “novo diff permanece local” descreve o instante anterior ao commit. O CI exato deste novo SHA é o run `49515548339`, aguardando conclusão; os gates locais release/public foram executados antes do commit e passaram. O run anterior `49513294814` validou somente o SHA `9971cb29daec2adb65f7ca191f9d64e5756096e7`, não as mudanças de `77848a0`.
+
+
+### Follow-up U09 segurança do dispatch e retry — 2026-12-15
+
+- Revisões read-only Tesla (U09:01–25) e Hypatia (U09:26–32) foram integradas ao crosswalk. Critérios observáveis propostos cobrem registry/campos, capacidades condicionais, skills, controles de autorização e supply chain, cenários adversariais e limite Docker. São critérios documentais pendentes de decisão/aprovação G00 e execução; não alteram denominador.
+- Corrigido U09:31: após falha/crash com efeito externo indeterminado, o sistema reconcilia primeiro. Retry só é elegível se a reconciliação provar não aplicação, a falha for transitória e policy permitir. Se aplicado/incerto, não repetir nem trocar runtime automaticamente. Idempotência por si só não substitui reconciliação.
+- U09:26–30 e 32 são cenários/limites que devem ser verificados nos perfis aplicáveis; não são automaticamente funcionalidades separadas. Docker não é proibido em geral; não usar `--privileged` nem montar o socket do daemon no workload como sandbox.
+- Revisão documental somente. Sem teste executado, mudança de código ou CI novo neste bloco. `0/54` requisitos aceitos integralmente, `23` parciais e `31` pendentes; denominator/percentual oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
+
+EVIDENCE: relatórios Tesla/Hypatia, Plano V3.1 §4 U09 linha 56, Adendo V3.2 §§06/08/11, crosswalk U09.
