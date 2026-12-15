@@ -76,6 +76,7 @@ try {
   while (!nativeExitEvent && performance.now() < eventDeadline) await new Promise(resolve => setTimeout(resolve, 25));
   assert.deepEqual(nativeExitEvent && {type: nativeExitEvent.type, code: nativeExitEvent.code, signal: nativeExitEvent.signal ?? null},
     {type: 'exit', code: 0, signal: null}, `N-API callback must deliver its exit event; observed ${nativeEventTypes.join(',')}`);
+  assert.equal(nativeEventError, undefined, `native process reported an error: ${JSON.stringify(nativeEventError)}`);
   const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
   assert.ok(Number.isSafeInteger(marker.pid) && marker.pid > 0, 'descendant fixture must publish its PID');
 
@@ -95,6 +96,7 @@ try {
   assert.equal(result?.confirmed, true, 'native Job Object must confirm termination');
   assert.equal(result?.activeProcesses, 0, 'native Job Object accounting must report zero active processes');
   await waitForPidExit(marker.pid, 5_000);
+  assert.equal(nativeEventError, undefined, `native process reported a late error: ${JSON.stringify(nativeEventError)}`);
   terminationConfirmed = true;
   console.log(`PASS: root PID ${handle.pid} exited while descendant PID ${marker.pid} heartbeat advanced; Job Object reported ${result.activeProcesses} active processes and the descendant PID exited after termination.`);
 } finally {
