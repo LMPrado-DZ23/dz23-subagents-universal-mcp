@@ -41,6 +41,20 @@ const withEnv = async (vars, fn) => {
 };
 
 const tmp = () => fs.mkdtemp(path.join(os.tmpdir(), 'dz23-acct-'));
+async function canonicalPath(value) {
+  let current = path.resolve(value);
+  const tail = [];
+  while (true) {
+    try { return path.join(await fs.realpath(current), ...tail); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      const parent = path.dirname(current);
+      if (parent === current) throw error;
+      tail.unshift(path.basename(current));
+      current = parent;
+    }
+  }
+}
 const leakyKey = ['sk', 'ant', 'test', 'not', 'real'].join('-');
 
 test('account providers are off unless DZ23_ACCOUNT_PROVIDERS selects them', () => {
@@ -108,9 +122,9 @@ test('Gemini CLI is blocked for account OAuth and uses only an isolated API-key 
         assert.equal(call.geminiApiKeyPresent, true);
         assert.equal(call.googleGenaiUseGca, 'false');
         assert.equal(call.googleGenaiUseVertex, 'false');
-        assert.equal(call.home, call.cwd);
-        assert.equal(call.userProfile, call.cwd);
-        assert.ok(call.geminiHome.startsWith(call.cwd));
+        assert.equal(await canonicalPath(call.home), await canonicalPath(call.cwd), 'HOME must resolve to the isolated temporary working directory');
+        assert.equal(await canonicalPath(call.userProfile), await canonicalPath(call.cwd), 'USERPROFILE must resolve to the isolated temporary working directory');
+        assert.equal(call.geminiHome, path.join(call.home, '.gemini'), 'Gemini CLI config home must be inside the isolated temporary home');
         assert.deepEqual(JSON.parse(call.geminiSettings), {});
       });
 
