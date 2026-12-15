@@ -110,6 +110,9 @@ test('account_status output schema documents discovery and distinguishes text fr
       capability: 'text_response_only', status: 'agent_execution_unsupported_until_adapter_and_policy_verified'}],
     selection: 'off', gateways: [], order: 'local first', note: 'No provider calls.'
   };
+  result.accounts.push({provider: 'gemini-cli', label: 'Gemini CLI', installed: true, logged_in: false,
+    credential_configured: true, credential_verified: false, method: 'gemini_api_key_configured_unverified', policy_blocked: false,
+    login: 'configure GEMINI_API_KEY', verified_text_response_adapter: true, selected: true});
   assert.deepEqual(validate(output, result), result);
   assert.throws(() => validate(output, {...result, discovered: [{...result.discovered[0], agent_task_adapter: true}]}), ValidationError);
 });

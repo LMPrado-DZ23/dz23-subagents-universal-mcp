@@ -8,7 +8,7 @@
     },
     {
       "path": ".env.example",
-      "sha256": "b3ce05d56bd15dfbb48922a82b5359518bb05396d3ff90cc2aca236d20f069d7"
+      "sha256": "967eb1aa19cfed36ca80ca33be2a44fb7464fa23927c6b61221b3abf44896f95"
     },
     {
       "path": ".gitattributes",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "560630cb799c8e5b98c9f0b9f6c2ea4b12232743753c8bdc082aab501e95896e"
+      "sha256": "8763e0cfbe56affa36de4ca308e2d82a676ebcea2dae5485cf6c4c0fbf447274"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -356,7 +356,7 @@
     },
     {
       "path": "docs/PROVIDER_ARCHITECTURE.md",
-      "sha256": "76a1acb1dfd9b853e075c4d480402679f30441e171b44f537430994beb21aad4"
+      "sha256": "f11f0512f66965740d6e365ff592621771fab7b58da4fb4dc2d10de9077779db"
     },
     {
       "path": "docs/PUBLISH_GITHUB.md",
@@ -560,11 +560,11 @@
     },
     {
       "path": "src/cli-providers.js",
-      "sha256": "b96fff63baee7ed7091b40c5a3fc7c288cf6e61bda63c7c44f3deb4dbb5c3380"
+      "sha256": "caca64347daee74fdc106cf28dfbed982363737c73c81cbe9405bcead2557b09"
     },
     {
       "path": "src/cli.js",
-      "sha256": "df67b7a5425a125dd5bd4293253cf9f6eda3ac257e58ad192ce4c78dc8b52beb"
+      "sha256": "d211736ec098619b0004306e981d1af051cbb086966a908d276f76fb2c76427d"
     },
     {
       "path": "src/concurrency.js",
@@ -652,7 +652,7 @@
     },
     {
       "path": "src/insight-tools.js",
-      "sha256": "9cfc8edf5570f2bca18e14a20bdeed511051461b8b35b3beaf3e16fac4a697d0"
+      "sha256": "a3b0cc880d6aca5ea7fc34ceb046834ccb7f9a566a1fc6149fb3066fbedcdd30"
     },
     {
       "path": "src/journal.js",
@@ -936,7 +936,7 @@
     },
     {
       "path": "src/tools.js",
-      "sha256": "cf4fa49aa9e842f27e73d15a929398eca85726fd4037fcbe46c9e556e57a7ef9"
+      "sha256": "22245f3484ec169269bd5732ba39129b98e9f8930ece34329571594d748f0a67"
     },
     {
       "path": "src/usage-private-metadata.js",
@@ -988,7 +988,7 @@
     },
     {
       "path": "test/account-providers-430.test.js",
-      "sha256": "be426e64851867f1680b938f74b72c5d144d0f60c468d9396fa7c74a5f7e289c"
+      "sha256": "98368d6e9922aa4e62421ab6a718035a1c8c51e1b2309d2957f1fee229ee3ab0"
     },
     {
       "path": "test/acp-jsonl-peer.test.js",
@@ -1060,7 +1060,7 @@
     },
     {
       "path": "test/cli-diagnostics.test.js",
-      "sha256": "5255bff868937f2b18ac0fd96f02ec2bf17f1074ef9d45e2b055dbbcde884385"
+      "sha256": "9a479ad9c4e7167d325030e9e7fd956b323fac3f904417b93152704b376d32c8"
     },
     {
       "path": "test/cli-discovery.test.js",
@@ -1220,7 +1220,7 @@
     },
     {
       "path": "test/schema.test.js",
-      "sha256": "46c762678b1204f8738668f5a53bf6d4609466213ad57d8213eb78b6412aca66"
+      "sha256": "2095df02af42886ce3d4eaaf78cc41b10acbfa29d35ca6602c01abecfe48baef"
     },
     {
       "path": "test/spec-2026-07-28.test.js",

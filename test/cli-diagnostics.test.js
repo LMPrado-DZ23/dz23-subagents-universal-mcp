@@ -114,6 +114,22 @@ test('doctor warns about ignored generic credentials by variable name only', asy
   assert.equal(check(allowed, 'generic_credentials').status, 'pass');
 });
 
+test('doctor distinguishes a configured Gemini API key from authenticated credentials', async t => {
+  const f = await fixture(t);
+  const geminiCli = path.join(f.dir, 'gemini');
+  fs.writeFileSync(geminiCli, '#!fixture');
+  const result = await cli(f, ['doctor', '--json'], {
+    DZ23_ACCOUNT_PROVIDERS: 'gemini-cli', DZ23_CLI_GEMINI_PATH: geminiCli,
+    GEMINI_API_KEY: FAKE
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const accounts = check(result, 'accounts');
+  assert.equal(accounts.status, 'warn');
+  assert.match(accounts.detail, /gemini-cli credential configured, not verified \(gemini_api_key_configured_unverified\)/);
+  assert.doesNotMatch(accounts.detail, /logged in/);
+  assert.equal(result.stdout.includes(FAKE), false);
+});
+
 test('HTTP without any token fails doctor and config validate unless unauthenticated local HTTP is explicit', async t => {
   const f = await fixture(t);
   const http = {DZ23_ALLOW_HTTP: 'true'};

@@ -175,6 +175,7 @@ const OUTPUT_SCHEMAS = {
   accountStatus: outObject({
     accounts: outArrayOf(outObject({
       provider: {type: 'string'}, label: {type: 'string'}, installed: {type: 'boolean'}, logged_in: {type: 'boolean'},
+      credential_configured: {type: 'boolean'}, credential_verified: {type: 'boolean'},
       method: {type: 'string'}, policy_blocked: {type: 'boolean'}, login: {type: 'string'}, verified_text_response_adapter: {type: 'boolean'}, tier: {type: 'string'},
       selected: {type: 'boolean'}
     }, ['provider', 'label', 'installed', 'logged_in', 'method', 'policy_blocked', 'login', 'verified_text_response_adapter', 'selected'])),
@@ -469,7 +470,7 @@ export function buildTools(limits = toolLimits()) {
       outputSchema: OUTPUT_SCHEMAS.costEstimate,
       annotations: annotations('Estimate call cost', {readOnly: true, idempotent: true})},
     {name: 'account_status', title: 'Account providers status',
-      description: 'Which AI CLIs (Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, OpenCode, Cursor Agent) are installed and logged in with an account or subscription, and the login command for each. Account providers are used before per-token APIs. No model calls.',
+      description: 'Which AI CLIs (Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, OpenCode, Cursor Agent) are installed, authenticated, or have an explicitly configured but unverified key, and the setup command for each. No model calls.',
       inputSchema: object({refresh: {type: 'boolean', default: false, description: 'Re-check now instead of using the 5-minute cache.'}}),
       outputSchema: OUTPUT_SCHEMAS.accountStatus,
       annotations: annotations('Account providers status', {readOnly: true, idempotent: true})},

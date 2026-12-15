@@ -163,10 +163,12 @@ export const CLI_SPECS = Object.freeze({
     }
   },
   'gemini-cli': {
-    label: 'Gemini CLI', tier: 'account', defaultModel: 'default', models: ['default', 'gemini-2.5-pro', 'gemini-2.5-flash'], verified: true,
+    label: 'Gemini CLI', tier: 'mixed', defaultModel: 'default', models: ['default', 'gemini-2.5-pro', 'gemini-2.5-flash'], verified: true,
+    // Google prohibits third-party access through Gemini CLI's personal Google-account OAuth.
+    // The adapter is enabled only with an explicit Gemini Developer API key, isolated from CLI OAuth state.
     policyBlocked: true,
     policyBlockReason: 'third_party_oauth_policy_unresolved',
-    login: 'gemini  (choose "Login with Google")',
+    login: 'configure GEMINI_API_KEY for Gemini Developer API authentication',
     locate: env => env.DZ23_CLI_GEMINI_PATH || [npmBin('@google', 'gemini-cli', 'bundle', 'gemini.js')].find(fs.existsSync) || onPath('gemini'),
     args: model => ['--approval-mode', 'plan', '-o', 'json', ...(model && model !== 'default' ? ['-m', model] : []), '-p', ' '],
     stdin: messages => flatten(messages),
@@ -300,16 +302,23 @@ const SAFE_MODEL = /^[A-Za-z0-9][A-Za-z0-9._/@:-]{0,80}$/;
 
 const statusCache = new Map();
 
-/** Installed + logged-in state of one account CLI, cached for five minutes. Never reads or prints credentials. */
+/** Installed/auth state of one account CLI, cached for five minutes. Never reads or prints credentials. */
 export async function cliAccountStatus(name, env = process.env, {refresh = false} = {}) {
   const spec = CLI_SPECS[name];
   const bin = spec.locate(env);
-  if (!bin) return {provider: name, label: spec.label, installed: false, logged_in: false, method: spec.policyBlocked ? spec.policyBlockReason : 'none',
-    policy_blocked: Boolean(spec.policyBlocked), login: spec.login, verified_text_response_adapter: spec.verified};
+  const geminiApiKeyMode = name === 'gemini-cli' && Boolean(String(env.GEMINI_API_KEY || '').trim());
+  const policyBlocked = Boolean(spec.policyBlocked && !geminiApiKeyMode);
+  const policyBlockReason = geminiApiKeyMode ? null : spec.policyBlockReason;
+  if (!bin) return {provider: name, label: spec.label, installed: false, logged_in: false, method: policyBlocked ? policyBlockReason : 'none',
+    policy_blocked: policyBlocked, login: spec.login, verified_text_response_adapter: spec.verified};
+  // Do not reuse cached auth state across API-key and Google-account modes.
+  if (geminiApiKeyMode) return {provider: name, label: spec.label, installed: true, logged_in: false, credential_configured: true,
+    credential_verified: false, method: 'gemini_api_key_configured_unverified', policy_blocked: false,
+    login: spec.login, verified_text_response_adapter: spec.verified, tier: 'mixed'};
   const cached = statusCache.get(bin);
   if (!refresh && cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.value;
-  if (spec.policyBlocked) {
-    const value = {provider: name, label: spec.label, installed: true, logged_in: false, method: spec.policyBlockReason,
+  if (policyBlocked) {
+    const value = {provider: name, label: spec.label, installed: true, logged_in: false, method: policyBlockReason,
       policy_blocked: true, login: spec.login, verified_text_response_adapter: spec.verified, tier: spec.tier};
     statusCache.set(bin, {at: Date.now(), value});
     return value;
@@ -328,8 +337,8 @@ export function cliDiscoverySummary(env = process.env) {
     matches: matches.map(({alias, path: executable}) => ({alias, executable: path.basename(executable)})), text_response_adapter, agent_task_adapter,
     capability: text_response_adapter ? 'text_response_only' : 'discovery_only', status: 'agent_execution_unsupported_until_adapter_and_policy_verified'}));
 }
-export function accountCliToolPolicy(name) {
-  if (CLI_SPECS[name]?.policyBlocked) return {blocked: true, reason: CLI_SPECS[name].policyBlockReason};
+export function accountCliToolPolicy(name, env = process.env) {
+  if (CLI_SPECS[name]?.policyBlocked && !(name === 'gemini-cli' && String(env.GEMINI_API_KEY || '').trim())) return {blocked: true, reason: CLI_SPECS[name].policyBlockReason};
   if (name === 'qwen-code') return {safeMode: true, maxToolCalls: 0};
   return null;
 }
@@ -371,8 +380,8 @@ export async function callCli(target, messages, {timeoutMs = 90_000, signal} = {
   if (!spec) throw new ProviderError({...meta, kind: 'configuration_error', detail: 'unknown CLI provider'});
   const status = await cliAccountStatus(name);
   if (!status.installed) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is not installed`});
-  if (status.policy_blocked || spec.policyBlocked) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is blocked by runtime policy (${status.method}); no subprocess was started`});
-  if (!status.logged_in) throw new ProviderError({...meta, kind: 'authentication_failed', detail: `account_login_required: run ${spec.login}`});
+  if (status.policy_blocked) throw new ProviderError({...meta, kind: 'configuration_error', detail: `${spec.label} is blocked by runtime policy (${status.method}); no subprocess was started`});
+  if (!status.logged_in && !status.credential_configured) throw new ProviderError({...meta, kind: 'authentication_failed', detail: `account_login_required: run ${spec.login}`});
   const model = target.model || spec.defaultModel;
   if (!SAFE_MODEL.test(model)) throw new ProviderError({...meta, kind: 'model_not_found', detail: 'model id must start with a letter or digit and use only letters, digits and . _ - / @ :'});
   const limit = Number(process.env.DZ23_CLI_MAX_CONCURRENCY) || 1;
@@ -383,7 +392,17 @@ export async function callCli(target, messages, {timeoutMs = 90_000, signal} = {
     const ctx = {cwd, outFile: path.join(cwd, 'last-message.txt')};
     try {
       const bin = spec.locate(process.env);
-      const out = await spawnCli(bin, spec.args(model, messages, ctx), {cwd, stdin: spec.stdin(messages), timeoutMs: cliTimeout, signal});
+      if (name === 'gemini-cli') await fsp.writeFile(path.join(cwd, 'gemini-system-settings.json'), '{}\n', {mode: 0o600});
+      const envOverrides = name === 'gemini-cli' ? {
+        // Force the documented API-key auth path and prevent the CLI from reading the user's OAuth/cache config.
+        GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+        GOOGLE_GENAI_USE_GCA: 'false', GOOGLE_GENAI_USE_VERTEXAI: 'false', GEMINI_CLI_USE_COMPUTE_ADC: 'false',
+        HOME: cwd, USERPROFILE: cwd,
+        APPDATA: path.join(cwd, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(cwd, 'AppData', 'Local'),
+        XDG_CONFIG_HOME: path.join(cwd, '.config'), GEMINI_CLI_HOME: path.join(cwd, '.gemini'),
+        GEMINI_CLI_SYSTEM_SETTINGS_PATH: path.join(cwd, 'gemini-system-settings.json')
+      } : undefined;
+      const out = await spawnCli(bin, spec.args(model, messages, ctx), {cwd, stdin: spec.stdin(messages), timeoutMs: cliTimeout, signal, envOverrides});
       if (signal?.aborted) throw new ProviderError({...meta, kind: 'provider_error', detail: 'request cancelled'});
       if (out.timedOut) throw new ProviderError({...meta, kind: 'provider_timeout'});
       if (out.spawnError) throw new ProviderError({...meta, kind: 'configuration_error', detail: `cannot start ${spec.label}`});
@@ -415,9 +434,11 @@ export function cliRegistryEntries(env = process.env, capabilities) {
   const selected = selectedAccountProviders(env);
   return Object.fromEntries(Object.entries(CLI_SPECS).map(([name, spec]) => {
     const bin = selected.has(name) ? spec.locate(env) : null;
-    const available = Boolean(bin) && !spec.policyBlocked;
+    const geminiApiKeyMode = name === 'gemini-cli' && Boolean(String(env.GEMINI_API_KEY || '').trim());
+    const available = Boolean(bin) && (!spec.policyBlocked || geminiApiKeyMode);
     const model = env[`DZ23_${name.toUpperCase().replace(/-/g, '_')}_MODEL`] || spec.defaultModel;
-    return [name, {name, baseURL: `cli://${name}`, privateEndpoint: true, apiKey: 'account', keyName: null, credentialSource: available ? 'cli:account' : 'none',
+    return [name, {name, baseURL: `cli://${name}`, privateEndpoint: true, apiKey: 'account', keyName: null,
+      credentialSource: !available ? 'none' : geminiApiKeyMode ? 'env:GEMINI_API_KEY' : 'cli:account',
       defaultModel: model, tier: spec.tier, protocol: 'cli', location: 'account', capabilities: capabilities(), enabled: available, configured: available}];
   }));
 }

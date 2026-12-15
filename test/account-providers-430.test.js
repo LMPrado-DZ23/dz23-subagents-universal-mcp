@@ -20,7 +20,10 @@ const args = process.argv.slice(2);
 const stdin = fs.readFileSync(0, 'utf8');
 const record = ${JSON.stringify(record)};
 const calls = fs.existsSync(record) ? JSON.parse(fs.readFileSync(record, 'utf8')) : [];
-calls.push({args, stdin, cwd: process.cwd(), pid: process.pid, geminiSettings: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH ? fs.readFileSync(process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH, 'utf8') : null, leaked: Object.keys(process.env).filter(k => /API_KEY|^DZ23_|^CLAUDE_CODE_|^ANTHROPIC_/.test(k))});
+calls.push({args, stdin, cwd: process.cwd(), pid: process.pid, geminiSettings: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH ? fs.readFileSync(process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH, 'utf8') : null,
+  geminiApiKeyPresent: Boolean(process.env.GEMINI_API_KEY), googleGenaiUseGca: process.env.GOOGLE_GENAI_USE_GCA, googleGenaiUseVertex: process.env.GOOGLE_GENAI_USE_VERTEXAI,
+  home: process.env.HOME, userProfile: process.env.USERPROFILE, geminiHome: process.env.GEMINI_CLI_HOME,
+  leaked: Object.keys(process.env).filter(k => /API_KEY|^DZ23_|^CLAUDE_CODE_|^ANTHROPIC_/.test(k))});
 fs.writeFileSync(record, JSON.stringify(calls));
 ${body}
 `);
@@ -56,6 +59,9 @@ test('account providers are off unless DZ23_ACCOUNT_PROVIDERS selects them', () 
   const gemini = providerRegistry({DZ23_ACCOUNT_PROVIDERS: 'gemini-cli', DZ23_CLI_GEMINI_PATH: '/fake/gemini'});
   assert.equal(gemini['gemini-cli'].enabled, false);
   assert.equal(gemini['gemini-cli'].credentialSource, 'none');
+  const geminiKey = providerRegistry({DZ23_ACCOUNT_PROVIDERS: 'gemini-cli', DZ23_CLI_GEMINI_PATH: '/fake/gemini', GEMINI_API_KEY: 'fixture-key'});
+  assert.equal(geminiKey['gemini-cli'].enabled, true);
+  assert.equal(geminiKey['gemini-cli'].credentialSource, 'env:GEMINI_API_KEY');
   const unverified = providerRegistry({DZ23_ACCOUNT_PROVIDERS: 'copilot-cli,opencode,cursor-agent', DZ23_CLI_COPILOT_PATH: '/fake/copilot', DZ23_CLI_OPENCODE_PATH: '/fake/opencode', DZ23_CLI_CURSOR_AGENT_PATH: '/fake/cursor'});
   for (const name of ['copilot-cli', 'opencode', 'cursor-agent']) {
     assert.equal(unverified[name].enabled, false);
@@ -63,9 +69,10 @@ test('account providers are off unless DZ23_ACCOUNT_PROVIDERS selects them', () 
   }
 });
 
-test('Gemini OAuth CLI policy is blocked; Qwen account profile denies tool execution for text delegation', () => {
-  const gemini = accountCliToolPolicy('gemini-cli');
+test('Gemini CLI OAuth is blocked while the API-key route is explicitly eligible; Qwen denies tool execution', async () => {
+  const gemini = await withEnv({GEMINI_API_KEY: ''}, async () => accountCliToolPolicy('gemini-cli'));
   assert.deepEqual(gemini, {blocked: true, reason: 'third_party_oauth_policy_unresolved'});
+  await withEnv({GEMINI_API_KEY: 'fixture-gemini-api-key'}, async () => assert.equal(accountCliToolPolicy('gemini-cli'), null));
   for (const name of ['copilot-cli', 'opencode', 'cursor-agent']) assert.deepEqual(accountCliToolPolicy(name), {blocked: true, reason: 'tool_isolation_unverified'});
 
   assert.deepEqual(accountCliToolPolicy('qwen-code'), {safeMode: true, maxToolCalls: 0});
@@ -74,20 +81,38 @@ test('Gemini OAuth CLI policy is blocked; Qwen account profile denies tool execu
   assert.equal(qwenArgs[qwenArgs.indexOf('--max-tool-calls') + 1], '0');
 });
 
-test('Gemini OAuth CLI is blocked before spawn while Qwen subprocess receives its tool-denial settings', async () => {
+test('Gemini CLI is blocked for account OAuth and uses only an isolated API-key environment', async () => {
   const dir = await tmp();
   const gemini = await fakeCli(dir, 'gemini', `console.log(JSON.stringify({response: 'gemini response'}));`);
   const qwen = await fakeCli(dir, 'qwen', `console.log(JSON.stringify({response: 'qwen response'}));`);
   const qwenStatus = CLI_SPECS['qwen-code'].status;
   CLI_SPECS['qwen-code'].status = async () => ({logged_in: true, method: 'test_account'});
   try {
-    await withEnv({DZ23_CLI_GEMINI_PATH: gemini.file, DZ23_CLI_QWEN_CODE_PATH: qwen.file}, async () => {
+    await withEnv({DZ23_CLI_GEMINI_PATH: gemini.file, DZ23_CLI_QWEN_CODE_PATH: qwen.file, GEMINI_API_KEY: ''}, async () => {
       const geminiStatus = await cliAccountStatus('gemini-cli', process.env, {refresh: true});
       assert.equal(geminiStatus.policy_blocked, true);
       assert.equal(geminiStatus.logged_in, false);
       assert.equal(geminiStatus.method, 'third_party_oauth_policy_unresolved');
       await assert.rejects(callCli({name: 'gemini-cli', model: 'default'}, [{role: 'user', content: 'hello'}]), /blocked by runtime policy \(third_party_oauth_policy_unresolved\); no subprocess was started/);
       assert.deepEqual(await gemini.calls(), [], 'blocked Gemini OAuth must never start a subprocess or send the prompt');
+
+      await withEnv({GEMINI_API_KEY: 'fixture-gemini-api-key', GOOGLE_GENAI_USE_GCA: 'true', GOOGLE_GENAI_USE_VERTEXAI: 'true'}, async () => {
+        const geminiStatusWithKey = await cliAccountStatus('gemini-cli', process.env, {refresh: true});
+        assert.equal(geminiStatusWithKey.logged_in, false, 'presence of a key does not prove authentication');
+        assert.equal(geminiStatusWithKey.credential_configured, true);
+        assert.equal(geminiStatusWithKey.credential_verified, false);
+        assert.equal(geminiStatusWithKey.method, 'gemini_api_key_configured_unverified');
+        assert.equal(geminiStatusWithKey.policy_blocked, false);
+        assert.equal((await callCli({name: 'gemini-cli', model: 'default'}, [{role: 'user', content: 'hello'}])).content, 'gemini response');
+        const call = (await gemini.calls()).at(-1);
+        assert.equal(call.geminiApiKeyPresent, true);
+        assert.equal(call.googleGenaiUseGca, 'false');
+        assert.equal(call.googleGenaiUseVertex, 'false');
+        assert.equal(call.home, call.cwd);
+        assert.equal(call.userProfile, call.cwd);
+        assert.ok(call.geminiHome.startsWith(call.cwd));
+        assert.deepEqual(JSON.parse(call.geminiSettings), {});
+      });
 
       const qwenResult = await callCli({name: 'qwen-code', model: 'default'}, [{role: 'user', content: 'hello'}]);
       assert.equal(qwenResult.content, 'qwen response');

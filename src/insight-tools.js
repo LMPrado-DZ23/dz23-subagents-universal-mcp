@@ -51,7 +51,7 @@ export async function estimateCost(router, {tool = 'delegate', prompt = '', prom
     note: known ? 'Upper bound: every call at the configured output limit on the most expensive listed target.' : 'Cost unknown for at least one target: configure DZ23_PRICES_FILE. Free tiers may still bill beyond their quota.'};
 }
 
-/** Account providers: which official CLIs are installed and logged in with an account (never an API key), and the OmniRoute gateway. */
+/** Account providers: installed CLI auth/key state and the OmniRoute gateway; never exposes credential values. */
 export async function accountStatus(router, {refresh = false} = {}) {
   const selected = selectedAccountProviders(process.env);
   const accounts = (await Promise.all(Object.keys(CLI_SPECS).map(name => cliAccountStatus(name, process.env, {refresh}))))
@@ -59,8 +59,8 @@ export async function accountStatus(router, {refresh = false} = {}) {
   const gateway = router.registry.omniroute;
   const discovered = cliDiscoverySummary();
   return {accounts, discovered, selection: process.env.DZ23_ACCOUNT_PROVIDERS || 'off', gateways: gateway ? [{provider: 'omniroute', configured: gateway.enabled, base_url: gateway.baseURL, tier: gateway.tier}] : [],
-    order: 'local models, then accounts (logged-in CLIs and account gateways), then free-tier APIs, then the rest; paid stays blocked without DZ23_ALLOW_PAID',
-    note: 'Only account CLIs with an approved runtime policy can be used; Gemini OAuth terms and Copilot/OpenCode/Cursor tool isolation remain unresolved and those adapters are blocked. The server never uses a CLI that is logged in with an API key.'};
+    order: 'local models, then eligible CLI and account gateways, then free-tier APIs, then the rest; paid stays blocked without DZ23_ALLOW_PAID',
+    note: 'Only CLI routes with an approved runtime policy can be used; a configured credential is not proof that it is valid. Gemini personal OAuth terms and Copilot/OpenCode/Cursor tool isolation remain unresolved and those modes are blocked.'};
 }
 
 /** Missions across projects for harnesses without MCP resources support. */
