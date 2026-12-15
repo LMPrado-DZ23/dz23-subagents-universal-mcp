@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "07674ddda6d815c7809590402b1bc745282ab37cacd74ec35c6c55650df79d70"
+      "sha256": "0f037782d6da326efe3e7b1cf61adf09e71f85c7c84b20ff790b6bbe7ab28b51"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -444,7 +444,7 @@
     },
     {
       "path": "native/workspace-napi/process-smoke.mjs",
-      "sha256": "6eed90a8a9b81742f967f30212eb0faf67e744e497dfc6b340234a9e21a5ff7a"
+      "sha256": "51b6f4ac12cd42b1f92eada5b8054c9c35040eae19968df34fc688dfa3a9f3d4"
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
@@ -536,7 +536,7 @@
     },
     {
       "path": "src/acp-process.js",
-      "sha256": "52f2f6dd090485417afbba558e65bf50bdb1b75683fad47092e12d8c0c712268"
+      "sha256": "13522b2f19b237c4b68cdf1f92e6041f2fce89995afeb2daccc5c24c23e9eda6"
     },
     {
       "path": "src/acp-readonly-filesystem.js",

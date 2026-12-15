@@ -162,6 +162,7 @@ class AcpProcessAgent {
       if (error?.code === 'windows_job_process_output_limit') {
         this.#outputError = processError('acp_process_output_limit', 'ACP process output exceeded its byte limit');
         this.#peer?.close(this.#outputError);
+        void this.#requestTreeTermination().catch(() => {});
         return;
       }
       this.#peer?.close(error);

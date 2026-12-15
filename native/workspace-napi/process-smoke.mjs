@@ -77,8 +77,9 @@ try {
   assert.deepEqual(nativeExitEvent && {type: nativeExitEvent.type, code: nativeExitEvent.code, signal: nativeExitEvent.signal ?? null},
     {type: 'exit', code: 0, signal: null}, `N-API callback must deliver its exit event; observed ${nativeEventTypes.join(',')}`);
   assert.equal(nativeEventError, undefined, `native process reported an error: ${JSON.stringify(nativeEventError)}`);
-  assert.deepEqual(await handle.waitRootExit(1_000), {code: 0, signal: null},
-    'a repeated root-exit query must return the cached exit result');
+  const repeatedRootExit = await handle.waitRootExit(1_000);
+  assert.equal(repeatedRootExit.code, 0, 'a repeated root-exit query must return the cached exit code');
+  assert.ok(repeatedRootExit.signal == null, 'a repeated root-exit query must preserve the optional signal contract');
   const marker = JSON.parse(await fs.readFile(markerPath, 'utf8'));
   assert.ok(Number.isSafeInteger(marker.pid) && marker.pid > 0, 'descendant fixture must publish its PID');
 
@@ -104,6 +105,7 @@ try {
 
   let forcedHandle;
   let forcedReady = false;
+  let forcedOutputTail = Buffer.alloc(0);
   let forcedExitEvent;
   let forcedEventError;
   try {
@@ -117,7 +119,10 @@ try {
     }, (callbackError, event) => {
       if (callbackError) forcedEventError = 'threadsafe_callback_error';
       else if (event?.type === 'error') forcedEventError = event.code;
-      else if (event?.type === 'stdout' && Buffer.from(event.data).includes(Buffer.from('ready\n'))) forcedReady = true;
+      else if (event?.type === 'stdout' && !forcedReady) {
+        forcedOutputTail = Buffer.concat([forcedOutputTail, Buffer.from(event.data)]).subarray(-6);
+        if (forcedOutputTail.includes(Buffer.from('ready\n'))) forcedReady = true;
+      }
       else if (event?.type === 'exit') forcedExitEvent = event;
     });
     const readyDeadline = performance.now() + 5_000;
