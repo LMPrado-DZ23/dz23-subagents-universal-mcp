@@ -2233,3 +2233,12 @@ EVIDENCE: validação manual pré-patch comparou os 86 IDs do JSON `DZ23_AUDITOR
 - O ledger §10 continua com 18/18 backlinks canônicos `NOT_MAPPED`; seus 18 hashes de proveniência correspondem às linhas da fonte exata, conforme verificação read-only registrada no checkpoint. A checagem de hash não resolve mapeamento semântico.
 
 EVIDENCE: `node --test --test-concurrency=1 test/dashboard-sandbox-420.test.js` -> exit 0, 22 PASS/0 FAIL/0 SKIP; `docker info` -> 29.9.3; consultas `docker ps -a` dos prefixos de teste vazias e imagem de stall ausente; CI `49563810800` para c155ded -> completed/success 19/19. Nenhum requisito pai foi promovido; denominação do tracker continua provisória.
+
+## G00 — verificador dos 18 hashes da matriz §10 — 2026-12-15
+
+- Criei `scripts/verify-g00-plan10-ledger.mjs`: recebe o Plano Master como arquivo local, confirma o SHA-256 integral esperado, extrai apenas os 18 critérios entre os delimitadores da seção 10, valida a sequência 1–18 e compara o hash NFC/UTF-8 de cada linha com o ledger `PLAN10-01..18`. A importação da função não executa a CLI.
+- `node scripts/verify-g00-plan10-ledger.mjs 'C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs\DZ23_PLANO_MASTER_V3.1_HARNESS_AGNOSTIC_10_DE_10.txt'` -> `G00_PLAN10_LEDGER=PASS source_items=18 ledger_items=18 source_sha256=164a71476f9f1a1c89205bcdc89cf976a56698df3fa235a729acb22242905d66 line_hash_mismatches=0`.
+- Quatro testes cobrem o ledger válido, SHA de arquivo divergente, texto/linha ausente e ID duplicado: `node --test test/g00-plan10-ledger.test.js` -> PASS 4/4. Suíte focal conjunta de verificadores G00 -> PASS 8/8; `npm run check` -> PASS, 195 JS/0 lint. É verificação de proveniência e integridade textual; os 18 backlinks para átomos canônicos continuam `NOT_MAPPED`, e as relações candidatas ainda não foram semanticamente aprovadas.
+- O documento do Plano permanece fonte externa ao Git. Reproduzir essa verificação em outro clone requer fornecer o arquivo exato; o resultado local não torna o Plano independente do artefato externo. Nenhum requisito nem denominador foi promovido.
+
+EVIDENCE: a fonte local foi lida como bytes; SHA-256 confere com o hash do ledger; 18 linhas fonte e 18 entradas PLAN10; zero divergências de hash; testes dos validadores G00 8/8; `npm run check` -> 195 JavaScript files, lint 0. Tracker permanece provisório 0/54 aceitos, 23 parciais, 31 pendentes; progresso oficial `NOT_VERIFIED`; release `NOT_RELEASE_READY`.
