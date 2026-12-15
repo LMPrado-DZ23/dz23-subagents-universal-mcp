@@ -701,3 +701,19 @@ EVIDENCE: revisões read-only Chandrasekhar e follow-ups -> erro 16/17 corrigido
 Paridade raw final do crosswalk restante U09/U10/U12: comparação Node do JSON e linhas Markdown confirmou 86 IDs únicos (32/29/25), todos presentes no JSON, tabela com 15 colunas e 0 divergências no campo fonte `recommended_disposition`. Resultado é preservação da auditoria, não aprovação de classes/merge.
 
 EVIDENCE: Node inline parse+comparison -> `86 rows / 86 unique / all source IDs / raw recommendations preserved / errors=[]`; gates locais após update: release/public/diff-check PASS.
+
+### Distribuição das recomendações raw dos quatro JSONs — 2026-12-15
+
+Para tornar visível o que o 823-ID parity check realmente representa, contei os valores de disposition/recommendation originais em cada JSON fonte já verificado por SHA e conferido contra as linhas primárias dos quatro drafts:
+
+| Lote | DISTINCT / retain_distinct | SUBCHECK | CONSTRAINT | CONDITIONAL | AGGREGATE | MERGE_DUPLICATE | NOT_VERIFIED | Total fonte |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| G00–G02/U01–U06 | 38 | 37 | 28 | 12 | 7 | 0 | 2 | 124 |
+| G03–G05/U07–U12 | 76 | 123 | 24 | 36 | 3 | 9 | 0 | 271 |
+| G06–G08/U13–U18 | 13 | 60 | 43 | 21 | 31 | 74 | 7 | 249 |
+| G09–G11/U19–U24 | 40 | 83 | 16 | 31 | 5 | 4 | 0 | 179 |
+| **Totais raw** | **167** | **303** | **111** | **100** | **46** | **87** | **9** | **823** |
+
+Os seis acréscimos locais `V31:P:G00:22–27` não pertencem aos 823 registros JSON; nas linhas dos drafts são `record_class=SUBCHECK` e ficam registrados separadamente. A distribuição acima descreve apenas rótulos consultivos das auditorias fonte. Em particular, `DISTINCT_REQUIREMENT`/`retain_distinct` (167) **não significa** requisito aceito nem 167 como denominador; cada proposição ainda depende de texto-fonte, obrigatoriedade, aplicabilidade, aceite observável, overlap e evidência. `MERGE_DUPLICATE` (87) continua sem aprovação: nenhuma dessas recomendações foi aplicada como redução do denominador. `SUBCHECK`, `CONSTRAINT`, `CONDITIONAL`, `AGGREGATE_GATE` e `NOT_VERIFIED` igualmente não determinam inclusão/exclusão por rótulo. Sem mudança de status, requisito ou denominador.
+
+EVIDENCE: JSONs `DZ23_AUDITORIA_ATOMIZACAO_{G00_G02_U01_U06,G03_G05_U07_U12,G06_G08_U13_U18,G09_G11_U19_U24}.json` sob `C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs`; `node scripts/verify-g00-atomization-parity.mjs 'C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs'` -> `G00_ATOMIZATION_PARITY=PASS source_ids=823 missing=0 unexpected=0 recommendation_mismatches=0 schemas=4`; distribuição contada separadamente por campo raw de cada lote; totais conferidos aritmeticamente para 823. Execução documental somente, não freeze.
