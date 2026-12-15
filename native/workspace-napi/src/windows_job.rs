@@ -137,8 +137,8 @@ mod win {
     use super::*;
     use napi::{
         bindgen_prelude::{
-            FromNapiValue, Function, JsObjectValue, JsValue, Object, PromiseRaw, ToNapiValue,
-            Unknown,
+            FnArgs, FromNapiValue, Function, JsObjectValue, JsValue, Object, PromiseRaw,
+            ToNapiValue, Unknown,
         },
         threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode},
         Env, JsDeferred, Status,
@@ -206,7 +206,7 @@ mod win {
     type EventTsfn = ThreadsafeFunction<
         EventEnvelope,
         Unknown<'static>,
-        (Unknown<'static>,),
+        FnArgs<(Unknown<'static>,)>,
         Status,
         true,
         false,
@@ -523,9 +523,8 @@ mod win {
             }
         }
         let raw = object.raw();
-        // SAFETY: this value is created in the TSFN callback's Env scope and is
-        // immediately returned to JavaScript by the same callback. `Unknown`
-        // is never retained after that callback returns.
+        // SAFETY: the value is created in this TSFN callback's Env scope and is
+        // immediately returned as one callback argument; it is never retained.
         Ok(unsafe { Unknown::from_napi_value(env.raw(), raw)? })
     }
 
@@ -1316,7 +1315,9 @@ mod win {
                 .build_threadsafe_function::<EventEnvelope>()
                 .callee_handled::<true>()
                 .max_queue_size::<EVENT_QUEUE_SIZE>()
-                .build_callback(|ctx| to_js_event(ctx.env, ctx.value).map(|event| (event,)))
+                .build_callback(|ctx| {
+                    to_js_event(ctx.env, ctx.value).map(|event| FnArgs { data: (event,) })
+                })
                 .map_err(|_| napi::Error::from_reason(START_NO_PROCESS))?;
             let tsfn = Arc::new(tsfn);
             let (deferred, promise, slot) = make_deferred::<WindowsJobProcess>(&env)?;

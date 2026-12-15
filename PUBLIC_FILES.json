@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "b4079a170013bee3bf9b885ee30c90f742b13b58bc8d312f2e361c35ca64ccac"
+      "sha256": "a44d466166b09b21d0d97edbe3fdc9bf9464f86a8bc3e54666ede15e945adac6"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -460,7 +460,7 @@
     },
     {
       "path": "native/workspace-napi/src/windows_job.rs",
-      "sha256": "9088a859416d7eb1ed4806c698aac35b500ec2765f1453cc7c27718c7397a62c"
+      "sha256": "0743fb9a46742a5b1fdbdcaf72175a2e4c3360c5951daafb63db55a1569bd6a8"
     },
     {
       "path": "package-lock.json",
