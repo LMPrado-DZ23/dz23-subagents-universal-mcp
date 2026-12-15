@@ -224,7 +224,7 @@
     },
     {
       "path": "docs/G00_MERGE_DUPLICATE_CANDIDATE_LEDGER_DRAFT.md",
-      "sha256": "8fed446b817a819b06c4bcf8f9c94f781bcb66e10f73edb3631fa853cb1c7571"
+      "sha256": "3fe964f7ebfa5882dbca069685d0198a533248e5babd066d9fefa4633464ef99"
     },
     {
       "path": "docs/G00_OFFICIAL_RUNTIME_INTERFACE_AND_LICENSE_AUDIT.md",
@@ -300,7 +300,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "0d306c4e1341675fc25a3bd5bdb94b52a2da82f12d71efc0c05e74af2cbc4e76"
+      "sha256": "17fc755b1ba13dd10bc44689e3f83acee00e29d295704b022341662bcf9c52f2"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -340,7 +340,7 @@
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO.json",
-      "sha256": "b938ba132fe138fb778291c6d4bb64421847c2d28125aeae3180d56c5e338c8a"
+      "sha256": "6817b77c1a8ce9124516b9d91b835664957fccb983097bf3dc03f346202af8f1"
     },
     {
       "path": "docs/MEMORY_STORE_RECOVERY_RTO_SAMPLES.json",
