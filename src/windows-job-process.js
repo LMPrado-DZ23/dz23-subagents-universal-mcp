@@ -11,6 +11,7 @@ const CLEANUP_TIMEOUT_MS = 5_000;
 const DEFAULT_START_TIMEOUT_MS = 5_000;
 
 function safeError(code, message) { return Object.assign(new Error(message), {code}); }
+function validWindowsExitCode(value) { return Number.isSafeInteger(value) && value >= 0 && value <= 0xFFFFFFFF; }
 
 function validateOptions(options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('options must be an object');
@@ -260,7 +261,7 @@ export class WindowsJobChild extends EventEmitter {
     if (event.type === 'exit') {
       if (this.#exitSeen) return;
       const signal = event.signal === undefined ? null : event.signal;
-      if (!(event.code === null || Number.isInteger(event.code))
+      if (!validWindowsExitCode(event.code)
           || !(signal === null || (typeof signal === 'string' && /^SIG[A-Z0-9]+$/.test(signal)))) return this.#fail();
       this.#exitSeen = true;
       this.exitCode = event.code;
@@ -398,7 +399,7 @@ export class WindowsJobChild extends EventEmitter {
     if (!this.#handle || this.#disposed) return Promise.reject(safeError('windows_job_process_closed', 'Windows process is unavailable'));
     return Promise.resolve().then(() => this.#handle.waitRootExit(timeoutMs)).then(result => {
       const signal = result?.signal ?? null;
-      if (!result || !(result.code === null || Number.isInteger(result.code))
+      if (!result || !validWindowsExitCode(result.code)
           || !(signal === null || (typeof signal === 'string' && /^SIG[A-Z0-9]+$/.test(signal)))) throw safeError('windows_job_process_native_error', 'Windows process exit wait failed');
       return {code: result.code, signal};
     }, () => { throw safeError('windows_job_process_native_error', 'Windows process exit wait failed'); });

@@ -347,6 +347,18 @@ test('normalizes an omitted null signal from the native N-API result', async () 
   assert.equal(child.signalCode, null);
 });
 
+test('rejects Windows exit codes outside the native DWORD range', async () => {
+  for (const code of [-1, 0x1_0000_0000, Number.MAX_SAFE_INTEGER + 1, null]) {
+    const fixture = addonFixture({onWait: async () => ({code})});
+    const child = await startWindowsJobProcess(options(), {addon: fixture.addon});
+    await assert.rejects(child.waitRootExit(100), error => error.code === 'windows_job_process_native_error');
+
+    const exitFailure = listenError(child);
+    fixture.emit({type: 'exit', code, signal: null});
+    assert.equal((await exitFailure).code, 'windows_job_process_native_error');
+  }
+});
+
 test('root exit confirms descendant cleanup before disposing native handles', async () => {
   let attempts = 0;
   const fixture = addonFixture({onTerminate: async () => {

@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "43390d0843864f2c20df7fa2fff9f832f18ba3c308e39382723a6497f51f822c"
+      "sha256": "945294d40b9d3c99c0ee4085bf5e0b43dc25020ebf3ed4f62ae71a6f87102213"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -960,7 +960,7 @@
     },
     {
       "path": "src/windows-job-process.js",
-      "sha256": "975b3be6c6c2f25eadee670f0f9a7429e502a0c9c54b54892300a30c0c74868b"
+      "sha256": "9c2c26f9bc59d292445ea60112781276bfa292a15e82d1b40a50fec2aae1fe03"
     },
     {
       "path": "src/workspace.js",
@@ -1276,7 +1276,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "ef6e21f8744eaf9cc61d78ab8237a8f53df9e67de1c40edbe161cb9aec224116"
+      "sha256": "0312a96676c125eb83f748e8b7260ba9c23f3da475d14932ea7aba6d8ca149f1"
     },
     {
       "path": "test/workspace.test.js",
