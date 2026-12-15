@@ -300,7 +300,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "d5ce5e81094d2afe962acdb6d10c49b0b8ec3847ad4117fa3a9c9b5e6c39642f"
+      "sha256": "a1d38c6b56451ad65f08a2d9941eac64ef08ffa67ebd8f45d745f47e8b2c9619"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -316,7 +316,7 @@
     },
     {
       "path": "docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md",
-      "sha256": "38d5920196f2e128dfed6d8fb91be387aff1bc8defc6758b3e10198de34e58dc"
+      "sha256": "f24954f4286e6b84ab20abfeb245a1273c68b47927ce090c24c6c05ad44f693d"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",

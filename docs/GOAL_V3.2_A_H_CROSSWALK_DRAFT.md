@@ -61,6 +61,60 @@ Para cada H, o adendo requer comando, versão, SHA, ambiente, exit code, evidên
 
 EVIDENCE: leitura do Plan §3–§5/§10, GOAL §5–§7 e adendo A/H; inventário independente read-only -> 36 IDs-pai presentes, mas compostos; links H aqui explicitamente analíticos; G00 continua aberto. Este documento não congela nem recalcula o roll-up.
 
+## Reauditoria independente da granularidade A/H — 2026-12-15
+
+Revisões documentais read-only no branch `codex/goal-v3.1-g03`, SHA `2d3bc992b5fc77cf295ecbbec7ca0b2749500896`, compararam o adendo V3.2 com os masters V3.1, este crosswalk e a traceability. A relação A→G/U da tabela original é declarada pelo adendo; qualquer vínculo A/H→§10 ou H→G/U permanece **ANALYTICAL / NOT SOURCE DECLARED**. As observações abaixo refinam lacunas de cobertura, não aprovam IDs, equivalências, critérios, status ou denominador.
+
+### A01–A09 — proposições ainda não cobertas integralmente por §10
+
+| A | Vínculo A→G/U declarado | Lacuna de aceite/§10 encontrada | Evidência necessária para decidir cobertura |
+|---|---|---|---|
+| A01 | G00–G01 | Baseline (§10.02) e clientes/contratos (§10.03) são parciais; critério de paridade com referência e completude do inventário não têm aceite direto demonstrado. Benchmark é A08/H16, não requisito presumido de A01. | Inventário com escopo/método; baseline no SHA; versões/capacidades comparadas; critério explícito de paridade e limites. |
+| A02 | G01–G03 | §10.03 cobre contratos MCP/clientes apenas em parte; não prova separação de HostAdapter/ModelProvider/AgentRuntime, migrações e compatibilidade das APIs públicas nem todos os campos runtime. | Schemas e contratos versionados, validação runtime, testes de migração/compatibilidade, campos de resultado e classes de erro, proteção de segredo. |
+| A03 | G02/G08 | §10.12 cobre apenas execução conforme política/sandbox; não fecha os cinco perfis, broker, path/link/dependency/egress, cancelamento da árvore, diff/integridade e preservação de alterações locais. | Matriz perfil→permissão; provas de recusa/isolamento; adversarial; cancelamento/efeitos; diff e mudanças locais preservados. |
+| A04 | G03–G06 | §10.06/.07/.08/.14 cobrem partes de jobs, orçamento, retries e backup; não demonstram juntos matriz completa de estado/falha, sessões portáveis, reconciliação de efeito externo e ledger atômico. | Crash/restart/concorrência por store, transições, handoff, reconciliação, reservas/liquidações e falha incerta. |
+| A05 | G05/G09 | Não há vínculo §10 específico declarado para autenticação oficial e tarefa real por par host/runtime; testes de provider ou versão detectada não homologam CLI real. | Resultado por par com auth oficial, tarefa, versão, SHA, plataforma, capacidade e limite/quota observado. |
+| A06 | G07–G09 | §10.03/.18/.14 são adjacentes, mas não cobrem catálogo canônico MCP/CLI, extensão apenas se suportada e ciclo idempotente/reversível de setup/update/uninstall/rollback por host. | Mapa operação→host/MCP/CLI, testes por operação e lifecycle reversível, documentação por host. |
+| A07 | G07–G09 | §10.06/.09 são parciais; não equivalem ao fluxo integrado de swarm, conflito, reviewer distinto, rescue, handoff e integração sem sobrescrita. | Tarefa real no SHA, papéis identificados, falha semeada, conflito, patch isolado, preservação da base e integração autorizada. |
+| A08 | G06/G10 | §10.15/.16 são parciais; não cobrem por si observabilidade, distribuição reproduzível, artefato final e resultados brutos comparáveis. | Telemetria real; protocolo congelado; dados comparáveis; pacote/SBOM/licenças/proveniência/scans ligados ao mesmo SHA. |
+| A09 | G11 | Não há critério §10 único para homologar H01–H18, revisar independentemente SHA final e artefato instalado e demonstrar todos os MUST do perfil completo. | Evidência H por perfil, artefato/SHA correspondentes, auditoria independente, achados/retestes e gates obrigatórios completos. |
+
+Resultado conservador: A01–A09 já têm vínculos G declarados e relacionados no Plan; lacuna observada é a granularidade e a cobertura integral do crosswalk §10, não ausência automática em G/U. Não inferir requisitos adicionais ou equivalência sem comparar objeto, comportamento e aceite da cláusula normativa.
+
+### H01–H18 — cenário e aceite não se reduzem a um link transversal
+
+Para todas as linhas seguintes, a fonte de cenário é o adendo L45; os campos de prova comuns estão em L46. Os vínculos G/U/§10 candidatos permanecem os da tabela H acima e não são equivalência aprovada.
+
+| H | Prova de aceite distintiva que precisa ser demonstrada além de citar o cenário | Limite de cobertura atual |
+|---|---|---|
+| H01 | Para cada OS efetivamente anunciado, provar instalação limpa, update/uninstall/rollback e preservação da configuração; fixar versões/arquiteturas do perfil. | §10.14 sozinho não prova todo lifecycle/preservação. |
+| H02 | Executar tarefa real e autenticada separadamente para Claude Code→Gemini CLI e Claude Code→Qwen Code, com resultado por par. | Contrato MCP ou inferência de modelo não prova execução de CLI. |
+| H03 | Identificar e provar combinações reais de ≥3 hosts e ≥3 runtimes; incluir Gemini e Qwen no perfil completo. | A contagem mínima não identifica/valida cada combinação; versões/OS/transporte ainda faltam. |
+| H04 | Provar sem escrita a revisão read-only e, separadamente, detecção reproduzível de defeito semeado. | Independência da revisão não prova no-write nem detecção. |
+| H05 | Reproduzir defeito, registrar teste falhando antes e passando depois e ligar a correção ao patch isolado. | A fonte não fixa limite de patch; não inventar threshold. |
+| H06 | Provocar conflito paralelo, usar reviewer independente e demonstrar integração sem sobrescrever base/mudanças locais. | Jobs concorrentes ou revisão isolada não provam integração segura. |
+| H07 | Testar background/status/result/pause/resume/cancel e recuperar crash/restart/orphan com transições confirmadas. | Restart parcial não prova lifecycle/reconciliação integral. |
+| H08 | Provar conteúdo/requisitos preservados e não duplicação no handoff entre hosts; declarar `HANDOFF_CONTEXT_ONLY` quando import nativo não foi provado. | Contexto portátil não equivale a importação nativa. |
+| H09 | Injetar quota/timeout/indisponibilidade, separar fallback de provider vs runtime e reconciliar efeitos incertos antes de retry. | §10.07/.08 não provam semântica de efeito externo completa. |
+| H10 | Provar ledger concorrente e bloqueio de custo desconhecido/pago sem autorização sob a política aprovada. | Fixtures locais não provam autenticação/spend real nem política integral. |
+| H11 | Cobrir por superfície/perfil todas as classes: isolamento, injection, traversal, symlink, egress, secrets, IDOR, privilege escalation, replay e recursion. | Um gate/teste isolado de segurança não fecha a campanha. |
+| H12 | Demonstrar backup, restore, migração e rollback com integridade por store/versão e medidas de recuperação aplicáveis. | §10.14 cita recovery, mas não torna migração automaticamente verificada. |
+| H13 | Homologar clientes/transports MCP realmente anunciados em negotiation/schema/error/cancelamento por combinação. | Fixtures/Inspector são parciais, não a matriz de clientes reais. |
+| H14 | Reconciliar o inventário autoritativo de cada ferramenta existente com uma asserção/regressão correspondente. | CI genérico sem mapeamento ferramenta→teste não prova “todas”. |
+| H15 | Ligar release reproduzível, SBOM/licenças/proveniência/scans/docs sincronizadas ao mesmo SHA e artefato, com política de scan explícita. | SBOM isolado não prova release completo nem sincronização. |
+| H16 | Congelar protocolo e comparar codex-plugin-cc e baseline DZ23 nas dimensões/tarefas/ambiente/orçamento/amostras/resultados brutos exigidos. | Golden set/holdout (§10.15) não equivale ao benchmark comparativo completo. |
+| H17 | Revisor independente auditar SHA final e artefato instalado e demonstrar a correspondência entre ambos. | Hash/SBOM sem revisão independente não satisfaz o caso. |
+| H18 | Provar classificação verdadeira de falhas externas e rótulo real-vs-fixture para cada integração/teste no inventário. | Não há vínculo §10 direto demonstrado; equivalência com erro unitário é especulativa. |
+
+### Aplicabilidade e evidência por caso
+
+- O adendo define cinco perfis operacionais em §06. §15 estabelece o perfil completo como meta 10/10 e permite entregar perfis parciais com escopo explícito, mas não liga literalmente cada H a todo perfil parcial anunciado. A aplicabilidade H→perfil permanece `UNKNOWN` até uma matriz de escopo; respeitar as condições explícitas como “quando anunciado” em H01/H13 e a exigência de Gemini/Qwen para perfil completo em H03.
+- O adendo L46 exige para **cada caso** comando, versão, SHA, ambiente, exit code, evidência redigida e resultado esperado/observado. A traceability, na data da auditoria, informa que nenhum H01–H18 possui esses campos juntos nos documentos examinados; registros parciais não sobem para `VERIFIED_REAL`.
+- Nenhum H01–H18 foi considerado ausente da sequência normativa: estão todos enumerados em L45. O achado é falta de matriz por perfil/combinação e de prova caso a caso, não uma permissão para excluir casos.
+- Esta reauditoria é documental e não executa os testes. Status, gates, denominador e `NOT_RELEASE_READY` permanecem inalterados.
+
+EVIDENCE: reauditorias read-only dos mapas A01–A09, H01–H18 e GOAL §10 no HEAD acima; nenhuma chamada a provider, nenhum teste e nenhuma aprovação de equivalência. Reconcile item por item no ledger canônico antes de G00 freeze.
+
 ## V3.2 §15 — referência ao crosswalk dedicado
 
 As obrigações de 10/10, bloqueios externos, perfis parciais, entregáveis,
