@@ -22,8 +22,10 @@ if (mode === '--descendant') {
     cwd: path.dirname(markerPath),
     env: {...process.env},
     stdio: 'ignore',
-    windowsHide: true
+    windowsHide: true,
+    detached: true
   });
+  descendant.unref();
   descendant.once('error', error => {
     console.error(`Could not start descendant fixture: ${error.message}`);
     process.exitCode = 3;

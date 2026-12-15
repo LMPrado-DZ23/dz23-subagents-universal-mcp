@@ -136,7 +136,7 @@
     },
     {
       "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
-      "sha256": "c956efd6b2f41548aa8d9f3dba9ed607b0c811215add12a5d45e7bb9249e86c3"
+      "sha256": "494d8b5ebf4948accaf31f0fc9b52b4fa923d583948ef9044d912f9cf599840f"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -296,7 +296,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "46c57abc92d144b40b610458bd3b031f4a82c4d11cdf9c8e3bc1b218d98d39a3"
+      "sha256": "756943a838f67240863e2d301fcee4c3f97b3c18de5b7707ddb8e98bc691d39b"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -960,7 +960,7 @@
     },
     {
       "path": "src/windows-job-process.js",
-      "sha256": "2cdaee370cd080255efef1a9820e9f447778287f5b757ea9f3911f4ecaaadd8a"
+      "sha256": "71d3ceda94a622e6e57239a6a31874e517fd0674e91dbef5f87186af527ec58e"
     },
     {
       "path": "src/workspace.js",
@@ -1000,7 +1000,7 @@
     },
     {
       "path": "test-fixtures/windows-acp-descendant.mjs",
-      "sha256": "e120560af2a2d5b816ee9db12b9793eee687aeaf1878339118ae10ba71194f58"
+      "sha256": "5916bc947c44148ee5d02ada015f0b2d820ae38689219701402e625c70f8a83c"
     },
     {
       "path": "test/account-providers-430.test.js",
@@ -1276,7 +1276,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "1e65847b2d1480690b3b6f933c74fd439585b649fe5fb9a75d9ed018defce904"
+      "sha256": "9c15144d293c360486cf13cff040daf2bbd98ab4b2f270f986779b4af72b67e0"
     },
     {
       "path": "test/workspace.test.js",

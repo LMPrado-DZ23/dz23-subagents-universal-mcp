@@ -1859,3 +1859,7 @@ Run `49461894632` avançou até a chamada nativa e revelou que o objeto JS `Root
 ### Terceiro smoke Windows — heartbeat descendente
 
 Run `49462355942` falhou no requisito de que o heartbeat do filho continue aumentando depois que a raiz sai. Build, unit tests do supervisor e smoke de workspace passaram; o passo de contenção confirma que a raiz saiu, mas `ticks` não avançou. A evidência antiga não registrava se o PID ainda existia nem os valores de ticks; causa permanece `NOT_VERIFIED`. Fixture agora atualiza o mesmo arquivo diretamente, com polling resiliente por até 5 s; smoke reporta se o PID morreu ou se a contagem ficou parada, com diagnóstico. Tentativa de build MSVC local não iniciou por `link.exe` ausente; compilação e runtime nativos dependem do CI Windows. Revisão e CI para o diff diagnóstico pendentes.
+
+### Causa da falha de heartbeat isolada — fixture Node no Windows
+
+A fixture foi reproduzida localmente sem o addon nativo: Node raiz com filho `detached:false` terminou e o filho também encerrou (`ticks 0 -> 0`). Com `detached:true` mais `unref()` no filho, ele persistiu e atualizou ticks de 0 para 7 em 800 ms. A falha no run `49462875005` era comportamento da fixture/libuv ao encerrar a raiz, não evidência suficiente contra o Job Object do DZ23. Corrigi a fixture para desacoplar a vida do filho da raiz; o CI Windows do novo SHA é o primeiro teste de contenção integrado válido. A integração continua sem promoção até esse runtime passar.

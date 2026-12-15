@@ -12,7 +12,7 @@ function addonFixture({onStart, onWrite, onTerminate, onWait} = {}) {
   const state = {events: [], writes: [], closes: 0, terminations: 0, disposals: 0, waits: 0};
   let emit;
   const addon = {
-    agent_process_abi_version: () => 1,
+    agentProcessAbiVersion: () => 1,
     WindowsJobProcess: {start: async (opts, callback) => {
       state.options = opts;
       emit = callback;
@@ -48,7 +48,7 @@ test('validates command, cwd, args, env and byte limits before invoking native c
 });
 
 test('rejects missing or mismatched ABI without exposing provider details', async () => {
-  const mismatch = {agent_process_abi_version: () => 2, WindowsJobProcess: {start: async () => { throw new Error('must not run'); }}};
+  const mismatch = {agentProcessAbiVersion: () => 2, WindowsJobProcess: {start: async () => { throw new Error('must not run'); }}};
   await assert.rejects(startWindowsJobProcess(options(), {addon: mismatch}), error => error.code === 'windows_job_process_abi_mismatch');
   await assert.rejects(startWindowsJobProcess(options(), {addon: {}}), error => error.code === 'windows_job_process_abi_mismatch');
 });

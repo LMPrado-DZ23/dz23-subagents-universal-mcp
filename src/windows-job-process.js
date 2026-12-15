@@ -53,8 +53,8 @@ async function waitUntilDeadline(promise, deadline, message) {
 
 function validateAddon(addon) {
   let version;
-  try { version = addon?.agent_process_abi_version?.(); } catch {}
-  if (typeof addon?.agent_process_abi_version !== 'function' || version !== ABI_VERSION
+  try { version = addon?.agentProcessAbiVersion?.(); } catch {}
+  if (typeof addon?.agentProcessAbiVersion !== 'function' || version !== ABI_VERSION
       || typeof addon.WindowsJobProcess?.start !== 'function') {
     throw safeError('windows_job_process_abi_mismatch', 'Windows process addon is unavailable or has an unsupported ABI');
   }
