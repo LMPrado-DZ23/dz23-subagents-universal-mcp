@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "59c6e9c95f2f46d9c45352c542c74265509800f905b63d06463741f19db99d41"
+      "sha256": "5b2b247885845d00d087e247474e3e72b9d5c6967f6e1e747728cbbd94f8396f"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -192,7 +192,7 @@
     },
     {
       "path": "docs/G00_CANONICAL_REQUIREMENT_RECONCILIATION_DRAFT.md",
-      "sha256": "0614579356878fd83bb9f635a6c69f2165ecc3ae0c9ff55c0c09575f023498a4"
+      "sha256": "ccd98f4460d802e59cfb9999e359c1ac333a4df22e058c6307ca294e71b81ad7"
     },
     {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
@@ -205,6 +205,10 @@
     {
       "path": "docs/G00_EXECUTION_COMPLETION_GATES_DRAFT.md",
       "sha256": "d5672edd1cb37b30cf2df75f4ddbcc409295bc6b7ee7a9698d1420416a6514da"
+    },
+    {
+      "path": "docs/G00_F_REFERENCE_DISPOSITION_LEDGER_DRAFT.md",
+      "sha256": "09985bc9371deca4d35ff698495a2eb46711536555adf7e1f957587c12ee0968"
     },
     {
       "path": "docs/G00_G03_U08_RECONCILIATION_DRAFT.md",
@@ -239,6 +243,10 @@
       "sha256": "a163f6481f00b9828a7139593451077b503697310de69de399112e95f13cbe96"
     },
     {
+      "path": "docs/G00_GOAL_SECTION_SOURCE_LEDGER_DRAFT.md",
+      "sha256": "7cdf04122813ce09c3b101b8e95dd2e4043f7fa722fc8d4010cf03972964340c"
+    },
+    {
       "path": "docs/G00_GOAL_SPLIT_REVIEW_SYNTHESIS_DRAFT.md",
       "sha256": "c643b6bff4e464401e200477c4b679331a3c68d6b77475dad6db2a0685326a4b"
     },
@@ -263,6 +271,10 @@
       "sha256": "a8b164450b6156e379412d3df063108e4e9c003e38c7793a7cce858eb5f2380b"
     },
     {
+      "path": "docs/G00_PLAN_SECTION_SOURCE_LEDGER_DRAFT.md",
+      "sha256": "471cdadd4bd2dc3e954b96cf10118eb8de557c479e193fcfaa281ead8f93e992"
+    },
+    {
       "path": "docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md",
       "sha256": "4c1ae0476beec5a26f583534669abcdf49d0f95ca7d8e75088dcbd58459a1042"
     },
@@ -284,7 +296,7 @@
     },
     {
       "path": "docs/G00_V32_CLAUSE05_UX_PARITY_CROSSWALK_DRAFT.md",
-      "sha256": "90c89b41b07678f070894dd2db015cadcb30cf65a093157376583c30e316ee67"
+      "sha256": "8dc07bf2f888e22141c29baa9c6aa6304adde07a2c6bc28a180d62df49dc9f99"
     },
     {
       "path": "docs/G00_V32_CLAUSE06_EXECUTION_WORKSPACE_CROSSWALK_DRAFT.md",
@@ -320,7 +332,7 @@
     },
     {
       "path": "docs/G00_V32_CLAUSE14_HOMOLOGATION_CROSSWALK_DRAFT.md",
-      "sha256": "49e356c9d019af844014e85ffd25c486675ee023ec218b8960c3243e64660137"
+      "sha256": "606ac1ecbead356a26d0e7da973178f7214de79eb60912a6d0a5aa9e37cfb4b7"
     },
     {
       "path": "docs/G00_V32_CLAUSE15_10_OF_10_DELIVERY_CROSSWALK_DRAFT.md",
@@ -328,11 +340,11 @@
     },
     {
       "path": "docs/G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md",
-      "sha256": "d4b7bfb62029d588480f82f8c0a1adafb23578c31e82042aa62560b630400def"
+      "sha256": "0fc1d623e88e44f51ddb706d998f13028c339a984c895768db672e87bc7858e2"
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "8281b2498716a51be72f88dabb9cf2176be4f6faeca148cba338c159dfecf92e"
+      "sha256": "32096d065d9a135e6f45a31fc785b4c8ead84e48529ea28d84e732cd7aa9e880"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -439,6 +451,18 @@
       "sha256": "1a32f46fcfc4788f76dda466e53197838ffb3bc20c17ef350a143137e8683ee5"
     },
     {
+      "path": "docs/specification/DZ23_GOAL_MASTER_V3.1_EXECUCAO_UNIVERSAL_10_DE_10.txt",
+      "sha256": "981cdb3657f31aa5c49207084e32d1c7f322bfeaf190aeb4e055c3adb06521df"
+    },
+    {
+      "path": "docs/specification/DZ23_PLANO_MASTER_V3.1_HARNESS_AGNOSTIC_10_DE_10.txt",
+      "sha256": "164a71476f9f1a1c89205bcdc89cf976a56698df3fa235a729acb22242905d66"
+    },
+    {
+      "path": "docs/specification/README.md",
+      "sha256": "68d55e986a9fa5562a2c0a12d48db91d157f0fedfad8f1e6fc6142ca0a70b7df"
+    },
+    {
       "path": "native/workspace-napi-probe/Cargo.lock",
       "sha256": "86fbd542beea4fde04dd994c968f29fe41ace9cd5e17aada713d37093742b893"
     },
@@ -512,7 +536,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "ef75a9aec6a4147863f2d9d617c04a31e213a50a28a1bc634b510bae2afaf37d"
+      "sha256": "77c374c48e4f8ac81a93ce8176d2181ec1c1b76d7f4ab4ef68283cb6e6bdb3e9"
     },
     {
       "path": "scripts/audit-public-files.mjs",
@@ -581,6 +605,10 @@
     {
       "path": "scripts/verify-g00-plan10-ledger.mjs",
       "sha256": "1e6ff420f19f528c9f8f3d6cb14d57805462e04d88917973e1a6703b1f715367"
+    },
+    {
+      "path": "scripts/verify-g00-source-snapshots.mjs",
+      "sha256": "d621047b13651e21ffee65604d2d6ca3cab9f1f298b3526ccf5287cca7aab2c8"
     },
     {
       "path": "scripts/verify-release-tag.mjs",
@@ -1211,6 +1239,10 @@
       "sha256": "a0ddeac7b9daeca086ce5b7a6e886d36e1a353efe55a51b5475d628692be0069"
     },
     {
+      "path": "test/goal-source-snapshots.test.js",
+      "sha256": "8f2066468c91384a75a429c54f0d27a25e0600dedd18caea813b7f1ea6f7257b"
+    },
+    {
       "path": "test/hardening-audit.test.js",
       "sha256": "603ae76fd2f0de84081bb91e146ea7c3a663b70707786d2e04380800029e06ed"
     },
@@ -1416,7 +1448,7 @@
     },
     {
       "path": "test/workspace.test.js",
-      "sha256": "ae9b99b35cad9690eb6894a46745dc69e21dab821cadeb9da4011e11dd6b34de"
+      "sha256": "95e4c9e528bfd97cf6861d69e3eefa1da4b2874c795e94fa65ad579f51e4138b"
     }
   ]
 }

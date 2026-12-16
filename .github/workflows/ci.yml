@@ -183,6 +183,8 @@ jobs:
           node-version: '22'
       - name: Manifest integrity and secret patterns
         run: npm run check:release
+      - name: Versioned GOAL source snapshot integrity
+        run: npm run check:goal-sources
       - name: Tracked files match the audited allowlist
         run: npm run check:public
 

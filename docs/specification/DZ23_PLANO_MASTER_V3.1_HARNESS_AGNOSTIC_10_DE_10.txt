@@ -1,0 +1,1073 @@
+DZ23 SUBAGENTS UNIVERSAL MCP
+PLANO MASTER V3.1 — HARNESS AGNOSTIC — META 10/10
+Documento normativo de produto | 09/12/2026
+Companheiro obrigatório: DZ23_GOAL_MASTER_V3.1_EXECUCAO_UNIVERSAL_10_DE_10.txt
+
+1. VISÃO, ESCOPO E PRECEDÊNCIA
+O DZ23 é infraestrutura permanente de orquestração, agentes, memória, ferramentas, execução e governança. Harness, modelo, provedor e ambiente são intercambiáveis. O executor da implementação não é dependência do produto. Evoluir o repositório existente, preservar funções úteis e contratos públicos. Não criar projeto paralelo sem ADR e autorização quando alterar escopo. Este Plano define O QUÊ; o GOAL V3.1 define COMO. Ambos substituem V2/V3 e instruções antigas. Anexo histórico é evidência secundária, não ordem de execução. Nenhuma nota histórica comprova código. Produto atual NOT_VERIFIED.
+
+Escopo obrigatório: núcleo local universal, quatro modos M1–M4, três clientes reais (Codex, Claude Code e terceiro independente), dois provedores independentes reais, handoff bidirecional, memória durável, agentes, ferramentas restritas, instalação, recuperação e segurança. Codex e Claude são alvos de teste, nunca dependências de runtime. Alvos adicionais: Gemini CLI, Cursor, OpenCode, Cline, Roo Code, GitHub Copilot, OpenBot e demais integrações existentes; homologar individualmente e publicar matriz honesta. Preservar suporte existente a Quest, Hermes, DeepSeek, ChatGPT e OmniRoute quando encontrado; distinguir gateway, harness, cliente e provider conforme capacidade real. Não presumir acesso, licença ou API.
+Perfis: local single-user stdio e multiprocess no mesmo host obrigatórios; HTTP gateway e HTTP native preparados por contrato e testados conforme capacidade e escopo autorizado. Ativação externa, OAuth nativo, multiusuário distribuído e execução arbitrária não autorizados automaticamente. Se já forem requisitos aprovados, permanecem no denominador até verificação; não rebaixar escopo. Multimodalidade e streaming amplo são expansão salvo obrigação existente. Perfil universal local não implica enterprise remoto.
+
+2. ARQUITETURA E CONTRATOS
+Dependências apontam dos adaptadores para portas do domínio, nunca do domínio para SDK de fornecedor. Composição: clientes/harness adapters -> transporte MCP/CLI/API local -> policy/authz -> orquestrador -> task/job scheduler -> agentes/tools/provider adapters. MemoryStore, JobStore, BudgetLedger e EvidenceStore sustentam estado; observabilidade transversal. Usar interfaces idiomáticas da stack, sem reescrever por estética. Um processo pode compor componentes no modo simples; multiprocess usa coordenação transacional. Definir schemas versionados e compatibilidade de leitura/escrita. MCP client e server são papéis distintos; servidor não controla automaticamente outros clientes. Ações de agentes nativos exigem integração comprovada. Preferir APIs/CLIs oficiais autorizadas; nenhuma extração de cookies, credenciais ou evasão de quotas.
+Glossário: projeto = fronteira de acesso; missão = objetivo e orçamento; tarefa = unidade lógica; job = tentativa executável; sessão de transporte = conexão MCP; checkpoint = estado persistido de retomada; lease = direito temporário de execução; epoch/fencing = versão monotônica de autoridade; evidência = artefato verificável associado a SHA e ambiente. Estados mínimos TaskState: PENDING, READY, RUNNING, BLOCKED, SUCCEEDED, FAILED, CANCELLED; JobState: QUEUED, LEASED, RUNNING, RETRY_WAIT, SUCCEEDED, FAILED, CANCELLED, DEAD_LETTER, RECONCILIATION_REQUIRED. Validar transições no servidor; terminal não reabre sem nova tentativa registrada; job sucesso não implica tarefa aceita. Efeitos externos incertos ficam em reconciliação. Transações e constraints garantem integridade; usar outbox quando necessário.
+
+3. ROADMAP CANÔNICO (única numeração)
+G00 BASELINE (sem dependência): comparar SHA, ZIP, branch, tag, npm, README e changelog; identificar fonte de verdade sem alterar tags; reproduzir em checkout limpo com lockfile; executar npm run check, npm test, npm run check:release, npm run check:public se existentes; inventariar scripts reais e equivalentes. Registrar falhas, não apagar testes. Corrigir contaminação ambiental com regressão. Gate: fonte de verdade, baseline reproduzível, matriz de requisitos, limites iniciais, riscos e revisão independente. Se baseline falhar, corrigir causa ou isolar bloqueio e não promover dependentes afetados.
+G01 CONTRATO E GOVERNANÇA (G00): glossário projeto/missão/tarefa/job/sessão/checkpoint/lease/tentativa/evidência; revisão MCP declarada conforme SDK e especificação efetivamente usada; schemas de entrada/saída, erros JSON-RPC, handshake, capabilities, tools/list, tools/call, cancelamento e notificações conforme revisão. Selecionar ao menos três clientes reais prioritários, incluindo Codex e Claude Code quando autorizados e disponíveis, mais um cliente independente conforme acesso, incluindo clientes DZ23 efetivamente usados; outros best-effort. Fixtures e smoke reais, matriz OS/runtime/arquitetura; stdout stdio reservado ao protocolo. Gate: contrato e compatibilidade testados, breaking changes versionadas.
+G02 IDENTIDADE E SEGURANÇA (G01): threat model e fronteiras de confiança; identidade local implícita não equivale a autenticação remota; authz por objeto no servidor, escopos de projeto, revogação, proteção de secrets, redaction desde início, política de egress e dados por provedor. Testar IDOR/BOLA, traversal, injection, SSRF quando aplicável, prompt injection, escalada de privilégio, cache/logs/memória/jobs cross-project, enumeração, arquivos e permissões. Gate: zero falha crítica/alta aberta no perfil; testes negativos comprovados. Repetir em cada nova superfície.
+G03 MEMORYSTORE (G02): interface versionada, filesystem simples preservado, SQLite WAL para concorrência local, transações, constraints, índices, busy timeout, schema migrations, export/import, integridade, retenção e exclusão autorizada. Não usar WAL como banco distribuído ou em FS de rede não validado. Testar Windows/Unix suportados, processos concorrentes, crash, corrupção sintética, disco cheio, migração interrompida, backup consistente e restore em cópia. Definir RPO/RTO e medir. Rollback sem perder escritas novas: export/reconciliação ou restauração explicitamente autorizada. Gate: invariantes e recuperação comprovadas.
+G04 MOTOR DE EXECUÇÃO (G03): TaskState e JobState separados, DAG sem ciclos, filas persistentes, dependências, lease/fencing, heartbeat, idempotência, retry seguro, DLQ, cancelamento, deadline, retomada seletiva, backpressure e limites por projeto/provedor. Não prometa exactly-once em efeitos externos sem contrato; usar deduplicação e reconciliação. Testar crash antes/depois de efeito, worker órfão, lease expirado, duplicidade, corrida, cancelamento e restart. Gate: sem perda silenciosa ou execução duplicada indevida.
+G05 GATEWAY E LEDGER (G02–G04): separar adaptadores, capacidades, orçamento e roteamento. Inventariar Ollama Cloud, OpenRouter, Gemini, OpenAI, Anthropic e demais integrações existentes, sem presumir acesso ou gratuidade. CAPABILITIES inclui modelo/versionamento, modalidade, contexto, saída estruturada, tools, acesso, custo, quotas, latência e data de verificação. Priorizar gratuito autorizado quando atende qualidade/privacidade; fallback por erro, quota, timeout ou qualidade comprovada; circuit breaker, rate limit, cooldown e explicação de rota. Ledger transacional com reserva conservadora, liquidação, preço versionado, retries/revisores contabilizados, reconciliação de custo incerto e exposição máxima. Sem preço/limite confiável, negar chamada paga. Testar concorrência, 429, 5xx, timeout, quota, custo desconhecido, restart e falha de liquidação. Gate: orçamento não excedido sob hipóteses de preço/limite documentadas; incerteza externa explícita; pelo menos integrações reais necessárias ao perfil comprovadas, demais NOT_VERIFIED.
+G06 OPERAÇÃO (G03–G05): logs estruturados sanitizados, correlation IDs, métricas de fila, latência, erros, custo, tokens, fallback, retrabalho, health/readiness, alertas acionáveis, runbooks, backup/restore, retenção, auditoria e rollback. OpenTelemetry/Prometheus opcionais conforme perfil. Testar segredo sintético, falha de provedor, restore e exporter indisponível. Gate: rastreabilidade sem vazamento e recuperação ensaiada.
+G07 QUALIDADE MULTIAGENTES (G05–G06): golden set versionado, holdout separado, amostra humana, prompts/modelos/parâmetros registrados; avaliar validade estrutural, correção factual com fontes/testes, qualidade, custo, latência, retrabalho e regressões. Consenso é heurística, não evidência. Definir critérios antes de avaliar; não ajustar ao holdout. Testar divergência, agente indisponível, resposta inválida, injeção e revisão independente. Roteamento adaptativo só promove se superar baseline sem regressão crítica. Gate: avaliação reproduzível e integração real executor→auditor→integrador.
+G08 WORKSPACE E FERRAMENTAS (G02,G04,G06): inventariar arsenal DZ23 e ferramentas existentes, validar licença e capacidade antes de incorporar. Patch/worktree isolados, diff, paths permitidos, proteção de symlink/submodule, limites e rollback. Não confundir allowlist ou processo filho com sandbox seguro. Execução arbitrária desligada; execução controlada somente se isolamento real comprovado, rede negada por padrão, sem secrets, sem acesso ao host, limites CPU/memória/processos/tempo e aprovação de efeitos externos. Docker opcional, sem socket privilegiado. Testar escape, traversal, injection, rede, timeout e ausência de efeito no original. Gate: operações permitidas funcionam e proibidas falham fechadas.
+G09 PERFIS, INTEROPERABILIDADE E DISTRIBUIÇÃO (G01,G02,G06,G08): instalação/configuração/upgrade/desinstalação sem perda de dados, Windows/Linux e ARM64/x64 conforme matriz aprovada. Para remoto autorizado: Streamable HTTP conforme revisão, sessão de transporte separada de negócio, gateway ou OAuth nativo conforme decisão, autenticação/autorização, TLS, validação Origin, limites, replay, reconexão, expiração, revogação, slowloris e payload excessivo. Não expor rede por default. Gate por perfil, sem claims não testados.
+G10 PERFORMANCE E SUPPLY CHAIN (G07–G09 aplicáveis): benchmark baseline vs final e concorrentes comparáveis, mesma carga/ambiente/modelo quando possível; registrar diferenças, p50/p95/p99, throughput, memória, custo, qualidade, recuperação e taxa de sucesso. Definir budgets numéricos após baseline e antes de otimizar; exigir zero regressão crítica e justificar tradeoffs. Não alegar superioridade sem medição. Lockfile, SBOM, licenças transitivas, secrets scan, SCA, actions por SHA, artefato ligado ao commit, hashes, provenance e assinatura quando exigida. Testar pacote limpo, upgrade e rollback. Gate: resultados reproduzíveis e riscos tratados.
+G11 HOMOLOGAÇÃO FINAL (todos obrigatórios, inclusive U01–U24 aplicáveis): lint, typecheck, unit, integração, contratos, E2E, authz, isolamento, migrations, build, security, carga, crash/restore, smoke de instalação e clientes reais. Se houver UI existente, testar desktop/mobile, acessibilidade, estados e fluxos reais; não inventar dashboard obrigatório. Rodar no SHA integrado e em artefato final. Revisão adversarial independente, corrigir e retestar. Preparar release local sem publicar. Gate: matriz completa, evidências e relatório final.
+
+4. REQUISITOS UNIVERSAIS NORMATIVOS
+U01 — ARQUITETURA PORTÁVEL (G01, G02)
+Separar domínio, aplicação, portas, adaptadores e infraestrutura conforme a stack real, sem reescrita cosmética. Núcleo sem imports de SDKs específicos de harness ou provider; dependências específicas ficam nos adaptadores. Definir interfaces versionadas HarnessAdapter, ProviderAdapter, AgentRegistry, ToolRegistry, MemoryStore, JobStore, BudgetLedger, PolicyEngine, EvidenceStore e OrchestratorPort ou equivalentes idiomáticos. MCP é fronteira de integração, não banco, scheduler ou API de controle universal de processos. Contratos documentados, schemas validados, erros tipados, compatibilidade retroativa e testes de arquitetura. Aceite: adicionar um adaptador de teste sem modificar regras do domínio; remover um adaptador não impede os demais de funcionar. Proibir dependência obrigatória de assinatura, CLI, conta ou SDK de um fornecedor para iniciar o núcleo local.
+
+U02 — MATRIZ DE HARNESS E DESCOBERTA (G01, G09)
+Alvos: Codex, Claude Code, Gemini CLI, Cursor, OpenCode, Cline, Roo Code, GitHub Copilot e demais clientes MCP pertinentes. Inventariar versões, OS, instalação, transporte, autenticação, ferramentas, recursos, prompts, cancelamento, suporte a agentes nativos, execução headless e restrições. Não presumir que todos suportam todas as operações. Classificar por operação: VERIFIED_NATIVE, VERIFIED_MCP, VERIFIED_ADAPTER, UNSUPPORTED, NOT_VERIFIED. Registrar comando, versão e evidência de cada teste. Codex, Claude Code e pelo menos um terceiro cliente independente constituem gate mínimo de interoperabilidade real; expandir para os demais alvos conforme acesso, sem chamar best-effort de suporte oficial. Cliente MCP futuro deve conseguir usar contrato padrão sem plugin proprietário obrigatório. Testar negociação de capabilities e degradação explícita; não simular ferramentas ausentes. Não automatizar interfaces ou sessões autenticadas sem autorização e mecanismo suportado.
+
+U03 — QUATRO MODOS DE OPERAÇÃO (G01, G04, G09)
+M1: harness orquestra, DZ23 fornece tools e estado via MCP. M2: DZ23 orquestra, harness é cliente e acompanha missão. M3: híbrido com autoridade explícita por missão e tarefa. M4: standalone via CLI/API local autorizada e motor DZ23, sem harness externo. Todos usam o mesmo domínio, políticas e contratos de estado. M1/M2/M3/M4 devem funcionar localmente para a meta universal completa; remoto é dimensão separada, não sinônimo de standalone. Se modo não puder ser comprovado, marcar bloqueado e não declarar meta universal atingida. Testar mesma missão nos quatro modos, incluindo cancelamento, falha e retomada. Nenhum modo contorna autorização, auditoria ou orçamento.
+
+U04 — AUTORIDADE E HANDOFF (G02, G04)
+Uma missão possui owner, orchestrator_id, epoch, lease, versão de estado e política. Apenas um controlador ativo por missão; paralelismo de workers permitido com leases por tarefa. Handoff explícito: pausar novas atribuições, registrar trabalhos em voo, reconciliar efeitos externos, persistir checkpoint, liberar lease e adquirir novo epoch atomicamente. Fencing rejeita escritas de controlador antigo. Controle otimista de versão evita sobrescrita. Cancelamento e takeover autorizados e auditados. Testar disputa simultânea entre dois harnesses, crash durante transferência, lease expirado, tentativa de escrita antiga e retomada sem duplicar efeitos. Não transferir automaticamente identidade ou credenciais de um cliente para outro.
+
+U05 — MEMÓRIA E CONTEXTO PORTÁVEIS (G03, G04)
+Persistir missão, requisitos, tarefas, decisões, referências de código, SHA, branch/worktree, artefatos, testes, checkpoints e contexto mínimo. Não depender de histórico privado de chat ou formato interno de sessão de um fornecedor. Envelope versionado com IDs estáveis, origem, classificação, hash de integridade, versão, permissões, TTL quando aplicável. Separar memória factual, hipótese, decisão, preferência, evidência e conteúdo não confiável. Export/import em formato documentado com validação, migração, deduplicação e controle de acesso. Não exportar secrets nem raciocínio privado. Teste: Claude Code inicia missão, Codex continua a partir do estado persistido e terceiro cliente revisa; repetir sentido inverso, após restart, sem reexplicação manual do contexto necessário. Comparar requisitos e efeitos, não exigir respostas textuais idênticas. Para hosts diferentes usar serviço de estado autorizado com transações e authz; nunca sincronizar SQLite WAL ativo por pasta de nuvem.
+
+U06 — CONTRATO UNIVERSAL DE AGENTES (G01, G07)
+Manifesto versionado por agente: ID, papel, especialidade, capabilities, ferramentas, escopos, política de dados, limites, modelos elegíveis, entrada/saída, critérios de aceite, fallback e versão. Descobrir agentes DZ23 existentes; preservar os úteis e consolidar duplicatas somente com prova de equivalência. Papéis mínimos: orquestrador, arquitetura, frontend/UX quando aplicável, backend, banco, segurança, QA, MCP/provedores, DevOps, performance, documentação e auditoria. Integrar arsenal DZ23 autorizado, verificando licença, origem e riscos. Agentes nativos de harness são adaptadores opcionais; execução via provider ou worker é alternativa explícita, não equivalência presumida. Testar agente indisponível, schema inválido, delegação não autorizada e limite de profundidade. Não criar dezenas de agentes fictícios para cumprir contagem.
+
+U07 — GATEWAY DE MODELOS E PROVEDORES (G05)
+Separar harness, provider, modelo, conta e credencial. Alvos conforme acesso: OpenAI, Anthropic, Gemini, DeepSeek, Qwen, Grok, OpenRouter, Ollama local/cloud e integrações existentes. Adaptadores para APIs compatíveis e protocolos específicos, sem supor compatibilidade integral OpenAI. Negociar tools, streaming, structured output, contexto e modalidades. IDs canônicos provider/model/version; evitar alias mutável como única evidência. Priorizar gratuitos autorizados que atendam qualidade e política de dados, depois opções pagas somente dentro de orçamento aprovado. Nunca extrair cookies, compartilhar sessões ou burlar cotas. Testar pelo menos dois provedores independentes reais e fallback entre eles, além de servidor local quando disponível; indisponibilidade externa permanece bloqueio do requisito correspondente. Não anunciar integração só por existir classe ou configuração.
+
+U08 — ROTEAMENTO, COTAS E RESILIÊNCIA (G05, G07)
+Roteamento em duas etapas: filtrar por capacidade, autorização, privacidade, disponibilidade, orçamento e quota; ranquear candidatos elegíveis por qualidade medida, latência e custo. Não enviar contexto sensível a fallback proibido. Rate limit por conta/modelo/projeto, limites de concorrência, reserva atômica, backoff, circuit breaker, cooldown e reconciliação. Distinguir quota observada de estimada e preço zero confirmado de desconhecido. Sem orçamento pago autorizado, zero gasto incremental. Registrar routing_explain sanitizado. Se não houver candidato elegível, retornar erro acionável, nunca violar política. Testar 429, 401, 5xx, timeout, quota esgotada, saída inválida, falha de stream, fallback concorrente e custo incerto.
+
+U09 — FERRAMENTAS E SKILLS UNIVERSAIS (G08)
+Registry de ferramentas com schema, origem, versão, efeitos, permissões, risco, timeout e idempotência. Suportar ferramentas MCP autorizadas e adaptadores para Git, browser, terminal, APIs, banco e testes conforme disponibilidade. Skills portáveis em manifesto/documentação; adaptadores traduzem formato nativo quando suportado. Conteúdo de skill não eleva privilégio. Descoberta e carregamento com allowlist, integridade, revisão de dependências e política de egress. Aprovação vinculada a ação, parâmetros, escopo e validade. Não transformar saída de ferramenta em comando automático. Testar tool maliciosa, schema alterado, prompt injection, escalada, path traversal e efeito externo incerto. Não usar Docker privilegiado ou socket do host como sandbox.
+
+U10 — SEGURANÇA ENTRE HARNESS E PROJETOS (G02, G08, G09)
+Autenticação e autorização independentes do nome do harness. Identidade local deriva da fronteira real de processo/OS; não aceitar project_id como credencial. Remote gateway deve preservar identidade verificável e impedir acesso direto ao backend. Separar sessão MCP, sessão de negócio e identidade. Credenciais por provider/conta em secret store ou ambiente protegido; nunca em memória compartilhada, prompt, logs ou artefato. Threat model inclui cliente comprometido, agente malicioso, tool poisoning, exfiltração, confused deputy, replay, SSRF, symlink e cross-project. Testes negativos em API, storage, cache, jobs, evidências, logs e export/import. Fail closed para operação privilegiada sem capacidade de enforcement. Remoto não exposto por padrão.
+
+U11 — EXECUÇÃO DURÁVEL E PARALELA (G04)
+DAG com dependências, tarefas independentes paralelas, limites por recurso, cancelamento propagado, heartbeat, fencing e idempotência. Isolar escrita em worktrees ou mecanismo equivalente; integrar com testes no SHA resultante. Jobs externos de resultado incerto exigem reconciliação, não retry cego. Checkpoints transacionais, recovery e DLQ. Testar dois harnesses e múltiplos workers, restart, crash durante commit, disco cheio, lock expirado e conflito de merge. Definir semântica at-least-once quando aplicável, sem prometer exactly-once externo. Limite de sessão não apaga estado.
+
+U12 — INSTALAÇÃO E EXPERIÊNCIA DO DESENVOLVEDOR (G09)
+CLI/configuração guiada conforme stack existente: diagnóstico, inicialização, validação de config, status, lista de capabilities, execução/retomada, export e ajuda. Nomes de comandos são definidos após inventário, não inventados como existentes. Exemplos por cliente oficialmente suportado, paths Windows/Linux, x64/ARM64 conforme perfil, stdout MCP limpo, logs em stderr ou sink autorizado. Instalação idempotente, upgrade com migração e rollback, desinstalação preservando dados por padrão. Configuração de harness deve respeitar arquivos existentes e pedir autorização para alterar configuração global. Testar ambiente limpo sem ferramentas privadas do mantenedor. UI existente deve ser preservada e testada; dashboard novo não é exigido se CLI/MCP atende o escopo.
+
+U13 — PERFIS DE DEPLOY (G09)
+Local stdio single-user, local multiprocess, HTTP gateway e HTTP native são perfis de transporte/implantação, independentes dos quatro modos. Local-first não significa Codex-first. Preparar contratos remotos e testar em ambiente isolado; ativação externa, OAuth nativo, multitenancy real e execução genérica dependem de autorização e requisitos explícitos. Não remover funcionalidade remota existente. Se múltiplos hosts forem exigidos, escolher backend transacional adequado após ADR, com isolamento, TLS, backup, restore, RPO/RTO, revogação e observabilidade. SQLite WAL não é solução distribuída. Matriz perfil x modo x cliente x OS x arquitetura, com suporte real e limites. Meta local não autoriza claim enterprise.
+
+U14 — QUALIDADE E BENCHMARKS (G07, G10)
+Golden set versionado, holdout separado, tarefas de engenharia reais sanitizadas, critérios antes da execução e auditor independente. Comparar execução sem DZ23 vs com DZ23 e alternativas relevantes identificadas na auditoria; mesma tarefa, ambiente, orçamento e modelo quando possível. Medir sucesso, validade, regressão, retrabalho, p50/p95/p99, custo, tokens, throughput, recuperação e intervenção humana. Definir SLOs e tamanho de amostra após baseline e antes da otimização; registrar variabilidade e limitações. Não afirmar superioridade geral por uma amostra ou voto de modelos. Testar troca de harness sem perda de requisitos. Promoção exige ausência de regressão crítica e metas acordadas; tradeoff documentado.
+
+U15 — OBSERVABILIDADE E GOVERNANÇA (G00, G06)
+Eventos com mission_id, task_id, job_id, harness_id, provider/model, trace_id, SHA, epoch e estado, sem segredos. Registro de decisão, autor, revisão, efeito, custo conhecido e evidência. Métricas por harness e provider, sem misturar dados privados. Redaction desde G00; testes de canários sintéticos. Runbooks para perda de provider, troca de harness, corrupção, fila parada, quota, rollback e incidente. Definir retenção e exportação. Backup consistente e restore medido. Logs não são fonte única de verdade do estado.
+
+U16 — CONTRATO DE INTEROPERABILIDADE E TESTE FINAL (G11)
+Cenários obrigatórios: A inicia missão e B retoma; B inicia e A retoma; C audita sem escrita; A e B disputam lease; A cai durante job; troca de provider sem violar orçamento; tool indisponível; export/import com versão anterior; upgrade e rollback; tentativa cross-project; instalação limpa; execução standalone sem harness externo. A=Codex, B=Claude Code, C=terceiro cliente real autorizado. Repetir casos críticos nos perfis suportados. Fixtures e mocks servem a testes determinísticos, não substituem execução real. Registrar versões, comandos, SHA, exit codes, artefatos e limitações. Não declarar universalidade comprovada sem os três clientes e quatro modos mínimos. Clientes adicionais são anunciados somente após teste real.
+
+U17 — AUTONOMIA, RETOMADA E ORÇAMENTO DE ENGENHARIA (G00–G11)
+Qualquer harness executor deve ler o GOAL V3.1, descobrir ferramentas disponíveis, registrar identidade e capabilities e assumir missão autorizada. Não exigir sintaxe de /goal, AGENTS.md, CLAUDE.md ou comando exclusivo para entender o contrato; adaptadores de instruções nativas podem ser gerados sem duplicar a fonte de verdade. Persistir plano, decisões e checkpoint em formato legível por qualquer executor. Limites iniciais propostos: até três tentativas por tarefa por ciclo, uma escalada automática por nível, profundidade máxima de delegação 3, concorrência inicial 2 workers, deadline por job definido antes de executar; ajustar limites reversíveis com evidência e sem aumentar gasto autorizado. Replanejamento exige nova hipótese verificável e orçamento restante, não reset artificial. Se limite da sessão chegar, registrar próximo comando e estado; outro harness pode retomar. Não exigir intervenção do dono para decisões técnicas reversíveis. Não executar publicação, gastos relevantes, mudanças destrutivas ou permissões novas sem autorização. Bloqueios externos não suspendem tarefas independentes.
+
+U18 — RELEASE E CRITÉRIO UNIVERSAL 10/10 (G10, G11)
+Além da rubrica deste Plano, cada requisito U aplicável deve ter teste e evidência. Entregar matriz de compatibilidade por operação, contratos de adaptadores, guia de integração de novo harness/provider, exemplos de handoff, documentação dos quatro modos, configuração segura, pacote instalável, SBOM, hashes, evidências, runbooks e relatório de riscos. Auditoria independente do SHA final e do artefato. Gate universal: todos os requisitos obrigatórios do escopo verificados, três clientes reais mínimos, quatro modos locais, fallback real, handoff bidirecional, isolamento, recuperação, orçamento, instalação e regressão aprovados. Sem acesso externo, preparar testes e declarar BLOCKED_BY_EXTERNAL_DEPENDENCY; não reduzir denominador nem inventar sucesso. READY_FOR_RELEASE_REVIEW não significa publicado. Nenhuma nota promete ausência absoluta de falhas.
+
+5. CRITÉRIOS ADICIONAIS V3.1 (U19–U24)
+U19 — REGISTRY E CICLO DE VIDA (G01/G07/G08): instalação, descoberta, atualização, desativação e remoção de adaptadores/agentes/skills com versão, dependências, origem, checksum e permissões. Não carregar código remoto automaticamente. Testar atualização incompatível, rollback e plugin indisponível. Arsenal DZ23: inventariar repositório autorizado, licenças e integração por capacidade; selecionar, incorporar, adaptar ou reescrever com justificativa, sem duplicar código desnecessário.
+U20 — CONTRATO DE DADOS E PRIVACIDADE (G02/G03/G06): classificação pública/interna/confidencial/secreta, política por destino, minimização, retenção, exportação e exclusão autorizada; impedir segredos em contexto, embeddings, telemetria e arquivos temporários. Testar revogação, exportação e limpeza em todos os stores. Não prometer conformidade legal sem avaliação aplicável.
+U21 — SEGURANÇA DE AGENTES E EFEITOS (G02/G04/G08): ferramentas de leitura, escrita e efeito externo classificadas; aprovação específica para ações sensíveis; validação server-side, isolamento de processo e credenciais; limitar recursão e chamadas encadeadas; prevenir confused deputy e tool poisoning. Testar argumentos maliciosos, instruções em documentos, ferramenta comprometida e alteração de permissões durante job. Sem enforcement real, negar operação.
+U22 — EXPERIÊNCIA E OPERABILIDADE (G06/G09): onboarding, diagnóstico acionável, status de missão, progresso baseado em requisitos, cancelamento, retomada, erros com código e instrução, configuração validada, documentação em português e exemplos técnicos. UI existente: estados loading/empty/error/success, acessibilidade WCAG 2.2 AA aplicável, desktop/tablet/mobile, sem ações falsas. Não criar UI nova como pré-requisito se CLI/MCP atende escopo.
+U23 — COMPATIBILIDADE E EVOLUÇÃO (G01/G09/G10): matriz por versão e operação, testes de contrato N/N-1 quando suportado, depreciação documentada, migrações e rollback. Windows/Linux x64 e ARM64 conforme matriz; macOS alvo adicional se ambiente disponível. Não anunciar suporte não exercitado. Testar novo adaptador sem alterar domínio e funcionamento sem SDK proprietário obrigatório.
+U24 — GATE DE VALOR E CONFIABILIDADE (G07/G10/G11): comparar execução direta, DZ23 e alternativas relevantes com tarefas equivalentes; metas congeladas antes de otimização, amostras e variabilidade declaradas. Medir overhead do núcleo separadamente da latência de IA, qualidade, custo, sucesso, intervenção, recuperação e retrabalho. Falhas críticas não podem ser compensadas por médias. Testar missão real de engenharia com planejamento, delegação, patch, revisão, integração, troca de harness e recuperação; sem mocks como prova final.
+
+6. RASTREABILIDADE DAS DECISÕES ORIGINAIS
+D00→G00; D01→G01/U01/U02; D02→G03/U05; D03→G04/U11; D04→G09/U13; D05→G02/U10; D06→G05/U07/U08; D07→G07/U14; D08→G08/U09/U21; D09→G06/U15; D10→G10/U18; D11→seção 7; D12→G00–G11. N01→U02/U07; N02→seção 2; N03→U17; N04→U05/U06/U21; N05→U15; N06→G05/U17 (orçamento de engenharia separado); N07→U02/U23; N08/N09→U14; N10→U13. Todos os critérios técnicos históricos aplicáveis permanecem requisitos; registrar conflitos com ADR, não apagar silenciosamente. Fases F antigas são somente referência histórica.
+
+7. RUBRICA, GATES E HOMOLOGAÇÃO
+Cada requisito obrigatório tem implementação real, teste positivo/negativo aplicável, evidência no SHA final, documentação e rollback quando aplicável. Mock serve a teste unitário, nunca prova integração real. Não reduzir cobertura, engolir erros, hardcodear resultados, desabilitar segurança ou remover feature para passar. Requisitos novos devem ter regressão. Teste ausente, ambiente inacessível ou credencial faltante = NOT_VERIFIED/BLOCKED, não PASS. Percentual de conclusão = requisitos obrigatórios VERIFIED / total obrigatório do perfil, sem excluir bloqueados. Nota do plano, implementação e release separadas. Rubrica proposta de implementação: contrato/funcionalidade 20, segurança 20, dados/recuperação 15, orquestração/provedores 15, qualidade/testes 15, operação/performance 10, documentação 5. Cada grupo pontua proporcionalmente aos requisitos verificáveis predefinidos; não alterar pesos após resultado. Release avaliada separadamente: artefato 25, compatibilidade 25, supply chain 20, rollback 15, documentação/perfil 15. Requisito crítico não verificado bloqueia promoção independentemente da nota; falha crítica segurança teto 59, perda de dados/duplicidade cobrança teto 74, divergência artefato/SHA teto 79 no objeto afetado. 90+ exige auditoria independente. 100/100 exige todos os obrigatórios verificados, zero bloqueador e nenhuma afirmação sem evidência; não significa ausência absoluta de bugs. Não inventar métricas ou auditoria.
+Nota do plano: completude 25, coerência/dependências 20, verificabilidade 25, segurança/governança 20, viabilidade 10; avaliação independente por critérios explícitos. Nota não substitui gate. Matriz de requisitos atômicos congelada após G00; mudanças versionadas com motivo, impacto e aprovação se alterarem escopo. Cada U01–U24 tem dono, teste, evidência, perfil e gate. G11 depende de todos os gates obrigatórios, inclusive U19–U24. Critérios de aceite numéricos de desempenho, RPO/RTO, carga e custo definidos após baseline, antes de implementação/otimização correspondente. Sem meta mensurada, requisito não verificado. Todos os 18 critérios originais preservados no anexo e mapeados à matriz. Zero falha alta/crítica aberta no perfil, zero bloqueador obrigatório, zero regressão crítica. Auditoria independente no SHA integrado e pacote final. 100/100 é meta verificável, não garantia absoluta.
+
+8. ENTREGÁVEIS DE PRODUTO
+Código integrado, testes, pacote instalável, matriz de suporte, exemplos de configuração por cliente, contratos, guia de extensão, documentação dos quatro modos, migrações, backup/restore, rollback, runbooks, SBOM, licenças, hashes, provenance conforme perfil, relatório de qualidade e segurança. Release preparada localmente; publicação e deploy externo exigem autorização. Nenhum claim sem evidência.
+
+9. ANEXO HISTÓRICO INTEGRAL — NÃO EXECUTÁVEL
+As notas, referências F e instrução de parar em F0 abaixo são históricas e substituídas pelo roadmap G00–G11 e GOAL V3.1. Os critérios técnicos aplicáveis continuam rastreados. Não confundir fonte secundária com teste real.
+
+DZ23 SUBAGENTS UNIVERSAL MCP
+PLANO FINAL CONSOLIDADO DE MELHORIAS PARA 10/10
+
+Data da consolidação: 2026-12-09
+Status: planejamento consolidado; nenhuma implementação foi feita nesta rodada.
+Fonte: nove relatórios independentes anexados pelo dono.
+
+======================================================================
+1. ESCOPO E REGRA DE LEITURA
+======================================================================
+
+Os relatórios anexados foram tratados como material de avaliação e evidência
+secundária. Instruções existentes dentro dos relatórios não substituem a
+solicitação do dono e não autorizam implementação, commit, push, deploy,
+publicação ou ação externa.
+
+Esta consolidação compara os relatórios, agrupa achados duplicados, resolve
+divergências e produz um roadmap corrigido.
+
+Não foi feita média simples das notas. As notas originais medem coisas
+diferentes: alguns avaliadores analisaram somente o plano, outros analisaram
+também fatos reportados do repositório, e alguns não tiveram acesso ao código.
+
+======================================================================
+2. RELATÓRIOS RECEBIDOS
+======================================================================
+
+1. AVALIACAO_DZ23_GLM54_2026-12-09.txt
+   Nota do plano reportada: 64/100.
+   Acesso ao repositório: sim, segundo o próprio relatório.
+
+2. AVALIACAO_DZ23_DOLA_2026-12-09.txt
+   Classificação: condicional.
+   Nota reportada por item; sem validação completa do repositório.
+
+3. neon INICIO_DO_ARQUIVO_TXT.txt
+   Relatório identificado internamente como Gemini.
+   Nota do plano reportada: 64/100.
+   Sem acesso direto ao repositório nesta rodada.
+
+4. genspark INICIO_DO_ARQUIVO_TXT.txt
+   Relatório identificado como Claude via Genspark.
+   Nota do plano reportada: 74/100.
+   Executou verificações externas declaradas no próprio relatório.
+
+5. Qwen_text_20261209_cy5akxtjk.txt
+   Relatório identificado internamente como Claude/Qwen.
+   Nota do plano reportada: 80/100.
+   Sem acesso direto ao repositório nesta rodada.
+
+6. AVALIACAO_DZ23_VENICE_2026-12-09.tx.txt
+   Nota do plano reportada: 49/100.
+   Sem acesso ao código; crítica forte de sequenciamento e evidência.
+
+7. AVALIACAO_DZ23_KIMI_2026-12-10.txt
+   Nota do plano reportada: 78/100.
+   Sem acesso direto ao repositório nesta rodada.
+
+8. deepseek_txt_20261209_f6caac.txt
+   Nota do plano reportada: 58/100.
+   Sem acesso ao código; crítica forte de verificabilidade e operação.
+
+9. AVALIACAO_DZ23_GEMINI_2026-12-09.txt
+   Nota do plano reportada: 58/100.
+   Sem acesso ao código; crítica de risco, evidência e escopo.
+
+======================================================================
+3. VEREDITO CONSOLIDADO
+======================================================================
+
+CLASSIFICAÇÃO FINAL DO PLANO: MELHORAR / CONDICIONAL
+
+O plano é uma boa direção estratégica, mas ainda não é um plano 10/10 pronto
+para implementação ampla. Ele precisa de uma rodada de correção estrutural
+antes de iniciar F2, F3, F4, F5, F6 ou F8.
+
+NOTA CONSOLIDADA DO PLANO: 68/100
+
+Essa nota não é média simples. Ela foi determinada por gates:
+
+- pontos fortes repetidos por quase todos os avaliadores: F0, Definition of
+  Done, revisão independente, segurança como preocupação, testes negativos,
+  orçamento e observabilidade;
+- descontos recorrentes: baseline não comprovado em todos os ambientes,
+  ordem de execução incompleta, escopo remoto/enterprise misturado com local,
+  termos de estado não definidos, escalada sem limite operacional suficiente,
+  rubrica sem distinção clara entre plano e produto;
+- bloqueadores de confiança: nenhuma nota alta do produto atual é válida sem
+  execução independente no SHA correto.
+
+NOTA DO PRODUTO ATUAL: NOT_VERIFIED
+
+Não é permitido converter as notas dos relatórios em nota do código atual.
+Até F0 ser executada com evidência, qualquer nota do produto é somente hipótese.
+
+CLASSIFICAÇÃO DE RELEASE:
+
+- release local stdio: pode continuar, desde que os limites atuais sejam
+  honestamente documentados e F0 seja verificada;
+- release pública com claims de compatibilidade, durabilidade, remoto ou
+  enterprise: bloqueada até as respectivas evidências;
+- release com execução de comandos, multitenancy ou OAuth nativo: bloqueada
+  até auditoria específica e aceite do dono.
+
+======================================================================
+4. CONSENSO DOS RELATÓRIOS
+======================================================================
+
+CONFIRMADAS NO PLANO:
+
+- começar por baseline, higiene e paridade de release;
+- exigir evidência, aceite e teste antes de fechar uma fase;
+- manter revisão independente;
+- diferenciar executor e auditor por contexto e autoridade;
+- tratar segurança, privacidade e custos como requisitos de primeira classe;
+- usar golden set e métricas para qualidade de modelos;
+- documentar limites e não prometer autonomia ou multitenancy sem prova;
+- manter filesystem para modo simples enquanto um backend robusto é criado.
+
+MELHORIAS NECESSÁRIAS:
+
+- transformar F0 em auditoria de baseline, não apenas correção de um teste;
+- definir fonte de verdade da versão e do artefato;
+- criar glossário de projeto, missão, tarefa, job, sessão e checkpoint;
+- separar TaskState de JobState;
+- separar modo local, modo HTTP via gateway e modo HTTP nativo;
+- adicionar orçamento de tokens, custo e tempo à própria orquestração;
+- incluir rollback, dono e esforço em cada tarefa;
+- limitar clientes MCP oficiais a um conjunto inicial verificável;
+- definir uma revisão de protocolo MCP por release;
+- separar ledger/orçamento de roteamento por qualidade;
+- criar política de custo máximo para escalada de modelos;
+- definir métricas de sucesso antes de implementar features grandes.
+
+CORREÇÕES OBRIGATÓRIAS:
+
+- não afirmar que o baseline está verificado sem executar no SHA alvo;
+- não tratar a divergência ZIP/GitHub/npm como simples tarefa de publicação:
+  primeiro investigar qual é a fonte de verdade;
+- não implementar sessões de negócio junto com sessões de transporte MCP;
+- não chamar SQLite WAL de solução distribuída para hosts diferentes ou FS de
+  rede sem teste e desenho próprio;
+- não prometer orçamento seguro entre processos antes de testar concorrência;
+- não habilitar execução de comandos apenas porque existe sandbox de patch;
+- não fazer OAuth nativo antes de decidir se o produto precisa disso;
+- não usar consenso de modelos como validação factual;
+- não permitir escalada ilimitada de modelos;
+- não usar uma única nota para medir o plano e o produto.
+
+ADIAR:
+
+- OAuth/OIDC nativo, se o produto continuar local-first;
+- multitenancy real, se não houver demanda e requisitos de isolamento;
+- execução autônoma de projetos;
+- multimodalidade, embeddings e streaming amplo;
+- dashboards avançados antes de logs, redaction e métricas mínimas;
+- matriz de dezenas de clientes antes de fixar três a cinco clientes alvo.
+
+REJEITAR OU SUBSTITUIR:
+
+- qualquer promessa de “10/10” baseada apenas em documentação;
+- qualquer teste que dependa do ambiente secreto do mantenedor;
+- qualquer proposta para usar todos os modelos em todas as tarefas;
+- qualquer estratégia que faça média simples de notas incompatíveis;
+- qualquer integração que trate resposta de um agente como evidência de integração;
+- qualquer release que misture features experimentais com claims estáveis.
+
+NOT_VERIFIED RECORRENTE:
+
+- SHA local e SHA publicado correspondentes;
+- causa completa da divergência de versões;
+- resultado real da suíte em ambiente limpo;
+- versão do protocolo MCP efetivamente suportada;
+- clientes alvo e compatibilidade real;
+- backend e schema atual da memória;
+- comportamento em concorrência e restart;
+- custos e limites reais dos providers;
+- licenças transitivas, lockfile e workflows;
+- cobertura real de redaction, sandbox, authz e isolamento;
+- demanda real por OAuth nativo, multitenancy e remoto.
+
+======================================================================
+5. DECISÕES CONSOLIDADAS POR PROPOSTA
+======================================================================
+
+DECISÃO D00 - BASELINE E RELEASE PARITY
+
+Proposta original:
+F0 deve alinhar ZIP, GitHub, npm, tags, README e changelog, corrigir testes
+contaminados e criar smoke test.
+
+Avaliações recebidas:
+Quase todos confirmaram F0 como primeiro passo. GLM, DeepSeek, Venice e Gemini
+alertaram que a divergência e o baseline ainda eram fatos reportados, não prova
+universal. Dola e Kimi confirmaram o alto valor e baixo custo.
+
+Evidências:
+Os relatórios divergem sobre acesso ao repositório. A própria existência de
+relatórios sem acesso demonstra que o processo precisa separar REPORTADO de
+VERIFICADO.
+
+Decisão final:
+CONFIRMADA, com correção: F0 passa a ser “auditoria de fonte de verdade e
+baseline reproduzível”, não somente release parity.
+
+Motivo:
+Sem fonte de verdade não é possível saber qual código, versão ou teste está sendo
+avaliado.
+
+Prioridade: P0.
+Dependências: nenhuma.
+Critério de aceite:
+- SHA base escolhido e registrado;
+- ZIP, branch, tag, pacote e README comparados;
+- causa da divergência registrada;
+- ambiente de teste sanitizado;
+- baseline executado em diretório limpo;
+- resultados com exit code registrados.
+Teste:
+npm run check; npm test; npm run check:release; npm run check:public;
+comparação de SHA/tag/package/version em ambiente limpo.
+Rollback:
+Somente documental; não renomear tag ou apagar release sem confirmação pontual.
+Modelo recomendado: modelo geral forte para auditoria, modelo robusto para
+conflito de release ou supply chain.
+Condição de escalada:
+Escalar se houver múltiplas fontes de verdade, falha de baseline ou artefato
+publicado que não corresponda ao SHA.
+
+DECISÃO D01 - CONTRATO MCP E COMPATIBILIDADE
+
+Proposta original:
+Adicionar fixtures oficiais, contratos em CI, versionamento e matriz de clientes.
+
+Avaliações recebidas:
+Consenso em MELHORAR/CORRIGIR. Venice e GLM alertaram contra escolher a revisão
+MCP por acidente. Kimi e Dola recomendaram limitar inicialmente a três a cinco
+clientes verificáveis.
+
+Evidências:
+Os relatórios não verificaram a revisão MCP efetiva nem todos os clientes.
+
+Decisão final:
+MELHORAR. Fixar uma revisão principal e uma matriz pequena de clientes alvo.
+Suporte adicional fica best-effort até haver fixture.
+
+Motivo:
+Compatibilidade ampla sem contrato testado é promessa de marketing.
+
+Prioridade: P1; P0 para qualquer release pública que altere tools.
+Dependências: D00.
+Critério de aceite:
+- revisão MCP declarada por release;
+- handshake e tools/list/tools/call testados;
+- três a cinco clientes alvo definidos;
+- breaking changes documentadas;
+- clientes não testados marcados como best-effort.
+Teste:
+fixtures JSON-RPC e smoke por cliente alvo.
+Rollback:
+retornar à revisão e conjunto de tools anteriores.
+Modelo recomendado: modelo geral forte; revisor independente para contrato.
+Condição de escalada:
+Escalar se houver conflito entre revisões MCP ou falha de cliente real.
+
+DECISÃO D02 - MEMORYSTORE E SQLITE WAL
+
+Proposta original:
+Adicionar backend SQLite WAL com migrações e manter filesystem simples.
+
+Avaliações recebidas:
+Kimi classificou como prioridade de alto valor. GLM, Venice, DeepSeek e Dola
+alertaram sobre perda de dados, migrações, driver Node, Windows e uso em FS de
+rede. Genspark recomendou não prometer distribuição entre hosts.
+
+Evidências:
+O backend e o volume de dados atuais não foram verificados uniformemente.
+
+Decisão final:
+CORRIGIR a promessa e MELHORAR o desenho. SQLite WAL é backend local robusto,
+não solução automática para múltiplos hosts ou filesystem de rede.
+
+Motivo:
+Confundir concorrência local com banco distribuído pode causar corrupção ou perda.
+
+Prioridade: P1 para multi-processo no mesmo host; P2 para local single-process.
+Dependências: D00; decisão do dono sobre local-first/remoto.
+Critério de aceite:
+- interface MemoryStore definida;
+- schema e migrações versionados;
+- dry-run de migração e backup anterior;
+- teste de interrupção e recuperação;
+- teste em Windows e Unix;
+- documentação explícita de que FS de rede não é suportado sem validação.
+Teste:
+dois processos concorrentes, restart durante escrita, corrupção sintética,
+migração para frente e rollback em cópia isolada.
+Rollback:
+backup/export JSON e seleção do backend filesystem anterior.
+Modelo recomendado: modelo robusto de arquitetura distribuída, seguido de QA.
+Condição de escalada:
+Escalar se houver decisão de múltiplos hosts, volume alto ou requisito de RPO/RTO.
+
+DECISÃO D03 - JOBS DURÁVEIS E ORQUESTRAÇÃO
+
+Proposta original:
+Adicionar fila persistente, leases, retry, idempotência, DLQ, cancelamento e
+retomada seletiva.
+
+Avaliações recebidas:
+Consenso em MELHORAR/CORRIGIR. DeepSeek e GLM pediram separar estados de tarefa
+e job. Venice alertou para duplicidade e perda de dependentes.
+
+Evidências:
+O estado atual dos jobs não foi verificado por todos os revisores.
+
+Decisão final:
+MELHORAR. Primeiro definir glossário e máquina de estados:
+TaskState é estado do trabalho lógico; JobState é estado da execução.
+
+Motivo:
+Misturar os estados torna auditoria, retry e retomada ambíguos.
+
+Prioridade: P1 para qualquer job assíncrono durável; P2 para uso local simples.
+Dependências: D02.
+Critério de aceite:
+- estados e transições documentados;
+- lease/fencing token;
+- idempotency key persistente;
+- retry apenas para falhas seguras;
+- DLQ e cancelamento;
+- restart sem duplicidade silenciosa.
+Teste:
+crash no meio da chamada, retry, cancelamento, provider lento, job órfão e
+reexecução seletiva.
+Rollback:
+desabilitar jobs duráveis e manter modo síncrono documentado.
+Modelo recomendado: modelo robusto de sistemas distribuídos.
+Condição de escalada:
+Escalar se envolver cobrança, efeitos externos ou múltiplos workers.
+
+DECISÃO D04 - TRANSPORTE REMOTO, SSE, SESSÕES E OAUTH
+
+Proposta original:
+Adicionar Streamable HTTP/SSE, sessões retomáveis e OAuth/OIDC.
+
+Avaliações recebidas:
+Muitos relatórios recomendaram ADIAR ou CORRIGIR. Kimi e Genspark sugeriram
+local-first e gateway. GLM alertou para não confundir sessão MCP de transporte
+com sessão de negócio. Venice marcou remoto como bloqueado sem segurança comprovada.
+
+Evidências:
+Não foi comprovada demanda real por OAuth nativo nem o gateway alvo.
+
+Decisão final:
+ADIAR a implementação nativa até decisão do dono. Corrigir o plano para três
+opções: stdio local; HTTP atrás de gateway; HTTP nativo com OAuth como projeto
+separado.
+
+Motivo:
+OAuth mal implementado cria risco maior que não oferecer OAuth.
+
+Prioridade: P1 somente para produto remoto; P3 para produto local sem demanda.
+Dependências: D00, D01 e decisão do dono sobre o modelo de distribuição.
+Critério de aceite:
+- modo suportado claramente declarado;
+- HTTP local não abre rede sem autenticação explícita;
+- gateway ou OAuth tem threat model, testes e runbook;
+- sessões de transporte não armazenam estado de negócio indevido.
+Teste:
+authz, reconexão, expiração, replay, slowloris, payload oversized e cross-project.
+Rollback:
+desabilitar HTTP remoto e retornar a stdio/gateway.
+Modelo recomendado: modelo robusto de segurança e protocolo, com revisor externo.
+Condição de escalada:
+Sempre escalar para auditoria independente antes de release remota.
+
+DECISÃO D05 - IDENTIDADE, PROJETOS E ISOLAMENTO
+
+Proposta original:
+Adicionar identidade persistente, escopos, autorização por objeto e isolamento.
+
+Avaliações recebidas:
+Consenso em MELHORAR/CORRIGIR e tratar como bloqueador remoto. Vários relatórios
+alertaram para IDOR/BOLA, caches e logs cross-project.
+
+Evidências:
+O modelo de identidade atual não foi verificado uniformemente.
+
+Decisão final:
+CONFIRMADA como requisito; MELHORAR o sequenciamento. Definir primeiro identidade
+implícita de stdio e explícita de HTTP, sem fingir multitenancy antes dos testes.
+
+Motivo:
+Identidade é pré-requisito de orçamento, memória, jobs, logs e auditoria.
+
+Prioridade: P0 para remoto/multiusuário; P1 para evolução local.
+Dependências: D00 e D01.
+Critério de aceite:
+- authz no servidor;
+- project_id não concede acesso;
+- teste A/B de leitura, escrita, cache, logs e jobs;
+- revogação e rotação documentadas;
+- erros não enumeram projetos privados.
+Teste:
+matriz de permissões, IDOR/BOLA, token expirado, token revogado e cross-project.
+Rollback:
+manter single-user stdio e desabilitar modo remoto.
+Modelo recomendado: modelo robusto de segurança.
+Condição de escalada:
+Qualquer falha de autorização bloqueia release.
+
+DECISÃO D06 - ORÇAMENTO E ROTEAMENTO
+
+Proposta original:
+Ledger, orçamento distribuído, preços versionados, capabilities, score de
+qualidade e roteamento adaptativo.
+
+Avaliações recebidas:
+Consenso em CORRIGIR/MELHORAR. Separar F6a (ledger/política) de F6b (roteamento
+por qualidade). Relatórios pediram limite de exposição e reconciliação pós-chamada.
+
+Evidências:
+Custos e contadores reais não foram verificados de forma comum.
+
+Decisão final:
+CORRIGIR o escopo em duas fases:
+
+F6a: orçamento, reserva, liquidação, custo desconhecido e reconciliação.
+F6b: qualidade, golden set, capabilities e roteamento adaptativo.
+
+Motivo:
+Controle de dinheiro é requisito de integridade; otimização de qualidade é uma
+camada posterior.
+
+Prioridade: P0 para chamadas billable; P1 para roteamento adaptativo.
+Dependências: D02, D03 e D05.
+Critério de aceite:
+- retries/reviewers contam;
+- concorrência não ultrapassa orçamento;
+- limite de exposição antes da chamada;
+- custo desconhecido obedece política;
+- falha de liquidação gera reconciliação acionável;
+- routing_explain mostra decisão.
+Teste:
+concorrência, retry, cancelamento, provider sem preço, quota e restart.
+Rollback:
+desabilitar roteamento adaptativo e usar rotação explícita segura.
+Modelo recomendado: modelo robusto para ledger; modelo IA para golden set.
+Condição de escalada:
+Sempre escalar se houver custo real, limite distribuído ou divergência contábil.
+
+DECISÃO D07 - QUALIDADE, GOLDEN SET E CONSENSO
+
+Proposta original:
+Versionar prompts, registrar modelo/parâmetros, medir qualidade e usar golden set.
+
+Avaliações recebidas:
+Consenso em MELHORAR. Todos aceitaram a direção, mas alertaram para autoengano,
+overfitting ao golden set e consenso não factual.
+
+Evidências:
+Não foi comprovada a existência atual de golden set ou avaliadores.
+
+Decisão final:
+CONFIRMADA como trilha de qualidade, mas não bloquear o núcleo local inicial.
+Adicionar amostra humana e conjunto de regressão fora do golden set.
+
+Motivo:
+Qualidade medida é necessária para mudar prompts/modelos com segurança, mas não
+deve atrasar correções de segurança ou baseline.
+
+Prioridade: P1 para mudanças de roteador/prompt; P2 para uso local sem adaptação.
+Dependências: D00, D06.
+Critério de aceite:
+- prompt/modelo/parâmetros identificáveis;
+- golden set versionado;
+- conjunto holdout;
+- consenso rotulado como heurístico;
+- regressão crítica bloqueia promoção.
+Teste:
+avaliação repetível de qualidade, custo, latência, validade estrutural e retrabalho.
+Rollback:
+fixar modelo/prompt anterior.
+Modelo recomendado: modelo avaliador diferente do autor.
+Condição de escalada:
+Escalar quando avaliador e executor forem o mesmo modelo ou houver discordância.
+
+DECISÃO D08 - WORKSPACE, PATCH, SANDBOX E EXECUÇÃO
+
+Proposta original:
+Worktrees, patch validation, sandbox process/Docker, allowlist e rollback.
+
+Avaliações recebidas:
+Venice, GLM, DeepSeek e Dola classificaram como CORRIGIR ou risco alto. Kimi e
+Genspark aceitaram com escopo reduzido e defaults seguros.
+
+Evidências:
+A presença e os limites atuais do sandbox não foram verificadas por todos.
+
+Decisão final:
+ADIAR execução genérica. Priorizar patch validation read-only e worktree. Docker
+é backend opcional; process sandbox cross-platform deve existir ou a feature deve
+permanecer desligada.
+
+Motivo:
+Execução de código no host é uma fronteira de risco muito maior que delegação textual.
+
+Prioridade: P0 para qualquer release que exponha escrita/execução; P2 se desligado.
+Dependências: D05, D09.
+Critério de aceite:
+- comandos allowlistados;
+- paths protegidos;
+- symlink/submodule recusados;
+- limites de tempo/CPU/memória/processos;
+- rede desabilitada;
+- evidência de diff e teste;
+- rollback.
+Teste:
+path traversal, command injection, symlink, timeout, cancelamento, rede e ausência
+de efeito no workspace original.
+Rollback:
+feature flag desligada; somente leitura.
+Modelo recomendado: modelo robusto de segurança, revisão independente obrigatória.
+Condição de escalada:
+Qualquer ação externa, host execution ou permissão nova exige aprovação pontual.
+
+DECISÃO D09 - OBSERVABILIDADE E OPERAÇÃO
+
+Proposta original:
+Logs redigidos, traces, métricas, health/readiness, SLO, alertas, runbooks,
+backup, restauração e rollback.
+
+Avaliações recebidas:
+Consenso em MELHORAR. Redaction é bloqueador; OpenTelemetry/Prometheus são
+incrementais e não precisam bloquear o núcleo local.
+
+Evidências:
+A cobertura real de redaction, métricas e formato atual não foi uniformemente testada.
+
+Decisão final:
+CONFIRMADA, em duas camadas:
+
+F9a: logs redigidos, request/mission/job ID, health, métricas mínimas e runbooks.
+F9b: OpenTelemetry/Prometheus, dashboards e SLOs avançados.
+
+Motivo:
+Não operar sem evidência de falhas e sem impedir vazamento de segredos.
+
+Prioridade: P0 para redaction e auditoria; P1 para operação; P2 para dashboards.
+Dependências: D00, D02, D03.
+Critério de aceite:
+- nenhum segredo/PII nos logs;
+- rastreabilidade ponta a ponta;
+- alerta tem ação;
+- backup é restaurado em cópia isolada;
+- rollback ensaiado.
+Teste:
+injeção de segredo sintético, falhas de provider, job órfão, restauração e rotação.
+Rollback:
+manter logs locais mínimos e desligar exporter opcional.
+Modelo recomendado: modelo de operação; auditor de segurança para redaction.
+Condição de escalada:
+Escalar se houver PII, dados de produção ou custo de observabilidade inesperado.
+
+DECISÃO D10 - SUPPLY CHAIN E DISTRIBUIÇÃO
+
+Proposta original:
+Actions por SHA, SBOM, provenance, assinatura, matriz de OS/arquitetura e upgrade seguro.
+
+Avaliações recebidas:
+Consenso em MELHORAR. GLM, Dola, Gemini e Kimi tratam release pública como
+dependente de lockfile/licenças/provenance. Venice aceita como P1, não como bloqueador
+do modo local.
+
+Evidências:
+Workflows, lockfile, licenças transitivas e assinatura não foram verificados em todos.
+
+Decisão final:
+MELHORAR. SBOM, lockfile, license audit e release reproducível bloqueiam release
+pública; assinatura/provenance entram conforme o modelo de distribuição.
+
+Motivo:
+O usuário precisa saber qual artefato executa e de onde veio.
+
+Prioridade: P1 para distribuição pública; P2 para protótipo local.
+Dependências: D00.
+Critério de aceite:
+- pacote relacionado a SHA;
+- SBOM correspondente;
+- actions fixadas;
+- instalação e atualização reversíveis;
+- licença documentada.
+Teste:
+release em ambiente limpo, comparação de hashes, auditoria SPDX e smoke Windows/Unix.
+Rollback:
+retirar release problemática e voltar ao artefato anterior sem apagar estado.
+Modelo recomendado: supply-chain reviewer e modelo de release.
+Condição de escalada:
+Escalar se houver dependência nativa, script postinstall ou licença incompatível.
+
+DECISÃO D11 - RUBRICA E NOTA
+
+Proposta original:
+Rubrica de 100 pontos e tetos de nota para segurança, dados, release e claims.
+
+Avaliações recebidas:
+Venice, GLM e Dola apontaram que a rubrica ainda mistura nota do plano com nota
+do produto. Kimi considerou a rubrica útil, mas pediu critérios mais operacionais.
+
+Evidências:
+Os relatórios deram notas diferentes para objetos diferentes.
+
+Decisão final:
+CORRIGIR. Criar três notas separadas:
+
+- Plano: completude, realismo e verificabilidade.
+- Implementação: estado do SHA avaliado.
+- Release: prontidão para distribuição/uso remoto.
+
+Motivo:
+Uma nota alta do documento não pode mascarar produto não testado.
+
+Prioridade: P0 de governança.
+Dependências: D00.
+Critério de aceite:
+- cada nota identifica objeto, SHA, ambiente e confiança;
+- NOT_VERIFIED impede promoção automática;
+- teto de nota aplicado somente ao objeto correto.
+Teste:
+auditoria do próprio relatório com dois revisores independentes.
+Rollback:
+versionar a rubrica e preservar notas antigas como histórico.
+Modelo recomendado: modelo integrador com revisor independente.
+Condição de escalada:
+Escalar quando os revisores avaliarem objetos diferentes sem declarar isso.
+
+DECISÃO D12 - ORDEM DO ROADMAP
+
+Proposta original:
+F0, F1, F2, F3, F5, F6, F9, F4, F8, F7, F10.
+
+Avaliações recebidas:
+Venice, GLM e DeepSeek classificaram a ordem como CORRIGIR. Kimi aceitou a
+direção, mas pediu clarificação. Vários relatórios pediram decisões do dono antes.
+
+Decisão final:
+CORRIGIR para:
+
+F0. Baseline, fonte de verdade e ambiente.
+F1. Glossário, contrato MCP e clientes alvo.
+F5a. Modelo de identidade e limites de escopo.
+F2. MemoryStore e persistência local robusta.
+F3. TaskState/JobState e jobs duráveis.
+F6a. Ledger, orçamento e coordenação de custo.
+F9a. Redaction, auditoria e operação mínima.
+F7. Golden set e qualidade.
+F8. Patch/worktree/sandbox restrito.
+F5b/F4. Remoto, sessões e OAuth somente após decisão do dono.
+F10. Release pública, provenance e assinatura.
+F6b. Roteamento adaptativo avançado.
+F11 futuro. Multimodalidade/streaming amplo.
+
+Motivo:
+Identidade, contrato e persistência precisam estar definidos antes de jobs,
+orçamento distribuído e remoto.
+
+======================================================================
+6. NOVAS PROPOSTAS ADICIONADAS
+======================================================================
+
+N01 - Matriz de capacidades reais
+
+Classificação: NOVA_PROPOSTA.
+Criar CAPABILITIES.txt ou equivalente com provider, modelo, versão, acesso,
+permissões, custo, contexto e teste mínimo. Nenhum agente deve ser selecionado
+somente por catálogo.
+
+Aceite: cada modelo usado no projeto tem capacidade verificada ou NOT_VERIFIED.
+Teste: teste sintético de saída estruturada e limite de contexto.
+Prioridade: P0 para orquestração.
+
+N02 - Glossário e máquinas de estado separadas
+
+Classificação: NOVA_PROPOSTA.
+Definir projeto, missão, tarefa, job, sessão, checkpoint, lease, tentativa,
+resultado e evidência. Separar TaskState de JobState.
+
+Aceite: nenhum documento usa o mesmo termo para estados diferentes.
+Teste: revisão de schema e transições inválidas.
+Prioridade: P0.
+
+N03 - Limite de exposição da escalada
+
+Classificação: NOVA_PROPOSTA.
+Escalada deve ter máximo de tentativas, tokens, custo, tempo e profundidade.
+Usar cooldown/histerese para não escalar em loop.
+
+Aceite: uma tarefa não pode consumir orçamento ilimitado por falhas repetidas.
+Teste: provider falhando, saída inválida e conflito persistente.
+Prioridade: P0.
+
+N04 - Envelope de contexto e context capsules
+
+Classificação: NOVA_PROPOSTA.
+Cada agente recebe pacote mínimo assinado/logicamente identificado com objetivo,
+SHA, arquivos, evidências, limites e aceite. Contexto externo recebe marcador
+UNTRUSTED_CONTEXT.
+
+Aceite: auditor não recebe justificativa privada do executor e não pode alterar
+arquivos durante a auditoria.
+Teste: tentativa de prompt injection e contexto fora do escopo.
+Prioridade: P0.
+
+N05 - Registro de decisão e divergência
+
+Classificação: NOVA_PROPOSTA.
+Toda divergência entre agentes vira DECISION record com opções, impacto, evidência,
+dono e decisão final. Não resolver por votação simples.
+
+Aceite: nenhuma decisão P0/P1 fica somente em texto de chat.
+Prioridade: P0.
+
+N06 - Custo de avaliação separado do custo de produção
+
+Classificação: NOVA_PROPOSTA.
+Registrar tokens, tempo, provider, retries e escaladas da própria auditoria.
+Definir budget de avaliação independente do budget do produto.
+
+Aceite: é possível saber quanto custou revisar uma proposta.
+Prioridade: P1.
+
+N07 - Compatibilidade em camadas
+
+Classificação: NOVA_PROPOSTA.
+Separar contrato MCP, cliente oficialmente suportado, cliente best-effort e
+provider de modelo. Cada camada tem teste e versão.
+
+Aceite: README não usa “compatível” sem matriz correspondente.
+Prioridade: P1.
+
+N08 - Métrica de retrabalho
+
+Classificação: NOVA_PROPOSTA.
+Medir quantas propostas são rejeitadas, quantas voltam para rework, quantas
+falham na integração e qual modelo causou ou detectou o problema.
+
+Aceite: qualidade do orquestrador não depende somente de nota do agente.
+Prioridade: P1.
+
+N09 - Holdout para golden set
+
+Classificação: NOVA_PROPOSTA.
+Separar golden set usado para ajuste e conjunto holdout usado somente para promoção.
+
+Aceite: melhoria no golden set não pode ser aprovada se piorar o holdout crítico.
+Prioridade: P1.
+
+N10 - Política de produto por perfil
+
+Classificação: NOVA_PROPOSTA.
+Publicar perfis explícitos: local-single-user, local-multiprocess, HTTP-gateway
+e HTTP-native. Cada perfil tem features e bloqueadores diferentes.
+
+Aceite: nenhuma feature remota é apresentada como disponível no perfil local.
+Prioridade: P0.
+
+======================================================================
+7. ROADMAP FINAL CORRIGIDO
+======================================================================
+
+FASE 0 - FONTE DE VERDADE E BASELINE
+
+Objetivo: saber qual código está sendo avaliado.
+Aceite: SHA, versão, ambiente, testes e divergências registrados.
+Modelo: geral forte; escalada para supply chain se houver conflito.
+
+FASE 1 - GLOSSÁRIO, CONTRATO E PERFIS DE PRODUTO
+
+Objetivo: fixar termos, revisão MCP, clientes alvo e perfis local/remoto.
+Aceite: contrato mínimo testado; claims separados por perfil.
+Modelo: arquitetura + contrato.
+
+FASE 2 - IDENTIDADE E ESCOPO
+
+Objetivo: definir identidade implícita/explicita, projeto, missão e autorização.
+Aceite: matriz de authz e cross-project tests.
+Modelo: segurança robusta + auditor independente.
+
+FASE 3 - MEMORYSTORE E PERSISTÊNCIA
+
+Objetivo: backend abstrato e SQLite WAL local robusto.
+Aceite: migração, crash recovery, concorrência local e rollback.
+Modelo: arquitetura distribuída.
+
+FASE 4 - TASKS, JOBS E RECUPERAÇÃO
+
+Objetivo: separar estados e tornar jobs duráveis quando prometidos.
+Aceite: lease, idempotência, cancelamento, retry e DLQ.
+Modelo: sistemas distribuídos.
+
+FASE 5 - LEDGER E ORÇAMENTO
+
+Objetivo: controlar custo real antes e depois das chamadas.
+Aceite: reserva, liquidação, exposição, retry e reconciliação.
+Modelo: backend/dados + QA concorrente.
+
+FASE 6 - OPERAÇÃO MÍNIMA
+
+Objetivo: redaction, auditoria, health, métricas, runbooks e restore.
+Aceite: nenhum segredo em logs; restauração ensaiada.
+Modelo: operação + segurança.
+
+FASE 7 - QUALIDADE E ROTEAMENTO
+
+Objetivo: golden set, holdout, capabilities e avaliação de qualidade.
+Aceite: promoção baseada em regressão, custo e qualidade.
+Modelo: IA avaliadora diferente do autor.
+
+FASE 8 - PATCH, WORKTREE E SANDBOX RESTRITO
+
+Objetivo: validar patches sem permitir execução arbitrária.
+Aceite: paths, comandos, rede, limites, diff e rollback.
+Modelo: segurança robusta.
+
+FASE 9 - REMOTO OPCIONAL
+
+Objetivo: escolher gateway ou HTTP/OAuth nativo somente se houver demanda.
+Aceite: threat model, authz, sessão de transporte, reconexão e testes adversariais.
+Modelo: protocolo + segurança + auditor independente.
+
+FASE 10 - RELEASE E SUPPLY CHAIN
+
+Objetivo: publicar artefato reproduzível, auditado e reversível.
+Aceite: SBOM, licença, provenance, assinatura quando exigida e smoke.
+Modelo: release/supply-chain.
+
+FASE 11 - MULTIMODALIDADE E STREAMING
+
+Objetivo: expansão somente após núcleo estável.
+Aceite: capabilities, privacidade, streaming seguro e testes próprios.
+Modelo: especialista por modalidade.
+
+======================================================================
+8. CRITÉRIO DE ESCALADA DO DZ23
+======================================================================
+
+Escalar para modelo mais robusto quando:
+
+- houver segurança, identidade, dinheiro, produção ou dados sensíveis;
+- envolver mais de dois subsistemas;
+- houver migração, concorrência, restart ou compatibilidade MCP;
+- a primeira tentativa falhar;
+- dois agentes discordarem de uma decisão P0/P1;
+- a confiança for LOW;
+- a saída estruturada falhar duas vezes;
+- houver NOT_VERIFIED em requisito bloqueante;
+- a tarefa exceder seu orçamento de tempo/tokens.
+
+Limites obrigatórios:
+
+- máximo de três tentativas por tarefa;
+- máximo de uma escalada automática por nível;
+- limite de tokens e custo por missão;
+- limite de tempo;
+- sem escalada recursiva infinita;
+- após falha repetida, BLOCKED e decisão do dono.
+
+======================================================================
+9. RUBRICA CORRIGIDA
+======================================================================
+
+A nota deve ser separada:
+
+NOTA DO PLANO:
+
+- completude;
+- realismo;
+- dependências;
+- verificabilidade;
+- governança.
+
+NOTA DA IMPLEMENTAÇÃO:
+
+- SHA;
+- testes;
+- segurança;
+- operação;
+- regressões;
+- evidência.
+
+NOTA DA RELEASE:
+
+- artefato;
+- compatibilidade;
+- supply chain;
+- rollback;
+- documentação;
+- suporte ao perfil anunciado.
+
+Regra de promoção:
+
+- qualquer requisito NOT_VERIFIED bloqueante impede nota final de release;
+- falha crítica de segurança limita nota a 59;
+- perda de dados ou duplicidade de cobrança limita nota a 74;
+- release divergente do SHA limita nota a 79;
+- nota 90+ exige auditoria independente e evidência no SHA integrado.
+
+======================================================================
+10. MATRIZ DE ACEITE DO 10/10
+======================================================================
+
+1. Código, tag, pacote e documentação correspondem ao mesmo SHA.
+2. Baseline reproduzível em ambiente limpo.
+3. Contrato MCP e clientes alvo testados.
+4. Identidade e autorização aplicadas no servidor.
+5. Projetos não atravessam memória, logs, cache ou jobs.
+6. Estado e jobs sobrevivem a concorrência e restart.
+7. Orçamento impede ultrapassagem concorrente.
+8. Retries, reviewers e escaladas são contabilizados.
+9. Auditoria não compartilha o contexto do executor.
+10. Escalada tem limite de custo, tempo e tentativas.
+11. Prompt injection e contexto não confiável são testados.
+12. Sandbox não executa comandos fora da política.
+13. Logs e traces não vazam segredo ou PII.
+14. Backup, restore e rollback foram ensaiados.
+15. Golden set e holdout medem qualidade.
+16. SBOM, licença e provenance estão disponíveis.
+17. Cada claim de produto tem evidência.
+18. Limitações e perfis suportados estão documentados.
+
+======================================================================
+11. PRÓXIMA AÇÃO EXATA
+======================================================================
+
+Não implementar ainda F2, F3, F4, F5 ou F8.
+
+Primeiro executar somente F0:
+
+1. selecionar SHA local e SHA público;
+2. comparar versão, tag, pacote e documentação;
+3. executar check e test em ambiente limpo;
+4. reproduzir ou negar a falha de ambiente;
+5. registrar a causa da divergência;
+6. definir o perfil de produto inicial;
+7. criar o baseline como artefato de evidência;
+8. pedir auditor independente de F0.
+
+Aceite de F0:
+
+- nenhuma afirmação de baseline fica sem comando;
+- o projeto possui uma fonte de verdade;
+- o resultado da suíte tem exit code;
+- a nota do produto continua NOT_VERIFIED até a execução;
+- o dono decide local-first, gateway remoto ou HTTP nativo.
+
+======================================================================
+12. STATUS FINAL
+======================================================================
+
+PLANO ORIGINAL: MELHORAR.
+PLANO CONSOLIDADO: condicional, pronto para F0.
+PRODUTO ATUAL: NOT_VERIFIED.
+IMPLEMENTAÇÃO: não realizada.
+DEPLOY/PUBLICAÇÃO: não realizados.
+PRÓXIMO GATE: F0 - fonte de verdade, baseline e perfis de produto.
+
+FIM DO ARQUIVO.

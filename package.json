@@ -42,6 +42,7 @@
     "package:native-addon": "node scripts/package-native-addon.mjs",
     "check:release": "node scripts/release-check.mjs",
     "check:public": "node scripts/audit-public-files.mjs",
+    "check:goal-sources": "node scripts/verify-g00-source-snapshots.mjs",
     "sandbox:build-image": "node scripts/build-sandbox-image.mjs",
     "benchmark:memory-store": "node scripts/memory-store-benchmark.mjs",
     "benchmark:recovery-rto": "node scripts/sqlite-recovery-rto-benchmark.mjs",

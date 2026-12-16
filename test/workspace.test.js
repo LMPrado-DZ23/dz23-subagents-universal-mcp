@@ -55,7 +55,7 @@ test('git readonly rejects unsupported operation before spawning commands', asyn
 
 test('repository safety check fails closed when Git configuration output exceeds its cap', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-git-output-limit-'));
-  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  t.after(() => fs.rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 100}));
   const run = args => spawnSync('git', args, {cwd: root, encoding: 'utf8', windowsHide: true});
   assert.equal(run(['init', '-q']).status, 0);
   await fs.appendFile(path.join(root, '.git', 'config'), `\n[test]\n${'  setting = value\n'.repeat(100)}`);
