@@ -13,14 +13,12 @@ import {BudgetLedger} from './budget.js';
 import {runConsensus, runSwarm} from './orchestration.js';
 import {createRoutingStats, taskTypeOf} from './routing-stats.js';
 import {makeSystemProviderAttemptEvent} from './system-provider-attempts.js';
+import {logicalTaskId} from './task-correlation.js';
 
 const HEALTH_CHECK_MAX_OUTPUT_TOKENS = 128;
 const VERIFY_MODEL_MAX_OUTPUT_TOKENS = 128;
-const hashTaskPart = value => crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 24);
-function logicalTaskId(requestId, taskId) {
-  const run = typeof requestId === 'string' || typeof requestId === 'number' ? hashTaskPart(requestId) : crypto.randomUUID();
-  return `run-${run}-${hashTaskPart(taskId ?? 'delegate')}`;
-}
+const TASK_ATTEMPT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
 
 /** Per-target maps accept caller-chosen model names, so they are bounded (oldest entry evicted). */
 const boundedSet = (map, key, value) => { if (!map.has(key) && map.size >= 512) map.delete(map.keys().next().value); map.set(key, value); };
@@ -375,8 +373,14 @@ export class Router {
     return attemptProviderTarget(this, target, messages, args);
   }
 
-  async delegate({project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, task_id, independent = false, signal, task_type, fence} = {}) {
+  async delegate({project_id = 'default', mission_id = crypto.randomUUID(), goal, prompt, role = 'worker', target = 'auto', metadata = {}, request_id, task_id,
+    task_attempt_id, task_generation, plan_hash, independent = false, signal, task_type, fence} = {}) {
     if (!goal && !prompt) throw new ToolError('invalid_request', 'goal or prompt is required');
+    const correlationValues = [task_attempt_id, task_generation, plan_hash];
+    if (correlationValues.some(value => value !== undefined) &&
+        (!TASK_ATTEMPT_UUID.test(task_attempt_id || '') || !Number.isSafeInteger(task_generation) || task_generation < 1 || !SHA256.test(plan_hash || ''))) {
+      throw new ToolError('invalid_request', 'DAG task correlation must contain a UUID, positive safe generation, and lowercase SHA-256 plan hash');
+    }
     assertRole(role);
     throwIfAborted(signal);
     const logical_task_id = logicalTaskId(request_id, task_id);
@@ -407,7 +411,8 @@ export class Router {
         log.info('provider_failover', {provider: candidate.name, model: candidate.model, candidate_index: index});
       }
       const messages = buildMessages(role, context, assignment, {previousTargetFailed: attempts.length > 0});
-      const outcome = await this.attemptTarget(candidate, messages, {project_id, mission_id, role, request_id, task_id: logical_task_id, log, signal, task_type: taskType, fence});
+      const outcome = await this.attemptTarget(candidate, messages, {project_id, mission_id, role, request_id, task_id: logical_task_id,
+        ...(task_attempt_id ? {task_attempt_id, task_generation, plan_hash} : {}), log, signal, task_type: taskType, fence});
       attempts.push(...outcome.attempts);
       if (outcome.denied) {
         denials.push(outcome.denied);

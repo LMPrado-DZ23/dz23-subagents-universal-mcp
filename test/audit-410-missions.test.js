@@ -1,13 +1,337 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {stack, waitFor} from './helpers-410.js';
-import {JOB_TRANSITION_LIMIT, MISSION_QUEUE_SPEC_LIMIT_BYTES, missionRecoverQueued, missionResume, missionStart, missionStatus, startMissionQueueWorker} from '../src/mission-manager.js';
+import {JOB_TRANSITION_LIMIT, MISSION_QUEUE_SPEC_LIMIT_BYTES, missionLifecycleForDag, missionRecoverQueued, missionResume, missionStart, missionStatus, startMissionQueueWorker} from '../src/mission-manager.js';
+import {planHash, validatePlan} from '../src/mission-dag.js';
+import {claimMissionFence, releaseMissionFence} from '../src/mission-fencing.js';
+import {logicalTaskId} from '../src/task-correlation.js';
 const execFileAsync = promisify(execFile);
 
 const statusOf = async (s, job) => (await s.tool('mission_status_job', {job_id: job}));
 const settled = state => ['completed', 'awaiting_acceptance', 'failed', 'failed_safe', 'cancelled', 'deadline_exceeded', 'paused'].includes(state);
+
+async function seedRetryWait(s, missionId, overrides = {}) {
+  const jobId = `job-${missionId}`;
+  const nodes = validatePlan({nodes: [
+    {id: 'retry-task', title: 'Retry task', role: 'qa', prompt: 'Perform bounded work', max_attempts: 2},
+    {id: 'later-task', title: 'Later retry task', role: 'qa', prompt: 'Perform later work', max_attempts: 2},
+    {id: 'finished-task', title: 'Finished task', role: 'qa', prompt: 'Already complete'}
+  ]});
+  const hash = planHash(nodes);
+  const fullHash = crypto.createHash('sha256').update(JSON.stringify(nodes)).digest('hex');
+  const deadline = new Date(Date.now() + 60_000).toISOString();
+  const due = new Date(Date.now() - 1_000).toISOString();
+  const laterDue = new Date(Date.now() - 500).toISOString();
+  const taskAttemptId = crypto.randomUUID();
+  const laterAttemptId = crypto.randomUUID();
+  const dagNodes = {
+    'retry-task': {title: 'Retry task', role: 'qa', depends_on: [], status: 'retry_wait', attempts: 1,
+      generation: 1, attempt_id: taskAttemptId, attempt_status: 'error_returned',
+      attempt_effect_outcome: 'failed_before_effect', next_attempt_at: due},
+    'later-task': {title: 'Later retry task', role: 'qa', depends_on: [], status: 'retry_wait', attempts: 1,
+      generation: 1, attempt_id: laterAttemptId, attempt_status: 'error_returned',
+      attempt_effect_outcome: 'failed_before_effect', next_attempt_at: laterDue},
+    'finished-task': {title: 'Finished task', role: 'qa', depends_on: [], status: 'done', attempts: 1, generation: 1,
+      attempt_id: `ta-finished-${missionId}`, attempt_status: 'returned', output: 'done'}
+  };
+  const tasks = {
+    'retry-task': {state: 'retry_wait', generation: 1, attempts: 1, depends_on: [], title: 'Retry task',
+      attempt_id: taskAttemptId, attempt_status: 'error_returned', attempt_effect_outcome: 'failed_before_effect', next_attempt_at: due},
+    'later-task': {state: 'retry_wait', generation: 1, attempts: 1, depends_on: [], title: 'Later retry task',
+      attempt_id: laterAttemptId, attempt_status: 'error_returned', attempt_effect_outcome: 'failed_before_effect', next_attempt_at: laterDue},
+    'finished-task': {state: 'succeeded', generation: 1, attempts: 1, depends_on: [], title: 'Finished task',
+      attempt_id: `ta-finished-${missionId}`, attempt_status: 'returned', output: 'done'}
+  };
+  const at = new Date(Date.now() - 2_000).toISOString();
+  const providerEvents = [
+    {taskAttemptId, taskId: logicalTaskId(jobId, 'retry-task'), providerAttemptId: crypto.randomUUID(), providerCallId: crypto.randomUUID()},
+    {taskAttemptId: laterAttemptId, taskId: logicalTaskId(jobId, 'later-task'), providerAttemptId: crypto.randomUUID(), providerCallId: crypto.randomUUID()}
+  ].flatMap(call => ['prepared', 'submitted', 'failed_before_effect'].map((state, index) => ({schema: 2,
+    attempt_id: call.providerAttemptId, provider_call_id: call.providerCallId, project_id: 'p', mission_id: missionId,
+    job_id: jobId, task_id: call.taskId, task_attempt_id: call.taskAttemptId, task_generation: 1, plan_hash: fullHash,
+    provider: 'test-provider', model: 'test-model', role: 'qa', state,
+    at: new Date(Date.parse(at) + index).toISOString()})));
+  const spec = {schema: 1, goal: 'resume after safe transient error', nodes, plan_hash: hash, resume_plan: false,
+    roles: ['qa'], routing_strategy: 'first', max_iterations: nodes.length, deadline_at: deadline};
+  const envelope = {schema: 1, spec, plan_hash: hash, checkpoint_version: 7, next_attempt_at: laterDue};
+  await s.memory.startMission('p', missionId, {goal: spec.goal});
+  await s.memory.updateMission('p', missionId, {
+    sequence: 20,
+    job_state: {schema: 1, job_id: jobId, state: 'retry_wait', iteration: 1, max_iterations: nodes.length, queued_at: at, started_at: at, plan_hash: hash},
+    loop_state: {job_id: jobId, status: 'retry_wait', iteration: 1, max_iterations: nodes.length, queued_at: at, started_at: at, deadline_at: deadline, plan_hash: hash},
+    job_queue: {schema: 1, job_id: jobId, state: 'retry_wait', queued_at: at, recoverable: true,
+      spec, retry_recovery: envelope},
+    dag_state: {job_id: jobId, plan_hash: hash, updated_at: at, nodes: dagNodes},
+    task_state: {schema: 1, job_id: jobId, plan_hash: hash, checkpoint_version: 7, tasks},
+    task_attempts: [
+      {schema: 1, attempt_id: taskAttemptId, job_id: jobId, plan_hash: hash,
+        task_id: 'retry-task', generation: 1, attempt: 1, status: 'started',
+        actor: 'mission_dag', checkpoint_version: 5, occurred_at: at},
+      {schema: 1, attempt_id: taskAttemptId, job_id: jobId, plan_hash: hash,
+        task_id: 'retry-task', generation: 1, attempt: 1, status: 'error_returned',
+        effect_outcome: 'failed_before_effect', actor: 'mission_dag', checkpoint_version: 6, occurred_at: new Date(Date.parse(at) + 1).toISOString()},
+      {schema: 1, attempt_id: laterAttemptId, job_id: jobId, plan_hash: hash,
+        task_id: 'later-task', generation: 1, attempt: 1, status: 'started', actor: 'mission_dag', checkpoint_version: 5, occurred_at: at},
+      {schema: 1, attempt_id: laterAttemptId, job_id: jobId, plan_hash: hash,
+        task_id: 'later-task', generation: 1, attempt: 1, status: 'error_returned',
+        effect_outcome: 'failed_before_effect', actor: 'mission_dag', checkpoint_version: 6, occurred_at: new Date(Date.parse(at) + 1).toISOString()}
+    ],
+    provider_attempt_events: providerEvents
+  });
+  if (overrides.mutate) await overrides.mutate(s, {jobId, hash, nodes, deadline, due, taskAttemptId});
+  return {jobId, hash, fullHash, nodes, deadline, due, laterDue, taskAttemptId, laterAttemptId, envelope};
+}
+
+function recoveryRouter(onDelegate = () => {}) {
+  return {cfg: {maxMissionJobs: 2, missionDeadlineMs: 20_000, missionParallelNodes: 2},
+    delegate: async args => { onDelegate(args); throw Object.assign(new Error('synthetic effect is uncertain'), {code: 'provider_effect_unknown'}); }};
+}
+
+test('retry lifecycle hook persists safe retry_wait with original spec, short hash and conservative deadline', async t => {
+  const s = await stack(t);
+  const seeded = await seedRetryWait(s, 'lifecycle-envelope');
+  const current = await s.memory.getMission('p', 'lifecycle-envelope');
+  current.job_state.state = 'running';
+  current.loop_state.status = 'running';
+  current.job_queue.state = 'running';
+  const job = {id: seeded.jobId, project_id: 'p', mission_id: 'lifecycle-envelope', plan_hash: seeded.hash,
+    nodes: seeded.nodes, queueSpec: seeded.envelope.spec, fence: {epoch: 1, token: 'synthetic'}, persistedJobState: 'running'};
+  const lifecycle = missionLifecycleForDag(job, current, {dag_state: current.dag_state, task_state: current.task_state,
+    task_attempts: current.task_attempts}, spec => validatePlan({nodes: spec.nodes}));
+  assert.equal(lifecycle.job_state.state, 'retry_wait');
+  assert.equal(lifecycle.loop_state.status, 'retry_wait');
+  assert.equal(lifecycle.job_queue.state, 'retry_wait');
+  assert.equal(lifecycle.job_queue.spec.resume_plan, false, 'recovery preserves the original queue spec');
+  assert.equal(lifecycle.job_queue.retry_recovery.plan_hash, seeded.hash);
+  assert.equal(lifecycle.job_queue.retry_recovery.checkpoint_version, current.task_state.checkpoint_version);
+  assert.equal(lifecycle.job_queue.retry_recovery.next_attempt_at, seeded.laterDue);
+});
+
+test('retry promotion persists running and clears envelope before a ready dispatch even while another retry waits', async t => {
+  const s = await stack(t);
+  const seeded = await seedRetryWait(s, 'lifecycle-promotion');
+  const current = await s.memory.getMission('p', 'lifecycle-promotion');
+  const dagState = structuredClone(current.dag_state);
+  const taskState = structuredClone(current.task_state);
+  dagState.nodes['retry-task'].status = 'pending';
+  taskState.tasks['retry-task'].state = 'ready';
+  const job = {id: seeded.jobId, project_id: 'p', mission_id: 'lifecycle-promotion', plan_hash: seeded.hash,
+    nodes: seeded.nodes, queueSpec: seeded.envelope.spec, fence: {epoch: 1, token: 'synthetic'},
+    persistedJobState: 'retry_wait', recoveryClaimed: true};
+  const lifecycle = missionLifecycleForDag(job, current, {dag_state: dagState, task_state: taskState,
+    task_attempts: current.task_attempts});
+  assert.equal(lifecycle.job_state.state, 'running');
+  assert.equal(lifecycle.loop_state.status, 'running');
+  assert.equal(lifecycle.job_queue.state, 'running');
+  assert.equal(lifecycle.job_queue.retry_recovery, undefined);
+  assert.equal(lifecycle.job_queue.recovery_claim, undefined);
+  assert.equal(lifecycle.job_queue.spec.resume_plan, false);
+});
+
+test('normal DAG keeps running while a ready sibling is dispatchable and no retry claim exists', async t => {
+  const s = await stack(t);
+  const seeded = await seedRetryWait(s, 'lifecycle-normal-dispatch');
+  const current = await s.memory.getMission('p', 'lifecycle-normal-dispatch');
+  current.job_state.state = 'running';
+  current.loop_state.status = 'running';
+  current.job_queue.state = 'running';
+  delete current.job_queue.retry_recovery;
+  const dagState = structuredClone(current.dag_state);
+  const taskState = structuredClone(current.task_state);
+  dagState.nodes['retry-task'].status = 'pending';
+  taskState.tasks['retry-task'].state = 'ready';
+  const job = {id: seeded.jobId, project_id: 'p', mission_id: 'lifecycle-normal-dispatch', plan_hash: seeded.hash,
+    nodes: seeded.nodes, queueSpec: seeded.envelope.spec, fence: {epoch: 1, token: 'synthetic'}, persistedJobState: 'running'};
+  assert.deepEqual(missionLifecycleForDag(job, current, {dag_state: dagState, task_state: taskState,
+    task_attempts: current.task_attempts}), {}, 'does not re-enter retry_wait while runDag has ready work');
+});
+
+test('retry lifecycle hook fails closed when complete task attempt snapshot is absent', async t => {
+  const s = await stack(t);
+  const seeded = await seedRetryWait(s, 'lifecycle-missing-proof');
+  const current = await s.memory.getMission('p', 'lifecycle-missing-proof');
+  current.job_state.state = 'running'; current.loop_state.status = 'running'; current.job_queue.state = 'running';
+  const job = {id: seeded.jobId, project_id: 'p', mission_id: 'lifecycle-missing-proof', plan_hash: seeded.hash,
+    nodes: seeded.nodes, queueSpec: seeded.envelope.spec, fence: {epoch: 1, token: 'synthetic'}, persistedJobState: 'running'};
+  assert.throws(() => missionLifecycleForDag(job, current, {dag_state: current.dag_state, task_state: current.task_state}),
+    {code: 'mission_retry_evidence_missing'});
+});
+
+test('cancelling a safe retry atomically terminates its job and recovery queue', async t => {
+  const s = await stack(t);
+  const seeded = await seedRetryWait(s, 'cancel-retry-atomic');
+  const current = await s.memory.getMission('p', 'cancel-retry-atomic');
+  const dagState = structuredClone(current.dag_state);
+  const taskState = structuredClone(current.task_state);
+  for (const id of ['retry-task', 'later-task']) {
+    dagState.nodes[id].status = 'cancelled';
+    taskState.tasks[id].state = 'cancelled';
+  }
+  const controller = new AbortController();
+  controller.abort(new DOMException('Cancelled', 'AbortError'));
+  const job = {id: seeded.jobId, project_id: 'p', mission_id: 'cancel-retry-atomic', plan_hash: seeded.hash,
+    nodes: seeded.nodes, queueSpec: seeded.envelope.spec, fence: {epoch: 1, token: 'synthetic'},
+    persistedJobState: 'retry_wait', controller};
+  let writes = 0;
+  const mutate = s.memory.mutateMission.bind(s.memory);
+  s.memory.mutateMission = (...args) => { writes++; return mutate(...args); };
+  await s.memory.mutateMission('p', 'cancel-retry-atomic', live => ({...live, dag_state: dagState, task_state: taskState,
+    ...missionLifecycleForDag(job, live, {dag_state: dagState, task_state: taskState, task_attempts: live.task_attempts,
+      provider_attempt_events: live.provider_attempt_events})}));
+  const persisted = await s.memory.getMission('p', 'cancel-retry-atomic');
+  assert.equal(writes, 1, 'the terminal job, queue and DAG checkpoint share one atomic mission mutation');
+  assert.equal(persisted.job_state.state, 'cancelled');
+  assert.equal(persisted.loop_state.status, 'cancelled');
+  assert.equal(persisted.job_queue.state, 'cancelled');
+  assert.equal(persisted.job_queue.retry_recovery, undefined);
+  assert.equal(persisted.job_queue.spec, undefined);
+});
+
+test('pausing during retry_wait persists paused instead of failing the mission', async t => {
+  let calls = 0;
+  const s = await stack(t, {cfg: {retryBaseDelayMs: 5000, retryAfterCapMs: 5000, maxRetries: 0}, caller: async () => {
+    calls++;
+    throw Object.assign(new Error('temporary provider outage'),
+      {kind: 'provider_unavailable', status: 503, effectOutcome: 'failed_before_effect'});
+  }});
+  s.router.markFailure = () => undefined;
+  const started = await s.tool('mission_start', {project_id: 'p', mission_id: 'pause-safe-retry', goal: 'pause safely',
+    plan: {nodes: [{id: 'task', prompt: 'retry after a safe transient failure', max_attempts: 2}]}});
+  await waitFor(async () => (await s.memory.getMission('p', 'pause-safe-retry'))?.job_queue?.state === 'retry_wait').catch(async error => {
+    error.message += `; state=${JSON.stringify(await s.memory.getMission('p', 'pause-safe-retry'))}; provider_calls=${calls}`;
+    throw error;
+  });
+  await s.tool('mission_pause', {job_id: started.job_id});
+  await waitFor(async () => (await statusOf(s, started.job_id)).status === 'paused');
+  const persisted = await s.memory.getMission('p', 'pause-safe-retry');
+  assert.equal(calls, 2, 'pausing prevents the retry dispatch');
+  assert.equal(persisted.job_state.state, 'paused');
+  assert.equal(persisted.job_queue.state, 'paused');
+  assert.equal(persisted.job_queue.recoverable, false);
+  assert.equal(persisted.job_queue.retry_recovery, undefined, 'paused queue does not retain an active recovery envelope');
+  assert.equal(persisted.job_queue.recovery_claim, undefined, 'paused queue does not retain an active recovery claim');
+});
+
+test('restart retry recovery accepts default resume_plan false for filesystem and SQLite without changing the spec', async t => {
+  for (const memoryStore of ['filesystem', 'sqlite-wal']) await t.test(memoryStore, async t => {
+    const s = await stack(t, {cfg: {memoryStore}});
+    const seeded = await seedRetryWait(s, `valid-${memoryStore}`);
+    const before = await s.memory.getMission('p', `valid-${memoryStore}`);
+    await s.memory.updateMission('p', `valid-${memoryStore}`, {provider_attempt_events: [...before.provider_attempt_events,
+      {schema: 1, attempt_id: crypto.randomUUID(), provider_call_id: crypto.randomUUID(),
+        job_id: `previous-${seeded.jobId}`, task_id: 'legacy-task', state: 'unknown'}]});
+    const calls = [];
+    const result = await missionRecoverQueued({router: recoveryRouter(args => calls.push(args)), memory: s.memory});
+    assert.equal(result.started, 1);
+    await waitFor(() => calls.length === 2).catch(async error => {
+      const mission = await s.memory.getMission('p', `valid-${memoryStore}`);
+      const status = await missionStatus(s.memory, {job_id: seeded.jobId, project_id: 'p', mission_id: `valid-${memoryStore}`});
+      error.message += `; diagnostic=${JSON.stringify({status, job_state: mission.job_state, loop_state: mission.loop_state,
+        job_queue: mission.job_queue, dag_state: mission.dag_state, task_state: mission.task_state})}`;
+      throw error;
+    });
+    assert.deepEqual(calls.map(call => call.task_id).sort(), ['later-task', 'retry-task']);
+    assert.ok(calls.every(call => call.request_id === seeded.jobId), 'recovery resumes the same job id');
+    assert.equal(seeded.envelope.spec.resume_plan, false, 'stored admission spec remains unchanged');
+    const duplicate = await missionRecoverQueued({router: recoveryRouter(args => calls.push(args)), memory: s.memory});
+    assert.equal(duplicate.started, 0);
+    assert.equal(calls.length, 2, 'duplicate scan does not dispatch again');
+  });
+});
+
+test('retry recovery rejects missing, extra or uncertain task/provider proof without dispatch', async t => {
+  const s = await stack(t);
+  const cases = [
+    ['missing-task-history', async (memory, missionId) => memory.updateMission('p', missionId, {task_attempts: []})],
+    ['extra-task-event', async (memory, missionId) => { const m = await memory.getMission('p', missionId); await memory.updateMission('p', missionId,
+      {task_attempts: [...m.task_attempts, {...m.task_attempts.at(-1), event_id: 'duplicate-extra'}]}); }],
+    ['missing-provider-proof', async (memory, missionId, fixture) => { const m = await memory.getMission('p', missionId); await memory.updateMission('p', missionId,
+      {provider_attempt_events: m.provider_attempt_events.filter(event => event.task_attempt_id !== fixture.taskAttemptId)}); }],
+    ['provider-task-mismatch', async (memory, missionId, fixture) => { const m = await memory.getMission('p', missionId); await memory.updateMission('p', missionId,
+      {provider_attempt_events: m.provider_attempt_events.map(event => event.task_attempt_id === fixture.taskAttemptId
+        ? {...event, task_attempt_id: fixture.laterAttemptId} : event)}); }],
+    ['uncertain-provider-call', async (memory, missionId, fixture) => { const m = await memory.getMission('p', missionId); await memory.updateMission('p', missionId,
+      {provider_attempt_events: m.provider_attempt_events.map(event => event.task_attempt_id === fixture.taskAttemptId && event.state === 'failed_before_effect'
+        ? {...event, state: 'unknown'} : event)}); }],
+    ['legacy-provider-event', async (memory, missionId) => { const m = await memory.getMission('p', missionId); await memory.updateMission('p', missionId,
+      {provider_attempt_events: [...m.provider_attempt_events, {schema: 1, attempt_id: crypto.randomUUID(), provider_call_id: crypto.randomUUID(),
+        job_id: `job-${missionId}`, task_id: `run-${missionId}`, state: 'unknown'}]}); }]
+  ];
+  let dispatches = 0;
+  for (const [label, alter] of cases) {
+    const missionId = `reject-${label}`;
+    const fixture = await seedRetryWait(s, missionId);
+    await alter(s.memory, missionId, fixture);
+  }
+  const result = await missionRecoverQueued({router: recoveryRouter(() => { dispatches++; }), memory: s.memory});
+  assert.equal(result.started, 0);
+  assert.equal(result.blocked, cases.length);
+  assert.equal(dispatches, 0);
+});
+
+test('retry recovery refuses uncertain or running DAG siblings', async t => {
+  const s = await stack(t);
+  for (const state of ['uncertain', 'running']) {
+    const missionId = `sibling-${state}`;
+    await seedRetryWait(s, missionId);
+    const mission = await s.memory.getMission('p', missionId);
+    mission.dag_state.nodes['finished-task'].status = state;
+    mission.task_state.tasks['finished-task'].state = state;
+    await s.memory.updateMission('p', missionId, {dag_state: mission.dag_state, task_state: mission.task_state});
+  }
+  let dispatches = 0;
+  const result = await missionRecoverQueued({router: recoveryRouter(() => { dispatches++; }), memory: s.memory});
+  assert.equal(result.started, 0);
+  assert.equal(result.blocked, 2);
+  assert.equal(dispatches, 0);
+});
+
+test('active lease blocks retry recovery; a conflicting CAS releases its newly acquired fence', async t => {
+  const s = await stack(t);
+  await seedRetryWait(s, 'retry-cas-conflict');
+  await claimMissionFence(s.memory, 'p', 'retry-cas-conflict', 'active-owner', new Date(Date.now() + 60_000).toISOString());
+  let dispatches = 0;
+  const active = await missionRecoverQueued({router: recoveryRouter(() => { dispatches++; }), memory: s.memory});
+  assert.equal(active.busy, 1);
+  assert.equal(dispatches, 0);
+  await releaseMissionFence(s.memory, 'p', 'retry-cas-conflict', 'active-owner');
+
+  const mutate = s.memory.mutateMission.bind(s.memory);
+  let mutationCount = 0;
+  s.memory.mutateMission = async (projectId, missionId, callback) => {
+    if (missionId === 'retry-cas-conflict' && mutationCount++ === 1) {
+      await mutate(projectId, missionId, current => ({...current, sequence: current.sequence + 1, updated_at: new Date().toISOString()}));
+    }
+    return mutate(projectId, missionId, callback);
+  };
+  const conflict = await missionRecoverQueued({router: recoveryRouter(() => { dispatches++; }), memory: s.memory});
+  assert.equal(conflict.busy, 1);
+  assert.equal(dispatches, 0);
+  const after = await s.memory.getMission('p', 'retry-cas-conflict');
+  assert.equal(after.lease_fence.released, true, 'failed CAS releases its acquired fence token');
+});
+
+test('claimed retry after crashed owner is taken over only after lease expiration and revalidated', async t => {
+  const s = await stack(t);
+  const seeded = await seedRetryWait(s, 'retry-crash-takeover');
+  const oldFence = await claimMissionFence(s.memory, 'p', 'retry-crash-takeover', 'crashed-owner', new Date(Date.now() + 60_000).toISOString());
+  const recoveryId = crypto.createHash('sha256').update(`${seeded.jobId}\0${seeded.hash}\0${7}\0${seeded.taskAttemptId},${seeded.laterAttemptId}`).digest('hex');
+  let mission = await s.memory.getMission('p', 'retry-crash-takeover');
+  await s.memory.updateMission('p', 'retry-crash-takeover', {job_queue: {...mission.job_queue, state: 'claimed',
+    recovery_claim: {schema: 1, recovery_id: recoveryId, lease_epoch: oldFence.epoch, checkpoint_version: 7,
+      task_attempt_ids: [seeded.taskAttemptId, seeded.laterAttemptId], claimed_at: new Date().toISOString()}}});
+  mission = await s.memory.getMission('p', 'retry-crash-takeover');
+  await s.memory.updateMission('p', 'retry-crash-takeover', {lease_fence: {...mission.lease_fence,
+    expires_at: new Date(Date.now() - 1_000).toISOString()}});
+  const calls = [];
+  const result = await missionRecoverQueued({router: recoveryRouter(args => calls.push(args)), memory: s.memory});
+  assert.equal(result.started, 1);
+  await waitFor(() => calls.length === 2);
+  assert.ok(calls.every(call => call.request_id === seeded.jobId));
+});
 
 test('mission leases are atomic, enforced by mutating tools and renewable only with the token', async t => {
   const s = await stack(t);

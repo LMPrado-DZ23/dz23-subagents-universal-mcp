@@ -66,6 +66,8 @@ export function validatePlan(plan) {
 }
 
 export const planHash = nodes => crypto.createHash('sha256').update(JSON.stringify(nodes)).digest('hex').slice(0, 16);
+// The persisted DAG checkpoint keeps its legacy 16-character key. Provider correlation carries the full digest.
+export const fullPlanHash = nodes => crypto.createHash('sha256').update(JSON.stringify(nodes)).digest('hex');
 
 function nodePrompt(goal, node, nodes, state) {
   const nonce = crypto.randomBytes(6).toString('hex');
@@ -178,9 +180,19 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
           actor: 'mission_dag', reason: after.attempt_status, occurred_at: occurredAt,
           checkpoint_version: version});
       }
-      return {...current, ...patch,
-        ...(transitions.length || newTransitions.length ? {task_transitions: [...transitions, ...newTransitions]} : {}),
-        ...(attempts.length || newAttempts.length ? {task_attempts: [...attempts, ...newAttempts]} : {}),
+      const lifecycleInput = {...patch,
+        task_transitions: [...transitions, ...newTransitions],
+        task_attempts: [...attempts, ...newAttempts],
+        ...(Object.hasOwn(current, 'provider_attempt_events') ? {provider_attempt_events: current.provider_attempt_events} : {})};
+      const lifecyclePatch = job.persistLifecycle?.(current, lifecycleInput);
+      if (lifecyclePatch !== undefined && (!lifecyclePatch || typeof lifecyclePatch !== 'object' || Array.isArray(lifecyclePatch) ||
+          Object.getPrototypeOf(lifecyclePatch) !== Object.prototype || typeof lifecyclePatch.then === 'function' ||
+          ['dag_state', 'task_state', 'task_transitions', 'task_attempts', 'provider_attempt_events', 'sequence', 'updated_at'].some(key => Object.hasOwn(lifecyclePatch, key)))) {
+        throw new ToolError('invalid_mission_lifecycle_patch', 'Mission lifecycle persistence callback must synchronously return additional mission fields');
+      }
+      return {...current, ...patch, ...(lifecyclePatch || {}),
+        ...(transitions.length || newTransitions.length ? {task_transitions: lifecycleInput.task_transitions} : {}),
+        ...(attempts.length || newAttempts.length ? {task_attempts: lifecycleInput.task_attempts} : {}),
         sequence: (current.sequence || 0) + 1, updated_at: occurredAt};
     });
     const pending = persistence.then(write);
@@ -192,12 +204,14 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
   const aborted = new Promise(resolve => { resolveAborted = resolve; });
   if (signal.aborted) resolveAborted();
   else signal.addEventListener('abort', resolveAborted, {once: true});
+  let drainedRetrySnapshot = '';
   const start = node => {
     const entry = state[node.id];
     const attempt = entry.attempts;
     const work = (async () => {
       try {
-        const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, task_id: node.id, signal, fence: job.fence,
+        const out = await router.delegate({project_id: job.project_id, mission_id: job.mission_id, role: node.role, task_type: node.task_type, request_id: job.id, task_id: node.id,
+          task_attempt_id: entry.attempt_id, task_generation: entry.generation, plan_hash: fullPlanHash(nodes), signal, fence: job.fence,
           prompt: nodePrompt(job.goal, node, nodes, state)});
         if (signal.aborted || entry.status !== 'running' || entry.attempts !== attempt) return;
         entry.attempt_status = 'returned';
@@ -247,7 +261,10 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
         delete entry.next_attempt_at;
         promoted = true;
       }
-      if (promoted) await persist();
+      if (promoted) {
+        drainedRetrySnapshot = '';
+        await persist();
+      }
     }
     if (stopped && running.size) {
       const settling = [];
@@ -297,6 +314,11 @@ export async function runDag(job, {router, memory, parallel = 3, stopError}) {
       await persist();
     }
     if (!running.size && !stopped && !job.pauseRequested && waiting.length) {
+      const retrySnapshot = JSON.stringify(waiting.map(node => [node.id, state[node.id].attempt_id, state[node.id].next_attempt_at]).sort(([a], [b]) => a.localeCompare(b)));
+      if (retrySnapshot !== drainedRetrySnapshot) {
+        await persist();
+        drainedRetrySnapshot = retrySnapshot;
+      }
       const nextAt = Math.min(...waiting.map(node => Date.parse(state[node.id].next_attempt_at)));
       await waitForDagRetry(signal, Math.min(250, Math.max(1, nextAt - Date.now())));
       continue;
