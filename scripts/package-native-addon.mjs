@@ -79,8 +79,9 @@ export function createSafePrebuildDirectory(rootReal, target) {
   return targetDirectory;
 }
 
-export function installNativeAddonFile(sourcePath, destinationPath, expectedDirectory = path.dirname(destinationPath)) {
-  if (fs.realpathSync.native(path.dirname(destinationPath)) !== expectedDirectory) {
+export function installNativeAddonFile(sourcePath, destinationPath, expectedDirectory) {
+  const validatedDirectory = expectedDirectory ?? fs.realpathSync.native(path.dirname(destinationPath));
+  if (fs.realpathSync.native(path.dirname(destinationPath)) !== validatedDirectory) {
     throw new Error('Native addon destination directory changed after validation');
   }
   const temporaryPath = path.join(path.dirname(destinationPath), `.dz23-addon-${randomBytes(16).toString('hex')}.tmp`);
@@ -93,7 +94,7 @@ export function installNativeAddonFile(sourcePath, destinationPath, expectedDire
       const sameBytes = fs.readFileSync(sourcePath).equals(fs.readFileSync(destinationPath));
       if (!sameBytes) throw new Error('Native addon destination already exists with different content; refusing to overwrite it');
     }
-    if (fs.realpathSync.native(path.dirname(destinationPath)) !== expectedDirectory) {
+    if (fs.realpathSync.native(path.dirname(destinationPath)) !== validatedDirectory) {
       try { fs.unlinkSync(destinationPath); } catch {}
       throw new Error('Native addon destination directory changed during installation');
     }

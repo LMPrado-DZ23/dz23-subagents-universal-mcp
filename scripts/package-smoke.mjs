@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {createRequire} from 'node:module';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -100,22 +99,34 @@ export async function packageSmoke() {
     assert.match(cli.stdout, /Usage:\s+dz23-subagents/);
     if (files.has(nativePath)) {
       const modulePath = path.join(installedPackage, 'src', 'native-workspace.js');
-      const configuredOverride = process.env.DZ23_WORKSPACE_NATIVE_ADDON;
-      delete process.env.DZ23_WORKSPACE_NATIVE_ADDON;
-      let resolvedAddonPath;
-      try {
-        const {resolveNativeWorkspaceAddonPath} = await import(pathToFileURL(modulePath).href);
-        resolvedAddonPath = resolveNativeWorkspaceAddonPath();
-      } finally {
-        if (configuredOverride !== undefined) process.env.DZ23_WORKSPACE_NATIVE_ADDON = configuredOverride;
-      }
-      assert.equal(resolvedAddonPath, path.join(installedPackage, ...nativePath.split('/')));
-      const addon = createRequire(pathToFileURL(modulePath))(resolvedAddonPath);
-      assert.equal(addon.workspaceAbiVersion?.(), 2, 'installed native addon exposes the supported workspace ABI');
-      if (process.platform === 'win32') {
-        assert.equal(addon.agentProcessAbiVersion?.(), 2, 'installed Windows addon exposes the supported Job Object ABI');
-        assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'installed Windows addon exposes the Job Object launcher');
-      }
+      const expectedAddonPath = path.join(installedPackage, ...nativePath.split('/'));
+      const nativeVerifier = `
+        import assert from 'node:assert/strict';
+        import {createRequire} from 'node:module';
+        import {pathToFileURL} from 'node:url';
+        const moduleUrl = pathToFileURL(${JSON.stringify(modulePath)});
+        const expectedPath = ${JSON.stringify(expectedAddonPath)};
+        const {resolveNativeWorkspaceAddonPath} = await import(moduleUrl.href);
+        const resolvedPath = resolveNativeWorkspaceAddonPath();
+        assert.equal(resolvedPath, expectedPath);
+        const addon = createRequire(moduleUrl)(resolvedPath);
+        assert.equal(addon.workspaceAbiVersion?.(), 2, 'installed native addon exposes the supported workspace ABI');
+        if (process.platform === 'win32') {
+          assert.equal(addon.agentProcessAbiVersion?.(), 2, 'installed Windows addon exposes the supported Job Object ABI');
+          assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'installed Windows addon exposes the Job Object launcher');
+        }
+      `;
+      const childEnv = {...process.env};
+      delete childEnv.DZ23_WORKSPACE_NATIVE_ADDON;
+      const nativeLoad = spawnSync(process.execPath, ['--input-type=module', '-e', nativeVerifier], {
+        cwd: installDir,
+        encoding: 'utf8',
+        timeout: 30_000,
+        windowsHide: true,
+        env: childEnv,
+      });
+      if (nativeLoad.error) throw nativeLoad.error;
+      assert.equal(nativeLoad.status, 0, `installed native addon loads in a clean Node process${nativeLoad.stderr ? `: ${nativeLoad.stderr.trim()}` : ''}`);
       console.log(`PACKAGE_NATIVE_SMOKE=PASS target=${nativeTarget} abi=2 cleanInstall=true`);
     } else if (requireNative) {
       assert.fail(`native addon payload for ${nativeTarget} is missing from installed package`);
