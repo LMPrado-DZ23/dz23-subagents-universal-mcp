@@ -188,7 +188,7 @@
     },
     {
       "path": "docs/G00_CANONICAL_ATOMIZATION_RULES_DRAFT.md",
-      "sha256": "d4a0e2fc4625d231cc22afa3c491e46cbba53e19d5ffb8a17944e4783cdccd3e"
+      "sha256": "cc9507526f5939d32ee9261621c275b8c70c47852ba373cd48622e8e212d77be"
     },
     {
       "path": "docs/G00_CANONICAL_REQUIREMENT_RECONCILIATION_DRAFT.md",
@@ -201,6 +201,10 @@
     {
       "path": "docs/G00_DATA_DESTINATIONS_DRAFT.md",
       "sha256": "c7a8dbb489e253e66f39a17866597d85b3459d0f6febb508f1ea123e8426c27c"
+    },
+    {
+      "path": "docs/G00_EXECUTION_COMPLETION_GATES_DRAFT.md",
+      "sha256": "d5672edd1cb37b30cf2df75f4ddbcc409295bc6b7ee7a9698d1420416a6514da"
     },
     {
       "path": "docs/G00_G03_U08_RECONCILIATION_DRAFT.md",
@@ -256,7 +260,7 @@
     },
     {
       "path": "docs/G00_PLAN_SECTION10_CANONICAL_BACKLINK_LEDGER_DRAFT.md",
-      "sha256": "5565c90bf6ea233b4d84f75f26d164db4838b62d82a4fb12c2d9b73ba4885b4a"
+      "sha256": "a8b164450b6156e379412d3df063108e4e9c003e38c7793a7cce858eb5f2380b"
     },
     {
       "path": "docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md",
@@ -324,11 +328,11 @@
     },
     {
       "path": "docs/G00_V32_MISSING_CLAUSES_RECONCILIATION_DRAFT.md",
-      "sha256": "ce77f9a80dfa13273c79c1ba4f12562abaac2393bb68fd3f82751626e4d21865"
+      "sha256": "d4b7bfb62029d588480f82f8c0a1adafb23578c31e82042aa62560b630400def"
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "85c3d408451665113afbca818b23f0c1fa693952ef2654a8ab565833e1112fb2"
+      "sha256": "8281b2498716a51be72f88dabb9cf2176be4f6faeca148cba338c159dfecf92e"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
