@@ -134,7 +134,7 @@ O segundo auditor encontrou condições explícitas ainda omitidas. As linhas ab
 
 O ledger `docs/G00_PLAN_SECTION10_CANONICAL_BACKLINK_LEDGER_DRAFT.md` contém os 18 critérios originais do Plano com hashes de linha e estado `NOT_MAPPED`; os pais G/U candidatos não são backlinks canônicos. O rascunho não converte esse inventário em 18 novos requisitos nem declara equivalência. Para fechar o G00, cada critério precisa mapear seus outcomes e resíduos às linhas atômicas finais, ou registrar conflito, não aplicabilidade justificada ou ausência de mapeamento com decisão revisada.
 
-Os registros D00–D12 e N01–N10 aparecem no inventário de `docs/G00_CANONICAL_REQUIREMENT_RECONCILIATION_DRAFT.md` somente por ID/título. A atomização interna e as relações com outcomes atômicos não estão reconciliadas. Antes de freeze, cada registro histórico aplicável deve ter referência de origem, outcome, decisão de preservação/consolidação/conflito, perfil e evidência; nenhum pode ser removido por inferência temática.
+Os registros D00–D12 e N01–N10 no inventário de `docs/G00_CANONICAL_REQUIREMENT_RECONCILIATION_DRAFT.md` agora reproduzem os backlinks SOURCE_DECLARED do Plano §6 para todos os 23 IDs. Esses vínculos de rastreabilidade não provam equivalência com G/U. A atomização interna e as relações com outcomes atômicos não estão reconciliadas. Antes de freeze, cada registro histórico aplicável deve ter referência de origem, outcome, decisão de preservação/consolidação/conflito, perfil e evidência; nenhum pode ser removido por inferência temática.
 
 ## Revisão independente
 

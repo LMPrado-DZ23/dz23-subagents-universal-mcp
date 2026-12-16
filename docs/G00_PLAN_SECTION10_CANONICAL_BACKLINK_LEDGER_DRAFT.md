@@ -43,6 +43,8 @@ The 18 criteria occupy source lines 1018–1035 in the pinned Plan artifact. Eac
 - No criterion is promoted to `VERIFIED`; implementation status remains in the separate crosswalk.
 - This ledger is a draft; independent verification of all row hashes and a clause-level canonical atom audit remain required before G00 can freeze.
 
+Mechanical source-parity evidence (2026-12-16): `node scripts/verify-g00-plan10-ledger.mjs STATE/PLAN_MASTER_V3.1.txt` -> `G00_PLAN10_LEDGER=PASS source_items=18 ledger_items=18 source_sha256=164a71476f9f1a1c89205bcdc89cf976a56698df3fa235a729acb22242905d66 line_hash_mismatches=0`. This proves the 18 criterion texts and locators match the pinned source; it does not prove semantic backlinks, applicability, equivalence, or denominator treatment.
+
 ## Initial candidate decision notes — PLAN10-01..PLAN10-06
 
 These are analytical dispositions for candidate review only. They do not resolve the final atomization or authorize a count reduction. All six canonical backlinks remain `NOT_MAPPED` until source-clause comparisons, residual outcomes, and acceptance fields are reconciled in the frozen matrix.
