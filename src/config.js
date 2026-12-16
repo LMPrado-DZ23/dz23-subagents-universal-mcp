@@ -149,6 +149,22 @@ export function config(env = process.env) {
   if (escalationTaskTypes.some(type => !TASK_TYPES.includes(type))) {
     issues.push({level: 'error', variable: 'DZ23_ESCALATION_TASK_TYPES', message: 'contains an unsupported task type'});
   }
+  let escalationCapabilities = {};
+  if (env.DZ23_ESCALATION_CAPABILITIES) {
+    try {
+      const parsed = JSON.parse(env.DZ23_ESCALATION_CAPABILITIES);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('shape');
+      for (const [target, profile] of Object.entries(parsed)) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}:.{1,256}$/.test(target) || !profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('shape');
+        for (const [type, rank] of Object.entries(profile)) {
+          if (!TASK_TYPES.includes(type) || !Number.isInteger(rank) || rank < 1 || rank > 1000) throw new Error('shape');
+        }
+      }
+      escalationCapabilities = parsed;
+    } catch {
+      issues.push({level: 'error', variable: 'DZ23_ESCALATION_CAPABILITIES', message: 'must be JSON mapping exact provider:model targets to task_type integer ranks from 1 to 1000'});
+    }
+  }
   const lockStaleMs = int('DZ23_LOCK_STALE_MS', DEFAULT_LOCK_STALE_MS, 5000, 3_600_000);
   const lockTimeoutMinimumMs = lockStaleMs + LOCK_RECOVERY_GRACE_MS;
   const lockTimeoutMs = int('DZ23_LOCK_TIMEOUT_MS', defaultLockTimeoutFor(lockStaleMs), 1000, MAX_LOCK_TIMEOUT_MS);
@@ -236,6 +252,7 @@ export function config(env = process.env) {
     rotation: list(env, 'DZ23_ROTATION'),
     escalationTarget,
     escalationTaskTypes: escalationTaskTypes.filter(type => TASK_TYPES.includes(type)),
+    escalationCapabilities,
     delegateDeadlineMs: int('DZ23_DELEGATE_DEADLINE_MS', 600_000, 10_000, 3_600_000),
     sharedCooldowns: bool('DZ23_SHARED_COOLDOWNS', true),
     stdioMaxInflight: int('DZ23_STDIO_MAX_INFLIGHT', 8, 1, 64),

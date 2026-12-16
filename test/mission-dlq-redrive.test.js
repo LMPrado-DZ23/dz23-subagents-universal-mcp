@@ -13,6 +13,8 @@ import {recoverQueuedMissions} from '../src/mission-recovery.js';
 
 const actor = {authenticated: true, identity: 'token:operator-c', scopes: new Set(['mission:reconcile', 'mission:reconcile:redrive']), projectIds: new Set(['p'])};
 const uuid = () => crypto.randomUUID();
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const sqliteAvailable = nodeMajor > 23 || (nodeMajor === 23 && nodeMinor >= 4) || (nodeMajor === 22 && nodeMinor >= 13);
 
 test('queued recovery does not block a queue after its scan snapshot changes', async t => {
   for (const failure of ['plan hash mismatch', 'blocking validation error']) await t.test(failure, async () => {
@@ -46,6 +48,54 @@ test('queued recovery does not block a queue after its scan snapshot changes', a
     assert.equal(result.blocked, 0);
     assert.equal(result.busy, 1);
   });
+});
+
+for (const memoryStore of ['filesystem', 'sqlite-wal']) test(`queued recovery preserves a concurrent running transition in the ${memoryStore} store`, {
+  skip: memoryStore === 'sqlite-wal' && !sqliteAvailable && 'node:sqlite requires Node 22.13+ or 24+'
+}, async t => {
+  const s = await stack(t, {cfg: memoryStore === 'sqlite-wal' ? {memoryStore} : {}});
+  const missionId = `stale-recovery-${memoryStore}`;
+  const jobId = `job-${missionId}`;
+  const queuedAt = new Date().toISOString();
+  await s.memory.startMission('p', missionId, {goal: 'exercise atomic stale recovery on the selected store'});
+  await s.memory.updateMission('p', missionId, {
+    job_state: {schema: 1, job_id: jobId, state: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    loop_state: {job_id: jobId, status: 'queued', iteration: 0, max_iterations: 1, queued_at: queuedAt},
+    job_queue: {schema: 1, job_id: jobId, state: 'queued', queued_at: queuedAt, recoverable: true,
+      spec: {schema: 2, goal: 'g', roles: ['qa'], routing_strategy: 'first', max_iterations: 1}}
+  });
+
+  const getMission = s.memory.getMission.bind(s.memory);
+  let interleaved = false;
+  let concurrentSequence;
+  s.memory.getMission = async (...args) => {
+    const scannedSnapshot = await getMission(...args);
+    if (!interleaved && args[0] === 'p' && args[1] === missionId) {
+      interleaved = true;
+      // Advance through the actual configured store after the scan read but before recovery's mutateMission CAS.
+      const advanced = await s.memory.updateMission('p', missionId, {
+        job_state: {...scannedSnapshot.job_state, state: 'running'},
+        loop_state: {...scannedSnapshot.loop_state, status: 'running'},
+        job_queue: {...scannedSnapshot.job_queue, state: 'running'}
+      });
+      concurrentSequence = advanced.sequence;
+      return scannedSnapshot;
+    }
+    return scannedSnapshot;
+  };
+
+  const result = await recoverQueuedMissions({memory: s.memory}, {jobs: new Map(), ACTIVE: new Set(['running', 'queued']),
+    launch: async () => assert.fail('invalid recovery data must not launch a job'),
+    validateMissionQueueSpec: () => { throw new ToolError('mission_queue_spec_invalid', 'fixture requests recovery blocking'); }});
+
+  assert.equal(interleaved, true, 'the store advanced after its read and before recovery received the stale snapshot');
+  assert.deepEqual(result, {scanned: 1, started: 0, busy: 1, blocked: 0, expired: 0});
+  assert.deepEqual(s.calls, [], 'recovery does not call a provider');
+  const persisted = await getMission('p', missionId);
+  assert.equal(persisted.job_state.state, 'running');
+  assert.equal(persisted.loop_state.status, 'running');
+  assert.equal(persisted.job_queue.state, 'running');
+  assert.equal(persisted.sequence, concurrentSequence, 'the stale recovery decision made no additional mission write');
 });
 
 function fixture() {

@@ -76,14 +76,24 @@ test('Git stdout and stderr share one output cap and incomplete read-only output
   assert.ok(limited.stdout.length + limited.stderr.length <= 256);
   assert.equal(gitCommandComplete(limited), false);
 
-  const timeoutAlias = '!sleep 5; printf alive > timeout-child-sentinel';
+  const timeoutAlias = '!sleep 3; printf alive > timeout-child-sentinel';
   assert.equal(run(['config', '--local', 'alias.waitabit', timeoutAlias]).status, 0);
   const timed = await runGit({workspaceCommandTimeoutMs: 300, workspaceMaxOutputChars: 256}, root, ['waitabit']);
   assert.equal(timed.timed_out, true);
   assert.equal(typeof timed.termination_failed, 'boolean');
+  const hasWindowsJobAddon = process.platform === 'win32' && Boolean(process.env.DZ23_WINDOWS_JOB_ADDON_PATH);
+  const cleanupCanBeConfirmed = process.platform !== 'win32' || hasWindowsJobAddon;
+  assert.equal(timed.termination_failed, !cleanupCanBeConfirmed,
+    'Windows without the native Job Object must report timeout cleanup as unconfirmed');
   assert.equal(gitCommandComplete(timed), false);
-  await new Promise(resolve => setTimeout(resolve, 5500));
-  await assert.rejects(fs.stat(path.join(root, 'timeout-child-sentinel')), {code: 'ENOENT'});
+  await new Promise(resolve => setTimeout(resolve, 3_500));
+  if (cleanupCanBeConfirmed) {
+    await assert.rejects(fs.stat(path.join(root, 'timeout-child-sentinel')), {code: 'ENOENT'},
+      'the configured containment mechanism stopped the Git descendant');
+  } else {
+    await assert.doesNotReject(fs.stat(path.join(root, 'timeout-child-sentinel')),
+      'best-effort root termination may leave a descendant, and is not reported as confirmed');
+  }
 
   const defaults = await runGit({}, root, ['rev-parse', '--show-toplevel']);
   assert.equal(defaults.code, 0, 'partial config uses bounded fallback values');

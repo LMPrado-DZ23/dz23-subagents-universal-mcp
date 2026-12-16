@@ -419,7 +419,8 @@ autenticação nem transforma a chave API em OAuth. Para OAuth Google Cloud, sel
 | `playbook_get` | `name`, `arguments` | Sem `name`: lista os playbooks. Com `name`: instruções prontas (os mesmos prompts MCP) | `memory:read` | local | — |
 | `routing_explain` | `task_type`, `role`, `target` | Ordem de modelos que o servidor usaria agora e o motivo de cada exclusão | `provider:discover` | sem rede | sim |
 | `cost_estimate` | `tool`, `prompt`/`prompt_chars`, `models`, `roles`, `max_agents`, `synthesis` | Limite superior de chamadas, tokens e custo antes de rodar | `provider:discover` | sem rede | sim |
-| `patch_validate` | `workspace`, `patch`, `command`, `timeout_ms` | Aplica um diff numa cópia e roda um comando de teste permitido (desligado por padrão) | `sandbox:execute` | local | — |
+| `patch_validate_approve` | `workspace`, `patch`, `command`, `timeout_ms`, `executor_identity` | Emite autorização de uso único por 2 minutos, vinculada ao digest da operação exata e a outro executor autenticado | `sandbox:approve` | local | — |
+| `patch_validate` | `workspace`, `patch`, `command`, `timeout_ms`, `approval_token` | Aplica um diff numa cópia e roda um comando de teste permitido; consome a aprovação uma única vez (sandbox desligado por padrão) | `sandbox:execute` | local | — |
 
 `mission_list` e `playbook_get` existem porque nem todo harness expõe resources e prompts MCP ao modelo: o
 Codex CLI 0.154 respondeu `RESOURCE_TOOLS_UNAVAILABLE` num teste real. Com eles, qualquer cliente que chama
@@ -469,8 +470,20 @@ sem chamar provedores.
 
 ### Validação de patch em sandbox
 
-`patch_validate` só aparece com `DZ23_SANDBOX_ENABLED=true`, `DZ23_WORKSPACE_ROOTS` e
-`DZ23_SANDBOX_COMMANDS` (comandos separados por `;;`, por exemplo `npm test;;npm run lint`):
+`patch_validate_approve` e `patch_validate` só aparecem com `DZ23_SANDBOX_ENABLED=true`,
+`DZ23_WORKSPACE_ROOTS` e `DZ23_SANDBOX_COMMANDS` (comandos separados por `;;`, por exemplo
+`npm test;;npm run lint`). Antes de validar, um ator autenticado com `sandbox:approve` chama
+`patch_validate_approve` com o workspace, diff, comando, timeout exatos e `executor_identity` de outro token
+autenticado. A resposta contém um token bearer de uso único, válido por 2 minutos. O executor precisa ter
+`sandbox:execute`; o digest cobre o caminho canônico do workspace, raiz do repositório, `HEAD`, bytes do patch,
+comando e timeout. Na execução, raiz e `HEAD` são conferidos novamente antes de clonar ou preparar o pack.
+Isso recusa troca observada de repositório/commit entre aprovação e execução; não congela atomicamente mudanças
+concorrentes locais durante a leitura dos objetos Git. O token não pode ser reutilizado nem aplicado a argumentos
+diferentes. Não registre nem compartilhe o token em logs.
+O consumo é serializado no armazenamento persistente, inclusive entre processos. Uma falha ao gravar auditoria
+depois de emitir ou consumir a aprovação falha fechada e pode deixar uma aprovação inutilizável até expirar.
+
+Com uma aprovação válida:
 
 1. recusa comando que não seja exatamente um dos permitidos (`command_not_allowed`) e diff que toque
    `.git`, arquivos protegidos, caminhos absolutos ou `..` (`patch_denied`);
@@ -514,6 +527,14 @@ do Docker Desktop. A classificação do endpoint não autentica o daemon nem det
 tráfego remotamente. O modo `process`
 só é usado com `DZ23_SANDBOX_MODE=process` explícito: ele roda o código do diff **com o seu usuário, acesso à
 rede e aos seus arquivos**, e só é aceitável quando você confia no cliente e no modelo que geram os diffs.
+No Windows, o modo `process` exige o addon nativo Job Object apontado por `DZ23_WINDOWS_JOB_ADDON_PATH`; sem ele,
+o modo falha antes de executar o comando. O tarball npm não inclui esse binário nativo, portanto a instalação
+Windows precisa de um artefato compatível provisionado separadamente para habilitar esse modo. O limite de saída
+acumulada encerra a árvore de processos e a cópia temporária só é removida após confirmação da saída; se a
+contenção não puder ser confirmada, a resposta sinaliza falha e a cópia é preservada para evitar que um processo
+remanescente use arquivos durante a limpeza. Em POSIX, a confirmação limita-se ao grupo de processos criado pelo
+launcher; esse modo continua sem isolamento de sistema operacional e não impede que um processo deliberadamente
+se destaque do grupo.
 
 ### Painel
 

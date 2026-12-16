@@ -220,7 +220,8 @@ test('a mission graph runs independent nodes in parallel and passes dependency r
 
 test('DAG nodes validate structured outputs and escalate once after two invalid responses', async t => {
   const outputs = ['not json', '{"ok":"yes"}', '{"ok":true}'];
-  const s = await stack(t, {registry, cfg: {missionDeadlineMs: 300_000, rotation: ['fast:m', 'slow:m'], escalationTarget: 'slow:m', escalationTaskTypes: []},
+  const s = await stack(t, {registry, cfg: {missionDeadlineMs: 300_000, rotation: ['fast:m', 'slow:m'], escalationTarget: 'slow:m', escalationTaskTypes: [],
+    escalationCapabilities: {'fast:m': {general: 10}, 'slow:m': {general: 20}}},
     caller: async () => ({content: outputs.shift() ?? '{"ok":"changed"}'})});
   const outputSchema = {type: 'object', required: ['ok'], properties: {ok: {type: 'boolean'}}};
   const plan = {nodes: [{id: 'structured', prompt: 'Return the requested structured result', output_schema: outputSchema}]};

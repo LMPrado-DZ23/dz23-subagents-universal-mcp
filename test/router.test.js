@@ -8,6 +8,7 @@ import {Router} from '../src/core.js';
 
 async function tmp(){return fs.mkdtemp(path.join(os.tmpdir(),'dz23-subagents-'));}
 const baseCfg={rotation:['p1:m1','p2:m2'],policy:'free-first',maxConcurrency:4,timeoutMs:1000,maxContextChars:120000,
+  escalationCapabilities: {'p1:m1': {general: 1, security: 1, code: 1, review: 1, design: 1, testing: 1, ops: 1, summary: 1}, 'p3:m3': {general: 2, security: 2, code: 2, review: 2, design: 2, testing: 2, ops: 2, summary: 2}},
   budget:{prices:{'p1:*':{input_per_million_usd:0,output_per_million_usd:0},'p2:*':{input_per_million_usd:0,output_per_million_usd:0},'p3:*':{input_per_million_usd:0,output_per_million_usd:0}}}};
 const registry={
   p1:{name:'p1',baseURL:'http://p1',apiKey:'x',keyName:'X',defaultModel:'m1',tier:'free-tier',enabled:true},

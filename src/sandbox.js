@@ -9,6 +9,7 @@ import {createCleanupQueue, removeDockerContainer, runDockerCleanupControl} from
 import {killProcessTree as killTree} from './process-tree.js';
 import {safeRepository, runGit, gitCommandComplete, isProtectedName} from './workspace.js';
 import {maskSecrets} from './privacy.js';
+import {runSandboxProcess} from './sandbox-process.js';
 // Patch validation in a throwaway copy. The original working tree is never written: the repository is
 // cloned into a temporary folder, the diff is applied there and one command from the operator's allowlist
 // runs in a bounded Docker tmpfs with a minimal environment and timeout. Off unless DZ23_SANDBOX_ENABLED.
@@ -224,11 +225,8 @@ export function dockerProducerArgs({name, image, commonDir, gitDir, head}) {
         '--mount', `type=bind,source=${commonDir},target=/source-common,readonly`]),
     image, 'sh', '-c', script, 'dz23-producer', gitDirInContainer, head, marker];
 }
-export function classifyDockerProducerExit(code, {timedOut = false, terminationRequested = false} = {}) {
-  if (code === 0 || code === null || timedOut || terminationRequested) return null;
-  // 137 is SIGKILL-style termination, not proof that a Docker resource limit caused it.
-  return code === 137 ? 'terminated' : 'setup';
-}
+export const classifyDockerProducerExit = (code, {timedOut = false, terminationRequested = false} = {}) =>
+  code === 0 || code === null || timedOut || terminationRequested ? null : code === 137 ? 'terminated' : 'setup';
 export function dockerSandboxArgs({name, patchFile, image, command, objectFormat = 'sha1', head,
   stagingLimitBytes = 768 * 1024 * 1024, setupMarker, readyMarker}) {
   const stageScript = [
@@ -304,25 +302,6 @@ async function requireLocalDockerEndpoint(env, timeoutMs) {
         finish(new ToolError('sandbox_setup_failed', 'patch validation requires a Docker endpoint classified as local'));
       } else finish();
     });
-  });
-}
-function runProcess(cfg, {command, work, home, timeoutMs}) {
-  const child = spawn(command, {cwd: work, shell: true, env: minimalEnv(home), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
-  const max = cfg.sandboxMaxOutputChars || 65_536;
-  let stdout = '';
-  let stderr = '';
-  let timedOut = false;
-  const keep = (buffer, chunk) => { const next = buffer + chunk; return next.length > max * 2 ? next.slice(-max) : next; };
-  return new Promise(resolve => {
-    const started = Date.now();
-    const timer = setTimeout(() => {
-      timedOut = true;
-      killTree(child);
-    }, timeoutMs);
-    child.stdout.on('data', d => { stdout = keep(stdout, d); });
-    child.stderr.on('data', d => { stderr = keep(stderr, d); });
-    child.on('error', error => { clearTimeout(timer); resolve({exit_code: null, timed_out: false, spawn_error: error.code || 'spawn_failed', duration_ms: Date.now() - started, stdout: '', stderr: ''}); });
-    child.on('close', code => { clearTimeout(timer); resolve({exit_code: code, timed_out: timedOut, duration_ms: Date.now() - started, stdout: tail(stdout, max), stderr: tail(stderr, max)}); });
   });
 }
 async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile, command, home, timeoutMs}) {
@@ -433,14 +412,18 @@ async function runDocker(cfg, {commonDir, gitDir, head, objectFormat, patchFile,
     });
   });
 }
-export async function patchValidate(cfg, {workspace, patch, command, timeout_ms} = {}) {
+export async function patchValidate(cfg, {workspace, patch, command, timeout_ms, expectedSnapshot} = {}) {
   if (!cfg.sandboxEnabled) throw new ToolError('sandbox_disabled', 'patch validation is disabled; set DZ23_SANDBOX_ENABLED=true and DZ23_SANDBOX_COMMANDS');
   if (!(cfg.sandboxCommands || []).includes(command)) throw new ToolError('command_not_allowed', 'command must match one entry of DZ23_SANDBOX_COMMANDS exactly', {allowed: cfg.sandboxCommands || []});
+  if (cfg.sandboxMode === 'process' && process.platform === 'win32' && !process.env.DZ23_WINDOWS_JOB_ADDON_PATH) {
+    throw new ToolError('sandbox_setup_failed', 'Windows process sandbox requires a configured native Job Object addon');
+  }
   const files = patchedFiles(patch);
   const patchBytes = Buffer.byteLength(patch, 'utf8');
   if (busy) throw new ToolError('sandbox_busy', 'another patch validation is running');
   busy = true;
   let tmp;
+  let preserveTmp = false;
   try {
     tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'dz23-sandbox-'));
     const home = path.join(tmp, 'home');
@@ -448,9 +431,13 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
     const gitConfigGlobalPath = path.join(home, 'gitconfig');
     await fs.writeFile(gitConfigGlobalPath, '');
     const sandboxCfg = {...cfg, gitConfigGlobalPath};
-    const {toplevel} = await safeRepository(sandboxCfg, workspace);
+    const {real, toplevel} = await safeRepository(sandboxCfg, workspace);
     const head = await runGit(sandboxCfg, toplevel, ['rev-parse', 'HEAD']);
     if (!gitCommandComplete(head)) throw new ToolError('git_no_commits', 'the repository has no readable commit to validate against');
+    if (expectedSnapshot && (expectedSnapshot.workspace !== real || expectedSnapshot.repository !== toplevel ||
+        expectedSnapshot.head !== head.stdout.trim())) {
+      throw new ToolError('sandbox_approval_mismatch', 'workspace repository changed after patch validation was approved');
+    }
     const long = GIT_LONG(sandboxCfg);
     const staging = await enforceStagingLimit(long, toplevel, patchBytes);
     const stagingEstimateBytes = staging.estimated;
@@ -465,7 +452,8 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
       const check = await runGit(long, work, ['apply', '--check', '--whitespace=nowarn', patchFile]);
       if (!gitCommandComplete(check)) throw new ToolError('patch_rejected', 'the patch does not apply to HEAD', {detail: tail(check.stderr || check.stdout, 2000)});
       if (!gitCommandComplete(await runGit(long, work, ['apply', '--whitespace=nowarn', patchFile]))) throw new ToolError('patch_rejected', 'the patch could not be applied');
-      result = await runProcess(cfg, {command, work, home, timeoutMs});
+      result = await runSandboxProcess(cfg, {command, work, home, timeoutMs});
+      preserveTmp = result.termination_failed === true;
     } else {
       const objectFormat = await runGit(sandboxCfg, toplevel, ['rev-parse', '--show-object-format']);
       if (!gitCommandComplete(objectFormat) || !['sha1', 'sha256'].includes(objectFormat.stdout.trim())) {
@@ -487,11 +475,12 @@ export async function patchValidate(cfg, {workspace, patch, command, timeout_ms}
     }
     const {stage_failure: _stageFailure, stage_ready: _stageReady, producer_error: _producerError, ...runResult} = result;
     return {mode: cfg.sandboxMode === 'process' ? 'process' : 'docker', network: cfg.sandboxMode === 'process' ? 'not_isolated' : 'none',
-      head: head.stdout.trim().slice(0, 40), files_changed: files, applied: true, command, passed: result.exit_code === 0 && !result.timed_out, ...runResult,
+      head: head.stdout.trim().slice(0, 40), files_changed: files, applied: true, command,
+      passed: result.exit_code === 0 && !result.timed_out && !result.termination_failed && !result.output_limit_exceeded, ...runResult,
       staging_estimate_bytes: stagingEstimateBytes, staging_limit_bytes: cfg.sandboxMaxStagingBytes || 768 * 1024 * 1024,
       staging_enforcement: cfg.sandboxMode === 'process' ? 'preflight_estimate_only' : 'docker_work_tmpfs', original_workspace_modified: false};
   } finally {
-    if (tmp) await fs.rm(tmp, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}).catch(() => undefined);
+    if (tmp && !preserveTmp) await fs.rm(tmp, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}).catch(() => undefined);
     busy = false;
   }
 }

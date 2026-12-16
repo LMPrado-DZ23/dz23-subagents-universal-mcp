@@ -60,6 +60,7 @@ const BASE_TOOL_POLICIES = {
   playbook_get: {scopes: ['memory:read'], costClass: 'light', billable: false},
   routing_explain: {scopes: ['provider:discover'], costClass: 'light', billable: false},
   cost_estimate: {scopes: ['provider:discover'], costClass: 'light', billable: false},
+  patch_validate_approve: {scopes: ['sandbox:approve'], costClass: 'light', billable: false},
   patch_validate: {scopes: ['sandbox:execute'], costClass: 'expensive', billable: false},
   account_status: {scopes: ['provider:discover'], costClass: 'light', billable: false}
 };
@@ -72,7 +73,7 @@ export const TOOL_POLICIES = Object.freeze(Object.fromEntries(Object.entries(BAS
 export function toolEnabled(name, cfg = {}) {
   const policy = TOOL_POLICIES[name];
   if (!policy) return false;
-  if (policy.enabled_by === 'DZ23_SANDBOX_ENABLED') return Boolean(cfg.sandboxEnabled && cfg.workspaceRoots?.length && cfg.sandboxCommands?.length);
+  if (policy.enabled_by === 'DZ23_SANDBOX_ENABLED' || name === 'patch_validate_approve') return Boolean(cfg.sandboxEnabled && cfg.workspaceRoots?.length && cfg.sandboxCommands?.length);
   return policy.enabled_by === 'DZ23_WORKSPACE_ROOTS' ? Boolean(cfg.workspaceRoots?.length) : true;
 }
 
@@ -475,10 +476,18 @@ export function buildTools(limits = toolLimits()) {
       inputSchema: object({refresh: {type: 'boolean', default: false, description: 'Re-check now instead of using the 5-minute cache.'}}),
       outputSchema: OUTPUT_SCHEMAS.accountStatus,
       annotations: annotations('Account providers status', {readOnly: true, idempotent: true})},
+    {name: 'patch_validate_approve', title: 'Approve patch validation',
+      description: 'Issue a short-lived, one-use approval bound to the exact canonical workspace, patch, command and timeout for a different authenticated scoped-token executor. Requires sandbox:approve; the executor separately requires sandbox:execute.',
+      inputSchema: object({workspace: text(4096, 'Configured workspace root (git repository).'), patch: text(1_000_000, 'Exact unified diff bytes to approve.'),
+        command: text(500, 'One command from DZ23_SANDBOX_COMMANDS.'), timeout_ms: {type: 'integer', minimum: 5000, maximum: 1800000},
+        executor_identity: {type: 'string', minLength: 7, maxLength: 126, pattern: '^token:[A-Za-z0-9._-]{1,120}$'}},
+      ['workspace', 'patch', 'command', 'timeout_ms', 'executor_identity']),
+      annotations: annotations('Approve exact patch validation for a different actor', {openWorld: true})},
     {name: 'patch_validate', title: 'Validate patch in sandbox',
-      description: 'Apply a unified diff to a throwaway copy of the repository at HEAD and run one allowlisted test command there (DZ23_SANDBOX_COMMANDS, exact match). The original working tree is never modified; nothing is committed or pushed. Process mode does not isolate the network; docker mode runs with --network none. Returns exit code, timeout flag and masked output tails.',
+      description: 'Requires a short-lived one-use approval bound to the exact workspace, patch, command and timeout, issued by a different authenticated actor with sandbox:approve. Apply the diff to a throwaway copy at HEAD and run one allowlisted command. The original working tree is never modified; nothing is committed or pushed. Process mode does not isolate the network; docker mode runs with --network none. Returns exit code, timeout flag and masked output tails.',
       inputSchema: object({workspace: text(4096, 'Configured workspace root (git repository).'), patch: text(1_000_000, 'Unified diff (git diff format).'),
-        command: text(500, 'One command from DZ23_SANDBOX_COMMANDS.'), timeout_ms: {type: 'integer', minimum: 5000, maximum: 1800000}}, ['workspace', 'patch', 'command']),
+        command: text(500, 'One command from DZ23_SANDBOX_COMMANDS.'), timeout_ms: {type: 'integer', minimum: 5000, maximum: 1800000},
+        approval_token: {type: 'string', minLength: 32, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}}, ['workspace', 'patch', 'command', 'timeout_ms', 'approval_token']),
       annotations: annotations('Validate patch in sandbox', {openWorld: true})}
   ];
   for (const tool of tools) assertSupportedSchema(tool.inputSchema, tool.name);

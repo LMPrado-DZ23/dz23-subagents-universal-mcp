@@ -93,6 +93,19 @@ test('Git metadata size scan bounds the number of queued directories', async () 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const hasDockerCli = spawnSync('docker', ['--version'], {timeout: 5000}).status === 0;
 const hasDocker = spawnSync('docker', ['info'], {timeout: 15000}).status === 0;
+const nativeWindowsRuntimeUnavailable = process.platform === 'win32' && !process.env.DZ23_WINDOWS_JOB_ADDON_PATH;
+if (nativeWindowsRuntimeUnavailable && process.env.GITHUB_ACTIONS === 'true') {
+  throw new Error('Windows sandbox integration tests require DZ23_WINDOWS_JOB_ADDON_PATH in CI');
+}
+const sandboxApprover = {authenticated: true, identity: 'token:sandbox-test-approver', scopes: new Set(['sandbox:approve'])};
+const sandboxExecutor = {authenticated: true, identity: 'token:sandbox-test-executor', scopes: new Set(['sandbox:execute'])};
+
+async function approvedPatchValidate(s, args) {
+  const request = {...args, timeout_ms: args.timeout_ms ?? 120_000};
+  const issued = await s.tool('patch_validate_approve', {...request, executor_identity: sandboxExecutor.identity}, sandboxApprover);
+  if (issued.error || issued.rpcError) return issued;
+  return s.tool('patch_validate', {...request, approval_token: issued.approval_token}, sandboxExecutor);
+}
 
 test('Docker cleanup queue retains consumer added after producer EPIPE cleanup began', async () => {
   const batches = [];
@@ -173,24 +186,50 @@ test('Docker cleanup waits for an automatic container removal already in progres
   }, killProcessTree: () => {}}), error => error.cleanupFailureKind === 'docker_container_removal_wait_timeout');
 });
 
-test('Windows process-tree cleanup reports taskkill failure and timeout', async () => {
-  const childWithClose = code => {
-    const child = new EventEmitter();
-    child.stderr = new EventEmitter();
-    process.nextTick(() => child.emit('close', code));
-    return child;
+test('Windows process-tree cleanup requires Job Object confirmation for descendant success', async () => {
+  const makeTarget = (pid, overrides = {}) => {
+    const target = new EventEmitter();
+    Object.assign(target, {pid, exitCode: null, signalCode: null, killed: false,
+      kill() { this.killed = true; process.nextTick(() => { this.exitCode = 1; this.__dz23ExitAtMs = Date.now(); this.emit('exit', 1, null); }); return true; },
+      ...overrides});
+    return target;
   };
-  const target = {pid: 42, exitCode: null, signalCode: null, killed: false, kill() { this.killed = true; return true; }};
-  assert.equal(await killProcessTree(target, {platform: 'win32', spawnProcess: () => childWithClose(0)}), true);
-  assert.equal(await killProcessTree(target, {platform: 'win32', spawnProcess: () => childWithClose(1)}), false);
+  const target = makeTarget(42);
+  assert.equal(await killProcessTree(target, {platform: 'win32'}), false,
+    'root termination without a Job Object cannot prove descendant cleanup');
   assert.equal(target.killed, true);
-  let attemptedTaskkill = false;
-  const exitedRoot = {pid: 44, exitCode: 0, signalCode: null};
-  assert.equal(await killProcessTree(exitedRoot, {platform: 'win32', allowExitedRoot: true,
-    spawnProcess: () => { attemptedTaskkill = true; return childWithClose(0); }}), false);
-  assert.equal(attemptedTaskkill, false, 'a successful taskkill exit cannot prove descendants were cleaned after root exit');
-  const hungTarget = {pid: 43, exitCode: null, signalCode: null, killed: false, kill() { this.killed = true; return true; }};
-  assert.equal(await killProcessTree(hungTarget, {platform: 'win32', spawnProcess: () => new EventEmitter(), timeoutMs: 10}), false);
+  const exitedRoot = {pid: 44, exitCode: 0, signalCode: null, __dz23ExitAtMs: Date.now()};
+  assert.equal(await killProcessTree(exitedRoot, {platform: 'win32'}), false,
+    'an exited root cannot prove that descendants are absent');
+  let jobTerminationCalls = 0;
+  const jobChild = makeTarget(45, {terminateJobAndWait: async () => {
+    jobTerminationCalls++;
+    return {confirmed: true, activeProcesses: 0};
+  }});
+  assert.equal(await killProcessTree(jobChild, {platform: 'win32'}), true);
+  assert.equal(jobTerminationCalls, 1, 'native Job Object termination is the Windows confirmation source');
+  const unconfirmedJob = makeTarget(46, {terminateJobAndWait: async () => ({confirmed: false, activeProcesses: 1})});
+  assert.equal(await killProcessTree(unconfirmedJob, {platform: 'win32'}), false);
+  let startupCancellationTimeout;
+  const startingJobChild = makeTarget(undefined, {cancelStartupAndWait: async timeoutMs => {
+    startupCancellationTimeout = timeoutMs;
+    return {confirmed: true, activeProcesses: 0};
+  }});
+  assert.equal(await killProcessTree(startingJobChild, {platform: 'win32', timeoutMs: 321}), true);
+  assert.equal(startupCancellationTimeout, 321, 'a timeout during native startup must cancel and reconcile startup');
+  const unknownStartup = makeTarget(undefined);
+  assert.equal(await killProcessTree(unknownStartup, {platform: 'win32'}), false,
+    'a process without a PID or startup reconciliation API cannot be declared absent');
+  assert.equal(await killProcessTree(makeTarget(undefined), {platform: 'linux'}), false,
+    'a process without a PID cannot be declared absent on POSIX either');
+  const unresponsiveJob = makeTarget(47, {terminateJobAndWait: () => new Promise(() => {})});
+  const cleanupStarted = Date.now();
+  assert.equal(await killProcessTree(unresponsiveJob, {platform: 'win32', timeoutMs: 20}), false,
+    'a native cleanup promise that ignores its timeout remains unconfirmed');
+  assert.ok(Date.now() - cleanupStarted < 500, 'the caller applies its own cleanup deadline');
+  const hungTarget = new EventEmitter();
+  Object.assign(hungTarget, {pid: 43, exitCode: null, signalCode: null, killed: false, kill() { this.killed = true; return true; }});
+  assert.equal(await killProcessTree(hungTarget, {platform: 'win32', timeoutMs: 10}), false);
   assert.equal(hungTarget.killed, true);
 });
 
@@ -298,7 +337,7 @@ test('Docker Git producer reads a linked worktree repository through its read-on
   const s = await stack(t, {cfg: {workspaceRoots: [s0.root], sandboxEnabled: true, sandboxCommands: ['node check.js'],
     sandboxTimeoutMs: 120000, sandboxMode: 'docker', sandboxImage: image}});
   const before = await gitWorkspaceState(worktree);
-  const out = await s.tool('patch_validate', {workspace: worktree, patch: fix, command: 'node check.js'});
+  const out = await approvedPatchValidate(s, {workspace: worktree, patch: fix, command: 'node check.js'});
   assert.equal(out.passed, true, JSON.stringify(out));
   assert.equal(out.original_workspace_modified, false);
   assert.deepEqual(await gitWorkspaceState(worktree), before, 'linked worktree files and Git state are unchanged');
@@ -325,7 +364,7 @@ test('Docker Git producer reads a separate-git-dir repository through read-only 
   const s = await stack(t, {cfg: {workspaceRoots: [s0.root], sandboxEnabled: true, sandboxCommands: ['node check.js'],
     sandboxTimeoutMs: 120000, sandboxMode: 'docker', sandboxImage: image}});
   const before = await gitWorkspaceState(dir);
-  const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+  const out = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js'});
   assert.equal(out.passed, true, JSON.stringify(out));
   assert.equal(out.original_workspace_modified, false);
   assert.deepEqual(await gitWorkspaceState(dir), before, 'separate-git-dir files and Git state are unchanged');
@@ -436,7 +475,7 @@ test('patch_validate refuses a remote Docker endpoint before staging or command 
     const context = spawnSync('docker', ['context', 'inspect', '--format', '{{json .Endpoints.docker.Host}}'], {encoding: 'utf8'});
     assert.equal(context.status, 0, context.stderr);
     assert.equal(JSON.parse(context.stdout.trim()), process.env.DOCKER_HOST, 'Docker CLI resolves the configured remote endpoint');
-    const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+    const out = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js'});
     assert.equal(out.error?.code, 'sandbox_setup_failed');
     assert.match(out.error?.message || '', /requires a Docker endpoint classified as local/);
     assert.doesNotMatch(JSON.stringify(out), /203\.0\.113\.7/, 'endpoint addresses are not echoed to tool callers');
@@ -456,42 +495,57 @@ test('patch_validate runs an allowlisted command on a copy and never touches the
   const off = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: false, sandboxCommands: commands}});
   assert.equal((await off.rpc('tools/list')).result.tools.some(x => x.name === 'patch_validate'), false, 'disabled by default');
   const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: commands, sandboxTimeoutMs: 60000, sandboxMode: 'process'}});
+  if (process.platform === 'win32' && !process.env.DZ23_WINDOWS_JOB_ADDON_PATH) {
+    const denied = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js'});
+    assert.equal(denied.error?.code, 'sandbox_setup_failed');
+    assert.match(denied.error?.message || '', /native Job Object addon/);
+    assert.equal((await fs.readFile(path.join(dir, 'value.txt'), 'utf8')).trim(), 'broken', 'fail closed before running the allowlisted command');
+    return;
+  }
   const limited = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: commands,
     sandboxMaxStagingBytes: 64, sandboxMode: 'process'}});
-  assert.equal((await limited.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'})).error.code, 'sandbox_limit',
+  assert.equal((await approvedPatchValidate(limited, {workspace: dir, patch: fix, command: 'node check.js'})).error.code, 'sandbox_limit',
     'reject an oversized staging estimate before cloning');
-  const passed = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+  const passed = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js'});
   assert.deepEqual([passed.applied, passed.exit_code, passed.passed, passed.files_changed], [true, 0, true, ['value.txt']]);
   assert.equal((await fs.readFile(path.join(dir, 'value.txt'), 'utf8')).trim(), 'broken', 'original file unchanged');
   assert.equal(git('status', '--porcelain').stdout.trim(), '', 'original repository clean');
   await fs.writeFile(path.join(dir, 'eol.txt'), 'line one\nline two\n');
   await fs.writeFile(path.join(dir, '.gitattributes'), 'eol.txt text eol=crlf\n');
   git('add', 'eol.txt', '.gitattributes'); git('commit', '-qm', 'add checkout conversion fixture');
-  const converted = await s.tool('patch_validate', {workspace: dir, patch: fix, command: eolCommand});
+  const converted = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: eolCommand});
   assert.equal(converted.passed, true, 'size preflight and checkout accept CRLF materialization');
-  const failed = await s.tool('patch_validate', {workspace: dir, patch: wrong, command: 'node check.js'});
+  const failed = await approvedPatchValidate(s, {workspace: dir, patch: wrong, command: 'node check.js'});
   assert.deepEqual([failed.exit_code, failed.passed], [1, false]);
-  assert.equal((await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'rm -rf /'})).error.code, 'command_not_allowed');
-  assert.equal((await s.tool('patch_validate', {workspace: dir, patch: '--- a/.env\n+++ b/.env\n@@ -0,0 +1 @@\n+X=1\n', command: 'node check.js'})).error.code, 'patch_denied');
-  assert.equal((await s.tool('patch_validate', {workspace: dir, patch: fix.replace('broken', 'nonexistent line'), command: 'node check.js'})).error.code, 'patch_rejected');
+  assert.equal((await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'rm -rf /'})).error.code, 'command_not_allowed');
+  assert.equal((await approvedPatchValidate(s, {workspace: dir, patch: '--- a/.env\n+++ b/.env\n@@ -0,0 +1 @@\n+X=1\n', command: 'node check.js'})).error.code, 'patch_denied');
+  assert.equal((await approvedPatchValidate(s, {workspace: dir, patch: fix.replace('broken', 'nonexistent line'), command: 'node check.js'})).error.code, 'patch_rejected');
   process.env.OPENAI_API_KEY = ['sk', 'sandbox', 'leak', 'check', '0'.repeat(12)].join('-');
   t.after(() => { delete process.env.OPENAI_API_KEY; });
-  const env = await s.tool('patch_validate', {workspace: dir, patch: fix, command: envCommand});
+  const env = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: envCommand});
   assert.match(env.stdout, /none/, 'provider keys of the server never reach the command');
   const started = Date.now();
-  const slow = await s.tool('patch_validate', {workspace: dir, patch: fix, command: slowCommand, timeout_ms: 5000});
+  const slow = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: slowCommand, timeout_ms: 5000});
   assert.equal(slow.timed_out, true);
   assert.ok(Date.now() - started < 30000);
   assert.equal((await fs.readdir(path.dirname(dir))).length >= 1, true);
   await fs.writeFile(path.join(dir, '.gitattributes'), 'eol.txt working-tree-encoding=UTF-16LE\n');
   git('add', '.gitattributes'); git('commit', '-qm', 'add variable-size checkout attribute');
-  const unsupportedConversion = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+  const unsupportedConversion = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js'});
   assert.equal(unsupportedConversion.error.code, 'sandbox_setup_failed', 'reject checkout encodings without a bounded size transform');
 });
 
 test('patch_validate ignores user global Git filters during host-side clone and checkout', {skip: !hasGit}, async t => {
   const s0 = await stack(t);
-  const {dir, fix, git} = await repo(s0.root);
+  const {dir, git} = await repo(s0.root);
+  const executionMarker = path.join(s0.root, 'allowlisted-command-executed');
+  await fs.writeFile(path.join(dir, 'execution-probe.js'),
+    `require('node:fs').writeFileSync(${JSON.stringify(executionMarker)}, 'executed');\n`);
+  git('add', 'execution-probe.js');
+  git('commit', '-qm', 'add allowlisted command execution probe');
+  await fs.writeFile(path.join(dir, 'value.txt'), 'fixed\n');
+  const fix = git('diff').stdout;
+  await fs.writeFile(path.join(dir, 'value.txt'), 'broken\n');
   await fs.writeFile(path.join(dir, '.gitattributes'), 'filter-probe.txt filter=dz23-probe\n');
   await fs.writeFile(path.join(dir, 'filter-probe.txt'), 'tracked content\n');
   git('add', '.gitattributes', 'filter-probe.txt');
@@ -524,7 +578,8 @@ test('patch_validate ignores user global Git filters during host-side clone and 
   assert.equal(await fs.readFile(marker, 'utf8'), 'executed', 'unisolated Git checkout reproduces global smudge execution');
   await fs.rm(marker);
 
-  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js'], sandboxMode: 'process'}});
+  const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true,
+    sandboxCommands: ['node check.js', 'node execution-probe.js'], sandboxMode: 'process'}});
   const priorHome = process.env.HOME;
   const priorProfile = process.env.USERPROFILE;
   const priorXdgConfigHome = process.env.XDG_CONFIG_HOME;
@@ -532,7 +587,18 @@ test('patch_validate ignores user global Git filters during host-side clone and 
   process.env.USERPROFILE = globalHome;
   process.env.XDG_CONFIG_HOME = xdgConfigHome;
   try {
-    const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+    if (nativeWindowsRuntimeUnavailable) {
+      const denied = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node execution-probe.js'});
+      assert.equal(denied.error?.code, 'sandbox_setup_failed', JSON.stringify(denied));
+      assert.match(denied.error?.message || '', /native Job Object addon/);
+      assert.equal(await fs.stat(executionMarker).then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error)), false,
+        'fail-closed sandbox must not run the allowlisted command');
+      assert.equal(await fs.stat(marker).then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error)), false,
+        'fail-closed sandbox must not run the global smudge filter or allowlisted command');
+      assert.equal((await fs.readFile(path.join(dir, 'value.txt'), 'utf8')).trim(), 'broken', 'original workspace remains unchanged');
+      return;
+    }
+    const out = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js'});
     assert.equal(out.passed, true, JSON.stringify(out));
     assert.equal(await fs.stat(marker).then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error)), false,
       'sandbox Git must ignore the user global smudge filter');
@@ -552,24 +618,24 @@ test('patch_validate stages the streamed Git pack and patch inside a capped tmpf
   const fillCommand = 'node sandbox-storage-cap-check.js';
   const s = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node check.js', 'node sandbox-hardening-check.js', fillCommand],
     sandboxTimeoutMs: 300000, sandboxMode: 'docker', sandboxImage: image, sandboxMaxStagingBytes: 64 * 1024 * 1024}});
-  const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js'});
+  const out = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js'});
   assert.deepEqual([out.mode, out.network, out.exit_code], ['docker', 'none', 0], out.stderr);
   assert.deepEqual([out.staging_enforcement, out.staging_limit_bytes], ['docker_work_tmpfs', 64 * 1024 * 1024]);
-  const hardened = await s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node sandbox-hardening-check.js'});
+  const hardened = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node sandbox-hardening-check.js'});
   assert.equal(hardened.exit_code, 0, JSON.stringify(hardened));
-  const bounded = await s.tool('patch_validate', {workspace: dir, patch: fix, command: fillCommand});
+  const bounded = await approvedPatchValidate(s, {workspace: dir, patch: fix, command: fillCommand});
   assert.equal(bounded.exit_code, 0, JSON.stringify(bounded));
   assert.equal(bounded.passed, true, 'the test observed ENOSPC at the configured temporary filesystem ceiling');
   const offline = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: ['node -e "fetch(\'https://example.com\').then(()=>process.exit(0),()=>process.exit(3))"'], sandboxTimeoutMs: 120000, sandboxMode: 'docker', sandboxImage: image}});
-  const net = await offline.tool('patch_validate', {workspace: dir, patch: fix, command: 'node -e "fetch(\'https://example.com\').then(()=>process.exit(0),()=>process.exit(3))"'});
-  assert.equal(net.exit_code, 3, 'the container has no network');
+  const net = await approvedPatchValidate(offline, {workspace: dir, patch: fix, command: 'node -e "fetch(\'https://example.com\').then(()=>process.exit(0),()=>process.exit(3))"'});
+  assert.equal(net.exit_code, 3, `the container has no network: ${JSON.stringify(net)}`);
   const slowCommand = 'printf producer-timeout-started; sleep 60';
   const slow = await stack(t, {cfg: {workspaceRoots: [dir], sandboxEnabled: true, sandboxCommands: [slowCommand],
     sandboxTimeoutMs: 30000, sandboxMode: 'docker', sandboxImage: image}});
   const containersBefore = spawnSync('docker', ['ps', '-aq', '--filter', 'name=dz23-sandbox-'], {encoding: 'utf8'});
   assert.equal(containersBefore.status, 0, containersBefore.stderr);
   const started = Date.now();
-  const timed = await slow.tool('patch_validate', {workspace: dir, patch: fix, command: slowCommand, timeout_ms: 15000});
+  const timed = await approvedPatchValidate(slow, {workspace: dir, patch: fix, command: slowCommand, timeout_ms: 15000});
   assert.equal(timed.timed_out, true, JSON.stringify(timed));
   assert.match(timed.stdout, /producer-timeout-started/, 'the allowlisted command started before timeout');
   assert.ok(Date.now() - started < 30000, 'timeout cleanup completes within the test bound');
@@ -608,7 +674,7 @@ test('patch_validate runs an ACP fixture inside Docker with isolated workspace a
     sandboxMaxStagingBytes: 64 * 1024 * 1024, sandboxMaxOutputChars: 65_536}});
   const before = spawnSync('docker', ['ps', '-aq', '--filter', 'name=dz23-sandbox-'], {encoding: 'utf8'});
   assert.equal(before.status, 0, before.stderr);
-  const out = await s.tool('patch_validate', {workspace: dir, patch: fix, command});
+  const out = await approvedPatchValidate(s, {workspace: dir, patch: fix, command});
   assert.equal(out.passed, true, JSON.stringify(out));
   assert.deepEqual([out.mode, out.network, out.exit_code, out.original_workspace_modified], ['docker', 'none', 0, false]);
   assert.match(out.stdout, /ACP_SANDBOX_FIXTURE=PASS/);
@@ -664,7 +730,7 @@ test('patch_validate timeout terminates an active Git producer and consumer cont
     });
   };
   const beforeIds = new Set(listSandboxContainers().map(item => item.id));
-  const validation = s.tool('patch_validate', {workspace: dir, patch: fix, command: 'node check.js', timeout_ms: 90_000});
+  const validation = approvedPatchValidate(s, {workspace: dir, patch: fix, command: 'node check.js', timeout_ms: 90_000});
   const pollUntil = Date.now() + 75_000;
   let active = [];
   while (Date.now() < pollUntil) {

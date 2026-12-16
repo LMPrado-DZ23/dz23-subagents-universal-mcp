@@ -14,6 +14,19 @@ const logicalTaskId = (requestId, taskId) => {
   return `run-${run}-${hashTaskPart(taskId ?? 'delegate')}`;
 };
 const allowedRoles = new Set(ROLES);
+function declaredCapability(cfg, target, taskType) {
+  const key = targetKey(target);
+  const value = cfg.escalationCapabilities?.[key]?.[taskType];
+  return Number.isInteger(value) ? value : null;
+}
+function compareEscalationCapability(cfg, baseline, escalation, taskType) {
+  const baselineRank = declaredCapability(cfg, baseline, taskType);
+  const escalationRank = declaredCapability(cfg, escalation, taskType);
+  if (baselineRank === null || escalationRank === null) return {ok: false, reason: baselineRank === null ? 'baseline_capability_missing' : 'escalation_capability_missing', baseline_rank: baselineRank, escalation_rank: escalationRank};
+  if (escalationRank === baselineRank) return {ok: false, reason: 'capability_equal', baseline_rank: baselineRank, escalation_rank: escalationRank};
+  if (escalationRank < baselineRank) return {ok: false, reason: 'capability_lower', baseline_rank: baselineRank, escalation_rank: escalationRank};
+  return {ok: true, baseline_rank: baselineRank, escalation_rank: escalationRank};
+}
 function assertRole(role) {
   if (!allowedRoles.has(role)) throw new ToolError('invalid_request', `Unsupported role: ${safeText(role, 40)}`);
   return role;
@@ -50,6 +63,10 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
     const escalationTarget = router.cfg.escalationTarget
       ? candidates.find(candidate => targetKey(candidate) === router.cfg.escalationTarget)
       : null;
+    const baselineTarget = candidates.find(candidate => targetKey(candidate) !== router.cfg.escalationTarget) || null;
+    const escalationCapability = escalationTarget && baselineTarget
+      ? compareEscalationCapability(router.cfg, baselineTarget, escalationTarget, taskType)
+      : {ok: false, reason: baselineTarget ? 'escalation_target_unavailable' : 'baseline_candidate_missing', baseline_rank: null, escalation_rank: null};
     if (forceEscalation && !escalationTarget) {
       await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_unavailable', {
         task_type: taskType, target: router.cfg.escalationTarget, trigger: escalationTrigger || 'unspecified'
@@ -57,6 +74,15 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
       throw new ToolError('escalation_target_unavailable', 'The operator-selected escalation target is not currently eligible for this task type');
     }
     const requiresEscalationTarget = target === 'auto' && Boolean(router.cfg.escalationTarget) && router.cfg.escalationTaskTypes?.includes(taskType);
+    if (escalationTarget && (forceEscalation || requiresEscalationTarget) && !escalationCapability.ok) {
+      await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_rejected', {
+        target: targetKey(escalationTarget), baseline_target: baselineTarget ? targetKey(baselineTarget) : null,
+        task_type: taskType, trigger: escalationTrigger || (forceEscalation ? 'forced_escalation' : 'operator_task_type_policy'),
+        reason: escalationCapability.reason, baseline_rank: escalationCapability.baseline_rank,
+        escalation_rank: escalationCapability.escalation_rank, capability_source: 'operator_declared'
+      }, {fence});
+      throw new ToolError('escalation_capability_insufficient', 'Configured escalation target lacks a declared capability strictly higher than the default candidate', escalationCapability);
+    }
     if (requiresEscalationTarget && !escalationTarget) {
       await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_unavailable', {
         task_type: taskType, target: router.cfg.escalationTarget
@@ -105,7 +131,10 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
           }
           await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_started', {
             target: targetKey(candidate), task_type: taskType,
-            trigger: escalationTrigger || (prioritizeEscalation ? 'operator_task_type_policy' : 'first_provider_failure'), automatic: true
+            trigger: escalationTrigger || (prioritizeEscalation ? 'operator_task_type_policy' : 'first_provider_failure'), automatic: true,
+            baseline_target: baselineTarget ? targetKey(baselineTarget) : null,
+            baseline_rank: escalationCapability.baseline_rank, escalation_rank: escalationCapability.escalation_rank,
+            capability_source: 'operator_declared'
           }, {fence});
         }} : {}),
         ...(escalationTarget && !isEscalationTarget ? {maxRetriesOverride: Math.min(router.retry.maxRetries, 1)} : {})});
@@ -132,7 +161,16 @@ export async function delegate(router, {project_id = 'default', mission_id = cry
         break;
       }
       if (!escalationAttempted && escalationTarget && attempts.length > 0 && !attemptedTargets.has(targetKey(escalationTarget))) {
-        candidates.splice(index + 1, 0, escalationTarget);
+        if (escalationCapability.ok) {
+          candidates.splice(index + 1, 0, escalationTarget);
+        } else {
+          await router.memory.appendEvent(project_id, mission_id, 'delegation_escalation_rejected', {
+            target: targetKey(escalationTarget), baseline_target: baselineTarget ? targetKey(baselineTarget) : null,
+            task_type: taskType, trigger: 'first_provider_failure', reason: escalationCapability.reason,
+            baseline_rank: escalationCapability.baseline_rank, escalation_rank: escalationCapability.escalation_rank,
+            capability_source: 'operator_declared'
+          }, {fence});
+        }
         escalationAttempted = true;
       }
       context = await router.contextFor(project_id, mission_id, contextOptions);

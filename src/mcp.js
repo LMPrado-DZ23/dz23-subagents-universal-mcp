@@ -21,6 +21,7 @@ import {parseStructured, structuredField, limitResult, limitText, withIdempotenc
 import {listResources, listResourceTemplates, readResource, listPrompts, getPrompt} from './mcp-resources.js';
 import {explainRouting, estimateCost, listMissionsTool, playbook, accountStatus, listProjectBudgetReservations, listSystemBudgetReservations} from './insight-tools.js';
 import {patchValidate} from './sandbox.js';
+import {patchValidationRunners, patchValidationSnapshot} from './sandbox-approval.js';
 import {decideSystemProviderReconciliation, reconcileSystemProviderAttempt} from './budget-operations.js';
 import {missionTaskReconciliationRunners} from './mission-task-reconciliation.js';
 import {withDelegationRoot} from './delegation-depth.js';
@@ -153,7 +154,6 @@ function authorizeMissionJob(ctx, jobId) {
 }
 
 const SUMMARY_LISTS = ['acceptance_criteria', 'decisions', 'invariants', 'completed_tasks', 'active_tasks', 'blocked_tasks', 'next_tasks', 'known_failures', 'files_read', 'files_changed', 'artifacts'];
-
 /** Checkpoint acknowledgement without echoing the whole (possibly large) mission state. */
 function checkpointSummary(snapshot) {
   const counts = Object.fromEntries(SUMMARY_LISTS.map(key => [key, Array.isArray(snapshot[key]) ? snapshot[key].length : 0]));
@@ -377,10 +377,11 @@ function toolRunner(router, memory) {
     mission_list: (args, ctx) => listMissionsTool(memory, args, ctx.projectIds), budget_reservations_list: args => listProjectBudgetReservations(memory, args), budget_system_reservations_list: args => listSystemBudgetReservations(memory, args),
     budget_system_reconcile: (args, ctx) => reconcileSystemProviderAttempt(memory, args, ctx),
     budget_system_reconcile_decide: (args, ctx) => decideSystemProviderReconciliation(memory, args, ctx),
+    ...patchValidationRunners({router, memory, authorizeWorkspace, resolveWorkspace, snapshotWorkspace: patchValidationSnapshot,
+      appendAudit, patchValidate}),
     playbook_get: args => playbook(args),
     routing_explain: args => explainRouting(router, args),
     cost_estimate: args => estimateCost(router, args),
-    patch_validate: args => patchValidate(router.cfg, args),
     account_status: args => accountStatus(router, args)
   };
 }

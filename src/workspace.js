@@ -33,6 +33,15 @@ const within = (file, root) => fold(file) === fold(root) || fold(file).startsWit
 export const isProtectedName = name => PROTECTED.test(name);
 const isProtectedPath = relative => relative.split(/[\\/]/).some(part => part && PROTECTED.test(part));
 
+async function resolveWindowsGitExecutable(env) {
+  const pathValue = env.PATH ?? env.Path ?? '';
+  for (const directory of pathValue.split(path.delimiter).filter(Boolean)) {
+    const candidate = path.resolve(directory, 'git.exe');
+    try { await fs.access(candidate); return candidate; } catch {}
+  }
+  throw new ToolError('git_containment_unavailable', 'git.exe could not be resolved from the configured PATH');
+}
+
 async function realRoots(cfg) {
   const roots = [];
   for (const root of cfg.workspaceRoots || []) {
@@ -239,8 +248,27 @@ export function runGit(cfg, cwd, args) {
   for (const name of ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP']) if (process.env[name]) env[name] = process.env[name];
   if (cfg.gitConfigGlobalPath) env.GIT_CONFIG_GLOBAL = cfg.gitConfigGlobalPath;
   const hardened = ['-c', 'core.fsmonitor=false', '-c', 'core.pager=cat', '-c', 'core.hooksPath=', '-c', 'diff.external=', '-c', 'log.showSignature=false', '--no-pager'];
-  return new Promise((resolve, reject) => {
-    const child = spawn('git', [...hardened, ...args], {cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
+  return (async () => {
+    let child;
+    if (process.platform === 'win32' && process.env.DZ23_WINDOWS_JOB_ADDON_PATH) {
+      try {
+        const {createWindowsJobProcessSpawnerFromAddonPath} = await import('./windows-job-process.js');
+        const maxBytes = Math.min(256 * 1024 * 1024, Math.max(1, gitOutputLimit(cfg) * 4));
+        const spawnJobProcess = await createWindowsJobProcessSpawnerFromAddonPath({
+          maxStdoutBytes: maxBytes, maxStderrBytes: maxBytes, startTimeoutMs: 5_000
+        }, process.env.DZ23_WINDOWS_JOB_ADDON_PATH);
+        child = spawnJobProcess(await resolveWindowsGitExecutable(env), [...hardened, ...args], {
+          cwd, env, shell: false, windowsHide: true, detached: false, stdio: ['pipe', 'pipe', 'pipe']
+        });
+        child.once('spawn', () => child.stdin?.end());
+      } catch {
+        throw new ToolError('git_containment_unavailable', 'Git could not start with the configured Windows Job Object addon');
+      }
+    } else {
+      child = spawn('git', [...hardened, ...args], {cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32'});
+    }
+    return new Promise((resolve, reject) => {
+    child.once('exit', () => { child.__dz23ExitAtMs ||= Date.now(); });
     const max = gitOutputLimit(cfg);
     const timeoutMs = Number.isSafeInteger(cfg?.workspaceCommandTimeoutMs) && cfg.workspaceCommandTimeoutMs > 0 ? cfg.workspaceCommandTimeoutMs : 10_000;
     const stdoutDecoder = new StringDecoder('utf8');
@@ -253,11 +281,31 @@ export function runGit(cfg, cwd, args) {
     let terminationPromise = null;
     let terminationFailed = false;
     let settled = false;
+    const finish = code => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const appendTail = (current, tailText) => {
+        const remaining = max - totalChars;
+        if (tailText.length > remaining) outputLimitExceeded = true;
+        const appended = boundedTextSlice(tailText, Math.max(0, remaining));
+        totalChars += appended.length;
+        return current + appended;
+      };
+      stdout = appendTail(stdout, stdoutDecoder.end());
+      stderr = appendTail(stderr, stderrDecoder.end());
+      resolve({code, stdout, stderr, timed_out: timedOut,
+        output_limit_exceeded: outputLimitExceeded, termination_failed: terminationFailed});
+    };
     const stop = () => {
       if (!terminationPromise) {
         terminationPromise = Promise.resolve().then(() => killProcessTree(child)).then(success => {
           terminationFailed = !success;
-        }, () => { terminationFailed = true; });
+          if (timedOut || outputLimitExceeded) finish(child.exitCode ?? null);
+        }, () => {
+          terminationFailed = true;
+          if (timedOut || outputLimitExceeded) finish(child.exitCode ?? null);
+        });
       }
       return terminationPromise;
     };
@@ -276,32 +324,27 @@ export function runGit(cfg, cwd, args) {
     const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
     child.stdout.on('data', d => { stdout = collect(stdout, stdoutDecoder, d); });
     child.stderr.on('data', d => { stderr = collect(stderr, stderrDecoder, d); });
-    child.on('error', () => {
+    child.on('error', error => {
       if (settled) return;
+      if (error?.code === 'windows_job_process_output_limit') {
+        outputLimitExceeded = true;
+        stop();
+        return;
+      }
+      if (child.pid) {
+        terminationFailed = true;
+        stop();
+        return;
+      }
       settled = true;
       clearTimeout(timer);
       reject(new ToolError('git_unavailable', 'git is not installed or not on PATH'));
     });
     child.on('close', code => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      const appendTail = (current, tailText) => {
-        const remaining = max - totalChars;
-        if (tailText.length > remaining) {
-          outputLimitExceeded = true;
-          stop();
-        }
-        const appended = boundedTextSlice(tailText, Math.max(0, remaining));
-        totalChars += appended.length;
-        return current + appended;
-      };
-      stdout = appendTail(stdout, stdoutDecoder.end());
-      stderr = appendTail(stderr, stderrDecoder.end());
-      Promise.resolve(terminationPromise).then(() => resolve({code, stdout, stderr, timed_out: timedOut,
-        output_limit_exceeded: outputLimitExceeded, termination_failed: terminationFailed}));
+      Promise.resolve(terminationPromise).then(() => finish(code));
     });
-  });
+    });
+  })();
 }
 
 export function gitCommandComplete(result) {

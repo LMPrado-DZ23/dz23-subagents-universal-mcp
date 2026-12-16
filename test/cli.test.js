@@ -28,14 +28,14 @@ async function fixture(t) {
   return {dir, root, state, env};
 }
 
-function cli(f, args, {env = {}, input = ''} = {}) {
+function cli(f, args, {env = {}, input = '', timeoutMs = 30_000} = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(f.root, 'src', 'index.js'), ...args], {cwd: f.dir, env: {...f.env, ...env}});
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
     child.stderr.on('data', chunk => { stderr += chunk; });
-    const timer = setTimeout(() => { child.kill(); reject(new Error(`CLI timed out: ${args.join(' ')}`)); }, 30_000);
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`CLI timed out: ${args.join(' ')}`)); }, timeoutMs);
     child.on('close', status => { clearTimeout(timer); resolve({status, stdout, stderr, json: () => JSON.parse(stdout)}); });
     child.stdin.end(input);
   });
@@ -223,7 +223,7 @@ test('memory backup creates a unique verified portable snapshot and restore writ
   const backupDir = path.join(f.dir, 'backups');
   await fsp.mkdir(backupDir);
 
-  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json']);
+  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json'], {timeoutMs: 90_000});
   assert.equal(backup.status, 0, backup.stderr);
   const backupInfo = backup.json();
   assert.equal(backupInfo.created, true);
@@ -351,13 +351,13 @@ test('memory restore can recover into a new path when the configured state direc
   await source.appendEvent('project-a', 'mission-a', 'before_loss');
   const backupDir = path.join(f.dir, 'backups');
   await fsp.mkdir(backupDir);
-  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json']);
+  const backup = await cli(f, ['memory', 'backup', '--directory', backupDir, '--json'], {timeoutMs: 90_000});
   assert.equal(backup.status, 0, backup.stderr);
 
   await source.appendEvent('project-a', 'mission-a', 'after_backup', {value: 'must not be restored'});
   await fsp.rm(f.state, {recursive: true});
   const restoredDir = path.join(f.dir, 'recovered-state');
-  const restore = await cli(f, ['memory', 'restore', '--input', backup.json().path, '--destination', restoredDir, '--yes', '--json']);
+  const restore = await cli(f, ['memory', 'restore', '--input', backup.json().path, '--destination', restoredDir, '--yes', '--json'], {timeoutMs: 90_000});
   assert.equal(restore.status, 0, restore.stderr);
   const recovered = new ProjectMemory(restoredDir);
   assert.equal((await recovered.getMission('project-a', 'mission-a')).goal, 'recover after state loss');

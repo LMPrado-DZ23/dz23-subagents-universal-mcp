@@ -28,6 +28,9 @@ test('automatic escalation is opt-in, uses exact target syntax, and validates ta
   const configured = config({DZ23_ESCALATION_TARGET: 'deepseek:deepseek-reasoner', DZ23_ESCALATION_TASK_TYPES: 'security,code'});
   assert.equal(configured.escalationTarget, 'deepseek:deepseek-reasoner');
   assert.deepEqual(configured.escalationTaskTypes, ['security', 'code']);
+  const profiled = config({DZ23_ESCALATION_CAPABILITIES: '{"deepseek:deepseek-reasoner":{"security":8,"code":7}}'});
+  assert.deepEqual(profiled.escalationCapabilities, {'deepseek:deepseek-reasoner': {security: 8, code: 7}});
+  assert.ok(config({DZ23_ESCALATION_CAPABILITIES: '{"deepseek:x":{"security":1.5}}'}).configIssues.some(x => x.variable === 'DZ23_ESCALATION_CAPABILITIES' && x.level === 'error'));
   assert.ok(config({DZ23_ESCALATION_TARGET: 'bad target'}).configIssues.some(x => x.variable === 'DZ23_ESCALATION_TARGET' && x.level === 'error'));
   assert.ok(config({DZ23_ESCALATION_TASK_TYPES: 'security,unknown'}).configIssues.some(x => x.variable === 'DZ23_ESCALATION_TASK_TYPES' && x.level === 'error'));
 });
