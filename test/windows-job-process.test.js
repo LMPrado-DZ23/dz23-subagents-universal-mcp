@@ -41,10 +41,20 @@ test('validates command, cwd, args, env and byte limits before invoking native c
   const fixture = addonFixture();
   for (const bad of [
     {command: 'agent.exe'}, {command: 'C:\\agent.exe\0bad'}, {cwd: 'work'},
-    {args: ['bad\0arg']}, {env: null}, {env: {'BAD-KEY': 'x'}}, {maxStdoutBytes: -1},
+    {args: ['bad\0arg']}, {env: null}, {env: {'BAD-KEY': 'x'}}, {env: {PATH: 'C:\\one', Path: 'C:\\two'}}, {maxStdoutBytes: -1},
     {maxStderrBytes: Number.MAX_SAFE_INTEGER}, {startTimeoutMs: 0}
   ]) await assert.rejects(startWindowsJobProcess(options(bad), {addon: fixture.addon}));
   assert.equal(fixture.state.options, undefined);
+});
+
+test('normalizes identical Windows environment aliases before creating the process', async () => {
+  const fixture = addonFixture();
+  const child = await startWindowsJobProcess(options({env: {PATH: 'C:\\bin', Path: 'C:\\bin', SYSTEMROOT: 'C:\\Windows', SystemRoot: 'C:\\Windows'}}),
+    {addon: fixture.addon});
+  assert.deepEqual(fixture.state.options.env, {PATH: 'C:\\bin', SYSTEMROOT: 'C:\\Windows'});
+  const closed = once(child, 'close');
+  fixture.emit({type: 'exit', code: 0, signal: null});
+  await closed;
 });
 
 test('rejects missing or mismatched ABI without exposing provider details', async () => {

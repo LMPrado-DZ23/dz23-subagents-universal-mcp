@@ -996,7 +996,7 @@
     },
     {
       "path": "src/windows-job-process.js",
-      "sha256": "f0f945033870438c64177f443659447259b376e7d873825487970aaa3f9483eb"
+      "sha256": "c2cb6368107f839d6683870047a83647ae1862560ac513258e6cc15d35670c52"
     },
     {
       "path": "src/workspace.js",
@@ -1360,7 +1360,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "c86a70d2723f4639f0085f9f56dece1bdc46fc87fe3cc7d7e601edafe7469870"
+      "sha256": "a7da5e6b9330019b77aeca16d588e60ee11be751ca4d0573f6abfe8c8686b19d"
     },
     {
       "path": "test/workspace.test.js",

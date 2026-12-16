@@ -13,6 +13,21 @@ const DEFAULT_START_TIMEOUT_MS = 5_000;
 function safeError(code, message) { return Object.assign(new Error(message), {code}); }
 function validWindowsExitCode(value) { return Number.isSafeInteger(value) && value >= 0 && value <= 0xFFFFFFFF; }
 
+function normalizeWindowsEnvironment(env) {
+  const normalized = {};
+  const values = new Map();
+  for (const [name, value] of Object.entries(env)) {
+    const folded = name.toLowerCase();
+    if (values.has(folded)) {
+      if (values.get(folded) !== value) throw new TypeError('env contains conflicting case-insensitive variable names');
+      continue;
+    }
+    values.set(folded, value);
+    normalized[name] = value;
+  }
+  return normalized;
+}
+
 function validateOptions(options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('options must be an object');
   const {command, args, cwd, env, maxStdoutBytes, maxStderrBytes, startTimeoutMs = DEFAULT_START_TIMEOUT_MS} = options;
@@ -26,7 +41,7 @@ function validateOptions(options) {
     if (!Number.isSafeInteger(value) || value < 0 || value > MAX_OUTPUT_BYTES) throw new RangeError(`${name} is outside its allowed range`);
   }
   validateTimeout(startTimeoutMs);
-  return {command, args: [...args], cwd, env: {...env}, maxStdoutBytes, maxStderrBytes, startTimeoutMs};
+  return {command, args: [...args], cwd, env: normalizeWindowsEnvironment(env), maxStdoutBytes, maxStderrBytes, startTimeoutMs};
 }
 
 function pathIsAbsolute(value) {
