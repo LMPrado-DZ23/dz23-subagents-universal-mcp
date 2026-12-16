@@ -1551,7 +1551,7 @@ mod win {
                 .callee_handled::<true>()
                 .max_queue_size::<EVENT_QUEUE_SIZE>()
                 .build_callback(|ctx| {
-                    to_js_event(ctx.env, ctx.value).map(|event| FnArgs((event,)))
+                    to_js_event(ctx.env, ctx.value).map(|event| FnArgs { data: (event,) })
                 })?;
             let tsfn = Arc::new(tsfn);
             let (deferred, promise, slot) = make_deferred::<WindowsJobProcess>(&env)?;

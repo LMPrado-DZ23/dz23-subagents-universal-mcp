@@ -456,7 +456,7 @@
     },
     {
       "path": "native/workspace-napi/src/windows_job.rs",
-      "sha256": "33986f1b02317663c31529a3d4688869c57f26b65cd6b6c6057a42f2365ab601"
+      "sha256": "42bd6996fbc0ed345e57a7ca7cf82cc9fb4e22d0bef20fa0b3d3a7720018e9dc"
     },
     {
       "path": "package-lock.json",
