@@ -2420,3 +2420,10 @@ EVIDENCE: relatório do teste de interleaving nos stores filesystem e sqlite-wal
 - Nenhum requisito-pai foi promovido: tracker provisório **0/54 aceitos, 23 parciais, 31 pendentes**; percentual/denominador oficial `NOT_VERIFIED`; `NOT_RELEASE_READY`.
 - Risco residual confirmado pelo revisor: processo que cria outra sessão/grupo escapa da prova por PID original. Esta limitação permanece documentada e o modo `process` não pode ser tratado como isolamento de SO; comportamento correspondente está `NOT_VERIFIED`.
 - Revisão U09 independente: sem defeito confirmado de replay ou identidade; consumo at-most-once é fail-closed. Lacunas: dispatch real U09 fica condicionado ao addon Windows; teste entre processos prova consumo concorrente com despacho simulado; CI exato ainda não observado.
+
+## G08 — primeiro CI do cleanup POSIX — 2026-12-16
+
+- O CI do SHA `66f222013e3395d32c3abc3e4d4258e8f185bf38` acionou a matriz completa. Native workspace Windows (build, runtime smoke, containment e race proof), native Linux, MCP contract, ambos MCP Inspectors e public-files audit reportaram PASS.
+- Jobs de regressão Linux/macOS e coverage reproduziram a mesma falha em `test/sandbox-process.test.js`: a execução terminava pelo timeout e retornava `exit_code=null` em vez de zero. A cobertura agregada do job reportou 95,42% linhas, 87,00% branches e 91,71% funções, acima dos limites 90/75/80; o gate falhou porque a suíte continha o teste falho.
+- Causa localizada no fixture: o filho de longa duração criado para testar descendente mantinha o loop do Node pai ativo porque faltava `child.unref()`. A correção local já adiciona `unref()` após gravar o PID, permitindo que a raiz termine enquanto o descendente permanece no grupo. Os jobs Windows Node 22/24/26 ainda estavam em execução no momento deste registro; resultado final do run antigo permanece globalmente FAIL.
+- Nova versão da correção precisa passar pelo CI antes de aceitar esta prova. O contador funcional segue **0/54**, tracker provisório, sem promoção de requisitos; `NOT_RELEASE_READY`.
