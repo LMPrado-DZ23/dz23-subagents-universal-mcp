@@ -202,7 +202,7 @@ else if (first === '--worker') {
   const cfg = {workspaceRoots: [third], workspaceMaxEntries: 32, workspaceMaxFileBytes: 4096,
     workspaceMaxFiles: 100, workspaceMaxLineChars: 200, workspaceMaxOutputChars: 4096,
     workspaceCommandTimeoutMs: 1000};
-  delete process.env.DZ23_WORKSPACE_NATIVE_ADDON;
+  process.env.DZ23_WORKSPACE_NATIVE_ADDON = path.join(path.dirname(second), 'dz23-missing-workspace-addon.node');
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'plain.txt'}), error => error.code === 'workspace_backend_unavailable');
   process.env.DZ23_WORKSPACE_BACKEND = 'native-typo';
   await assert.rejects(() => readWorkspace(cfg, {workspace: third, path: 'plain.txt'}), error => error.code === 'workspace_backend_unavailable');

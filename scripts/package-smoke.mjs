@@ -32,7 +32,8 @@ export async function packageSmoke() {
   assert.equal(configuredCache.status, 0, 'npm reports its configured package cache');
   const cacheDir = configuredCache.stdout.trim();
   assert.ok(path.isAbsolute(cacheDir), 'npm reports an absolute package cache path');
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dz23-package-smoke-'));
+  const tempRoot = await fs.promises.realpath(os.tmpdir());
+  const scratch = fs.mkdtempSync(path.join(tempRoot, 'dz23-package-smoke-'));
   const packageDir = path.join(scratch, 'package');
   const installDir = path.join(scratch, 'install');
   fs.mkdirSync(packageDir);

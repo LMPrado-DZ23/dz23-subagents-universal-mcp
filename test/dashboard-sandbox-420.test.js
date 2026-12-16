@@ -660,7 +660,7 @@ test('patch_validate runs an ACP fixture inside Docker with isolated workspace a
   await fs.copyFile(path.join(fixtures, 'acp-sandbox-agent.mjs'), path.join(dir, 'test-fixtures', 'acp-sandbox-agent.mjs'));
   await fs.copyFile(path.join(fixtures, 'acp-sandbox-driver.mjs'), path.join(dir, 'test-fixtures', 'acp-sandbox-driver.mjs'));
   await fs.mkdir(path.join(dir, 'src'));
-  for (const module of ['acp-process.js', 'acp-jsonl-peer.js', 'acp-session.js', 'process-tree.js']) {
+  for (const module of ['acp-process.js', 'acp-jsonl-peer.js', 'acp-session.js', 'process-tree.js', 'native-workspace.js', 'errors.js']) {
     await fs.copyFile(path.join(process.cwd(), 'src', module), path.join(dir, 'src', module));
   }
   await fs.writeFile(path.join(dir, 'agent-output.txt'), 'original-workspace-content\n');
