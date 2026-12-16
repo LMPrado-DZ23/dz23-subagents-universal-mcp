@@ -58,7 +58,16 @@ export async function packageSmoke() {
     assert.equal(archiveListing.status, 0, `the selected npm tarball can be listed${archiveListing.stderr ? `: ${archiveListing.stderr.trim()}` : ''}`);
     const archivePaths = new Set(archiveListing.stdout.split(/\r?\n/).filter(Boolean)
       .map(file => file.replace(/^package\//, '')));
-    const files = new Set(report.files.map(file => file.path));
+    const files = providedTarball
+      ? new Set([...archivePaths].filter(file => !file.endsWith('/')))
+      : new Set(report.files.map(file => file.path));
+    if (providedTarball) {
+      const expectedFiles = new Set(report.files.map(file => file.path));
+      const missingFromTarball = [...expectedFiles].filter(file => !files.has(file));
+      const unexpectedInTarball = [...files].filter(file => !expectedFiles.has(file));
+      assert.deepEqual(missingFromTarball, [], 'provided tarball contains every file from the current npm pack manifest');
+      assert.deepEqual(unexpectedInTarball, [], 'provided tarball contains no files outside the current npm pack manifest');
+    }
     for (const required of ['package.json', 'README.md', 'src/index.js', 'scripts/build-sandbox-image.mjs', 'docker/sandbox/Dockerfile']) {
       assert.ok(files.has(required), `package tarball contains ${required}`);
       assert.ok(archivePaths.has(required), `actual npm tarball contains ${required}`);
@@ -67,6 +76,10 @@ export async function packageSmoke() {
     const nativePath = `native/prebuilds/${nativeTarget}/dz23_workspace_napi.node`;
     const packagedNativePayloads = [...archivePaths].filter(file => file.startsWith('native/prebuilds/') && file.endsWith('/dz23_workspace_napi.node'));
     const reportedNativePayloads = [...files].filter(file => file.startsWith('native/prebuilds/') && file.endsWith('.node'));
+    const allNativeFiles = [...files].filter(file => file.endsWith('.node'));
+    for (const file of allNativeFiles) {
+      assert.match(file, /^native\/prebuilds\/[^/]+\/dz23_workspace_napi\.node$/, `native addon uses a configured prebuild path: ${file}`);
+    }
     for (const file of reportedNativePayloads) assert.ok(archivePaths.has(file), `actual npm tarball contains ${file}`);
     const requireNative = process.env.DZ23_PACKAGE_REQUIRE_NATIVE === 'true';
     const requireAllNative = process.env.DZ23_PACKAGE_REQUIRE_ALL_NATIVE === 'true';
@@ -99,10 +112,21 @@ export async function packageSmoke() {
     assert.match(cli.stdout, /Usage:\s+dz23-subagents/);
     if (files.has(nativePath)) {
       const modulePath = path.join(installedPackage, 'src', 'native-workspace.js');
+      const acpModulePath = path.join(installedPackage, 'src', 'acp-process.js');
       const expectedAddonPath = path.join(installedPackage, ...nativePath.split('/'));
+      const acpFixtureSource = [
+        "const readline = require('node:readline');",
+        'const rl = readline.createInterface({input: process.stdin});',
+        'rl.on(\'line\', line => {',
+        '  const request = JSON.parse(line);',
+        "  const result = request.method === 'initialize' ? {protocolVersion: 1, agentCapabilities: {}} : request.method === 'session/new' ? {sessionId: 'package-smoke-session'} : undefined;",
+        "  if (result !== undefined) process.stdout.write(JSON.stringify({jsonrpc: '2.0', id: request.id, result}) + '\\n');",
+        '});',
+      ].join('\n');
       const nativeVerifier = `
         import assert from 'node:assert/strict';
         import {createRequire} from 'node:module';
+        import path from 'node:path';
         import {pathToFileURL} from 'node:url';
         const moduleUrl = pathToFileURL(${JSON.stringify(modulePath)});
         const expectedPath = ${JSON.stringify(expectedAddonPath)};
@@ -114,10 +138,30 @@ export async function packageSmoke() {
         if (process.platform === 'win32') {
           assert.equal(addon.agentProcessAbiVersion?.(), 2, 'installed Windows addon exposes the supported Job Object ABI');
           assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'installed Windows addon exposes the Job Object launcher');
+          delete process.env.DZ23_WINDOWS_JOB_ADDON_PATH;
+          const {startAcpProcess} = await import(pathToFileURL(${JSON.stringify(acpModulePath)}).href);
+          const agent = await startAcpProcess({
+            command: process.execPath,
+            args: ['-e', ${JSON.stringify(acpFixtureSource)}],
+            cwd: process.cwd(),
+            env: {SystemRoot: process.env.SystemRoot ?? '', PATH: [path.dirname(process.execPath), path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')].join(path.delimiter)},
+            startTimeoutMs: 10_000,
+            closeTimeoutMs: 10_000,
+          });
+          await agent.initialize();
+          assert.equal(agent.state, 'initialized', 'installed ACP launcher completes protocol initialization');
+          const sessionId = await agent.newSession({cwd: process.cwd()});
+          assert.equal(sessionId, 'package-smoke-session', 'installed ACP launcher creates a protocol session');
+          const closed = await agent.close();
+          assert.equal(closed.processTreeTerminationConfirmed, true, 'installed ACP launcher terminates through the auto-discovered Job Object addon');
         }
       `;
-      const childEnv = {...process.env};
-      delete childEnv.DZ23_WORKSPACE_NATIVE_ADDON;
+      const systemRoot = process.env.SystemRoot ?? process.env.WINDIR ?? 'C:\\Windows';
+      const childEnv = {PATH: [path.dirname(process.execPath), path.join(systemRoot, 'System32')].join(path.delimiter)};
+      if (process.platform === 'win32') {
+        childEnv.SystemRoot = systemRoot;
+        childEnv.WINDIR = process.env.WINDIR ?? systemRoot;
+      }
       const nativeLoad = spawnSync(process.execPath, ['--input-type=module', '-e', nativeVerifier], {
         cwd: installDir,
         encoding: 'utf8',

@@ -136,7 +136,7 @@
     },
     {
       "path": "docs/ACP_AGENT_RUNTIME_ADR.md",
-      "sha256": "acc467ddd0f0650fcd101d3b38ac345e23c7a165972e112266fd01c0d107b521"
+      "sha256": "f0e5cb3c8006f30e43da3253f8ad9bfd013327bea26c61033b5b48f5041b1577"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -192,7 +192,7 @@
     },
     {
       "path": "docs/G00_CANONICAL_REQUIREMENT_RECONCILIATION_DRAFT.md",
-      "sha256": "118c13916ac14b53c11ee8e3f4b7f3b30143c88191de29e6c577159825bb2c97"
+      "sha256": "5b515495061047a32537862701d149f323761f2ca798284c38c99644ec0deaec"
     },
     {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
@@ -221,6 +221,10 @@
     {
       "path": "docs/G00_G08_U09_U10_U21_CANDIDATE_RELATIONS_DRAFT.md",
       "sha256": "787bf24dc31cf30df832bf0f6793f8a5c26d462e4f5f27a5d81116d6d2e983d9"
+    },
+    {
+      "path": "docs/G00_GOAL_MASTER_ATOMIC_CROSSWALK_DRAFT.md",
+      "sha256": "d42522f8bc226a0e2b33860cdb25e436f9e807c20292c420dec8e481d705a8ee"
     },
     {
       "path": "docs/G00_GOAL_SECTION10_DELIVERY_LEDGER_DRAFT.md",
@@ -544,7 +548,7 @@
     },
     {
       "path": "scripts/package-smoke.mjs",
-      "sha256": "018d4454c83e4468a7637020fd996ee31f7d6fdb2142645d0ba5a5cc974461ce"
+      "sha256": "e9ccc20106420732cff3c97656a69a283b459185cdf22cd7d070536dcdb96481"
     },
     {
       "path": "scripts/publish-github.mjs",
