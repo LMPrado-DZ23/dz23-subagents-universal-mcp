@@ -456,7 +456,7 @@
     },
     {
       "path": "native/workspace-napi/src/windows_job.rs",
-      "sha256": "565f1662b100bb483e909a983147ac0ffc75e41e3de8b46e9c5aae923c4370d8"
+      "sha256": "aaff58cc707f44cfa6d6aef459a7617a910613c47fbcf57bd08a9accfaa84444"
     },
     {
       "path": "package-lock.json",
@@ -1264,7 +1264,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "25bdd2fbe76487a32f187a5e980feab9c1212b88ce95d4af996fdaed3d4b8296"
+      "sha256": "ab757603b18aef93372b1bd4c2253b6406d742b4f4869327fdf2255e3fc5cb28"
     },
     {
       "path": "test/workspace.test.js",

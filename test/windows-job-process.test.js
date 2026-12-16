@@ -47,25 +47,29 @@ function hasEvent(events, predicate) {
   return events.some(event => event != null && predicate(event));
 }
 
-async function waitFor(predicate, timeoutMs = 5000) {
+async function waitFor(predicate, timeoutMs = 5000, diagnostic = '') {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (await predicate()) return;
     await new Promise(resolve => setTimeout(resolve, 25));
   }
-  assert.fail(`condition was not met within ${timeoutMs}ms`);
+  assert.fail(`condition was not met within ${timeoutMs}ms${diagnostic ? `; ${diagnostic}` : ''}`);
 }
 
 test('WindowsJobProcess launches the real addon process, transfers stdin and settles root waiters', {skip: skipReason()}, async t => {
   const events = [];
-  const processHandle = await start("process.stdin.once('data', data => { process.stdout.write(data); process.exit(7); });", {}, events);
+  const processHandle = await start("process.stdin.once('data', data => { process.stdout.write(data, () => process.exit(7)); });", {}, events);
   t.after(() => processHandle.dispose());
   assert.ok(processHandle.pid > 0);
   const waiting = processHandle.waitRootExit(5000);
   await processHandle.writeStdin(Buffer.from('runtime-proof'));
   const exit = await waiting;
   assert.equal(exit.code, 7);
-  await waitFor(() => hasEvent(events, event => event.type === 'stdout' && event.data.toString() === 'runtime-proof'));
+  await waitFor(
+    () => hasEvent(events, event => event.type === 'stdout' && event.data.toString() === 'runtime-proof'),
+    5000,
+    `events=${JSON.stringify(events, (_, value) => Buffer.isBuffer(value) ? value.toString() : value)}`
+  );
   assert.ok(hasEvent(events, event => event.type === 'exit' && event.code === 7));
   const cleanup = await processHandle.terminateAndWait(5000);
   assert.deepEqual(cleanup, {confirmed: true, activeProcesses: 0});
@@ -103,7 +107,11 @@ test('dispose settles concurrent waiters and removes descendants from the Window
     {status: 'fulfilled', value: {confirmed: true, activeProcesses: 0}},
     {status: 'fulfilled', value: undefined}
   ]);
-  await waitFor(() => hasEvent(events, event => event.type === 'exit'));
+  await waitFor(
+    () => hasEvent(events, event => event.type === 'exit'),
+    5000,
+    `events=${JSON.stringify(events, (_, value) => Buffer.isBuffer(value) ? value.toString() : value)}`
+  );
   const stoppedAt = (await fs.stat(heartbeat)).size;
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal((await fs.stat(heartbeat)).size, stoppedAt, 'descendant heartbeat must stop after confirmed dispose');
@@ -114,7 +122,11 @@ test('process deadline terminates the job and bounded cleanup settles', {skip: s
   const events = [];
   const processHandle = await start('setInterval(() => {}, 1000);', {deadlineMs: 300}, events);
   t.after(() => processHandle.dispose());
-  await waitFor(() => hasEvent(events, event => event.type === 'exit' || event.type === 'error'), 5000);
+  await waitFor(
+    () => hasEvent(events, event => event.type === 'exit' || event.type === 'error'),
+    5000,
+    `events=${JSON.stringify(events)}`
+  );
   assert.ok(hasEvent(events, event => event.type === 'exit'), JSON.stringify(events.filter(Boolean).map(({type, code}) => ({type, code}))));
   const cleanup = await processHandle.terminateAndWait(5000);
   assert.deepEqual(cleanup, {confirmed: true, activeProcesses: 0});

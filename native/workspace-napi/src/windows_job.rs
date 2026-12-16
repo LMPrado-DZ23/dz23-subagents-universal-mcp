@@ -1052,8 +1052,9 @@ mod win {
                     match active_processes(job_handle.raw()) {
                         Some(0) => {
                             terminate_started = false;
-                            confirmed_zero =
-                                stream_count == 2 && pending_data.load(Ordering::Acquire) == 0;
+                            confirmed_zero = root_code.is_some()
+                                && stream_count == 2
+                                && pending_data.load(Ordering::Acquire) == 0;
                             let now = Instant::now();
                             let mut i = 0;
                             while i < cleanup_waiters.len() {
