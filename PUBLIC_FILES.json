@@ -28,7 +28,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "0bb0de9df1797a0f6dd384b180949e84134a72a01f05af921482cba0d06b6ec5"
+      "sha256": "25ada04e3f6fcdfd70b4e28d09c9fc160ee1adebf090d4d8169c25f1fcc1dfd5"
     },
     {
       "path": ".github/workflows/release.yml",
@@ -424,7 +424,7 @@
     },
     {
       "path": "native/workspace-napi/Cargo.toml",
-      "sha256": "404f066803d5f135434e677f57452fd9839055e6a3f5375f386b5d19d303a738"
+      "sha256": "527ef24499f548a889edb465cb97bd9c4ccaa391e4a957cb0310950d8a002b14"
     },
     {
       "path": "native/workspace-napi/build.rs",
@@ -448,11 +448,15 @@
     },
     {
       "path": "native/workspace-napi/src/lib.rs",
-      "sha256": "36825dfa172cef899aa8521206cbcfc3b1e7b19c6da6a5ca23ae3e417b3bf7a4"
+      "sha256": "7bf986c632cb2a1285e4472b14e2df914fe1133b269a33f043ed96ab9c48dce9"
     },
     {
       "path": "native/workspace-napi/src/nt_open.rs",
       "sha256": "f69047042a14b302b528b2a498cb2792c33966e38e7cb184716f0432608f2e71"
+    },
+    {
+      "path": "native/workspace-napi/src/windows_job.rs",
+      "sha256": "7df2f3aadc8ebf098e568c70d2c86bc0157758c8edde5ba3a73805684d8e8379"
     },
     {
       "path": "package-lock.json",
@@ -1257,6 +1261,10 @@
     {
       "path": "test/verify.test.js",
       "sha256": "e3a916e8d2dc9f29b24801f27ef4bc4be0cc5ae91e87297f31d051c2172b98c3"
+    },
+    {
+      "path": "test/windows-job-process.test.js",
+      "sha256": "66ff48a81b5c38c53a77d887da67e7dec6e16b7e6473f2c3e33c8d6c7fcecf6f"
     },
     {
       "path": "test/workspace.test.js",
