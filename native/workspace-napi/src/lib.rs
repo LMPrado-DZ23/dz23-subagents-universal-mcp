@@ -611,7 +611,7 @@ pub fn workspace_abi_version() -> u32 {
 
 #[napi]
 pub fn agent_process_abi_version() -> u32 {
-    1
+    2
 }
 
 #[napi]

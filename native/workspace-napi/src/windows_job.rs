@@ -41,12 +41,25 @@ fn validate_entries(
     cwd: &str,
     args: &[String],
     env: &HashMap<String, String>,
+    verbatim_arguments: bool,
 ) -> Result<(), &'static str> {
     if command.is_empty() || cwd.is_empty() || command.contains('\0') || cwd.contains('\0') {
         return Err("INVALID_PROCESS_OPTIONS");
     }
     if args.iter().any(|arg| arg.contains('\0')) {
         return Err("INVALID_ARGUMENT");
+    }
+    if verbatim_arguments
+        && (!command
+            .rsplit(['\\', '/'])
+            .next()
+            .is_some_and(|name| name.eq_ignore_ascii_case("cmd.exe"))
+            || args.len() != 4
+            || args[0] != "/d"
+            || args[1] != "/s"
+            || args[2] != "/c")
+    {
+        return Err("INVALID_VERBATIM_ARGUMENTS");
     }
     let mut normalized_keys = std::collections::HashSet::new();
     for (key, value) in env {
@@ -93,11 +106,19 @@ fn quote_windows_arg(arg: &str) -> String {
 }
 
 #[cfg(any(windows, test))]
-fn command_line(command: &str, args: &[String]) -> Result<Vec<u16>, &'static str> {
+fn command_line(
+    command: &str,
+    args: &[String],
+    verbatim_arguments: bool,
+) -> Result<Vec<u16>, &'static str> {
     let mut parts = Vec::with_capacity(args.len() + 1);
     parts.push(quote_windows_arg(command));
-    parts.extend(args.iter().map(|arg| quote_windows_arg(arg)));
-    let text = parts.join(" ");
+    let text = if verbatim_arguments {
+        format!("{} {}", parts[0], args.join(" "))
+    } else {
+        parts.extend(args.iter().map(|arg| quote_windows_arg(arg)));
+        parts.join(" ")
+    };
     if text.contains('\0') {
         return Err("INVALID_ARGUMENT");
     }
@@ -218,6 +239,7 @@ mod win {
     pub struct WindowsJobStartOptions {
         pub command: String,
         pub args: Vec<String>,
+        pub verbatim_arguments: Option<bool>,
         pub cwd: String,
         pub env: HashMap<String, String>,
         pub max_stdout_bytes: Option<u32>,
@@ -358,11 +380,21 @@ mod win {
         options: WindowsJobStartOptions,
         start_deadline: Instant,
     ) -> Result<RawProcess, &'static str> {
-        validate_entries(&options.command, &options.cwd, &options.args, &options.env)?;
+        validate_entries(
+            &options.command,
+            &options.cwd,
+            &options.args,
+            &options.env,
+            options.verbatim_arguments.unwrap_or(false),
+        )?;
         if !Path::new(&options.command).is_absolute() || !Path::new(&options.cwd).is_absolute() {
             return Err("ABSOLUTE_PATH_REQUIRED");
         }
-        let mut command = command_line(&options.command, &options.args)?;
+        let mut command = command_line(
+            &options.command,
+            &options.args,
+            options.verbatim_arguments.unwrap_or(false),
+        )?;
         let mut cwd = wide_os(OsStr::new(&options.cwd));
         let mut env = environment_block(&options.env)?;
 
@@ -1772,11 +1804,27 @@ mod tests {
     #[test]
     fn builds_explicit_windows_command_line_from_application_and_arguments() {
         let args = vec!["two words".to_owned(), "a\\\"b".to_owned()];
-        let encoded = command_line("C:\\Program Files\\agent.exe", &args).unwrap();
+        let encoded = command_line("C:\\Program Files\\agent.exe", &args, false).unwrap();
         let text = String::from_utf16(&encoded[..encoded.len() - 1]).unwrap();
         assert_eq!(
             text,
             "\"C:\\Program Files\\agent.exe\" \"two words\" \"a\\\\\\\"b\""
+        );
+    }
+
+    #[test]
+    fn preserves_verbatim_tail_for_windows_command_shells() {
+        let args = vec![
+            "/d".to_owned(),
+            "/s".to_owned(),
+            "/c".to_owned(),
+            "node -e \"console.log(123)\"".to_owned(),
+        ];
+        let encoded = command_line("C:\\Windows\\System32\\cmd.exe", &args, true).unwrap();
+        let text = String::from_utf16(&encoded[..encoded.len() - 1]).unwrap();
+        assert_eq!(
+            text,
+            "C:\\Windows\\System32\\cmd.exe /d /s /c node -e \"console.log(123)\""
         );
     }
 
@@ -1801,7 +1849,8 @@ mod tests {
                 "C:\\bin\\agent.exe",
                 "C:\\work",
                 &["bad\0arg".into()],
-                &HashMap::new()
+                &HashMap::new(),
+                false
             ),
             Err("INVALID_ARGUMENT")
         );
@@ -1810,9 +1859,45 @@ mod tests {
                 "C:\\bin\\agent.exe",
                 "C:\\work",
                 &[],
-                &HashMap::from([("BAD=KEY".into(), "v".into())])
+                &HashMap::from([("BAD=KEY".into(), "v".into())]),
+                false
             ),
             Err("INVALID_ENVIRONMENT")
+        );
+    }
+
+    #[test]
+    fn verbatim_arguments_are_restricted_to_the_windows_command_shell_shape() {
+        let env = HashMap::new();
+        assert_eq!(
+            validate_entries(
+                "C:\\bin\\agent.exe",
+                "C:\\work",
+                &[
+                    "/d".into(),
+                    "/s".into(),
+                    "/c".into(),
+                    "node script.js".into()
+                ],
+                &env,
+                true
+            ),
+            Err("INVALID_VERBATIM_ARGUMENTS")
+        );
+        assert_eq!(
+            validate_entries(
+                "C:\\Windows\\System32\\cmd.exe",
+                "C:\\work",
+                &[
+                    "/d".into(),
+                    "/s".into(),
+                    "/c".into(),
+                    "node -e \"console.log(1)\"".into()
+                ],
+                &env,
+                true
+            ),
+            Ok(())
         );
     }
 

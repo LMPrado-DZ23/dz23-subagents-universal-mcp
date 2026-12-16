@@ -12,7 +12,7 @@ function addonFixture({onStart, onWrite, onTerminate, onWait} = {}) {
   const state = {events: [], writes: [], closes: 0, terminations: 0, disposals: 0, waits: 0};
   let emit;
   const addon = {
-    agentProcessAbiVersion: () => 1,
+    agentProcessAbiVersion: () => 2,
     WindowsJobProcess: {start: async (opts, callback) => {
       state.options = opts;
       emit = callback;
@@ -41,7 +41,8 @@ test('validates command, cwd, args, env and byte limits before invoking native c
   const fixture = addonFixture();
   for (const bad of [
     {command: 'agent.exe'}, {command: 'C:\\agent.exe\0bad'}, {cwd: 'work'},
-    {args: ['bad\0arg']}, {env: null}, {env: {'BAD-KEY': 'x'}}, {env: {PATH: 'C:\\one', Path: 'C:\\two'}}, {maxStdoutBytes: -1},
+    {args: ['bad\0arg']}, {env: null}, {env: {'BAD-KEY': 'x'}}, {env: {PATH: 'C:\\one', Path: 'C:\\two'}},
+    {verbatimArguments: true}, {maxStdoutBytes: -1},
     {maxStderrBytes: Number.MAX_SAFE_INTEGER}, {startTimeoutMs: 0}
   ]) await assert.rejects(startWindowsJobProcess(options(bad), {addon: fixture.addon}));
   assert.equal(fixture.state.options, undefined);
@@ -57,8 +58,18 @@ test('normalizes identical Windows environment aliases before creating the proce
   await closed;
 });
 
+test('allows verbatim arguments only for the fixed cmd.exe /d /s /c shell shape', async () => {
+  const fixture = addonFixture();
+  const child = await startWindowsJobProcess(options({command: 'C:\\Windows\\System32\\cmd.exe',
+    args: ['/d', '/s', '/c', 'node -e "console.log(123)"'], verbatimArguments: true}), {addon: fixture.addon});
+  assert.equal(fixture.state.options.verbatimArguments, true);
+  const closed = once(child, 'close');
+  fixture.emit({type: 'exit', code: 0, signal: null});
+  await closed;
+});
+
 test('rejects missing or mismatched ABI without exposing provider details', async () => {
-  const mismatch = {agentProcessAbiVersion: () => 2, WindowsJobProcess: {start: async () => { throw new Error('must not run'); }}};
+  const mismatch = {agentProcessAbiVersion: () => 1, WindowsJobProcess: {start: async () => { throw new Error('must not run'); }}};
   await assert.rejects(startWindowsJobProcess(options(), {addon: mismatch}), error => error.code === 'windows_job_process_abi_mismatch');
   await assert.rejects(startWindowsJobProcess(options(), {addon: {}}), error => error.code === 'windows_job_process_abi_mismatch');
 });
@@ -90,6 +101,20 @@ test('provides a synchronous spawnProcess-compatible factory with explicit outpu
   assert.throws(() => spawnProcess(options().command, options().args, {
     cwd: options().cwd, env: options().env, shell: true, stdio: ['pipe', 'pipe', 'pipe']
   }), /shell-free/);
+});
+
+test('passes the restricted verbatim cmd shell tail through the spawn-compatible factory', async () => {
+  const fixture = addonFixture();
+  const spawnProcess = createWindowsJobProcessSpawner({addon: fixture.addon, maxStdoutBytes: 32, maxStderrBytes: 16});
+  const child = spawnProcess('C:\\Windows\\System32\\cmd.exe', ['/d', '/s', '/c', 'node -e "console.log(123)"'], {
+    cwd: 'C:\\work', env: {PATH: 'C:\\bin'}, shell: false, verbatimArguments: true, stdio: ['pipe', 'pipe', 'pipe']
+  });
+  const spawned = once(child, 'spawn');
+  await spawned;
+  assert.equal(fixture.state.options.verbatimArguments, true);
+  const closed = once(child, 'close');
+  fixture.emit({type: 'exit', code: 0, signal: null});
+  await closed;
 });
 
 test('cancelStartupAndWait cancels delayed native startup before emitting spawn', async () => {

@@ -15,6 +15,9 @@ function minimalEnv(home) {
 }
 
 export async function runSandboxProcess(cfg, {command, work, home, timeoutMs}) {
+  if (!Array.isArray(cfg.sandboxCommands) || !cfg.sandboxCommands.includes(command)) {
+    throw new ToolError('command_not_allowed', 'command must match one server-configured sandbox command exactly');
+  }
   const env = minimalEnv(home);
   let child;
   if (process.platform === 'win32') {
@@ -30,7 +33,7 @@ export async function runSandboxProcess(cfg, {command, work, home, timeoutMs}) {
         maxStdoutBytes: maxBytes, maxStderrBytes: maxBytes, startTimeoutMs: 5_000
       }, addonPath);
       child = spawnJobProcess(shell, ['/d', '/s', '/c', command], {
-        cwd: work, env, shell: false, windowsHide: true, detached: false, stdio: ['pipe', 'pipe', 'pipe']
+        cwd: work, env, shell: false, verbatimArguments: true, windowsHide: true, detached: false, stdio: ['pipe', 'pipe', 'pipe']
       });
       child.once('spawn', () => child.stdin?.end());
     } catch {

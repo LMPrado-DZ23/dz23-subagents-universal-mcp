@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {performance} from 'node:perf_hooks';
 import {PassThrough, Writable} from 'node:stream';
 
-const ABI_VERSION = 1;
+const ABI_VERSION = 2;
 const MAX_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 const CLEANUP_ATTEMPTS = 3;
@@ -30,7 +30,8 @@ function normalizeWindowsEnvironment(env) {
 
 function validateOptions(options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('options must be an object');
-  const {command, args, cwd, env, maxStdoutBytes, maxStderrBytes, startTimeoutMs = DEFAULT_START_TIMEOUT_MS} = options;
+  const {command, args, cwd, env, maxStdoutBytes, maxStderrBytes, startTimeoutMs = DEFAULT_START_TIMEOUT_MS,
+    verbatimArguments = false} = options;
   if (typeof command !== 'string' || !pathIsAbsolute(command) || command.includes('\0')) throw new TypeError('command must be an absolute executable path');
   if (!Array.isArray(args) || args.some(value => typeof value !== 'string' || value.includes('\0'))) throw new TypeError('args must be strings without NUL bytes');
   if (typeof cwd !== 'string' || !pathIsAbsolute(cwd) || cwd.includes('\0')) throw new TypeError('cwd must be an absolute path');
@@ -41,7 +42,13 @@ function validateOptions(options) {
     if (!Number.isSafeInteger(value) || value < 0 || value > MAX_OUTPUT_BYTES) throw new RangeError(`${name} is outside its allowed range`);
   }
   validateTimeout(startTimeoutMs);
-  return {command, args: [...args], cwd, env: normalizeWindowsEnvironment(env), maxStdoutBytes, maxStderrBytes, startTimeoutMs};
+  if (typeof verbatimArguments !== 'boolean') throw new TypeError('verbatimArguments must be a boolean');
+  if (verbatimArguments && (!command.replaceAll('/', '\\').toLowerCase().endsWith('\\cmd.exe')
+      || args.length !== 4 || args[0] !== '/d' || args[1] !== '/s' || args[2] !== '/c')) {
+    throw new TypeError('verbatimArguments is restricted to a cmd.exe /d /s /c command');
+  }
+  return {command, args: [...args], cwd, env: normalizeWindowsEnvironment(env), maxStdoutBytes, maxStderrBytes, startTimeoutMs,
+    verbatimArguments};
 }
 
 function pathIsAbsolute(value) {
@@ -158,7 +165,8 @@ export function createWindowsJobProcessSpawner({addon, maxStdoutBytes, maxStderr
     if (spawnOptions.shell === true || !Array.isArray(stdio) || stdio.length !== 3 || stdio.some(value => value !== 'pipe')) {
       throw new TypeError('Windows job process requires shell-free piped stdio');
     }
-    const nativeOptions = validateOptions({command, args, cwd: spawnOptions.cwd, env: spawnOptions.env, ...limits});
+    const nativeOptions = validateOptions({command, args, cwd: spawnOptions.cwd, env: spawnOptions.env,
+      verbatimArguments: spawnOptions.verbatimArguments === true, ...limits});
     const child = new WindowsJobChild(nativeOptions);
     void startNativeHandle(child, nativeOptions, addon).catch(() => {
       child.failStart();

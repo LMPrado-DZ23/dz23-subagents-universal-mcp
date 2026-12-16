@@ -312,7 +312,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "bf5691ff1464494517606f19204b2a13976372f6c31cb3cd983455ce1c8c6631"
+      "sha256": "35381c7d2c8bcbf6c727dc452346aa8ae58445ba529947e84ce5f42c73be3044"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -464,7 +464,7 @@
     },
     {
       "path": "native/workspace-napi/process-smoke.mjs",
-      "sha256": "51b6f4ac12cd42b1f92eada5b8054c9c35040eae19968df34fc688dfa3a9f3d4"
+      "sha256": "46d20907c0c340f0a6b6ab02536f7ab62abaa588dd9913d697e2c969499b612f"
     },
     {
       "path": "native/workspace-napi/runtime-smoke.mjs",
@@ -472,7 +472,7 @@
     },
     {
       "path": "native/workspace-napi/src/lib.rs",
-      "sha256": "7bf986c632cb2a1285e4472b14e2df914fe1133b269a33f043ed96ab9c48dce9"
+      "sha256": "260e019e14969e9aeab50f1703518794a76ae80208938bd5a9e6b240b46790e6"
     },
     {
       "path": "native/workspace-napi/src/nt_open.rs",
@@ -480,7 +480,7 @@
     },
     {
       "path": "native/workspace-napi/src/windows_job.rs",
-      "sha256": "2938064cf936ebff962b1be55727b0415dc1cb3a1ff00973a942bc56d93285ab"
+      "sha256": "383fe696a832f3254966c7ea01ccc3912aa2152f280af22ad25adf0ad2f42e96"
     },
     {
       "path": "package-lock.json",
@@ -900,7 +900,7 @@
     },
     {
       "path": "src/sandbox-process.js",
-      "sha256": "3c6feb4597646a1e64b69905b4b34cf14ce7818dfff0625ddbc2a27d589dcb93"
+      "sha256": "616f3d434dea9201da9655c0d83f82468ad8cedbd77dc25c4f03f77ce0d1bd4b"
     },
     {
       "path": "src/sandbox.js",
@@ -996,7 +996,7 @@
     },
     {
       "path": "src/windows-job-process.js",
-      "sha256": "c2cb6368107f839d6683870047a83647ae1862560ac513258e6cc15d35670c52"
+      "sha256": "da449759a5090b21b0f3a6bc2614b7fff9bc8f1b7da5f211eb3247aad639881e"
     },
     {
       "path": "src/workspace.js",
@@ -1308,7 +1308,7 @@
     },
     {
       "path": "test/sandbox-process.test.js",
-      "sha256": "b32b8c06b424568e5311a6cd8549f14e2c0de505287afb62c8a99eb7f600c1d5"
+      "sha256": "568453820c796915f3e886f01a356a64c27e337923f3fff10349452089c23c2f"
     },
     {
       "path": "test/schema.test.js",
@@ -1360,7 +1360,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "a7da5e6b9330019b77aeca16d588e60ee11be751ca4d0573f6abfe8c8686b19d"
+      "sha256": "3f65810bc9f5953adcce18e98292f54d61bd20b5d9c7b81c55bd25aece47320c"
     },
     {
       "path": "test/workspace.test.js",

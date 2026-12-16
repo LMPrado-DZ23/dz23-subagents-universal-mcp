@@ -35,6 +35,13 @@ async function assertProcessGone(pid) {
   assert.fail(`descendant process ${pid} remained alive after sandbox completion`);
 }
 
+test('sandbox refuses commands absent from the server allowlist before starting a process', async t => {
+  const {root, home} = await fixture(t);
+  await assert.rejects(runSandboxProcess({sandboxCommands: ['node safe.js']}, {
+    command: 'node untrusted.js', work: root, home, timeoutMs: 1000
+  }), error => error?.code === 'command_not_allowed');
+});
+
 test('POSIX sandbox cleanup waits for descendants after the command root exits', {skip: process.platform === 'win32'}, async t => {
   const {root, home} = await fixture(t);
   const pidFile = path.join(root, 'descendant.pid');
@@ -47,8 +54,9 @@ test('POSIX sandbox cleanup waits for descendants after the command root exits',
     'child.unref();'
   ].join('\n'));
 
-  const result = await runSandboxProcess({sandboxMaxOutputChars: 1024}, {
-    command: commandFor(script), work: root, home, timeoutMs: 5000
+  const command = commandFor(script);
+  const result = await runSandboxProcess({sandboxMaxOutputChars: 1024, sandboxCommands: [command]}, {
+    command, work: root, home, timeoutMs: 5000
   });
 
   assert.equal(result.exit_code, 0);
@@ -58,11 +66,14 @@ test('POSIX sandbox cleanup waits for descendants after the command root exits',
 
 test('sandbox stops a process tree when cumulative output exceeds the configured cap', windowsRuntimeOptions, async t => {
   const {root, home} = await fixture(t);
-  const script = path.join(root, 'overflow.js');
+  const scriptDir = path.join(root, 'script path with spaces');
+  await fs.mkdir(scriptDir);
+  const script = path.join(scriptDir, 'overflow.js');
   await fs.writeFile(script, "process.stdout.write('x'.repeat(100_000)); setInterval(()=>{},1000);\n");
 
-  const result = await runSandboxProcess({sandboxMaxOutputChars: 1024}, {
-    command: commandFor(script), work: root, home, timeoutMs: 10_000
+  const command = commandFor(script);
+  const result = await runSandboxProcess({sandboxMaxOutputChars: 1024, sandboxCommands: [command]}, {
+    command, work: root, home, timeoutMs: 10_000
   });
 
   assert.equal(result.output_limit_exceeded, true, JSON.stringify(result));

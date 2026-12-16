@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const loaded = require(addonPath);
 const addon = loaded.default ?? loaded;
 assert.equal(typeof addon.agentProcessAbiVersion, 'function', 'native addon must export agentProcessAbiVersion');
-assert.equal(addon.agentProcessAbiVersion(), 1, 'native process ABI must be version 1');
+assert.equal(addon.agentProcessAbiVersion(), 2, 'native process ABI must be version 2');
 assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'native addon must export WindowsJobProcess.start');
 
 async function waitForPidExit(pid, timeoutMs) {
