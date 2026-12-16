@@ -86,7 +86,7 @@ fn close_write_submissions(
     Some(write_closed.swap(true, std::sync::atomic::Ordering::AcqRel))
 }
 
-#[cfg(any(windows, test))]
+#[cfg(test)]
 fn restore_write_submissions(
     write_closed: &std::sync::atomic::AtomicBool,
     write_gate: &std::sync::Mutex<()>,
