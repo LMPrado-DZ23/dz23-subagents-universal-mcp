@@ -77,6 +77,7 @@ test('WindowsJobProcess launches the real addon process, transfers stdin and set
     5000,
     `events=${JSON.stringify(events, (_, value) => Buffer.isBuffer(value) ? value.toString() : value)}`
   );
+  await waitFor(() => hasEvent(events, event => event.type === 'exit' && event.code === 7));
   assert.ok(hasEvent(events, event => event.type === 'exit' && event.code === 7));
   const cleanup = await processHandle.terminateAndWait(5000);
   assert.deepEqual(cleanup, {confirmed: true, activeProcesses: 0});
@@ -122,7 +123,7 @@ test('dispose settles concurrent waiters and removes descendants from the Window
   const stoppedAt = (await fs.stat(heartbeat)).size;
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal((await fs.stat(heartbeat)).size, stoppedAt, 'descendant heartbeat must stop after confirmed dispose');
-  await assert.rejects(processHandle.write_stdin(Buffer.from('late')), /PROCESS_DISPOSED/);
+  await assert.rejects(processHandle.writeStdin(Buffer.from('late')), /PROCESS_DISPOSED/);
 });
 
 test('process deadline terminates the job and bounded cleanup settles', {skip: skipReason()}, async t => {
