@@ -20,31 +20,137 @@ permissions:
   contents: read
 
 jobs:
+  resolve-source:
+    name: resolve immutable release source
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      tag: ${{ steps.source.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, verified 2026-12-13
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - id: source
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          export SOURCE_SHA="$(git rev-parse HEAD)"
+          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          node scripts/verify-release-tag.mjs
+
+  native-build:
+    name: build native addon (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: win32-x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+          - target: linux-x64
+            os: ubuntu-latest
+            rust_target: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    needs: resolve-source
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, verified 2026-12-13
+        with:
+          ref: ${{ needs.resolve-source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, verified 2026-12-13
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          toolchain: stable-${{ matrix.rust_target }}
+          cache: false
+      - name: Build native addon
+        run: cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target ${{ matrix.rust_target }}
+      - name: Stage and load native addon
+        shell: bash
+        run: |
+          npm run package:native-addon -- --target '${{ matrix.target }}'
+          node native/workspace-napi/runtime-smoke.mjs 'native/prebuilds/${{ matrix.target }}/dz23_workspace_napi.node'
+      - name: Prove Windows Job Object descendant containment
+        if: matrix.target == 'win32-x64'
+        shell: pwsh
+        run: |
+          $addon = (Resolve-Path native/prebuilds/win32-x64/dz23_workspace_napi.node).Path
+          node native/workspace-napi/process-smoke.mjs $addon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, verified 2026-12-16
+        with:
+          name: native-prebuild-${{ matrix.target }}
+          path: native/prebuilds/${{ matrix.target }}/dz23_workspace_napi.node
+          if-no-files-found: error
+          retention-days: 1
+
   verify:
     name: verify before publishing
     runs-on: ubuntu-latest
+    needs: [native-build, resolve-source]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, verified 2026-12-13
         with:
+          ref: ${{ needs.resolve-source.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, verified 2026-12-13
         with:
           package-manager-cache: false
           node-version: '22'
+      - name: Install exact lockfile dependencies
+        run: npm ci
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1, verified 2026-12-16
+        with:
+          name: native-prebuild-win32-x64
+          path: native/prebuilds/win32-x64
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1, verified 2026-12-16
+        with:
+          name: native-prebuild-linux-x64
+          path: native/prebuilds/linux-x64
+      - name: Build the npm tarball for verification and publication
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/verified-package"
+          npm pack --json --ignore-scripts --pack-destination "$RUNNER_TEMP/verified-package" > "$RUNNER_TEMP/pack.json"
+          package_file="$(node -p "JSON.parse(require('node:fs').readFileSync(process.env.RUNNER_TEMP + '/pack.json', 'utf8'))[0].filename")"
+          cp "$RUNNER_TEMP/verified-package/$package_file" "$RUNNER_TEMP/verified-package/dz23-package.tgz"
+          rm "$RUNNER_TEMP/verified-package/$package_file"
       - name: Syntax and lint
         run: npm run check
       - name: Regression tests
         run: npm test
       - name: Clean tarball install and CLI smoke
+        env:
+          DZ23_PACKAGE_REQUIRE_ALL_NATIVE: 'true'
+          DZ23_PACKAGE_TARBALL: ${{ runner.temp }}/verified-package/dz23-package.tgz
         run: npm run check:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, verified 2026-12-16
+        with:
+          name: verified-npm-package
+          path: ${{ runner.temp }}/verified-package/dz23-package.tgz
+          if-no-files-found: error
+          retention-days: 1
       - name: Release manifest, public allowlist and secret patterns
         run: |
           npm run check:release
           npm run check:public
+      - name: Confirm tag still points to this source SHA
+        env:
+          RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
+          SOURCE_SHA: ${{ needs.resolve-source.outputs.sha }}
+        run: node scripts/verify-release-tag.mjs
       - name: Tag matches package.json version
+        env:
+          RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
         run: |
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           version="v$(node -p "require('./package.json').version")"
           if [ "$tag" != "$version" ]; then
             echo "Tag $tag does not match package version $version" >&2
@@ -53,7 +159,7 @@ jobs:
 
   npm:
     name: publish to npm
-    needs: verify
+    needs: [verify, resolve-source]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -62,12 +168,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, verified 2026-12-13
         with:
+          ref: ${{ needs.resolve-source.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, verified 2026-12-13
         with:
           package-manager-cache: false
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1, verified 2026-12-16
+        with:
+          name: verified-npm-package
+          path: dist
       - name: Check npm token
         id: token
         run: |
@@ -77,9 +188,15 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "::warning::NPM_TOKEN ausente: publicacao no npm ignorada nesta tag."
           fi
+      - name: Confirm release tag still points to verified source
+        if: steps.token.outputs.present == 'true'
+        env:
+          RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
+          SOURCE_SHA: ${{ needs.resolve-source.outputs.sha }}
+        run: node scripts/verify-release-tag.mjs
       - name: Publish with provenance
         if: steps.token.outputs.present == 'true'
-        run: npm publish --access public --provenance
+        run: npm publish ./dist/dz23-package.tgz --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: npm not published
@@ -88,7 +205,7 @@ jobs:
 
   ghcr:
     name: publish container image
-    needs: verify
+    needs: [verify, resolve-source]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -97,20 +214,29 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, verified 2026-12-13
         with:
+          ref: ${{ needs.resolve-source.outputs.sha }}
           persist-credentials: false
+      - name: Confirm release tag still points to verified source
+        env:
+          RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
+          SOURCE_SHA: ${{ needs.resolve-source.outputs.sha }}
+        run: node scripts/verify-release-tag.mjs
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build and push
+        env:
+          RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
+        shell: bash
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           docker build -t "$image:${tag#v}" -t "$image:latest" .
           docker push "$image:${tag#v}"
           docker push "$image:latest"
 
   release:
     name: github release
-    needs: [npm, ghcr]
+    needs: [npm, ghcr, resolve-source]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -118,12 +244,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, verified 2026-12-13
         with:
+          ref: ${{ needs.resolve-source.outputs.sha }}
           persist-credentials: false
+      - name: Confirm release tag still points to verified source
+        env:
+          RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
+          SOURCE_SHA: ${{ needs.resolve-source.outputs.sha }}
+        run: node scripts/verify-release-tag.mjs
       - name: Create release with SBOM
         env:
+          RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; nothing to do."
             exit 0

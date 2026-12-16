@@ -28,11 +28,11 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "7582a3e52796e84c67e76357f5db585ce44acd48f98edcc4052c1ac3a0a16466"
+      "sha256": "59c6e9c95f2f46d9c45352c542c74265509800f905b63d06463741f19db99d41"
     },
     {
       "path": ".github/workflows/release.yml",
-      "sha256": "7196cb2ccb8dcf2fcc07e1bbe63a59da1e480dfaf6cac39e51e31202cea6afdf"
+      "sha256": "7f0befe423d0fdb36610cdaad279b693624c61ec9cf10e2a857010ac19fdb24b"
     },
     {
       "path": ".gitignore",
@@ -191,6 +191,10 @@
       "sha256": "d4a0e2fc4625d231cc22afa3c491e46cbba53e19d5ffb8a17944e4783cdccd3e"
     },
     {
+      "path": "docs/G00_CANONICAL_REQUIREMENT_RECONCILIATION_DRAFT.md",
+      "sha256": "118c13916ac14b53c11ee8e3f4b7f3b30143c88191de29e6c577159825bb2c97"
+    },
+    {
       "path": "docs/G00_CROSS_BATCH_INVENTORY_AUDIT.md",
       "sha256": "7ebfcac9f684a3f0655c09bb31ddfccbe0ccfd6d0a18e4ea9d0eb4bb7de4431b"
     },
@@ -316,7 +320,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "a15973026c019a7a5daed6efa55bf55a0964578daefdfdbd79d0b5146bdc4567"
+      "sha256": "ef78c7a0185cdf02c20a93fd08fb0a86026b09a1c2b03a53f4fdee96dfd10544"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -368,7 +372,7 @@
     },
     {
       "path": "docs/OPERATIONS.md",
-      "sha256": "1289438f3d42f46d08524817f39a7d93ef3a151161f44fa49c33ee53e4f62390"
+      "sha256": "f917677f45d59448e9513dfa6e8e0ea6688a207f752092c607df9637d85ade98"
     },
     {
       "path": "docs/PROVIDERS_QUALQUER_API.md",
@@ -467,6 +471,10 @@
       "sha256": "0b3bdf1a623f56a441ca08cc810ef0c8752be9f72794f37e4b764921e292fe1d"
     },
     {
+      "path": "native/workspace-napi/package-targets.json",
+      "sha256": "c91f44f1e4a2e0735941ab0dbc263ae446c0968d5b00b335f45dd41e824a3aae"
+    },
+    {
       "path": "native/workspace-napi/process-smoke.mjs",
       "sha256": "46d20907c0c340f0a6b6ab02536f7ab62abaa588dd9913d697e2c969499b612f"
     },
@@ -492,7 +500,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "d087e618a9c4f5c538b7588e4a7c5e0bed1ffe2546c2bf7c6b5cd4abed3fd1bd"
+      "sha256": "ef75a9aec6a4147863f2d9d617c04a31e213a50a28a1bc634b510bae2afaf37d"
     },
     {
       "path": "scripts/audit-public-files.mjs",
@@ -531,8 +539,12 @@
       "sha256": "81cf9afb2cbb13d50aae3296ce8270ae0bb36711e693858baaae87a8af6acc27"
     },
     {
+      "path": "scripts/package-native-addon.mjs",
+      "sha256": "ffae2de962448bb62069729eba20bf5eb4636b3e1f516d49a5a4bf580807ef06"
+    },
+    {
       "path": "scripts/package-smoke.mjs",
-      "sha256": "9b5ca6154b416cf8e7109dea92f27da419906a4e1142f562a15a064e086769b1"
+      "sha256": "37c5ebb97ff042280e493d3429147c5e9d4c222f8f76f9cdb245225a3da72401"
     },
     {
       "path": "scripts/publish-github.mjs",
@@ -559,6 +571,10 @@
       "sha256": "1e6ff420f19f528c9f8f3d6cb14d57805462e04d88917973e1a6703b1f715367"
     },
     {
+      "path": "scripts/verify-release-tag.mjs",
+      "sha256": "bffdc3c3892894b6e098635d7f9b3af97cd6826606015bad1327f9bb328a8f56"
+    },
+    {
       "path": "scripts/verify-v32-homologation-evidence.mjs",
       "sha256": "1355aa443a6a2a96dbbb4ce479c6127c3d2804ed5e6a63eb702d0d22ef4403c7"
     },
@@ -568,7 +584,7 @@
     },
     {
       "path": "src/acp-process.js",
-      "sha256": "13522b2f19b237c4b68cdf1f92e6041f2fce89995afeb2daccc5c24c23e9eda6"
+      "sha256": "b8abaeb4472ab6a8f0e4960ab1693859ac4689db61a7629cd8f7ca39a09accd4"
     },
     {
       "path": "src/acp-readonly-filesystem.js",
@@ -836,7 +852,7 @@
     },
     {
       "path": "src/native-workspace.js",
-      "sha256": "0a5f5274437d5decc2b01afd0eb4115c5d4eb09db25e5eee46a04b738399cb5d"
+      "sha256": "612fd3493f7027104ff79bf4b17b9c531095d3cbb5a4f137c6ff44630d0337b9"
     },
     {
       "path": "src/orchestration.js",
@@ -912,7 +928,7 @@
     },
     {
       "path": "src/sandbox-process.js",
-      "sha256": "616f3d434dea9201da9655c0d83f82468ad8cedbd77dc25c4f03f77ce0d1bd4b"
+      "sha256": "3c996ffe55667f1957629c18954ccf8ae35cf8df4ea05d86abb1234ba39054f0"
     },
     {
       "path": "src/sandbox.js",
@@ -1068,7 +1084,7 @@
     },
     {
       "path": "test/acp-process.test.js",
-      "sha256": "6f37e8dfdb7464ba5aa5fe183cff81672122ca55a7871b79849631cf14d70e8e"
+      "sha256": "0aeac8df9e681af0bb18d8b60c1e08250ef21e14688c8b42a99484af9823a898"
     },
     {
       "path": "test/acp-readonly-filesystem.test.js",
@@ -1275,6 +1291,10 @@
       "sha256": "611194fa9988dbb009a50a954cc9cadfb6b4b56508f982500def815791ec6305"
     },
     {
+      "path": "test/package-native-addon.test.js",
+      "sha256": "c7ce27a30c523bc6655b2324e52dbdc6b2598c4ac31dbd4d98a3f6e6fa6492a4"
+    },
+    {
       "path": "test/provider-adapter.test.js",
       "sha256": "a099e367317d7f47ea3b0cba1f937780467183b65a95804ec3100615bc98f82c"
     },
@@ -1369,6 +1389,10 @@
     {
       "path": "test/v32-homologation-evidence.test.js",
       "sha256": "5e84654f9c7b37e54b43a75dcaaf78327b16e904eb38c8832f30bbfd4494b5c4"
+    },
+    {
+      "path": "test/verify-release-tag.test.js",
+      "sha256": "30fbe94c24ae54ae9a47d3e74e148b3893092c00f9c8498461a77a282df5dcd9"
     },
     {
       "path": "test/verify.test.js",

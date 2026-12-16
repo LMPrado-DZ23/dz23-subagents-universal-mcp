@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {createRequire} from 'node:module';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -24,7 +25,7 @@ function runNpm(npmCli, args, cwd, cacheDir) {
   return result.stdout;
 }
 
-export function packageSmoke() {
+export async function packageSmoke() {
   const npmCli = process.env.npm_execpath;
   assert.ok(npmCli && path.isAbsolute(npmCli), 'run this check through npm so npm_execpath is available');
   const configuredCache = spawnSync(process.execPath, [npmCli, 'config', 'get', 'cache'], {cwd: root, encoding: 'utf8'});
@@ -38,16 +39,49 @@ export function packageSmoke() {
   fs.mkdirSync(installDir);
   let report;
   try {
-    report = JSON.parse(runNpm(npmCli, ['pack', '--json', '--ignore-scripts', '--pack-destination', packageDir], root, cacheDir))[0];
+    const providedTarball = process.env.DZ23_PACKAGE_TARBALL;
+    const packArgs = providedTarball
+      ? ['pack', '--json', '--dry-run', '--ignore-scripts']
+      : ['pack', '--json', '--ignore-scripts', '--pack-destination', packageDir];
+    report = JSON.parse(runNpm(npmCli, packArgs, root, cacheDir))[0];
     assert.ok(report?.filename, 'npm pack returns a tarball filename');
+    const tarball = providedTarball ? path.resolve(providedTarball) : path.join(packageDir, report.filename);
+    assert.ok(fs.statSync(tarball).isFile(), 'the npm tarball selected for verification exists');
+    const archiveListing = spawnSync('tar', ['-tzf', tarball], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+      timeout: 30_000,
+      windowsHide: true,
+    });
+    if (archiveListing.error) throw archiveListing.error;
+    assert.equal(archiveListing.status, 0, `the selected npm tarball can be listed${archiveListing.stderr ? `: ${archiveListing.stderr.trim()}` : ''}`);
+    const archivePaths = new Set(archiveListing.stdout.split(/\r?\n/).filter(Boolean)
+      .map(file => file.replace(/^package\//, '')));
     const files = new Set(report.files.map(file => file.path));
     for (const required of ['package.json', 'README.md', 'src/index.js', 'scripts/build-sandbox-image.mjs', 'docker/sandbox/Dockerfile']) {
       assert.ok(files.has(required), `package tarball contains ${required}`);
+      assert.ok(archivePaths.has(required), `actual npm tarball contains ${required}`);
     }
-    const nativeRuntimePayloadIncluded = [...files].some(file => file.startsWith('native/') || /\.(?:node|dll|so|dylib)$/i.test(file));
-    assert.equal(nativeRuntimePayloadIncluded, false, 'experimental native workspace backend is not a published npm feature');
+    const nativeTarget = `${process.platform}-${process.arch}`;
+    const nativePath = `native/prebuilds/${nativeTarget}/dz23_workspace_napi.node`;
+    const packagedNativePayloads = [...archivePaths].filter(file => file.startsWith('native/prebuilds/') && file.endsWith('/dz23_workspace_napi.node'));
+    const reportedNativePayloads = [...files].filter(file => file.startsWith('native/prebuilds/') && file.endsWith('.node'));
+    for (const file of reportedNativePayloads) assert.ok(archivePaths.has(file), `actual npm tarball contains ${file}`);
+    const requireNative = process.env.DZ23_PACKAGE_REQUIRE_NATIVE === 'true';
+    const requireAllNative = process.env.DZ23_PACKAGE_REQUIRE_ALL_NATIVE === 'true';
+    const targets = JSON.parse(fs.readFileSync(path.join(root, 'native/workspace-napi/package-targets.json'), 'utf8')).artifacts;
+    const targetPayloads = new Set(packagedNativePayloads.map(file => file.match(/^native\/prebuilds\/([^/]+)\/dz23_workspace_napi\.node$/)?.[1]).filter(Boolean));
+    if (requireNative) assert.ok(files.has(nativePath), `package tarball contains native addon for ${nativeTarget}`);
+    if (requireAllNative) {
+      for (const target of Object.keys(targets)) {
+        assert.ok(targetPayloads.has(target), `package tarball contains configured native addon for ${target}`);
+      }
+      assert.equal(targetPayloads.size, Object.keys(targets).length, 'package tarball contains exactly the configured native target set');
+    }
+    if (files.has(nativePath)) assert.ok(packagedNativePayloads.includes(nativePath), 'native payload is in the target-specific prebuild location');
+    assert.equal(packagedNativePayloads.length, targetPayloads.size, 'all packaged native payloads use target-specific paths');
 
-    const tarball = path.join(packageDir, report.filename);
     runNpm(npmCli, [
       'install', '--prefix', installDir, tarball, '--ignore-scripts', '--no-audit', '--no-fund',
       '--cache', cacheDir,
@@ -63,8 +97,30 @@ export function packageSmoke() {
     if (cli.error) throw cli.error;
     assert.equal(cli.status, 0, `installed CLI shim exits successfully${cli.stderr ? `: ${cli.stderr.trim()}` : ''}`);
     assert.match(cli.stdout, /Usage:\s+dz23-subagents/);
+    if (files.has(nativePath)) {
+      const modulePath = path.join(installedPackage, 'src', 'native-workspace.js');
+      const configuredOverride = process.env.DZ23_WORKSPACE_NATIVE_ADDON;
+      delete process.env.DZ23_WORKSPACE_NATIVE_ADDON;
+      let resolvedAddonPath;
+      try {
+        const {resolveNativeWorkspaceAddonPath} = await import(pathToFileURL(modulePath).href);
+        resolvedAddonPath = resolveNativeWorkspaceAddonPath();
+      } finally {
+        if (configuredOverride !== undefined) process.env.DZ23_WORKSPACE_NATIVE_ADDON = configuredOverride;
+      }
+      assert.equal(resolvedAddonPath, path.join(installedPackage, ...nativePath.split('/')));
+      const addon = createRequire(pathToFileURL(modulePath))(resolvedAddonPath);
+      assert.equal(addon.workspaceAbiVersion?.(), 2, 'installed native addon exposes the supported workspace ABI');
+      if (process.platform === 'win32') {
+        assert.equal(addon.agentProcessAbiVersion?.(), 2, 'installed Windows addon exposes the supported Job Object ABI');
+        assert.equal(typeof addon.WindowsJobProcess?.start, 'function', 'installed Windows addon exposes the Job Object launcher');
+      }
+      console.log(`PACKAGE_NATIVE_SMOKE=PASS target=${nativeTarget} abi=2 cleanInstall=true`);
+    } else if (requireNative) {
+      assert.fail(`native addon payload for ${nativeTarget} is missing from installed package`);
+    }
     const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-    console.log(`PACKAGE_SMOKE=PASS version=${version} files=${report.files.length} nativeRuntimePayloadIncluded=false cleanInstall=true cliShim=help`);
+    console.log(`PACKAGE_SMOKE=PASS version=${version} files=${report.files.length} nativePrebuilds=${packagedNativePayloads.length} cleanInstall=true cliShim=help`);
   } finally {
     fs.rmSync(scratch, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
   }
@@ -72,7 +128,7 @@ export function packageSmoke() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    packageSmoke();
+    await packageSmoke();
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

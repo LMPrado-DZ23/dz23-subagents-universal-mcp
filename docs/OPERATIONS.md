@@ -534,9 +534,12 @@ foi de fato feito).
   tenants.
   Se `DZ23_AUTH_MODE=scoped` também definir `DZ23_MCP_TOKEN`, esse token primário mantém acesso
   administrativo irrestrito às raízes globais; mantenha-o apenas com o operador/admin e fora dos clientes.
-- O backend `native` é experimental e precisa do addon compilado localmente. Sem ele, a operação
-  protegida falha; não há fallback automático. Sua distribuição npm, suporte macOS e corridas
-  concorrentes pela API integrada ainda não foram homologados. O uso de handles reduz escapes de caminho,
+- O backend `native` é experimental. Os únicos alvos de addon configurados são Windows x64 e Linux x64;
+  macOS, ARM64 e Linux musl não têm binários suportados. O workflow de release em revisão compila e
+  agrega Windows/Linux e exige o tarball resultante no smoke antes de publicá-lo; até essa alteração
+  passar no CI e entrar numa release, versões npm já publicadas continuam sem esses prebuilds. Sem addon,
+  a operação protegida falha; não há fallback automático. A distribuição dos prebuilds ainda não foi
+  homologada em CI. O uso de handles reduz escapes de caminho,
   mas não prova a origem/confiabilidade do conteúdo de um arquivo que continua dentro da raiz após a
   remoção de outro hardlink. Ele não transforma uma raiz gravável por agente hostil em snapshot imutável.
   Não use `native` como sandbox nem como garantia contra escritores não confiáveis.

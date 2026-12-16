@@ -64,15 +64,16 @@ jobs:
           package-manager-cache: false
           node-version: '22'
       - name: Build the Linux N-API addon
-        run: cargo build --locked --manifest-path native/workspace-napi/Cargo.toml
+        run: cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-unknown-linux-gnu
+      - name: Stage the Linux addon in npm prebuild layout
+        run: npm run package:native-addon
       - name: Load the compiled addon in Node and verify workspace boundaries
         run: |
-          cp native/workspace-napi/target/debug/libdz23_workspace_napi.so "$RUNNER_TEMP/dz23_workspace_napi.node"
-          node native/workspace-napi/runtime-smoke.mjs "$RUNNER_TEMP/dz23_workspace_napi.node"
+          node native/workspace-napi/runtime-smoke.mjs native/prebuilds/linux-x64/dz23_workspace_napi.node
       - name: Reproduce Linux hardlink provenance boundary through the integrated API
         run: |
           cc -std=c11 -O2 -fPIC -shared -Wall -Wextra -Werror -o "$RUNNER_TEMP/libdz23_hardlink_gate.so" native/workspace-napi/hardlink-race-gate.c -ldl
-          node native/workspace-napi/hardlink-race-smoke.mjs "$RUNNER_TEMP/dz23_workspace_napi.node" "$RUNNER_TEMP/libdz23_hardlink_gate.so"
+          node native/workspace-napi/hardlink-race-smoke.mjs native/prebuilds/linux-x64/dz23_workspace_napi.node "$RUNNER_TEMP/libdz23_hardlink_gate.so"
 
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
@@ -91,22 +92,30 @@ jobs:
         with:
           package-manager-cache: false
           node-version: ${{ matrix.node }}
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        if: matrix.os == 'windows-latest' || matrix.os == 'ubuntu-latest'
+        with:
+          toolchain: ${{ matrix.os == 'windows-latest' && 'stable-x86_64-pc-windows-msvc' || 'stable-x86_64-unknown-linux-gnu' }}
+          cache: false
       - name: Install exact lockfile dependencies
         run: npm ci
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
-        if: matrix.os == 'windows-latest'
-        with:
-          toolchain: stable-x86_64-pc-windows-msvc
-          cache: false
       - name: Build and configure the Windows ACP Job Object addon
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-pc-windows-msvc
+          npm run package:native-addon
           $addon = Join-Path $env:RUNNER_TEMP 'dz23_workspace_napi.node'
           Copy-Item native/workspace-napi/target/x86_64-pc-windows-msvc/debug/dz23_workspace_napi.dll $addon
           "DZ23_WINDOWS_JOB_ADDON_PATH=$addon" >> $env:GITHUB_ENV
+      - name: Build and stage the Linux native addon
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cargo build --locked --manifest-path native/workspace-napi/Cargo.toml --target x86_64-unknown-linux-gnu
+          npm run package:native-addon
       - name: Clean tarball install and CLI smoke
+        env:
+          DZ23_PACKAGE_REQUIRE_NATIVE: ${{ matrix.os == 'windows-latest' || matrix.os == 'ubuntu-latest' }}
         run: npm run check:package
       - name: Syntax and lint
         run: npm run check

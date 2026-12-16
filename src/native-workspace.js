@@ -1,10 +1,21 @@
 import {createRequire} from 'node:module';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {ToolError} from './errors.js';
 
 const require = createRequire(import.meta.url);
 const roots = new Map();
+
+export function resolveNativeWorkspaceAddonPath() {
+  const configured = process.env.DZ23_WORKSPACE_NATIVE_ADDON;
+  if (configured !== undefined) return path.isAbsolute(configured) ? configured : null;
+  const target = `${process.platform}-${process.arch}`;
+  if (target !== 'win32-x64' && target !== 'linux-x64') return null;
+  const bundled = new URL(`../native/prebuilds/${target}/dz23_workspace_napi.node`, import.meta.url);
+  return fsSync.existsSync(bundled) ? fileURLToPath(bundled) : null;
+}
 
 export function nativeWorkspaceEnabled() {
   const backend = process.env.DZ23_WORKSPACE_BACKEND;
@@ -17,7 +28,7 @@ export function openNativeWorkspace(root, identity) {
   const cacheKey = `${root}\0${identity.device}:${identity.inode}`;
   let handle = roots.get(cacheKey);
   if (!handle) {
-    const addonPath = process.env.DZ23_WORKSPACE_NATIVE_ADDON;
+    const addonPath = resolveNativeWorkspaceAddonPath();
     if (!addonPath || !path.isAbsolute(addonPath)) {
       throw new ToolError('workspace_backend_unavailable', 'native workspace backend is not installed or configured');
     }

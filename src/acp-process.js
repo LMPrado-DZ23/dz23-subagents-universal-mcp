@@ -3,6 +3,7 @@ import {once} from 'node:events';
 import path from 'node:path';
 import {AcpJsonlPeer} from './acp-jsonl-peer.js';
 import {AcpSession} from './acp-session.js';
+import {resolveNativeWorkspaceAddonPath} from './native-workspace.js';
 import {killProcessTree} from './process-tree.js';
 
 const DEFAULT_START_TIMEOUT_MS = 5000;
@@ -48,7 +49,8 @@ function validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutM
  */
 export async function startAcpProcess({command, args = [], cwd, env = {}, startTimeoutMs = DEFAULT_START_TIMEOUT_MS,
   closeTimeoutMs = DEFAULT_CLOSE_TIMEOUT_MS, maxStdoutBytes = DEFAULT_MAX_STDOUT_BYTES,
-  maxStderrBytes = DEFAULT_MAX_STDERR_BYTES, readTextFile, spawnProcess, windowsJobAddonPath = process.env.DZ23_WINDOWS_JOB_ADDON_PATH,
+  maxStderrBytes = DEFAULT_MAX_STDERR_BYTES, readTextFile, spawnProcess,
+  windowsJobAddonPath = process.env.DZ23_WINDOWS_JOB_ADDON_PATH ?? resolveNativeWorkspaceAddonPath(),
   terminateTree = killProcessTree,
   peerOptions = {}, clientInfo} = {}) {
   validateOptions({command, args, cwd, env, startTimeoutMs, closeTimeoutMs, maxStdoutBytes, maxStderrBytes, readTextFile});

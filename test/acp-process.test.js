@@ -6,8 +6,10 @@ import path from 'node:path';
 import {EventEmitter, once} from 'node:events';
 import {PassThrough} from 'node:stream';
 import {startAcpProcess} from '../src/acp-process.js';
+import {resolveNativeWorkspaceAddonPath} from '../src/native-workspace.js';
 
-const nativeWindowsRuntimeUnavailable = process.platform === 'win32' && !process.env.DZ23_WINDOWS_JOB_ADDON_PATH;
+const nativeWindowsRuntimeUnavailable = process.platform === 'win32'
+  && !(process.env.DZ23_WINDOWS_JOB_ADDON_PATH || resolveNativeWorkspaceAddonPath());
 if (nativeWindowsRuntimeUnavailable && process.env.GITHUB_ACTIONS === 'true') {
   throw new Error('Windows ACP integration tests require DZ23_WINDOWS_JOB_ADDON_PATH in CI');
 }

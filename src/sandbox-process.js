@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process';
 import {ToolError} from './errors.js';
 import {killProcessTree} from './process-tree.js';
 import {maskSecrets} from './privacy.js';
+import {resolveNativeWorkspaceAddonPath} from './native-workspace.js';
 
 const tail = (text, max) => maskSecrets(text.length > max ? `…${text.slice(-max)}` : text);
 
@@ -21,7 +22,7 @@ export async function runSandboxProcess(cfg, {command, work, home, timeoutMs}) {
   const env = minimalEnv(home);
   let child;
   if (process.platform === 'win32') {
-    const addonPath = process.env.DZ23_WINDOWS_JOB_ADDON_PATH;
+    const addonPath = process.env.DZ23_WINDOWS_JOB_ADDON_PATH ?? resolveNativeWorkspaceAddonPath();
     const shell = env.ComSpec || env.COMSPEC;
     if (!addonPath || !shell || !path.isAbsolute(shell)) {
       throw new ToolError('sandbox_setup_failed', 'Windows process sandbox requires a configured native Job Object addon and absolute command shell');
