@@ -1097,6 +1097,8 @@ mod win {
                                         job.take();
                                         process.take();
                                         let _ = writer.send(WriterCommand::Shutdown);
+                                        disposed.store(true, Ordering::Release);
+                                        shutdown.store(true, Ordering::Release);
                                         resolve(deferred, slot, ());
                                     }
                                 }

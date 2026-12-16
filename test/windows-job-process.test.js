@@ -43,6 +43,10 @@ function start(code, overrides = {}, events = []) {
   return WindowsJobProcess.start(startOptions(code, overrides), event => events.push(event));
 }
 
+function hasEvent(events, predicate) {
+  return events.some(event => event != null && predicate(event));
+}
+
 async function waitFor(predicate, timeoutMs = 5000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -55,15 +59,15 @@ async function waitFor(predicate, timeoutMs = 5000) {
 test('WindowsJobProcess launches the real addon process, transfers stdin and settles root waiters', {skip: skipReason()}, async t => {
   const events = [];
   const processHandle = await start("process.stdin.once('data', data => { process.stdout.write(data); process.exit(7); });", {}, events);
-  t.after(() => processHandle.dispose().catch(() => {}));
+  t.after(() => processHandle.dispose());
   assert.ok(processHandle.pid > 0);
-  const waiting = processHandle.wait_root_exit(5000);
-  await processHandle.write_stdin(Buffer.from('runtime-proof'));
+  const waiting = processHandle.waitRootExit(5000);
+  await processHandle.writeStdin(Buffer.from('runtime-proof'));
   const exit = await waiting;
   assert.equal(exit.code, 7);
-  await waitFor(() => events.some(event => event.type === 'stdout' && event.data.toString() === 'runtime-proof'));
-  assert.ok(events.some(event => event.type === 'exit' && event.code === 7));
-  const cleanup = await processHandle.terminate_and_wait(5000);
+  await waitFor(() => hasEvent(events, event => event.type === 'stdout' && event.data.toString() === 'runtime-proof'));
+  assert.ok(hasEvent(events, event => event.type === 'exit' && event.code === 7));
+  const cleanup = await processHandle.terminateAndWait(5000);
   assert.deepEqual(cleanup, {confirmed: true, activeProcesses: 0});
   await processHandle.dispose();
 });
@@ -81,12 +85,12 @@ test('dispose settles concurrent waiters and removes descendants from the Window
   `;
   const events = [];
   const processHandle = await start(code, {}, events);
-  t.after(() => processHandle.dispose().catch(() => {}));
+  t.after(() => processHandle.dispose());
   await waitFor(async () => (await fs.stat(heartbeat).catch(() => null))?.size > 0);
-  const rootWaiter = processHandle.wait_root_exit(5000);
+  const rootWaiter = processHandle.waitRootExit(5000);
   const cleanupWaiters = [
-    processHandle.terminate_and_wait(5000),
-    processHandle.terminate_and_wait(5000)
+    processHandle.terminateAndWait(5000),
+    processHandle.terminateAndWait(5000)
   ];
   const disposing = processHandle.dispose();
   const results = await Promise.allSettled([rootWaiter, ...cleanupWaiters, disposing]);
@@ -99,7 +103,7 @@ test('dispose settles concurrent waiters and removes descendants from the Window
     {status: 'fulfilled', value: {confirmed: true, activeProcesses: 0}},
     {status: 'fulfilled', value: undefined}
   ]);
-  await waitFor(() => events.some(event => event.type === 'exit'));
+  await waitFor(() => hasEvent(events, event => event.type === 'exit'));
   const stoppedAt = (await fs.stat(heartbeat)).size;
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal((await fs.stat(heartbeat)).size, stoppedAt, 'descendant heartbeat must stop after confirmed dispose');
@@ -109,10 +113,10 @@ test('dispose settles concurrent waiters and removes descendants from the Window
 test('process deadline terminates the job and bounded cleanup settles', {skip: skipReason()}, async t => {
   const events = [];
   const processHandle = await start('setInterval(() => {}, 1000);', {deadlineMs: 300}, events);
-  t.after(() => processHandle.dispose().catch(() => {}));
-  await waitFor(() => events.some(event => event.type === 'exit' || event.type === 'error'), 5000);
-  assert.ok(events.some(event => event.type === 'exit'), JSON.stringify(events.map(({type, code}) => ({type, code}))));
-  const cleanup = await processHandle.terminate_and_wait(5000);
+  t.after(() => processHandle.dispose());
+  await waitFor(() => hasEvent(events, event => event.type === 'exit' || event.type === 'error'), 5000);
+  assert.ok(hasEvent(events, event => event.type === 'exit'), JSON.stringify(events.filter(Boolean).map(({type, code}) => ({type, code}))));
+  const cleanup = await processHandle.terminateAndWait(5000);
   assert.deepEqual(cleanup, {confirmed: true, activeProcesses: 0});
   await processHandle.dispose();
 });
