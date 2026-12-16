@@ -50,6 +50,24 @@ for (const memoryStore of ['filesystem', 'sqlite-wal']) {
     exerciseMissionStartIdempotency(t, memoryStore));
 }
 
+test('in-process mission status rejects a mismatched project or mission scope', async t => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const s = await stack(t, {caller: async () => { await gate; return {content: 'done'}; }});
+  const job = await missionStart({router: s.router, memory: s.memory}, {
+    project_id: 'p', mission_id: 'status-scope-binding', goal: 'bounded work', roles: ['qa'], max_iterations: 1
+  });
+  await waitFor(() => s.calls.length > 0);
+  await assert.rejects(
+    missionStatus(s.memory, {job_id: job.job_id, project_id: 'other-project', mission_id: 'other-mission'}),
+    {code: 'mission_scope_mismatch'}
+  );
+  assert.equal((await missionStatus(s.memory, {job_id: job.job_id, project_id: 'p', mission_id: 'status-scope-binding'})).mission_id,
+    'status-scope-binding');
+  release();
+  await waitFor(async () => settled((await missionStatus(s.memory, {job_id: job.job_id, project_id: 'p', mission_id: 'status-scope-binding'})).status));
+});
+
 async function seedRetryWait(s, missionId, overrides = {}) {
   const jobId = `job-${missionId}`;
   const nodes = validatePlan({nodes: [

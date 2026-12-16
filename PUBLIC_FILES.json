@@ -223,6 +223,10 @@
       "sha256": "7f4e5becad641d4747d456b44ec5fc9c37b669d72f94bf2a473ab4972d413e26"
     },
     {
+      "path": "docs/G00_GOAL_SECTIONS_05_10_CROSSWALK_DRAFT.md",
+      "sha256": "a163f6481f00b9828a7139593451077b503697310de69de399112e95f13cbe96"
+    },
+    {
       "path": "docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md",
       "sha256": "03fdb8f748e655d6c54a799d173837e5325177a5478886c4f62653ba6a14d647"
     },
@@ -240,11 +244,11 @@
     },
     {
       "path": "docs/G00_PLAN_SECTION10_CANONICAL_BACKLINK_LEDGER_DRAFT.md",
-      "sha256": "a98cf16cd7f521fb54be1008f89cb280d45dc4a55b5733c2e663a4926a36a862"
+      "sha256": "c4b1df46d1433f0929ec595a4ba57698691af6ce1bc70c0eb5046d9eaaeaffc6"
     },
     {
       "path": "docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md",
-      "sha256": "b335afa3b5bf68e7ade82b2bcef7d81a5b4164299685ad46b1c27e5a6ef6266b"
+      "sha256": "4c1ae0476beec5a26f583534669abcdf49d0f95ca7d8e75088dcbd58459a1042"
     },
     {
       "path": "docs/G00_U20_DATA_POLICY_RECONCILIATION_DRAFT.md",
@@ -300,7 +304,7 @@
     },
     {
       "path": "docs/G00_V32_CLAUSE14_HOMOLOGATION_CROSSWALK_DRAFT.md",
-      "sha256": "28c764ea95d53dbcdbf6ff35fac69783a06ab4b52bf3063792c8cff3b05f7cdb"
+      "sha256": "49e356c9d019af844014e85ffd25c486675ee023ec218b8960c3243e64660137"
     },
     {
       "path": "docs/G00_V32_CLAUSE15_10_OF_10_DELIVERY_CROSSWALK_DRAFT.md",
@@ -312,7 +316,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "1f65f610191174b262c647dfda98af4291e55f21ff5ea3a25bfcfa023013f1fa"
+      "sha256": "40bf8eeb43c8da267ea4219ee9c3ad1d534b7b557c977d932724b5ff29b15436"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
@@ -328,7 +332,7 @@
     },
     {
       "path": "docs/GOAL_V3.2_A_H_CROSSWALK_DRAFT.md",
-      "sha256": "e3c0336ae3d9c9711f85cb461128d80abba3aae4fd2940ee43ab656778f49b8d"
+      "sha256": "0f3d6bc3cacc97853839cbf67c967dba741ca8842fe58306019fbe33fee1ac53"
     },
     {
       "path": "docs/HERMES_SELF_INSTALL.md",
@@ -548,7 +552,7 @@
     },
     {
       "path": "scripts/verify-g00-atomization-parity.mjs",
-      "sha256": "339ed5bbca3387f2f743dfecea9e691679f123da24496b19133d9fadf1ba1e17"
+      "sha256": "1ad71956e08119c014fd045be50d68289f16281ba341932b177770b6b48f9e4e"
     },
     {
       "path": "scripts/verify-g00-plan10-ledger.mjs",
@@ -575,6 +579,10 @@
       "sha256": "c2d53bb9d1965fdf719aaea5e895f0028e0658821c31fb4e5800b92f3a399c75"
     },
     {
+      "path": "src/agent-runtime-contract.js",
+      "sha256": "01985e074534798317214df0a2c58bcb5bb67362709a82792453d3e38b3345c2"
+    },
+    {
       "path": "src/audit-log.js",
       "sha256": "0ea1178993a60928cfd80a6e6491caf4f7c6c9521148a2a9f40acdffd3526a7b"
     },
@@ -595,12 +603,16 @@
       "sha256": "a7a44bd514991129837efa7fb690aee4cff826e4098fe5108653335780cc9fce"
     },
     {
+      "path": "src/cli-missions.js",
+      "sha256": "5628e572a38c0990d98f9f3637a0f97f03a50884653034c2c6ed0a77de419d66"
+    },
+    {
       "path": "src/cli-providers.js",
       "sha256": "caca64347daee74fdc106cf28dfbed982363737c73c81cbe9405bcead2557b09"
     },
     {
       "path": "src/cli.js",
-      "sha256": "d211736ec098619b0004306e981d1af051cbb086966a908d276f76fb2c76427d"
+      "sha256": "978c19f2fe16cd0fda082646dc50b64039ed242a1093cdfe8655f8caf06b60e5"
     },
     {
       "path": "src/concurrency.js",
@@ -804,7 +816,7 @@
     },
     {
       "path": "src/mission-manager.js",
-      "sha256": "f0ea7a760800d1fc1e66df99bddd3b8475960524ac89aa48d97d2fb5b689c029"
+      "sha256": "44f98f2a5dd97e2c2bf17df5f1785944cf211ff753d0f0b0b374251d378f5b87"
     },
     {
       "path": "src/mission-recovery.js",
@@ -1075,8 +1087,12 @@
       "sha256": "46446a77ed39be65f556db0c024b215b6b24a299677186ec7bf2f87fa304a0bd"
     },
     {
+      "path": "test/agent-runtime-contract.test.js",
+      "sha256": "5b53e9f782acd0d39371828a3e30f85caf974d3e1513ba9b0f93ccc78cbddae0"
+    },
+    {
       "path": "test/audit-410-missions.test.js",
-      "sha256": "4c7649b6d978995215e7e921aeaaa19e24a6d5537283325be8a0ec8465e641e1"
+      "sha256": "3f95f5d7e2b2f4d4775153c961e3147e76b2163259ac26f8cb02e9732354324c"
     },
     {
       "path": "test/audit-410-tools.test.js",
@@ -1136,7 +1152,7 @@
     },
     {
       "path": "test/cli.test.js",
-      "sha256": "3706900fed975f7e1fe52bbac37e476ff5c6c471eab911aa076cc21f05b67365"
+      "sha256": "1c473e03ea5a6e84463988958857ce2df317bad98f6c074656b2af6e037701c4"
     },
     {
       "path": "test/coordination.test.js",
@@ -1152,7 +1168,7 @@
     },
     {
       "path": "test/g00-atomization-parity.test.js",
-      "sha256": "6e0c0781d3eb6b09e6569790695d3a2e68db7065a70c3d9f5f106832158ba58a"
+      "sha256": "266186d890e7f84351564f4b3acc15cb57744e8a3c380400a1da7e1459e367f2"
     },
     {
       "path": "test/g00-plan10-ledger.test.js",

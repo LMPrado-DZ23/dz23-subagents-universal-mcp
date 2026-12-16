@@ -380,10 +380,10 @@ export function missionStart(deps, args = {}) {
 }
 
 export async function missionStatus(memory, {job_id, project_id, mission_id} = {}) {
-  const job = jobs.get(job_id);
-  if (job) return {job_id, project_id: job.project_id, mission_id: job.mission_id, status: job.state, iteration: job.iteration, max_iterations: job.max_iterations,
-    ...(job.reason ? {reason: job.reason} : {}), ...(job.resumed_as ? {resumed_as: job.resumed_as} : {}),
-    ...(job.dag ? {dag: dagSummary(job.dag)} : {}), ...(job.failed_nodes ? {failed_nodes: job.failed_nodes} : {})};
+  const job = jobs.get(job_id); if (job) {
+    if ((project_id !== undefined && project_id !== job.project_id) || (mission_id !== undefined && mission_id !== job.mission_id)) throw new ToolError('mission_scope_mismatch', 'Mission job does not belong to the requested project and mission'); if (TERMINAL.has(job.state) && job.settled) await job.settled;
+    return {job_id, project_id: job.project_id, mission_id: job.mission_id, status: job.state, iteration: job.iteration, max_iterations: job.max_iterations, ...(job.reason ? {reason: job.reason} : {}), ...(job.resumed_as ? {resumed_as: job.resumed_as} : {}), ...(job.dag ? {dag: dagSummary(job.dag)} : {}), ...(job.failed_nodes ? {failed_nodes: job.failed_nodes} : {})};
+  }
   const mission = project_id && mission_id ? await memory.getMission(project_id, mission_id) : null;
   const historicalJob = mission?.job_history?.find(item => item.job_id === job_id);
   if (historicalJob) return {job_id, project_id, mission_id, status: historicalJob.state, iteration: historicalJob.iteration, persisted: true,

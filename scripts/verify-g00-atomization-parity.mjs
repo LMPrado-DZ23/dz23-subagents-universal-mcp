@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = process.argv[2];
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 const columns = ['ID', 'origin', 'profile', 'priority', 'dependencies', 'owner', 'estimate', 'risk', 'acceptance_criterion', 'test', 'evidence', 'rollback', 'assessment_status', 'implementation_state', 'evidence_status', 'record_class', 'independent_audit_recommendation'];
+const remainingColumns = ['Candidate ID', 'Linha no inventário de átomos', 'Origem/candidato', 'Cláusula-fonte conferida', 'Citação composta original do JSON', 'Excerto da obrigação candidata', 'Natureza analítica provisória', 'Relação temática V3.2', 'Link do pai declarado (só rastreabilidade)', 'Recomendação-fonte', 'Justificativa original do JSON', 'Justificativa-fonte e leitura do crosswalk', 'Links de duplicate brutos', 'Grupos de overlap citados', 'Fraqueza do aceite', 'Ambiguidade registrada', 'Decisão atual', 'Próxima checagem necessária'];
 
 export function checkRemainingCandidateCrosswalk(sourceIds, markdown) {
   const source = new Set([...sourceIds].filter(id => /^V31:P:U(?:09|10|12):\d{2}$/.test(id)));
@@ -27,6 +28,41 @@ export function checkRemainingCandidateCrosswalk(sourceIds, markdown) {
   return {issues, rows: rows.length, uniqueIds: ids.size, missing, unexpected, duplicates};
 }
 
+/** Compare raw source fields represented by the U09/U10/U12 crosswalk. */
+export function checkRemainingCandidateSourceFields(sourceCandidates, markdown) {
+  const issues = [];
+  const lines = markdown.split(/\r?\n/);
+  const headerLine = lines.find(line => /^\|\s*Candidate ID\s*\|/.test(line));
+  const header = headerLine?.trim().split('|').slice(1, -1).map(cell => cell.trim()) || [];
+  if (JSON.stringify(header) !== JSON.stringify(remainingColumns)) issues.push('Remaining-candidates crosswalk columns differ from the expected 18-column source-fidelity schema');
+  const rows = new Map();
+  for (const line of lines) {
+    const id = line.match(/^\|\s*(V31:P:U(?:09|10|12):\d{2})\s*\|/)?.[1];
+    if (!id || rows.has(id)) continue;
+    rows.set(id, line.trim().split('|').slice(1, -1).map(cell => cell.trim()));
+  }
+  const source = new Map(sourceCandidates.map(record => [record.id, record]));
+  for (const [id, record] of source) {
+    const cells = rows.get(id);
+    if (!cells || cells.length !== remainingColumns.length) {
+      issues.push(`${id}: missing or malformed source-fidelity row`);
+      continue;
+    }
+    if (cells[4] !== record.source_clause) issues.push(`${id}: source_clause differs from source JSON`);
+    if (cells[9] !== record.recommended_disposition) issues.push(`${id}: recommendation differs from source JSON`);
+    try {
+      if (JSON.parse(cells[10]) !== record.reason) issues.push(`${id}: raw reason differs from source JSON`);
+    } catch { issues.push(`${id}: raw reason is not valid JSON text`); }
+    for (const [column, property] of [[12, 'duplicate_links'], [13, 'potential_overlap_with_requirement_groups']]) {
+      try {
+        if (JSON.stringify(JSON.parse(cells[column])) !== JSON.stringify(record[property] || [])) issues.push(`${id}: ${property} differs from source JSON`);
+      } catch { issues.push(`${id}: ${property} is not valid JSON text`); }
+    }
+  }
+  for (const id of rows.keys()) if (!source.has(id)) issues.push(`${id}: unexpected source-fidelity row`);
+  return {issues, sourceRows: source.size, crosswalkRows: rows.size};
+}
+
 if (isMain && !sourceDir) {
   console.error('Usage: node scripts/verify-g00-atomization-parity.mjs <source-json-directory>');
   process.exitCode = 2;
@@ -40,6 +76,7 @@ if (isMain && !sourceDir) {
   const failures = [];
   let totalSourceIds = 0;
   let remainingSourceIds = new Set();
+  let remainingSourceCandidates = [];
   for (const lot of lots) {
     const sourcePath = path.resolve(sourceDir, lot.file);
     const sourceBytes = fs.readFileSync(sourcePath);
@@ -109,12 +146,16 @@ if (isMain && !sourceDir) {
     }
     if (lot.file === 'DZ23_AUDITORIA_ATOMIZACAO_G03_G05_U07_U12.json') {
       remainingSourceIds = new Set([...source.keys()].filter(id => /^V31:P:U(?:09|10|12):\d{2}$/.test(id)));
+      remainingSourceCandidates = records.filter(record => remainingSourceIds.has(record.id));
     }
   }
   if (totalSourceIds !== 823) failures.push(`Expected 823 source IDs; found ${totalSourceIds}`);
   const remainingCrosswalkPath = path.resolve(root, 'docs/G00_REMAINING_CANDIDATES_CROSSWALK_DRAFT.md');
-  const crosswalk = checkRemainingCandidateCrosswalk(remainingSourceIds, fs.readFileSync(remainingCrosswalkPath, 'utf8'));
+  const crosswalkMarkdown = fs.readFileSync(remainingCrosswalkPath, 'utf8');
+  const crosswalk = checkRemainingCandidateCrosswalk(remainingSourceIds, crosswalkMarkdown);
   failures.push(...crosswalk.issues);
+  const sourceFields = checkRemainingCandidateSourceFields(remainingSourceCandidates, crosswalkMarkdown);
+  failures.push(...sourceFields.issues);
   if (failures.length) {
     console.error(`G00_ATOMIZATION_PARITY=FAIL source_ids=${totalSourceIds} remaining_candidates=${crosswalk.rows} failures=${failures.length}`);
     for (const failure of failures) console.error(`- ${failure}`);

@@ -9,6 +9,8 @@ import {spawn, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {ProjectMemory} from '../src/memory.js';
 import {sha256Hex} from '../src/auth.js';
+import {EventEmitter} from 'node:events';
+import {missionLifecycle} from '../src/cli-missions.js';
 
 const source = fileURLToPath(new URL('../', import.meta.url));
 const SECRET = 'cli-provider-secret-value-0000';
@@ -213,6 +215,82 @@ test('missions list/show and memory repair with explicit confirmation', async t 
   assert.deepEqual(applied.json().actions.map(a => [a.type, a.status]), [['corrupt_mission_state', 'restored']]);
   const restored = await cli(f, ['missions', 'show', 'proj', 'broken', '--json']);
   assert.deepEqual([restored.status, restored.json().state.goal], [0, 'restore me']);
+});
+
+test('missions start requires confirmation before services and runs a persisted foreground lifecycle', async t => {
+  let requests = 0;
+  const server = http.createServer((req, res) => {
+    requests++;
+    req.resume();
+    res.writeHead(200, {'content-type': 'application/json'});
+    res.end(JSON.stringify({choices: [{message: {content: 'Reviewed the bounded mission request.'}}], usage: {prompt_tokens: 5, completion_tokens: 6}}));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const f = await fixture(t);
+  const env = {CUSTOM_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`, DZ23_ALLOW_PAID: 'true'};
+
+  const refused = await cli(f, ['missions', 'start', 'cli-project', 'cli-mission', '--goal', 'Review the sample change', '--json'], {env});
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /may consume provider credits.*--yes/);
+  assert.equal(requests, 0);
+  await assert.rejects(fsp.stat(f.state), {code: 'ENOENT'});
+
+  const started = await cli(f, ['missions', 'start', 'cli-project', 'cli-mission', '--goal', 'Review the sample change', '--max-iterations', '1', '--yes', '--json'], {env, timeoutMs: 30_000});
+  assert.equal(started.status, 0, `${started.stderr}\n${started.stdout}`);
+  const result = started.json();
+  assert.equal(result.project_id, 'cli-project');
+  assert.equal(result.mission_id, 'cli-mission');
+  assert.equal(result.status, 'awaiting_acceptance');
+  assert.equal(result.interrupted, false);
+  assert.ok(requests > 0, 'the controlled local provider fixture should receive the mission requests');
+
+  const memory = new ProjectMemory(f.state);
+  const persisted = await memory.getMission('cli-project', 'cli-mission');
+  assert.equal(persisted.goal, 'Review the sample change');
+  assert.equal(persisted.job_state.job_id, result.job_id);
+  assert.equal(persisted.job_state.state, 'awaiting_acceptance');
+  memory.close?.();
+  const status = await cli(f, ['missions', 'status', result.job_id, 'cli-project', 'cli-mission', '--json']);
+  assert.equal(status.status, 0, status.stderr);
+  assert.deepEqual([status.json().status, status.json().persisted], ['awaiting_acceptance', true]);
+});
+
+test('missions start validates iteration limits before opening services', async t => {
+  const f = await fixture(t);
+  const result = await cli(f, ['missions', 'start', 'p', 'm', '--goal', 'work', '--max-iterations', '21', '--yes', '--json']);
+  assert.equal(result.status, 2);
+  assert.match(result.json().error.message, /integer from 1 to 20/);
+  await assert.rejects(fsp.stat(f.state), {code: 'ENOENT'});
+});
+
+test('missions start handles Ctrl+C by cancelling and persisting the active job', async t => {
+  const f = await fixture(t);
+  const memory = new ProjectMemory(f.state);
+  const signals = new EventEmitter();
+  let dispatched;
+  const dispatchStarted = new Promise(resolve => { dispatched = resolve; });
+  const router = {cfg: {stateDir: f.state, missionDeadlineMs: 30_000, maxMissionJobs: 2, maxMissionJobsPerProject: 2},
+    swarmRun: ({signal}) => new Promise(resolve => {
+      dispatched();
+      signal.addEventListener('abort', () => resolve({stopped: true, workers: []}), {once: true});
+    })};
+  const chunks = [];
+  const io = {env: {}, signals, stdout: {write: chunk => chunks.push(chunk)}};
+  const command = missionLifecycle(['start', 'signal-project', 'signal-mission'], {goal: 'Cancel safely', 'max-iterations': '1', yes: true, json: true}, io, {
+    config: () => router.cfg, services: async () => ({memory, router}),
+    exactIds: async (store, project, mission) => store.checkIds(project, mission),
+    validId: value => value, UsageError: Error, print: (target, value) => target.stdout.write(`${JSON.stringify(value)}\n`),
+    EXIT: {OK: 0, PROBLEMS: 1}
+  });
+  await dispatchStarted;
+  signals.emit('SIGINT');
+  assert.equal(await command, 130);
+  const result = JSON.parse(chunks.join(''));
+  assert.deepEqual([result.status, result.interrupted], ['cancelled', true]);
+  const persisted = await new ProjectMemory(f.state).getMission('signal-project', 'signal-mission');
+  assert.equal(persisted.job_state.job_id, result.job_id);
+  assert.equal(persisted.job_state.state, 'cancelled');
 });
 
 test('memory backup creates a unique verified portable snapshot and restore writes a separate state directory', async t => {

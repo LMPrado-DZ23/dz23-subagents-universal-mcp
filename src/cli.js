@@ -17,6 +17,7 @@ import {createDefaultProviderAdapter} from './provider-adapter.js';
 import {targetReport, withRotationOptIn, isEligible, ineligibleReason} from './targets.js';
 import {startDashboard} from './dashboard.js';
 import {cliAccountStatus, selectedAccountProviders} from './cli-providers.js';
+import {missionLifecycle} from './cli-missions.js';
 
 export const EXIT = Object.freeze({OK: 0, PROBLEMS: 1, USAGE: 2, CONFIG: 78});
 const ID = new RegExp(ID_PATTERN);
@@ -33,6 +34,9 @@ Usage:
   dz23-subagents health --yes [--json]        One real generation per eligible target (may be billed)
   dz23-subagents missions list [--project <id>] [--json]
   dz23-subagents missions show <project_id> <mission_id> [--json]
+  dz23-subagents missions start <project_id> <mission_id> --goal <text> --yes [--max-iterations <1-20>] [--json]
+                                                Start and wait in foreground; Ctrl+C cancels
+  dz23-subagents missions status <job_id> <project_id> <mission_id> [--json]           Read persisted or in-process job status
   dz23-subagents memory repair [--project <id>] [--apply --yes] [--json]
   dz23-subagents memory backup --directory <existing-dir> [--json]
   dz23-subagents memory restore --input <snapshot.json> --destination <new-state-dir> --yes [--json]
@@ -240,7 +244,9 @@ async function exactIds(memory, projectId, missionId) {
 
 async function missions(positionals, opts, io) {
   const [action, projectId, missionId] = positionals;
-  if (action !== 'list' && action !== 'show') throw new UsageError('missions requires list or show');
+  if (action === 'start' || action === 'status') return missionLifecycle(positionals, opts, io,
+    {services, config, exactIds, validId, UsageError, print, EXIT});
+  if (action !== 'list' && action !== 'show') throw new UsageError('missions requires list, show, start, or status');
   if (action === 'show' && (!projectId || !missionId)) throw new UsageError('missions show requires <project_id> <mission_id>');
   const {memory} = await services(config(io.env));
   if (action === 'list') {
@@ -421,7 +427,8 @@ export async function runCli(argv, io = {stdout: process.stdout, stderr: process
   try {
     parsed = parseArgs({args: argv, allowPositionals: true, strict: true, options: {
       json: {type: 'boolean'}, yes: {type: 'boolean'}, apply: {type: 'boolean'}, project: {type: 'string'}, directory: {type: 'string'},
-      input: {type: 'string'}, destination: {type: 'string'}, help: {type: 'boolean', short: 'h'}, version: {type: 'boolean'}, port: {type: 'string'}
+      input: {type: 'string'}, destination: {type: 'string'}, goal: {type: 'string'}, 'max-iterations': {type: 'string', short: 'n'},
+      help: {type: 'boolean', short: 'h'}, version: {type: 'boolean'}, port: {type: 'string'}
     }});
   } catch (error) {
     const code = failure(io, argv.includes('--json'), 'usage_error', 'Usage error', error.message, EXIT.USAGE);
