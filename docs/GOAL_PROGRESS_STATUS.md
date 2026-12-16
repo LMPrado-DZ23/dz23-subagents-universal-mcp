@@ -2568,3 +2568,14 @@ EVIDENCE: release.yml PyYAML parse -> PASS; suite empacotador -> 4/4; `npm run c
 - Fixture Docker de ACP passou a copiar `native-workspace.js` e `errors.js`; o novo run não acusou novamente `ERR_MODULE_NOT_FOUND`.
 - Local após essas correções: `node --test test/package-native-addon.test.js test/verify-release-tag.test.js` -> PASS 7/7; `npm run check` -> PASS, 213 JS/lint 0; `npm run check:package` -> PASS, 226 files, nativePrebuilds=0. Teste Docker singular local SKIP por Docker indisponível. CI novo SHA ainda pendente.
 - Projeto continua `NOT_RELEASE_READY`, percentual funcional `NOT_VERIFIED` até G00 finalizar denominador.
+
+## G00 — atualização da síntese de atomização e auditoria independente — 2026-12-16
+
+- Comparação automática dos IDs analíticos do crosswalk com o synthesis encontrou três fontes sem linha explícita: GOAL-06.c, GOAL-08.e e GOAL-08.g. As três foram adicionadas como candidatas, sem status canônico.
+- Auditoria independente read-only dos §§1–4 encontrou omissões: não inventar requisitos; proteção de produção sem autorização; papéis mínimos enumerados; proibição de inventar auditorias; isolamento de escrita demonstrável antes/durante edição; ordem de integração; artefato ADR/DECISION. As correções foram incorporadas ao synthesis e ao crosswalk. Follow-up independente confirmou os itens e apontou que 04.b/04.k e 04.d/04.l compartilham proveniência e não devem duplicar contagem; a linha 04.d ainda exige critério objetivo para isolamento equivalente a worktree. Esse critério foi explicitado; follow-up read-only independente confirmou o critério sem enfraquecimento.
+- O synthesis cobre 93/93 IDs analíticos do crosswalk em 52 linhas de tabela; nenhuma linha com número de colunas incorreto. Estes são checks de cobertura de rótulos/estrutura, não aceites atômicos, requisitos canônicos, denominador ou progresso funcional.
+- Exigências do Plano §7 relativas ao freeze da matriz, controle de mudança de escopo e licença/proveniência por perfil continuam no ledger do Plano e precisam ser reconciliadas; a síntese do GOAL não as substitui.
+- CI do SHA-base `ba1cc493c1b7811154a8de4dfe43240ca0f31468`, run `49734317046`: SUCCESS, 19/19 jobs. As mudanças documentais desta atualização ainda não estão nesse SHA e não têm CI remoto.
+- Denominador G00 permanece aberto; progresso funcional global `NOT_VERIFIED`; projeto `NOT_RELEASE_READY`.
+
+EVIDENCE: ID coverage cross-check -> 93 IDs / 93 representados; table structure -> 52 rows / 0 malformed; `node scripts/verify-g00-plan10-ledger.mjs STATE/PLAN_MASTER_V3.1.txt` -> PASS 18/18 (source SHA256 `164a71476f9f1a1c89205bcdc89cf976a56698df3fa235a729acb22242905d66`); GitHub Actions `49734317046` -> SUCCESS 19/19 at base SHA. `npm run check:public` -> PASS (354 tracked/353 listed); `npm run check:release` -> PASS (version 4.4.1, 353 files); `git diff --cached --check` -> PASS.

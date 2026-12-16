@@ -224,7 +224,7 @@
     },
     {
       "path": "docs/G00_GOAL_MASTER_ATOMIC_CROSSWALK_DRAFT.md",
-      "sha256": "3d498eb269c5fe2317795d7cdd9b6a4f5765459ab9e05f65be127e84f664c5fa"
+      "sha256": "fca0d886931fe332f1b2bab4e5b5706998b4dc74f8e252cf967727bbd4d6307a"
     },
     {
       "path": "docs/G00_GOAL_SECTION10_DELIVERY_LEDGER_DRAFT.md",
@@ -233,6 +233,10 @@
     {
       "path": "docs/G00_GOAL_SECTIONS_05_10_CROSSWALK_DRAFT.md",
       "sha256": "a163f6481f00b9828a7139593451077b503697310de69de399112e95f13cbe96"
+    },
+    {
+      "path": "docs/G00_GOAL_SPLIT_REVIEW_SYNTHESIS_DRAFT.md",
+      "sha256": "c643b6bff4e464401e200477c4b679331a3c68d6b77475dad6db2a0685326a4b"
     },
     {
       "path": "docs/G00_GOAL_U15_U17_CROSSWALK_DRAFT.md",
@@ -324,7 +328,7 @@
     },
     {
       "path": "docs/GOAL_PROGRESS_STATUS.md",
-      "sha256": "ba062a30bb1e85304ff1f3eebc43f4c4ad70a4b45675a7f5df68ece6b921bdf5"
+      "sha256": "85c3d408451665113afbca818b23f0c1fa693952ef2654a8ab565833e1112fb2"
     },
     {
       "path": "docs/GOAL_V3.1_18_CRITERIA_CROSSWALK.md",
