@@ -40,7 +40,14 @@ function startOptions(code, overrides = {}) {
 }
 
 function start(code, overrides = {}, events = []) {
-  return WindowsJobProcess.start(startOptions(code, overrides), event => events.push(event));
+  return WindowsJobProcess.start(startOptions(code, overrides), (error, event) => {
+    if (error != null) {
+      events.push({type: 'callback-error', message: String(error.message ?? error)});
+      return undefined;
+    }
+    if (event != null) events.push(event);
+    return undefined;
+  });
 }
 
 function hasEvent(events, predicate) {

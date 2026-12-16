@@ -1264,7 +1264,7 @@
     },
     {
       "path": "test/windows-job-process.test.js",
-      "sha256": "ab757603b18aef93372b1bd4c2253b6406d742b4f4869327fdf2255e3fc5cb28"
+      "sha256": "f2be35f4da0ca79ee52cb2de449869c8a523242b6b1fb3532b8a43836d03c1b0"
     },
     {
       "path": "test/workspace.test.js",
