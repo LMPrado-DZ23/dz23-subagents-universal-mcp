@@ -2437,3 +2437,22 @@ EVIDENCE: relatório do teste de interleaving nos stores filesystem e sqlite-wal
 - Evidência local da árvore atual: os testes direcionados `windows-job-process.test.js` + `sandbox-process.test.js` passaram sem falhas; os dois testes que exercitam runtime POSIX/Job Object são SKIP neste Windows local sem o addon. `npm run check`, `cargo fmt -- --check`, `cargo check --offline --locked --tests --target x86_64-pc-windows-msvc` e `npm run check:package` passaram; `cargo test` local não pôde ligar por falta de `link.exe`/ferramenta C, logo testes Rust em runtime ficam `NOT_VERIFIED` localmente. `npm run check:release` requer regenerar hashes no manifesto após finalizar o diff.
 - O tracker atual tem **0/54 linhas fechadas, 23 parciais e 31 pendentes**. Como registrado na regra de denominador da matriz, `54` é contagem provisória de linhas, não denominador canônico; percentual funcional do projeto permanece `NOT_VERIFIED`, não `0%`. Nenhuma linha ou requisito-pai foi promovido por esta alteração; branch continua `NOT_RELEASE_READY`.
 - Próximo passo: concluir a re-review de segurança; regenerar `PUBLIC_FILES.json`; repetir os gates locais afetados; commit/push no branch de trabalho já autorizado; verificar jobs nativos Windows e toda a suíte do CI do SHA exato. Se CI divergir, capturar logs antes de nova alteração.
+
+## G08 — confirmação do CI Windows e matriz no SHA `11e515a` — 2026-12-15
+
+- GitHub Actions run `49691552253` foi consultado novamente: **19/19 jobs concluídos com `success`, zero falhas**, no commit exato `11e515a0b561c6b4f74aed6b0755654f6e3e680a`.
+- Os jobs Windows Node 22, 24 e 26 passaram; também passaram o build e provas do addon Windows/Job Object, runtimes Linux, matriz Linux/macOS, MCP contracts, MCP Inspector oficial nos dois sistemas, auditoria de arquivos públicos e gate de cobertura.
+- Esta evidência fecha a regressão específica de quoting de `cmd.exe /d /s /c` no SHA avaliado e substitui a anotação anterior de CI Windows “ainda em execução”. Não prova critérios restantes de G08 nem verifica o pacote publicado; nenhum requisito-pai foi promovido.
+- Tracker provisório inalterado: 0/54 linhas fechadas, 23 parciais e 31 pendentes. Denominador e percentual funcional oficial continuam `NOT_VERIFIED`; branch `NOT_RELEASE_READY`.
+
+EVIDENCE: GitHub Actions `49691552253` -> 19 jobs completed, 19 success, 0 failures; commit `11e515a0b561c6b4f74aed6b0755654f6e3e680a`. Regressão Windows Node 22/24/26 e native Windows proof confirmados nos jobs do mesmo run.
+
+## G00 — revalidação mecânica e revisão independente — 2026-12-15
+
+- No commit `11e515a0b561c6b4f74aed6b0755654f6e3e680a`, `node scripts/verify-g00-atomization-parity.mjs 'C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs'` -> PASS: 823 IDs-fonte, missing=0, unexpected=0, recommendation mismatches=0, quatro schemas, 86 IDs restantes U09/U10/U12.
+- `node scripts/verify-g00-plan10-ledger.mjs 'C:\Users\lmpra\Documents\Codex\2026-12-09\pre\outputs\DZ23_PLANO_MASTER_V3.1_HARNESS_AGNOSTIC_10_DE_10.txt'` -> PASS: 18 critérios e hashes de texto/linha; SHA do Plan `164a71476f9f1a1c89205bcdc89cf976a56698df3fa235a729acb22242905d66`.
+- Dois revisores independentes confirmaram que G00 não pode congelar: os drafts cobrem nominalmente pais G/U, não todas as obrigações/cláusulas, condições de perfil ou outcomes distintos. As recomendações de merge ainda não foram provadas individualmente; manter todos os IDs.
+- Evidência ainda ausente: matriz canônica reconciliada para G/U, GOAL §§5–10, §10, V3.2 §§01–15/A01–A09/H01–H18; backlinks por critério e caso; aplicabilidade por perfil; denominador com hash; auditoria independente do artefato final. G00 permanece `IN_PROGRESS`, progresso percentual oficial `NOT_VERIFIED` e `NOT_RELEASE_READY`.
+- Próxima fatia: dispositionar os 86 candidatos U09/U10/U12 e elaborar backlinks candidatos para PLAN10-01..18, em arquivos separados. Os resultados não serão tratados como átomos canônicos até revisão, integração bidirecional e aceite independente.
+
+EVIDENCE: os dois comandos acima -> PASS, exit 0, execução local Windows no commit `11e515a`; run GitHub Actions `49691552253` -> 19/19 success no mesmo SHA. Revisores read-only: Euclid the 2nd (atomização) e Sartre the 2nd (baseline/G00); conclusões limitadas a método e documentação, sem homologação do produto.
